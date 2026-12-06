@@ -102,12 +102,39 @@
             <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
         <!-- Ô chọn (giao diện, bộ lọc, kiểu xem): RadioButton mang dáng nút bật/tắt -->
+        <!-- Nút chọn (chip lọc, kiểu xem, giao diện): khi đang chọn (nền màu nhấn) thì chữ và icon bên trong
+             dùng màu chữ trên nền nhấn (trắng ở giao diện sáng) như nút xanh; template ToggleButton của WPF-UI để chữ tối -->
         <Style x:Key="ThemeChoice" TargetType="RadioButton" BasedOn="{StaticResource {x:Type ToggleButton}}">
+            <Style.Resources>
+                <Style TargetType="TextBlock">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=RadioButton}}" Value="True">
+                            <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+                <Style TargetType="ui:SymbolIcon">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=RadioButton}}" Value="True">
+                            <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Style.Resources>
             <Setter Property="HorizontalAlignment" Value="Stretch"/>
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
             <Setter Property="Padding" Value="2,6"/>
             <Setter Property="Margin" Value="2,0"/>
             <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <!-- Icon có màu riêng trong nút chọn (Tag = màu); khi nút đang chọn thì dùng màu chữ trên nền nhấn -->
+        <Style x:Key="ChoiceColorIcon" TargetType="ui:SymbolIcon">
+            <Setter Property="Foreground" Value="{Binding Tag, RelativeSource={RelativeSource Self}}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=RadioButton}}" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}"/>
+                </DataTrigger>
+            </Style.Triggers>
         </Style>
         <Style x:Key="NavIcon" TargetType="ui:SymbolIcon">
             <Setter Property="Filled" Value="True"/>
@@ -739,15 +766,15 @@
                                     <UniformGrid Columns="3" Margin="30,10,0,0" HorizontalAlignment="Left" Width="420">
                                         <RadioButton x:Name="ThemeLight" GroupName="Theme" Style="{StaticResource ThemeChoice}" Padding="4,10" Checked="Theme_Checked" Tag="light"
                                                      AutomationProperties.Name="Giao diện sáng">
-                                            <StackPanel><ui:SymbolIcon Symbol="WeatherSunny24" Filled="True" Foreground="#F59E0B" FontSize="24"/><TextBlock Text="Sáng" HorizontalAlignment="Center" Margin="0,4,0,0"/></StackPanel>
+                                            <StackPanel><ui:SymbolIcon Symbol="WeatherSunny24" Filled="True" Style="{StaticResource ChoiceColorIcon}" Tag="#F59E0B" FontSize="24"/><TextBlock Text="Sáng" HorizontalAlignment="Center" Margin="0,4,0,0"/></StackPanel>
                                         </RadioButton>
                                         <RadioButton x:Name="ThemeDark" GroupName="Theme" Style="{StaticResource ThemeChoice}" Padding="4,10" Checked="Theme_Checked" Tag="dark"
                                                      AutomationProperties.Name="Giao diện tối">
-                                            <StackPanel><ui:SymbolIcon Symbol="WeatherMoon24" Filled="True" Foreground="#6366F1" FontSize="24"/><TextBlock Text="Tối" HorizontalAlignment="Center" Margin="0,4,0,0"/></StackPanel>
+                                            <StackPanel><ui:SymbolIcon Symbol="WeatherMoon24" Filled="True" Style="{StaticResource ChoiceColorIcon}" Tag="#6366F1" FontSize="24"/><TextBlock Text="Tối" HorizontalAlignment="Center" Margin="0,4,0,0"/></StackPanel>
                                         </RadioButton>
                                         <RadioButton x:Name="ThemeSystem" GroupName="Theme" Style="{StaticResource ThemeChoice}" Padding="4,10" Checked="Theme_Checked" Tag="system"
                                                      AutomationProperties.Name="Giao diện theo Windows">
-                                            <StackPanel><ui:SymbolIcon Symbol="Desktop24" Filled="True" Foreground="#64748B" FontSize="24"/><TextBlock Text="Theo Windows" HorizontalAlignment="Center" Margin="0,4,0,0"/></StackPanel>
+                                            <StackPanel><ui:SymbolIcon Symbol="Desktop24" Filled="True" Style="{StaticResource ChoiceColorIcon}" Tag="#64748B" FontSize="24"/><TextBlock Text="Theo Windows" HorizontalAlignment="Center" Margin="0,4,0,0"/></StackPanel>
                                         </RadioButton>
                                     </UniformGrid>
                                 </StackPanel>
