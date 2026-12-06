@@ -14,6 +14,7 @@ namespace QLPM.Core.Protocol;
 [JsonDerivedType(typeof(ByeMessage), "bye")]
 [JsonDerivedType(typeof(ThumbnailMessage), "thumb")]
 [JsonDerivedType(typeof(HandMessage), "hand")]
+[JsonDerivedType(typeof(InputMessage), "input")]
 public abstract record Message;
 
 /// <summary>Agent → Console, thông điệp đầu tiên sau khi bắt tay TLS.</summary>
@@ -52,7 +53,30 @@ public static class HelperStatuses
 /// Agent → Console: ảnh màn hình thu nhỏ (JPEG, base64). <see cref="Jpeg"/> null khi không chụp được,
 /// lý do ở <see cref="Unavailable"/> (ví dụ "locked": màn hình khóa / secure desktop).
 /// </summary>
-public sealed record ThumbnailMessage(long Seq, int Width, int Height, int Quality, string? Jpeg, string? Unavailable = null) : Message;
+/// <remarks><see cref="Stream"/> null = ảnh thu nhỏ của lưới; khác null = khung hình của phiên điều khiển có id đó (M2).</remarks>
+public sealed record ThumbnailMessage(long Seq, int Width, int Height, int Quality, string? Jpeg, string? Unavailable = null, string? Stream = null) : Message;
+
+/// <summary>
+/// Console → Agent: sự kiện chuột/bàn phím cho phiên điều khiển <see cref="Stream"/>. Không ký từng gói
+/// (quá nhiều): phiên chỉ được mở bằng lệnh ký control.start, và gói input chỉ được nhận trên chính kết nối TLS
+/// đã pin vân tay GV, với đúng id phiên đang mở.
+/// </summary>
+public sealed record InputMessage(string Stream, IReadOnlyList<InputEvent> Events) : Message
+{
+    public const int MaxEvents = 256;
+}
+
+/// <param name="Kind">Một trong <see cref="InputKinds"/>.</param>
+/// <param name="X">move: 0..65535 trên toàn màn hình ảo (khớp vùng ảnh đã chụp).</param>
+/// <param name="Button">btn: 0 trái, 1 phải, 2 giữa.</param>
+/// <param name="Delta">wheel: bội số 120, dương = cuộn lên.</param>
+/// <param name="Vk">key: mã phím ảo Windows (1..254).</param>
+public sealed record InputEvent(string Kind, int X = 0, int Y = 0, int Button = 0, int Delta = 0, int Vk = 0, bool Down = false);
+
+public static class InputKinds
+{
+    public const string Move = "move", Button = "btn", Wheel = "wheel", Key = "key";
+}
 
 /// <summary>Agent → Console: học sinh giơ tay (true) hoặc hạ tay (false).</summary>
 public sealed record HandMessage(bool Raised) : Message;

@@ -39,7 +39,10 @@ public sealed class GdiScreenCapturer : IScreenCapturer
         {
             using var full = new Bitmap(width, height, PixelFormat.Format24bppRgb);
             using (var g = Graphics.FromImage(full))
+            {
                 g.CopyFromScreen(left, top, 0, 0, new Size(width, height), CopyPixelOperation.SourceCopy);
+                DrawCursor(g, left, top); // BitBlt không chụp con trỏ; GV cần thấy chuột khi điều khiển
+            }
 
             double scale = Math.Min(1.0, (double)maxWidth / width);
             int w = Math.Max(1, (int)(width * scale)), h = Math.Max(1, (int)(height * scale));
@@ -94,6 +97,43 @@ public sealed class GdiScreenCapturer : IScreenCapturer
 
         public void Dispose() => _bitmap.Dispose();
     }
+
+    private static void DrawCursor(Graphics g, int left, int top)
+    {
+        var info = new CURSORINFO { cbSize = Marshal.SizeOf<CURSORINFO>() };
+        if (!GetCursorInfo(ref info) || (info.flags & CURSOR_SHOWING) == 0 || info.hCursor == IntPtr.Zero) return;
+        int hotX = 0, hotY = 0;
+        if (GetIconInfo(info.hCursor, out var icon))
+        {
+            hotX = icon.xHotspot;
+            hotY = icon.yHotspot;
+            if (icon.hbmMask != IntPtr.Zero) DeleteObject(icon.hbmMask);
+            if (icon.hbmColor != IntPtr.Zero) DeleteObject(icon.hbmColor);
+        }
+        IntPtr hdc = g.GetHdc();
+        try { DrawIconEx(hdc, info.x - left - hotX, info.y - top - hotY, info.hCursor, 0, 0, 0, IntPtr.Zero, DI_NORMAL); }
+        finally { g.ReleaseHdc(hdc); }
+    }
+
+    private const int CURSOR_SHOWING = 1, DI_NORMAL = 3;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct CURSORINFO { public int cbSize, flags; public IntPtr hCursor; public int x, y; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ICONINFO { public bool fIcon; public int xHotspot, yHotspot; public IntPtr hbmMask, hbmColor; }
+
+    [DllImport("user32.dll")]
+    private static extern bool GetCursorInfo(ref CURSORINFO info);
+
+    [DllImport("user32.dll")]
+    private static extern bool GetIconInfo(IntPtr hIcon, out ICONINFO info);
+
+    [DllImport("user32.dll")]
+    private static extern bool DrawIconEx(IntPtr hdc, int x, int y, IntPtr hIcon, int cx, int cy, int step, IntPtr brush, int flags);
+
+    [DllImport("gdi32.dll")]
+    private static extern bool DeleteObject(IntPtr obj);
 
     private const int SM_XVIRTUALSCREEN = 76, SM_YVIRTUALSCREEN = 77, SM_CXVIRTUALSCREEN = 78, SM_CYVIRTUALSCREEN = 79;
 

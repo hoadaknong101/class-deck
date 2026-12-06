@@ -48,6 +48,8 @@ public sealed class TeacherServer : IAsyncDisposable
     public event Action<StudentInfo>? StudentDisconnected;
     /// <summary>Ảnh màn hình thu nhỏ mới (tên máy, thông điệp). Gọi trên luồng mạng.</summary>
     public event Action<string, ThumbnailMessage>? ThumbnailReceived;
+    /// <summary>Khung hình của phiên điều khiển (thumb có Stream).</summary>
+    public event Action<string, ThumbnailMessage>? ScreenFrameReceived;
 
     /// <summary>Nếu khác null: tự gửi lệnh bắt đầu xem màn hình cho mỗi máy vừa kết nối.</summary>
     public ThumbnailSettings? AutoThumbnails { get; set; }
@@ -80,6 +82,35 @@ public sealed class TeacherServer : IAsyncDisposable
         _audit.Append("console.start", new { room = _settings.RoomId, fingerprint = _identity.Fingerprint, tlsPort = TlsPort, discoveryPort = DiscoveryPort });
         _log.LogInformation("Console nghe TLS {Address}:{Port}, discovery UDP {DPort}, phòng {Room}.",
             bind, TlsPort, DiscoveryPort, _settings.RoomId);
+    }
+
+    /// <summary>Gửi cùng một gói tới nhiều máy song song (khung chiếu màn hình). Trả số máy gửi được.</summary>
+    public async Task<int> SendToManyAsync(IEnumerable<string> machineNames, Message message, CancellationToken ct = default)
+    {
+        var tasks = machineNames.Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(m => _sessions.TryGetValue(m, out var s) ? s : null)
+            .Where(s => s is not null)
+            .Select(async s =>
+            {
+                try { await s!.Connection.SendAsync(message, ct).ConfigureAwait(false); return 1; }
+                catch (Exception ex) when (ex is IOException or ObjectDisposedException or OperationCanceledException) { return 0; }
+            });
+        return (await Task.WhenAll(tasks).ConfigureAwait(false)).Sum();
+    }
+
+    /// <summary>Gửi gói chuột/bàn phím của phiên điều khiển. False nếu máy không còn kết nối.</summary>
+    public async Task<bool> SendInputAsync(string machineName, InputMessage input, CancellationToken ct = default)
+    {
+        if (!_sessions.TryGetValue(machineName, out var session)) return false;
+        try
+        {
+            await session.Connection.SendAsync(input, ct).ConfigureAwait(false);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException or OperationCanceledException)
+        {
+            return false;
+        }
     }
 
     public async Task<CommandResultMessage> SendCommandAsync(string machineName, string type, JsonElement? args = null,
@@ -273,6 +304,9 @@ public sealed class TeacherServer : IAsyncDisposable
                 case CommandResultMessage result:
                     if (session.Pending.TryRemove(result.CommandId, out var tcs)) tcs.TrySetResult(result);
                     break;
+                case ThumbnailMessage thumb when thumb.Stream is not null:
+                    ScreenFrameReceived?.Invoke(session.MachineName, thumb);
+                    break;
                 case ThumbnailMessage thumb:
                     ThumbnailReceived?.Invoke(session.MachineName, thumb);
                     break;
@@ -317,8 +351,11 @@ public sealed class TeacherServer : IAsyncDisposable
         }
     }
 
+    private int _disposed;
+
     public async ValueTask DisposeAsync()
     {
+        if (Interlocked.Exchange(ref _disposed, 1) == 1) return;
         _cts.Cancel();
         _listener?.Stop();
         _discovery?.Dispose();

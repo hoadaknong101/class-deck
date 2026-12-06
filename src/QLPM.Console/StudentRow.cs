@@ -14,6 +14,7 @@ public sealed class StudentRow : INotifyPropertyChanged
     private ImageSource? _thumbnail;
     private string? _unavailable;
     private string _lastResult = "";
+    private bool _blanked;
 
     public StudentRow(string machineName) => MachineName = machineName;
 
@@ -28,6 +29,13 @@ public sealed class StudentRow : INotifyPropertyChanged
     public IReadOnlyList<string> MacAddresses => _info?.MacAddresses is { Count: > 0 } m ? m : _roster?.MacAddresses ?? [];
     public string MacText => string.Join(", ", MacAddresses);
     public bool CanWake => !Online && MacAddresses.Count > 0;
+
+    /// <summary>Máy đang bị GV khóa màn hình (theo kết quả lệnh gần nhất; Agent tự mở khi mất kết nối).</summary>
+    public bool Blanked
+    {
+        get => Online && _blanked;
+        set { _blanked = value; Raise(); }
+    }
 
     public string LastSeenText
     {
@@ -68,7 +76,7 @@ public sealed class StudentRow : INotifyPropertyChanged
     {
         bool wasOnline = Online;
         _info = info;
-        if (wasOnline && !info.Online) { _thumbnail = null; _unavailable = null; }
+        if (wasOnline != info.Online) { _thumbnail = null; _unavailable = null; _blanked = false; }
         Raise(string.Empty);
     }
 

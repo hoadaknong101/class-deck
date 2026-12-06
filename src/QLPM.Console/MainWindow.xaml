@@ -30,6 +30,13 @@
                       Checked="WatchCheck_Changed" Unchecked="WatchCheck_Changed"/>
             <TextBlock Text="Cỡ ô:" VerticalAlignment="Center" Margin="0,0,4,0"/>
             <Slider x:Name="TileSize" Minimum="160" Maximum="560" Value="260" Width="120" VerticalAlignment="Center" Margin="0,0,16,0"/>
+            <Button x:Name="ControlButton" Content="🖱 Điều khiển…" Click="Control_Click" IsEnabled="False"
+                    ToolTip="Xem chi tiết và điều khiển máy đang chọn (nhấp đúp vào ô cũng được)"/>
+            <ToggleButton x:Name="PresentToggle" Content="📽 Chiếu màn hình GV" Click="Present_Click" IsEnabled="False"
+                          ToolTip="Chiếu màn hình máy này cho mọi máy đang trực tuyến"/>
+            <CheckBox x:Name="PresentLockCheck" Content="khóa chuột/phím HS khi chiếu" IsChecked="True" VerticalAlignment="Center" Margin="4,0,12,0"/>
+            <Button x:Name="BlankButton" Content="🔒 Khóa màn hình" Click="Blank_Click" IsEnabled="False"/>
+            <Button x:Name="UnblankButton" Content="Mở khóa" Click="Unblank_Click" IsEnabled="False"/>
             <Button x:Name="MessageButton" Content="Nhắn tin / gửi link…" Click="Message_Click" IsEnabled="False"/>
             <Button x:Name="LowerHandButton" Content="Hạ tay" Click="LowerHand_Click" IsEnabled="False"/>
             <Button x:Name="WakeButton" Content="Bật máy (WOL)" Click="Wake_Click" IsEnabled="False"/>
@@ -49,7 +56,8 @@
             <!-- Lưới màn hình -->
             <TabItem Header="Màn hình">
                 <ListBox x:Name="TileList" SelectionMode="Extended" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                         SelectionChanged="Selection_Changed" BorderThickness="0" Background="#F3F3F3">
+                         SelectionChanged="Selection_Changed" BorderThickness="0" Background="#F3F3F3"
+                         MouseDoubleClick="Tile_DoubleClick">
                     <ListBox.ItemsPanel>
                         <ItemsPanelTemplate>
                             <WrapPanel/>
@@ -63,6 +71,8 @@
                                     <DockPanel DockPanel.Dock="Bottom" Margin="6,4">
                                         <TextBlock DockPanel.Dock="Right" Text="✋" FontSize="16" Foreground="DarkOrange"
                                                    Visibility="{Binding HandRaised, Converter={StaticResource BoolToVis}}"/>
+                                        <TextBlock DockPanel.Dock="Right" Text="🔒" FontSize="14" Margin="0,0,4,0" ToolTip="Đang khóa màn hình"
+                                                   Visibility="{Binding Blanked, Converter={StaticResource BoolToVis}}"/>
                                         <StackPanel>
                                             <TextBlock Text="{Binding MachineName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                                             <TextBlock Text="{Binding UserName}" Foreground="Gray" FontSize="11" TextTrimming="CharacterEllipsis"/>
@@ -111,6 +121,7 @@
                         <DataGridTextColumn Header="Địa chỉ" Binding="{Binding RemoteAddress}" Width="105"/>
                         <DataGridTextColumn Header="Trạng thái" Binding="{Binding Status}" Width="120"/>
                         <DataGridCheckBoxColumn Header="✋" Binding="{Binding HandRaised, Mode=OneWay}" Width="30"/>
+                        <DataGridCheckBoxColumn Header="🔒" Binding="{Binding Blanked, Mode=OneWay}" Width="30"/>
                         <DataGridTextColumn Header="Heartbeat cuối" Binding="{Binding LastSeenText}" Width="150"/>
                         <DataGridTextColumn Header="Helper" Binding="{Binding HelperText}" Width="120"/>
                         <DataGridTextColumn Header="MAC" Binding="{Binding MacText}" Width="130"/>

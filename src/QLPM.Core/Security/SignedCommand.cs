@@ -33,6 +33,15 @@ public static class CommandTypes
     public const string MessageShow = "msg.show";
     /// <summary>GV hạ tay giúp học sinh.</summary>
     public const string HandLower = "hand.lower";
+    /// <summary>Che toàn bộ màn hình HS và chặn chuột/bàn phím. Args: <see cref="BlankArgs"/>. Tự mở khi mất kết nối GV.</summary>
+    public const string ScreenBlank = "screen.blank";
+    public const string ScreenUnblank = "screen.unblank";
+    /// <summary>Mở phiên điều khiển/xem chi tiết một máy. Args: <see cref="ControlArgs"/>. HS thấy chỉ báo riêng.</summary>
+    public const string ControlStart = "control.start";
+    public const string ControlStop = "control.stop";
+    /// <summary>Hiện luồng hình GV gửi (chiếu màn hình). Args: <see cref="PresentArgs"/>. Tự dừng khi mất kết nối.</summary>
+    public const string PresentStart = "present.start";
+    public const string PresentStop = "present.stop";
 
     public const string AllTargets = "*";
 

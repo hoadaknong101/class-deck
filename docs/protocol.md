@@ -114,3 +114,30 @@ Các sự kiện được ghi: `console.start/stop`, `identity.created`, `config
 - Các lệnh M1 đều đi qua cơ chế lệnh ký như mục 4, kể cả lệnh nhẹ. Như vậy chỉ có một đường lệnh duy nhất để kiểm soát và audit.
 
 **Còn lại của M1, cần máy ảo hoặc máy thật để kiểm:** hành vi khi khóa màn hình hay chuyển người dùng (Fast User Switching), nhiều màn hình có DPI khác nhau, băng thông thật khi cả phòng 30–40 máy, WOL thật (cần BIOS bật WOL và máy cắm dây mạng).
+
+## 9. M2: khóa màn hình, điều khiển, chiếu màn hình
+
+Lệnh mới, đều là lệnh ký như mục 4:
+
+| Lệnh | Args | Tác dụng trên máy HS |
+|---|---|---|
+| `screen.blank` / `screen.unblank` | `BlankArgs { text? }` (≤200 ký tự) | Phủ đen mọi màn hình, nuốt chuột/bàn phím bằng hook `WH_KEYBOARD_LL`/`WH_MOUSE_LL`, đẩy lại lên trên cùng mỗi 0,5s. |
+| `control.start` / `control.stop` | `ControlArgs { stream, maxWidth=1600, intervalMs=100, viewOnly }` | Gửi luồng hình độ phân giải cao gắn `stream`; nếu không `viewOnly` thì nhận gói `input` của đúng `stream` đó. HS thấy dải cam ở cạnh trên: "Giáo viên đang điều khiển máy của bạn" (hoặc "đang xem chi tiết"). |
+| `present.start` / `present.stop` | `PresentArgs { stream, lockInput=true }` | Hiện luồng hình GV gửi tới. `lockInput`: phủ toàn màn hình và chặn input; không thì là cửa sổ toàn màn hình HS vẫn Alt+Tab đi được. |
+
+**Gói mới:**
+- `thumb` có thêm `stream`. `stream` null là ảnh lưới như M1. Khác null là khung của một phiên: Agent → Console cho phiên điều khiển, Console → Agent cho phiên chiếu.
+- `input` (Console → Agent): `{ stream, events: [{kind, x, y, button, delta, vk, down}] }`, tối đa 256 sự kiện mỗi gói. `kind` là `move` (x, y từ 0 đến 65535 trên toàn màn hình ảo), `btn` (0 trái, 1 phải, 2 giữa), `wheel` (±1200) hoặc `key` (mã phím ảo 1–254). Console gom sự kiện mỗi ~15 ms, các lần di chuột liên tiếp chỉ giữ vị trí cuối.
+
+**Vì sao gói `input` không ký từng gói:** một giây có hàng chục gói, ký từng gói tốn mà không thêm an toàn. Agent chỉ nhận `input` khi có phiên mở bằng lệnh ký `control.start`, phiên không ở chế độ chỉ xem, và `stream` trùng id phiên. Gói cũng chỉ đến qua kết nối TLS đã pin vân tay GV. Agent kiểm tra lại phạm vi từng sự kiện trước khi gọi `SendInput`.
+
+**Failsafe khi mất kết nối GV:** Agent tự mở khóa màn hình, dừng chiếu, kết thúc phiên điều khiển và nhả mọi phím/nút chuột đang giữ. Học sinh không bao giờ bị kẹt ở màn hình khóa vì GV tắt máy hay rớt mạng. Console cũng nhả phím khi cửa sổ điều khiển mất focus (Alt+Tab).
+
+**Băng thông chiếu:** Console chụp màn hình GV rộng tối đa 1280 px, 5 khung/s, JPEG chất lượng thích ứng. Khung không đổi thì không gửi; máy mới vào giữa buổi được gửi ngay một khung đầy đủ. Hình gửi unicast qua TLS tới từng máy. Slide tĩnh gần như không tốn gì; video hay cuộn trang liên tục tới 40 máy cần mạng 1 Gbps. Multicast/H.264 để sau.
+
+**Giới hạn đã biết của M2:**
+- Ctrl+Alt+Del không chặn được từ chế độ người dùng. Khi bị khóa, HS vẫn mở được màn hình bảo mật, rồi khóa máy, đăng xuất hoặc mở Task Manager để tắt Agent (Agent chạy dưới tài khoản HS). Cần Helper (SYSTEM) giám sát và chạy lại Agent, ghi audit khi Agent bị tắt (M5).
+- Điều khiển không chạm được cửa sổ chạy quyền admin (UIPI) và secure desktop (UAC, màn hình khóa); Console báo "màn hình khóa / UAC". Cần thành phần SYSTEM trên secure desktop (M5).
+- Phím hệ thống của máy GV (Win, Alt+Tab, Ctrl+Alt+Del) do Windows máy GV xử lý, không gửi sang máy HS được.
+- Luồng hình điều khiển là JPEG, khoảng 10 khung/s; đủ để hướng dẫn, chưa mượt như H.264.
+- Chưa có "chiếu màn hình 1 HS cho cả lớp" (cần chỉ báo riêng tư cho HS đó).

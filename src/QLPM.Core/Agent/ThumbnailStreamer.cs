@@ -40,10 +40,20 @@ public sealed class ThumbnailStreamer
 
     public int Quality { get; private set; } = AdaptiveQuality.Start;
 
-    public async Task RunAsync(ThumbnailSettings settings, CancellationToken ct)
+    private volatile bool _forceNext;
+
+    /// <summary>Gửi khung kế tiếp kể cả khi màn hình không đổi (có người xem mới vào giữa chừng).</summary>
+    public void ForceRefresh() => _forceNext = true;
+
+    public Task RunAsync(ThumbnailSettings settings, CancellationToken ct)
     {
         settings = settings.Clamp();
-        var interval = TimeSpan.FromMilliseconds(settings.IntervalMs);
+        return RunAsync(settings.MaxWidth, TimeSpan.FromMilliseconds(settings.IntervalMs), null, ct);
+    }
+
+    /// <param name="stream">null = ảnh lưới; khác null = khung của phiên điều khiển.</param>
+    public async Task RunAsync(int maxWidth, TimeSpan interval, string? stream, CancellationToken ct)
+    {
         long seq = 0;
         ulong lastHash = 0;
         bool lastUnavailable = false;
@@ -52,14 +62,15 @@ public sealed class ThumbnailStreamer
         while (!ct.IsCancellationRequested)
         {
             var started = _time.GetUtcNow();
-            using (var frame = await Task.Run(() => _capturer.Capture(settings.MaxWidth), ct).ConfigureAwait(false))
+            using (var frame = await Task.Run(() => _capturer.Capture(maxWidth), ct).ConfigureAwait(false))
             {
-                bool stale = started - lastSent >= RefreshEvery;
+                bool stale = started - lastSent >= RefreshEvery || _forceNext;
+                _forceNext = false;
                 if (frame is null)
                 {
                     if (!lastUnavailable || stale)
                     {
-                        await _send(new ThumbnailMessage(++seq, 0, 0, 0, null, "locked"), ct).ConfigureAwait(false);
+                        await _send(new ThumbnailMessage(++seq, 0, 0, 0, null, "locked", stream), ct).ConfigureAwait(false);
                         lastSent = started;
                         lastUnavailable = true;
                     }
@@ -68,7 +79,7 @@ public sealed class ThumbnailStreamer
                 {
                     byte[] jpeg = frame.EncodeJpeg(Quality);
                     var sendStart = _time.GetTimestamp();
-                    await _send(new ThumbnailMessage(++seq, frame.Width, frame.Height, Quality, Convert.ToBase64String(jpeg)), ct).ConfigureAwait(false);
+                    await _send(new ThumbnailMessage(++seq, frame.Width, frame.Height, Quality, Convert.ToBase64String(jpeg), null, stream), ct).ConfigureAwait(false);
                     var sendTime = _time.GetElapsedTime(sendStart);
                     int next = AdaptiveQuality.Next(Quality, sendTime, interval);
                     if (next != Quality) _log.LogDebug("Thumbnail: chất lượng {Old}→{New} (gửi {Ms} ms, {Kb} KB)", Quality, next, (int)sendTime.TotalMilliseconds, jpeg.Length / 1024);

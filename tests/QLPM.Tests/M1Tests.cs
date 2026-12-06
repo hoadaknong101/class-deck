@@ -34,6 +34,14 @@ internal sealed class FakeCapturer : IScreenCapturer
     }
 }
 
+internal sealed class FakeInjector : IInputInjector
+{
+    public ConcurrentQueue<InputEvent> Events { get; } = new();
+    public int Releases;
+    public bool Inject(InputEvent e) { Events.Enqueue(e); return true; }
+    public void ReleaseAll() => Interlocked.Increment(ref Releases);
+}
+
 public class M1Tests : IAsyncLifetime
 {
     private const string Room = "PHONG-M1";
@@ -62,7 +70,7 @@ public class M1Tests : IAsyncLifetime
         _dir.Dispose();
     }
 
-    private AgentClient StartAgent(string machine = "PC01", IScreenCapturer? capturer = null, IReadOnlyList<string>? macs = null)
+    private AgentClient StartAgent(string machine = "PC01", IScreenCapturer? capturer = null, IReadOnlyList<string>? macs = null, IInputInjector? injector = null)
     {
         var agent = new AgentClient(new AgentOptions
         {
@@ -72,6 +80,7 @@ public class M1Tests : IAsyncLifetime
             HelperPipeName = "QLPM.Test.none." + Guid.NewGuid().ToString("N"),
             ScreenCapturer = capturer ?? new FakeCapturer(),
             MacAddresses = macs ?? ["00:11:22:33:44:55"],
+            InputInjector = injector ?? new FakeInjector(),
         }, Log.Null);
         _ = Task.Run(() => agent.RunAsync(_cts.Token));
         return agent;
@@ -130,6 +139,131 @@ public class M1Tests : IAsyncLifetime
         await Wait.UntilAsync(() => agent.Monitoring, TimeSpan.FromSeconds(5), "Ä‘ang xem");
         Assert.True((await _server.SendCommandAsync("PC01", CommandTypes.ScreenThumbsStop)).Ok);
         await Wait.UntilAsync(() => !agent.Monitoring, TimeSpan.FromSeconds(5), "dá»«ng xem");
+    }
+
+    [Fact]
+    public async Task Blank_And_Unblank_Screen()
+    {
+        var agent = StartAgent();
+        var events = new ConcurrentQueue<BlankArgs?>();
+        agent.BlankChanged += events.Enqueue;
+        await Connected();
+
+        var tooLong = await _server.SendCommandAsync("PC01", CommandTypes.ScreenBlank, CommandArgs.ToElement(new BlankArgs(new string('x', 500))));
+        Assert.False(tooLong.Ok);
+        Assert.False(agent.Blanked);
+
+        var blank = await _server.SendCommandAsync("PC01", CommandTypes.ScreenBlank, CommandArgs.ToElement(new BlankArgs("Nhìn lên bảng")));
+        Assert.True(blank.Ok, blank.Error);
+        Assert.True(agent.Blanked);
+        Assert.True(events.TryDequeue(out var shown));
+        Assert.Equal("Nhìn lên bảng", shown!.DisplayText);
+
+        Assert.True((await _server.SendCommandAsync("PC01", CommandTypes.ScreenUnblank)).Ok);
+        Assert.False(agent.Blanked);
+        Assert.True(events.TryDequeue(out var hidden));
+        Assert.Null(hidden);
+    }
+
+    [Fact]
+    public async Task Blank_Is_Released_When_Teacher_Goes_Away()
+    {
+        var agent = StartAgent();
+        await Connected();
+        Assert.True((await _server.SendCommandAsync("PC01", CommandTypes.ScreenBlank)).Ok);
+        Assert.True(agent.Blanked);
+
+        await _server.DisposeAsync(); // GV tắt Console / mất mạng
+        await Wait.UntilAsync(() => !agent.Blanked, TimeSpan.FromSeconds(10), "tự mở khóa khi mất GV");
+    }
+
+    [Fact]
+    public async Task Control_Session_Streams_Frames_And_Injects_Only_Valid_Input_For_Its_Stream()
+    {
+        var injector = new FakeInjector();
+        var agent = StartAgent(injector: injector);
+        var frames = new ConcurrentQueue<ThumbnailMessage>();
+        _server.ScreenFrameReceived += (_, f) => frames.Enqueue(f);
+        await Connected();
+
+        Assert.False((await _server.SendCommandAsync("PC01", CommandTypes.ControlStart, CommandArgs.ToElement(new ControlArgs("bad id!")))).Ok);
+        var start = await _server.SendCommandAsync("PC01", CommandTypes.ControlStart, CommandArgs.ToElement(new ControlArgs("s1", 1920, 50)));
+        Assert.True(start.Ok, start.Error);
+        Assert.Equal("s1", agent.Control?.Stream);
+        await Wait.UntilAsync(() => frames.Any(f => f.Stream == "s1" && f.Jpeg is not null), TimeSpan.FromSeconds(5), "khung hình điều khiển");
+        Assert.Empty(_thumbs); // không lẫn vào ảnh lưới
+
+        await _server.SendInputAsync("PC01", new InputMessage("other", [new InputEvent(InputKinds.Key, Vk: 0x41, Down: true)]));
+        await _server.SendInputAsync("PC01", new InputMessage("s1",
+        [
+            new InputEvent(InputKinds.Move, 1000, 2000),
+            new InputEvent(InputKinds.Key, Vk: 0, Down: true),        // không hợp lệ
+            new InputEvent(InputKinds.Move, 70000, 0),                // ngoài phạm vi
+            new InputEvent("format-c", 0, 0),                         // loại lạ
+            new InputEvent(InputKinds.Button, Button: 0, Down: true),
+        ]));
+        await Wait.UntilAsync(() => injector.Events.Count >= 2, TimeSpan.FromSeconds(5), "input tới máy HS");
+        await Task.Delay(200);
+        Assert.Equal([InputKinds.Move, InputKinds.Button], injector.Events.Select(e => e.Kind));
+
+        Assert.True((await _server.SendCommandAsync("PC01", CommandTypes.ControlStop)).Ok);
+        Assert.Null(agent.Control);
+        Assert.True(injector.Releases >= 1);
+        await _server.SendInputAsync("PC01", new InputMessage("s1", [new InputEvent(InputKinds.Move, 1, 1)]));
+        await Task.Delay(200);
+        Assert.Equal(2, injector.Events.Count); // phiên đã đóng: bỏ qua
+    }
+
+    [Fact]
+    public async Task View_Only_Session_Ignores_Input_And_Disconnect_Ends_Session()
+    {
+        var injector = new FakeInjector();
+        var agent = StartAgent(injector: injector);
+        await Connected();
+        Assert.True((await _server.SendCommandAsync("PC01", CommandTypes.ControlStart, CommandArgs.ToElement(new ControlArgs("v1", ViewOnly: true)))).Ok);
+        await _server.SendInputAsync("PC01", new InputMessage("v1", [new InputEvent(InputKinds.Move, 1, 1)]));
+        await Task.Delay(300);
+        Assert.Empty(injector.Events);
+
+        await _server.DisposeAsync();
+        await Wait.UntilAsync(() => agent.Control is null, TimeSpan.FromSeconds(10), "kết thúc phiên khi mất GV");
+        Assert.True(injector.Releases >= 1);
+    }
+
+    [Fact]
+    public async Task Presentation_Frames_Reach_Viewers_Of_The_Stream_Only()
+    {
+        var a = StartAgent("PC01");
+        var b = StartAgent("PC02");
+        var gotA = new ConcurrentQueue<ThumbnailMessage>();
+        var gotB = new ConcurrentQueue<ThumbnailMessage>();
+        a.PresentationFrame += gotA.Enqueue;
+        b.PresentationFrame += gotB.Enqueue;
+        await Connected("PC01");
+        await Connected("PC02");
+
+        var started = await _server.SendCommandToManyAsync(["PC01", "PC02"], CommandTypes.PresentStart, CommandArgs.ToElement(new PresentArgs("p1", LockInput: false)));
+        Assert.All(started.Values, r => Assert.True(r.Ok, r.Error));
+        Assert.False(a.Presentation!.LockInput);
+
+        var streamer = new ThumbnailStreamer(new FakeCapturer(), (f, ct) => _server.SendToManyAsync(["PC01", "PC02"], f, ct), Log.Null);
+        using var cts = new CancellationTokenSource();
+        var loop = streamer.RunAsync(640, TimeSpan.FromMilliseconds(50), "p1", cts.Token);
+        await Wait.UntilAsync(() => !gotA.IsEmpty && !gotB.IsEmpty, TimeSpan.FromSeconds(5), "cả hai máy nhận khung chiếu");
+        cts.Cancel();
+        try { await loop; } catch (OperationCanceledException) { }
+        Assert.All(gotA, f => Assert.Equal("p1", f.Stream));
+
+        int before = gotA.Count;
+        await _server.SendToManyAsync(["PC01"], new ThumbnailMessage(99, 1, 1, 50, "AA==", null, "other"));
+        Assert.True((await _server.SendCommandAsync("PC01", CommandTypes.PresentStop)).Ok);
+        Assert.Null(a.Presentation);
+        await _server.SendToManyAsync(["PC01"], new ThumbnailMessage(100, 1, 1, 50, "AA==", null, "p1"));
+        await Task.Delay(200);
+        Assert.Equal(before, gotA.Count); // khác stream / đã dừng: bỏ qua
+
+        await _server.DisposeAsync();
+        await Wait.UntilAsync(() => b.Presentation is null, TimeSpan.FromSeconds(10), "dừng chiếu khi mất GV");
     }
 
     [Fact]

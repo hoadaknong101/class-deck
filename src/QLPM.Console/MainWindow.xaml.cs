@@ -39,6 +39,7 @@ public partial class MainWindow : Window
     private TeacherIdentity? _identity;
     private TeacherServer? _server;
     private MachineRoster? _roster;
+    private PresentationController? _presentation;
 
     public MainWindow()
     {
@@ -106,6 +107,7 @@ public partial class MainWindow : Window
         if (_server is not null)
         {
             StartButton.IsEnabled = false;
+            await StopPresentationAsync();
             await _server.DisposeAsync();
             _server = null;
             _roster = null;
@@ -177,8 +179,13 @@ public partial class MainWindow : Window
     private void Upsert(StudentInfo info)
     {
         var row = GetOrAddRow(info.MachineName);
-        bool handWasRaised = row.HandRaised;
+        bool handWasRaised = row.HandRaised, wasOnline = row.Online;
         row.Update(info);
+        if (_presentation is not null)
+        {
+            if (!wasOnline && row.Online) _presentation.AddViewersAsync([row.MachineName]).Forget();
+            if (wasOnline && !row.Online) _presentation.RemoveViewer(row.MachineName);
+        }
         if (!handWasRaised && row.HandRaised) System.Media.SystemSounds.Asterisk.Play();
         UpdateCommandButtons();
     }
@@ -186,24 +193,11 @@ public partial class MainWindow : Window
     /// <summary>Giải mã JPEG trên luồng mạng (đóng băng để dùng chéo luồng), rồi gán vào ô trên luồng UI.</summary>
     private void OnThumbnail(string machine, ThumbnailMessage message)
     {
-        BitmapImage? image = null;
-        if (message.Jpeg is { Length: > 0 })
+        BitmapImage? image = ImageDecode.TryJpeg(message.Jpeg);
+        if (image is null && message.Jpeg is { Length: > 0 })
         {
-            try
-            {
-                var bitmap = new BitmapImage();
-                bitmap.BeginInit();
-                bitmap.CacheOption = BitmapCacheOption.OnLoad;
-                bitmap.StreamSource = new MemoryStream(Convert.FromBase64String(message.Jpeg));
-                bitmap.EndInit();
-                bitmap.Freeze();
-                image = bitmap;
-            }
-            catch (Exception ex) when (ex is FormatException or NotSupportedException or IOException)
-            {
-                _logger.LogDebug("Ảnh từ {Machine} hỏng: {Message}", machine, ex.Message);
-                return;
-            }
+            _logger.LogDebug("Ảnh từ {Machine} hỏng.", machine);
+            return;
         }
         Dispatcher.BeginInvoke(() =>
         {
@@ -239,6 +233,11 @@ public partial class MainWindow : Window
         HelperButton.IsEnabled = running && online > 0;
         LowerHandButton.IsEnabled = running && selected.Any(r => r.HandRaised);
         MessageButton.IsEnabled = running && _rows.Any(r => r.Online);
+        BlankButton.IsEnabled = running && _rows.Any(r => r.Online);
+        ControlButton.IsEnabled = running && selected.Count == 1 && selected[0].Online;
+        PresentToggle.IsEnabled = running && (_presentation is not null || _rows.Any(r => r.Online));
+        PresentLockCheck.IsEnabled = _presentation is null;
+        UnblankButton.IsEnabled = running && _rows.Any(r => r.Blanked);
         WakeButton.IsEnabled = running && selected.Any(r => r.CanWake);
         ForgetButton.IsEnabled = running && selected.Count > 0 && selected.All(r => !r.Online);
         int hands = _rows.Count(r => r.HandRaised);
@@ -254,6 +253,84 @@ public partial class MainWindow : Window
     private async void LowerHand_Click(object sender, RoutedEventArgs e) =>
         await RunOnRowsAsync(SelectedRows().Where(r => r.HandRaised).ToList(), CommandTypes.HandLower, null);
 
+    private async void Present_Click(object sender, RoutedEventArgs e)
+    {
+        if (_server is null) return;
+        PresentToggle.IsEnabled = false;
+        try
+        {
+            if (_presentation is null)
+            {
+                var presentation = new PresentationController(_server, _logger, PresentLockCheck.IsChecked == true);
+                _presentation = presentation;
+                await presentation.StartAsync(_rows.Where(r => r.Online).Select(r => r.MachineName));
+                _audit.Append("present.start", new { viewers = presentation.ViewerCount, lockInput = PresentLockCheck.IsChecked == true });
+            }
+            else
+            {
+                await StopPresentationAsync();
+            }
+        }
+        finally
+        {
+            PresentToggle.IsChecked = _presentation is not null;
+            PresentToggle.Content = _presentation is null ? "📽 Chiếu màn hình GV" : "⏹ Dừng chiếu";
+            UpdateCommandButtons();
+        }
+    }
+
+    private async Task StopPresentationAsync()
+    {
+        var presentation = _presentation;
+        _presentation = null;
+        if (presentation is null) return;
+        await presentation.DisposeAsync();
+        _audit.Append("present.stop", new { });
+    }
+
+    private readonly Dictionary<string, ControlWindow> _controlWindows = new(StringComparer.OrdinalIgnoreCase);
+
+    private void Control_Click(object sender, RoutedEventArgs e)
+    {
+        var selected = SelectedRows();
+        if (selected.Count == 1) OpenControl(selected[0]);
+    }
+
+    private void Tile_DoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is FrameworkElement { DataContext: StudentRow row }) OpenControl(row);
+    }
+
+    private void OpenControl(StudentRow row)
+    {
+        if (_server is null || !row.Online) return;
+        if (_controlWindows.TryGetValue(row.MachineName, out var existing)) { existing.Activate(); return; }
+        var window = new ControlWindow(_server, row.MachineName, _logger) { Owner = this };
+        _controlWindows[row.MachineName] = window;
+        window.Closed += (_, _) => _controlWindows.Remove(row.MachineName);
+        window.Show();
+    }
+
+    // Khóa/mở: áp cho các máy đang chọn; không chọn máy nào thì áp cả phòng (khóa cả phòng phải xác nhận).
+    private async void Blank_Click(object sender, RoutedEventArgs e)
+    {
+        var targets = SelectedRows().Where(r => r.Online).ToList();
+        if (targets.Count == 0)
+        {
+            targets = _rows.Where(r => r.Online).ToList();
+            if (MessageBox.Show(this, $"Khóa màn hình cả phòng ({targets.Count} máy)?", "QLPM",
+                    MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+        }
+        await RunOnRowsAsync(targets, CommandTypes.ScreenBlank, CommandArgs.ToElement(new BlankArgs()));
+    }
+
+    private async void Unblank_Click(object sender, RoutedEventArgs e)
+    {
+        var selected = SelectedRows().Where(r => r.Online).ToList();
+        var targets = selected.Count > 0 ? selected : _rows.Where(r => r.Blanked).ToList();
+        await RunOnRowsAsync(targets, CommandTypes.ScreenUnblank, null);
+    }
+
     private Task RunOnSelectedAsync(string type, JsonElement? args) =>
         RunOnRowsAsync(SelectedRows().Where(r => r.Online).ToList(), type, args);
 
@@ -268,10 +345,16 @@ public partial class MainWindow : Window
         foreach (var (machine, result) in results)
         {
             string detail = result.Ok ? $"OK ({sw.ElapsedMilliseconds} ms) {Summarize(result.Data)}" : $"LỖI: {result.Error}";
-            if (_rowsByMachine.TryGetValue(machine, out var row)) row.LastResult = $"{type}: {detail}";
+            if (_rowsByMachine.TryGetValue(machine, out var row))
+            {
+                row.LastResult = $"{type}: {detail}";
+                if (result.Ok && type == CommandTypes.ScreenBlank) row.Blanked = true;
+                if (result.Ok && type == CommandTypes.ScreenUnblank) row.Blanked = false;
+            }
             if (rows.Count <= 3 || !result.Ok) _logger.LogInformation("{Machine} ← {Type}: {Detail}", machine, type, detail);
         }
         if (rows.Count > 3) _logger.LogInformation("{Type}: {Ok}/{Total} máy OK.", type, results.Count(r => r.Value.Ok), results.Count);
+        UpdateCommandButtons();
     }
 
     private static string Summarize(JsonElement? data)
@@ -395,6 +478,7 @@ public partial class MainWindow : Window
         _ticker.Stop();
         if (_server is not null)
         {
+            await StopPresentationAsync();
             var server = _server;
             _server = null;
             await server.DisposeAsync();

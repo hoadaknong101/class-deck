@@ -15,6 +15,10 @@ internal sealed class AgentTray : ApplicationContext
     private readonly ToolStripMenuItem _statusItem;
     private readonly ToolStripMenuItem _handItem;
     private readonly MonitoringBanner _banner = new();
+    private readonly BlankScreen _blank = new();
+    private readonly BlankScreen _presentation = new();
+    private int _framePending; // 1 = đã có khung đang chờ vẽ: bỏ khung mới để không dồn ứ
+    private readonly MonitoringBanner _controlBanner = new("🖱  Giáo viên đang điều khiển máy của bạn", Color.FromArgb(200, 110, 0), topCenter: true);
     private readonly Control _ui = new();
 
     public AgentTray(AgentClient client, string room)
@@ -22,6 +26,7 @@ internal sealed class AgentTray : ApplicationContext
         _client = client;
         _room = room;
         _ui.CreateControl(); // để Invoke về luồng UI
+        _blank.KeepAbove = _banner; // chỉ báo "GV đang xem" vẫn hiện trên lớp khóa
 
         _statusItem = new ToolStripMenuItem("Đang tìm giáo viên…") { Enabled = false };
         _handItem = new ToolStripMenuItem("✋ Giơ tay", null, async (_, _) => await _client.SetHandRaisedAsync(!_client.HandRaised));
@@ -48,7 +53,45 @@ internal sealed class AgentTray : ApplicationContext
             form.Show();
             NativeShow.Force(form, NativeShow.SW_SHOW);
         });
+        client.BlankChanged += args => OnUi(() =>
+        {
+            if (args is null) _blank.Hide();
+            else _blank.Show("🔒\n" + args.DisplayText);
+        });
+        client.PresentationChanged += args => OnUi(() =>
+        {
+            if (args is null) _presentation.Hide();
+            else _presentation.Show("Đang chờ hình từ máy giáo viên…", args.LockInput);
+        });
+        client.PresentationFrame += OnPresentationFrame;
+        client.ControlChanged += args => OnUi(() =>
+        {
+            if (args is null) { _controlBanner.Hide(); return; }
+            _controlBanner.ShowBanner(args.ViewOnly ? "🔍  Giáo viên đang xem chi tiết màn hình của bạn" : "🖱  Giáo viên đang điều khiển máy của bạn");
+            _icon.ShowBalloonTip(5000, "QLPM", args.ViewOnly ? "Giáo viên đang xem chi tiết màn hình của bạn." : "Giáo viên đang điều khiển chuột và bàn phím máy của bạn.", ToolTipIcon.Info);
+        });
         UpdateStatus(client.State);
+    }
+
+    private void OnPresentationFrame(QLPM.Core.Protocol.ThumbnailMessage frame)
+    {
+        if (frame.Jpeg is not { Length: > 0 } || Interlocked.Exchange(ref _framePending, 1) == 1) return;
+        Image image;
+        try
+        {
+            image = Image.FromStream(new MemoryStream(Convert.FromBase64String(frame.Jpeg)));
+        }
+        catch (Exception ex) when (ex is FormatException or ArgumentException or System.Runtime.InteropServices.ExternalException)
+        {
+            Volatile.Write(ref _framePending, 0);
+            return;
+        }
+        OnUi(() =>
+        {
+            Volatile.Write(ref _framePending, 0);
+            if (_presentation.Active) _presentation.SetImage(image);
+            else image.Dispose();
+        });
     }
 
     private void UpdateStatus(AgentState state)
@@ -100,6 +143,9 @@ internal sealed class AgentTray : ApplicationContext
             _icon.Visible = false;
             _icon.Dispose();
             _banner.Dispose();
+            _blank.Dispose();
+            _presentation.Dispose();
+            _controlBanner.Dispose();
             _ui.Dispose();
         }
         base.Dispose(disposing);

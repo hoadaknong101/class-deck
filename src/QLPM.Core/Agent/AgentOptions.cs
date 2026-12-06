@@ -18,5 +18,7 @@ public sealed class AgentOptions
     public IPAddress? DiscoveryBindAddress { get; init; }
     /// <summary>Null = GdiScreenCapturer. Test truyền bộ chụp giả.</summary>
     public IScreenCapturer? ScreenCapturer { get; init; }
+    /// <summary>Null = Win32InputInjector (SendInput). Test truyền bộ giả.</summary>
+    public IInputInjector? InputInjector { get; init; }
     public IReadOnlyList<string>? MacAddresses { get; init; }
 }

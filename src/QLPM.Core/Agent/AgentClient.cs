@@ -28,8 +28,13 @@ public sealed class AgentClient
     private readonly CommandVerifier _verifier;
     private readonly HelperPipeClient _helper;
     private readonly IScreenCapturer _capturer;
+    private readonly IInputInjector _injector;
+    private readonly object _controlLock = new();
+    private ControlSession? _control;
     private readonly Random _jitter = new();
     private readonly object _thumbLock = new();
+    private readonly object _blankLock = new();
+    private BlankArgs? _blank;
     private FramedConnection? _connection;
     private CancellationTokenSource? _thumbCts;
     private volatile bool _handRaised;
@@ -42,6 +47,7 @@ public sealed class AgentClient
         _verifier = new CommandVerifier(options.Config.TeacherFingerprint, options.Config.RoomId, options.MachineName, new ReplayCache(), _time);
         _helper = new HelperPipeClient(options.HelperPipeName);
         _capturer = options.ScreenCapturer ?? new GdiScreenCapturer();
+        _injector = options.InputInjector ?? new Win32InputInjector();
     }
 
     public AgentState State { get; private set; } = AgentState.Searching;
@@ -55,6 +61,36 @@ public sealed class AgentClient
     public event Action<bool>? MonitoringChanged;
     /// <summary>Trạng thái giơ tay đổi (do học sinh hoặc GV hạ tay).</summary>
     public event Action<bool>? HandChanged;
+    /// <summary>Khóa màn hình (args khác null) hoặc mở khóa (null). Giao diện phải che màn hình và chặn input.</summary>
+    public event Action<BlankArgs?>? BlankChanged;
+    public bool Blanked { get { lock (_blankLock) return _blank is not null; } }
+    /// <summary>GV mở/đóng phiên điều khiển. Tham số: null = kết thúc; ViewOnly cho biết chỉ xem hay điều khiển.
+    /// UI phải hiện chỉ báo riêng, học sinh không tắt được.</summary>
+    public event Action<ControlArgs?>? ControlChanged;
+    public ControlArgs? Control { get { lock (_controlLock) return _control?.Args; } }
+
+    private sealed record ControlSession(ControlArgs Args, CancellationTokenSource Cts)
+    {
+        public InputStats Stats { get; } = new();
+    }
+
+    /// <summary>Đếm input của một phiên điều khiển, trả về trong kết quả control.stop để chẩn đoán.</summary>
+    public sealed class InputStats
+    {
+        public int Packets, Events, Injected, Failed, Invalid;
+        public object Snapshot() => new { packets = Packets, events = Events, injected = Injected, failed = Failed, invalid = Invalid };
+    }
+
+    private int _orphanInputPackets;
+
+    private readonly object _presentLock = new();
+    private PresentArgs? _present;
+
+    /// <summary>GV bắt đầu (args) / dừng (null) chiếu màn hình tới máy này.</summary>
+    public event Action<PresentArgs?>? PresentationChanged;
+    /// <summary>Khung hình chiếu (JPEG base64) thuộc phiên chiếu đang mở.</summary>
+    public event Action<ThumbnailMessage>? PresentationFrame;
+    public PresentArgs? Presentation { get { lock (_presentLock) return _present; } }
 
     /// <summary>
     /// Failsafe khi rớt kết nối với GV. M0/M1 chỉ ghi log; M3 sẽ dùng để gỡ chặn Internet, hủy lệnh dở.
@@ -232,7 +268,16 @@ public sealed class AgentClient
                 if (message is null) { reason = "teacher-closed"; break; }
                 lastFromTeacher = _time.GetUtcNow();
 
-                if (message is CommandMessage command)
+                if (message is ThumbnailMessage frame)
+                {
+                    var present = Presentation;
+                    if (present is not null && frame.Stream == present.Stream) PresentationFrame?.Invoke(frame);
+                }
+                else if (message is InputMessage input)
+                {
+                    HandleInput(input); // xử lý ngay trên vòng nhận để giữ đúng thứ tự sự kiện
+                }
+                else if (message is CommandMessage command)
                 {
                     _ = Task.Run(() => HandleCommandAsync(connection, command, session.Token), CancellationToken.None);
                 }
@@ -253,6 +298,9 @@ public sealed class AgentClient
         {
             _connection = null;
             StopThumbnails();
+            StopControl();
+            SetPresentation(null);
+            SetBlank(null); // failsafe: không bao giờ để máy HS bị khóa khi GV không còn kết nối
             session.Cancel();
             try { await Task.WhenAll(heartbeat, helperProbe).ConfigureAwait(false); } catch { }
             SetState(AgentState.Disconnected);
@@ -289,6 +337,12 @@ public sealed class AgentClient
                     CommandTypes.ScreenThumbsStop => StopThumbnailsCommand(body),
                     CommandTypes.MessageShow => ShowMessage(body),
                     CommandTypes.HandLower => await LowerHandAsync(body).ConfigureAwait(false),
+                    CommandTypes.ScreenBlank => Blank(body),
+                    CommandTypes.ScreenUnblank => Unblank(body),
+                    CommandTypes.ControlStart => StartControl(body, connection, ct),
+                    CommandTypes.ControlStop => StopControlCommand(body),
+                    CommandTypes.PresentStart => StartPresentation(body),
+                    CommandTypes.PresentStop => StopPresentation(body),
                     var t when CommandTypes.IsHelperCommand(t) => await ForwardToHelperAsync(body, message.Command, ct).ConfigureAwait(false),
                     _ => new CommandResultMessage(body.Id, false, "unknown-command"),
                 };
@@ -376,6 +430,135 @@ public sealed class AgentClient
     {
         var response = await _helper.ExecAsync(signed, TimeSpan.FromSeconds(10), ct).ConfigureAwait(false);
         return new CommandResultMessage(body.Id, response.Ok, response.Error, response.Data);
+    }
+
+    private CommandResultMessage StartControl(CommandBody body, FramedConnection connection, CancellationToken sessionToken)
+    {
+        var args = CommandArgs.Read<ControlArgs>(body.Args);
+        string? error = args is null ? "bad-args" : args.Validate();
+        if (error is not null) return new CommandResultMessage(body.Id, false, error);
+        args = args!.Clamp();
+
+        var cts = CancellationTokenSource.CreateLinkedTokenSource(sessionToken);
+        ControlSession? previous;
+        lock (_controlLock)
+        {
+            previous = _control;
+            _control = new ControlSession(args, cts);
+        }
+        if (previous is not null) { previous.Cts.Cancel(); _injector.ReleaseAll(); }
+        _log.LogInformation("GV mở phiên {Mode} {Stream} ({Width}px, {Interval} ms).",
+            args.ViewOnly ? "xem" : "điều khiển", args.Stream, args.MaxWidth, args.IntervalMs);
+        ControlChanged?.Invoke(args);
+
+        var streamer = new ThumbnailStreamer(_capturer, (m, t) => connection.SendAsync(m, t), _log, _time);
+        _ = Task.Run(async () =>
+        {
+            try { await streamer.RunAsync(args.MaxWidth, TimeSpan.FromMilliseconds(args.IntervalMs), args.Stream, cts.Token).ConfigureAwait(false); }
+            catch (Exception ex) when (ex is OperationCanceledException or IOException or ObjectDisposedException) { }
+            catch (Exception ex) { _log.LogError(ex, "Luồng hình điều khiển lỗi."); }
+        }, CancellationToken.None);
+        return Ok(body, new { args.Stream, args.MaxWidth, args.IntervalMs, args.ViewOnly });
+    }
+
+    private CommandResultMessage StopControlCommand(CommandBody body)
+    {
+        var stats = StopControl();
+        return Ok(body, new { input = stats?.Snapshot(), orphanPackets = Interlocked.Exchange(ref _orphanInputPackets, 0) });
+    }
+
+    private InputStats? StopControl()
+    {
+        ControlSession? current;
+        lock (_controlLock)
+        {
+            current = _control;
+            _control = null;
+        }
+        if (current is null) return null;
+        current.Cts.Cancel();
+        _injector.ReleaseAll();
+        var s = current.Stats;
+        _log.LogInformation("Kết thúc phiên điều khiển {Stream}: {Packets} gói, {Events} sự kiện, phát {Injected}, lỗi {Failed}, không hợp lệ {Invalid}.",
+            current.Args.Stream, s.Packets, s.Events, s.Injected, s.Failed, s.Invalid);
+        ControlChanged?.Invoke(null);
+        return s;
+    }
+
+    private void HandleInput(InputMessage input)
+    {
+        ControlSession? session;
+        lock (_controlLock) session = _control;
+        var args = session?.Args;
+        if (args is null || args.ViewOnly || args.Stream != input.Stream || input.Events is null)
+        {
+            // không có phiên tương ứng: bỏ
+            if (Interlocked.Increment(ref _orphanInputPackets) == 1)
+                _log.LogWarning("Bỏ gói input không thuộc phiên điều khiển nào (stream {Stream}, phiên hiện tại {Current}, chỉ xem {ViewOnly}).",
+                    input.Stream, args?.Stream ?? "-", args?.ViewOnly);
+            return;
+        }
+        var stats = session!.Stats;
+        if (++stats.Packets == 1) _log.LogInformation("Nhận gói input đầu tiên của phiên {Stream}.", args.Stream);
+        foreach (var e in input.Events.Take(InputMessage.MaxEvents))
+        {
+            stats.Events++;
+            if (e is null || !InputValidation.IsValid(e)) { stats.Invalid++; continue; }
+            if (_injector.Inject(e)) stats.Injected++;
+            else if (++stats.Failed <= 3) _log.LogWarning("SendInput thất bại cho {Kind} (lỗi Win32 {Error}).", e.Kind, System.Runtime.InteropServices.Marshal.GetLastPInvokeError());
+        }
+    }
+
+    private CommandResultMessage StartPresentation(CommandBody body)
+    {
+        var args = CommandArgs.Read<PresentArgs>(body.Args);
+        string? error = args is null ? "bad-args" : args.Validate();
+        if (error is not null) return new CommandResultMessage(body.Id, false, error);
+        SetPresentation(args);
+        return Ok(body, new { presenting = true });
+    }
+
+    private CommandResultMessage StopPresentation(CommandBody body)
+    {
+        SetPresentation(null);
+        return Ok(body, new { presenting = false });
+    }
+
+    private void SetPresentation(PresentArgs? args)
+    {
+        lock (_presentLock)
+        {
+            if (args == _present) return;
+            _present = args;
+        }
+        _log.LogInformation(args is null ? "Dừng chiếu màn hình GV." : "GV bắt đầu chiếu màn hình.");
+        PresentationChanged?.Invoke(args);
+    }
+
+    private CommandResultMessage Blank(CommandBody body)
+    {
+        var args = CommandArgs.Read<BlankArgs>(body.Args) ?? new BlankArgs();
+        string? error = args.Validate();
+        if (error is not null) return new CommandResultMessage(body.Id, false, error);
+        SetBlank(args);
+        return Ok(body, new { blanked = true });
+    }
+
+    private CommandResultMessage Unblank(CommandBody body)
+    {
+        SetBlank(null);
+        return Ok(body, new { blanked = false });
+    }
+
+    private void SetBlank(BlankArgs? args)
+    {
+        lock (_blankLock)
+        {
+            if (args is null && _blank is null) return;
+            _blank = args;
+        }
+        _log.LogInformation(args is null ? "Mở khóa màn hình." : "Khóa màn hình theo lệnh GV.");
+        BlankChanged?.Invoke(args);
     }
 
     private void SetMonitoring(bool value)
