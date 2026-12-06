@@ -439,9 +439,11 @@
                         <!-- Thanh lọc: tất cả / đang kết nối / chờ duyệt / giơ tay; chọn nhanh -->
                         <DockPanel DockPanel.Dock="Top" Margin="2,0,2,0">
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                <ui:Button x:Name="ApproveAllButton" Appearance="Success" Icon="{ui:SymbolIcon CheckmarkCircle24}" Content="Duyệt tất cả"
-                                           Click="ApproveAll_Click" Margin="0,0,6,0" Visibility="Collapsed"/>
-                                <ui:Button Appearance="Primary" Icon="{ui:SymbolIcon CheckboxChecked24}" Content="Chọn tất cả" Click="SelectAll_Click" Margin="0,0,6,0"/>
+                                <ui:Button x:Name="ApproveAllButton" Content="Duyệt tất cả"
+                                           Click="ApproveAll_Click" Margin="0,0,6,0" Visibility="Collapsed">
+                                    <ui:Button.Icon><ui:SymbolIcon Symbol="CheckmarkCircle24" Filled="True" Foreground="#16A34A"/></ui:Button.Icon>
+                                </ui:Button>
+                                <ui:Button Icon="{ui:SymbolIcon CheckboxChecked24}" Content="Chọn tất cả" Click="SelectAll_Click" Margin="0,0,6,0"/>
                                 <ui:Button Icon="{ui:SymbolIcon CheckboxUnchecked24}" Content="Bỏ chọn" Click="SelectNone_Click"/>
                             </StackPanel>
                             <StackPanel Orientation="Horizontal">
