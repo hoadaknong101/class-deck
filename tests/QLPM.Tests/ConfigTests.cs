@@ -37,4 +37,26 @@ public class ConfigTests
         var cfg = new StudentConfig { RoomId = room, TeacherFingerprint = bad == "fp" ? "123" : new string('A', 64) };
         Assert.NotEmpty(cfg.Validate());
     }
+
+    [Fact]
+    public void Log_File_Is_Read_Back_With_Time_And_Level()
+    {
+        using var dir = new TempDir();
+        string path = dir.File("console.log");
+        using (var provider = new QLPM.Core.Logging.FileLoggerProvider(path, Microsoft.Extensions.Logging.LogLevel.Debug))
+        {
+            var log = provider.CreateLogger("QLPM.Console");
+            Microsoft.Extensions.Logging.LoggerExtensions.LogDebug(log, "chi tiet");
+            Microsoft.Extensions.Logging.LoggerExtensions.LogInformation(log, "PC01 <- agent.ping: OK");
+            Microsoft.Extensions.Logging.LoggerExtensions.LogWarning(log, new InvalidOperationException("boom"), "PC02: loi");
+        }
+        File.AppendAllText(path, "dong hong khong co dinh dang" + Environment.NewLine);
+        var entries = QLPM.Core.Logging.LogFileReader.ReadRecent(path, 100);
+        Assert.Equal(2, entries.Count); // bỏ Debug, dòng stack trace và dòng hỏng
+        Assert.Equal("PC01 <- agent.ping: OK", entries[0].Text);
+        Assert.Equal(Microsoft.Extensions.Logging.LogLevel.Warning, entries[1].Level);
+        Assert.Equal("Console", entries[1].Category);
+        Assert.True(DateTimeOffset.Now - entries[1].Time < TimeSpan.FromMinutes(1));
+        Assert.Single(QLPM.Core.Logging.LogFileReader.ReadRecent(path, 1));
+    }
 }

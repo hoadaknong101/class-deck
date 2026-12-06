@@ -39,13 +39,70 @@
                 <Setter Property="BorderThickness" Value="0"/>
                 <Setter Property="HorizontalAlignment" Value="Stretch"/>
                 <Setter Property="HorizontalContentAlignment" Value="Left"/>
-                <Setter Property="Padding" Value="10,7"/>
-                <Setter Property="Margin" Value="0,1"/>
+                <Setter Property="Padding" Value="12,9"/>
+                <Setter Property="Margin" Value="2,1"/>
+                <Setter Property="MouseOverBackground" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                <Setter Property="PressedBackground" Value="{DynamicResource SubtleFillColorTertiaryBrush}"/>
+                <Setter Property="Cursor" Value="Hand"/>
                 <Style.Triggers>
                     <Trigger Property="IsEnabled" Value="False">
                         <Setter Property="Opacity" Value="0.45"/>
                     </Trigger>
                 </Style.Triggers>
+            </Style>
+
+            <!-- Mục điều hướng ở thanh bên: nền khi rê chuột; trang đang mở (Tag="active") có nền + vạch màu nhấn bên trái, chữ đậm -->
+            <Style x:Key="NavItem" TargetType="Button">
+                <Setter Property="HorizontalAlignment" Value="Stretch"/>
+                <Setter Property="HorizontalContentAlignment" Value="Left"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="Bd" Background="Transparent" CornerRadius="6" Margin="2,1" Padding="12,9">
+                                <Grid>
+                                    <Border x:Name="Pill" Width="3" Height="18" CornerRadius="2" HorizontalAlignment="Left" Margin="-12,0,0,0"
+                                            Background="{DynamicResource SystemAccentColorPrimaryBrush}" Visibility="Collapsed"/>
+                                    <ContentPresenter VerticalAlignment="Center"/>
+                                </Grid>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                                </Trigger>
+                                <Trigger Property="Tag" Value="active">
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                                    <Setter TargetName="Pill" Property="Visibility" Value="Visible"/>
+                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                </Trigger>
+                                <Trigger Property="IsPressed" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}"/>
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter Property="Opacity" Value="0.45"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- Tiêu đề trang (Phòng máy, Nhật ký hoạt động, Cài đặt…) -->
+            <Style x:Key="PageTitle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="22"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+                <Setter Property="Margin" Value="4,2,0,10"/>
+            </Style>
+
+            <!-- Thẻ nhóm thiết lập -->
+            <Style x:Key="SettingsCard" TargetType="Border">
+                <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}"/>
+                <Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="CornerRadius" Value="8"/>
+                <Setter Property="Padding" Value="18,14"/>
+                <Setter Property="Margin" Value="0,0,0,10"/>
             </Style>
 
             <!-- Hàng nút OK/Hủy cuối hộp thoại -->

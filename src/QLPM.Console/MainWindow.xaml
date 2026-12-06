@@ -8,7 +8,7 @@
         ExtendsContentIntoTitleBar="True" WindowBackdropType="Mica" WindowCornerPreference="Round"
         Closing="Window_Closing">
     <ui:FluentWindow.Resources>
-        <!-- Nút trên thanh công cụ: ô icon màu phía trên, chữ phía dưới -->
+        <!-- Nút trên thanh công cụ: ô icon màu phía trên, chữ phía dưới; rê chuột thì nền sáng lên và ô icon phóng nhẹ -->
         <Style x:Key="ToolCommand" TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
             <Style.Resources>
                 <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="Transparent"/>
@@ -21,26 +21,46 @@
             <Setter Property="Margin" Value="1,0"/>
             <Setter Property="VerticalAlignment" Value="Stretch"/>
             <Setter Property="VerticalContentAlignment" Value="Top"/>
+            <Setter Property="MouseOverBackground" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+            <Setter Property="PressedBackground" Value="{DynamicResource SubtleFillColorTertiaryBrush}"/>
+            <Setter Property="Cursor" Value="Hand"/>
             <Style.Triggers>
                 <Trigger Property="IsEnabled" Value="False">
                     <Setter Property="Opacity" Value="0.4"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
-        <Style x:Key="ToolToggle" TargetType="ToggleButton" BasedOn="{StaticResource {x:Type ToggleButton}}">
-            <Style.Resources>
-                <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="Transparent"/>
-                <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="Transparent"/>
-            </Style.Resources>
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0"/>
+        <!-- Nút bật/tắt (Chiếu màn hình): khuôn riêng để có hiệu ứng rê chuột và trạng thái đang bật -->
+        <Style x:Key="ToolToggle" TargetType="ToggleButton">
             <Setter Property="Width" Value="96"/>
-            <Setter Property="Padding" Value="2,6,2,4"/>
             <Setter Property="Margin" Value="1,0"/>
-            <Setter Property="VerticalContentAlignment" Value="Top"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Bd" Background="Transparent" CornerRadius="4" Padding="2,6,2,4" BorderThickness="0,0,0,3" BorderBrush="Transparent">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Top"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#7C3AED"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
             <Style.Triggers>
                 <Trigger Property="IsEnabled" Value="False">
                     <Setter Property="Opacity" Value="0.4"/>
+                    <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
@@ -49,6 +69,30 @@
             <Setter Property="Height" Value="48"/>
             <Setter Property="CornerRadius" Value="10"/>
             <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
+            <Setter Property="RenderTransform">
+                <Setter.Value><ScaleTransform/></Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ButtonBase}}" Value="True">
+                    <DataTrigger.EnterActions>
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleX" To="1.1" Duration="0:0:0.12"/>
+                                <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleY" To="1.1" Duration="0:0:0.12"/>
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </DataTrigger.EnterActions>
+                    <DataTrigger.ExitActions>
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleX" To="1" Duration="0:0:0.12"/>
+                                <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleY" To="1" Duration="0:0:0.12"/>
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </DataTrigger.ExitActions>
+                </DataTrigger>
+            </Style.Triggers>
         </Style>
         <Style x:Key="ToolLabel" TargetType="TextBlock">
             <Setter Property="FontSize" Value="13"/>
@@ -57,12 +101,24 @@
             <Setter Property="HorizontalAlignment" Value="Center"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
-        <!-- Ô chọn giao diện: RadioButton mang dáng nút bật/tắt -->
+        <!-- Ô chọn (giao diện, bộ lọc, kiểu xem): RadioButton mang dáng nút bật/tắt -->
         <Style x:Key="ThemeChoice" TargetType="RadioButton" BasedOn="{StaticResource {x:Type ToggleButton}}">
             <Setter Property="HorizontalAlignment" Value="Stretch"/>
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
             <Setter Property="Padding" Value="2,6"/>
             <Setter Property="Margin" Value="2,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style x:Key="NavIcon" TargetType="ui:SymbolIcon">
+            <Setter Property="Filled" Value="True"/>
+            <Setter Property="FontSize" Value="20"/>
+            <Setter Property="Margin" Value="0,0,12,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="CardTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
     </ui:FluentWindow.Resources>
 
@@ -71,18 +127,17 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
         <!-- ═════ Thanh tiêu đề ═════ -->
         <ui:TitleBar Grid.Row="0" Title="QLPM — Quản lý phòng máy" Icon="{ui:SymbolIcon Desktop24}"/>
 
-        <!-- ═════ Thanh công cụ: thao tác trên máy học sinh (máy đang chọn, hoặc cả phòng) ═════ -->
+        <!-- ═════ Thanh công cụ: thao tác trên máy học sinh (máy đang chọn, hoặc cả phòng). Chỉ dùng được ở trang Phòng máy ═════ -->
         <Border Grid.Row="1" Margin="12,0,12,8" Padding="6,4" CornerRadius="8"
                 Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                 BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
             <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-            <StackPanel Orientation="Horizontal">
+            <StackPanel x:Name="ToolBarPanel" Orientation="Horizontal">
                 <ui:Button x:Name="ControlButton" Style="{StaticResource ToolCommand}" Click="Control_Click" IsEnabled="False"
                            ToolTip="Xem và điều khiển máy đang chọn (nhấp đúp vào ô cũng được)">
                     <StackPanel>
@@ -93,7 +148,7 @@
                     </StackPanel>
                 </ui:Button>
                 <ToggleButton x:Name="PresentToggle" Style="{StaticResource ToolToggle}" Click="Present_Click" IsEnabled="False"
-                              ToolTip="Chiếu màn hình máy này cho mọi máy đang trực tuyến">
+                              ToolTip="Chiếu màn hình máy này cho mọi máy đang trực tuyến (khóa phím HS: xem Cài đặt)">
                     <StackPanel>
                         <Border Style="{StaticResource ToolIconTile}" Background="#387C3AED">
                             <ui:SymbolIcon Symbol="ShareScreenStart24" Filled="True" FontSize="28" Foreground="#7C3AED"/>
@@ -101,10 +156,6 @@
                         <TextBlock x:Name="PresentToggleText" Text="Chiếu màn hình" Style="{StaticResource ToolLabel}"/>
                     </StackPanel>
                 </ToggleButton>
-                <CheckBox x:Name="PresentLockCheck" IsChecked="True" VerticalAlignment="Center" Margin="2,0,8,0" FontSize="11"
-                          ToolTip="Khóa chuột và bàn phím học sinh trong lúc chiếu">
-                    <TextBlock Text="Khóa phím&#10;HS khi chiếu" FontSize="12"/>
-                </CheckBox>
                 <ui:Button x:Name="BlankButton" Style="{StaticResource ToolCommand}" Click="Blank_Click" IsEnabled="False"
                            ToolTip="Khóa màn hình các máy đang chọn (hoặc cả phòng)">
                     <StackPanel>
@@ -188,6 +239,15 @@
                         <TextBlock Text="Dừng cài" Style="{StaticResource ToolLabel}"/>
                     </StackPanel>
                 </ui:Button>
+                <ui:Button x:Name="NetButton" Style="{StaticResource ToolCommand}" Click="Net_Click" IsEnabled="False"
+                           ToolTip="Đổi IP/DNS các máy đang chọn (tự hoàn tác nếu máy mất liên lạc)">
+                    <StackPanel>
+                        <Border Style="{StaticResource ToolIconTile}" Background="#380284C7">
+                            <ui:SymbolIcon Symbol="NetworkCheck24" Filled="True" FontSize="28" Foreground="#0284C7"/>
+                        </Border>
+                        <TextBlock Text="Đổi IP / DNS" Style="{StaticResource ToolLabel}"/>
+                    </StackPanel>
+                </ui:Button>
                 <Border Width="1" Margin="6,8" Background="{DynamicResource DividerStrokeColorDefaultBrush}"/>
                 <ui:Button x:Name="ApproveButton" Style="{StaticResource ToolCommand}" Click="Approve_Click" IsEnabled="False"
                            ToolTip="Cho máy mới (chờ duyệt) vào phòng: máy đang chọn, hoặc mọi máy đang chờ">
@@ -229,32 +289,28 @@
             </ScrollViewer>
         </Border>
 
-        <!-- ═════ Thân: sidebar chức năng + nội dung ═════ -->
-        <Grid Grid.Row="2" Margin="12,0,12,8">
+        <!-- ═════ Thân: menu bên trái + trang đang mở ═════ -->
+        <Grid Grid.Row="2" Margin="12,0,12,12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="264"/>
-                <ColumnDefinition Width="10"/>
+                <ColumnDefinition Width="12"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <Border Grid.Column="0" CornerRadius="8" Padding="6,0,6,8"
+            <Border Grid.Column="0" CornerRadius="8" Padding="6,0,6,6"
                     Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                     BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
                 <DockPanel>
-                    <!-- Giao diện sáng / tối -->
-                    <StackPanel DockPanel.Dock="Bottom" Margin="4,4,4,0">
-                        <TextBlock Text="GIAO DIỆN" Style="{StaticResource SectionHeader}" Margin="6,10,0,6"/>
-                        <UniformGrid Columns="3">
-                            <RadioButton x:Name="ThemeLight" GroupName="Theme" Style="{StaticResource ThemeChoice}" Checked="Theme_Checked" Tag="light" ToolTip="Giao diện sáng" AutomationProperties.Name="Giao diện sáng">
-                                <StackPanel><ui:SymbolIcon Symbol="WeatherSunny24" Filled="True" Foreground="#F59E0B" FontSize="18"/><TextBlock Text="Sáng" FontSize="11" HorizontalAlignment="Center"/></StackPanel>
-                            </RadioButton>
-                            <RadioButton x:Name="ThemeDark" GroupName="Theme" Style="{StaticResource ThemeChoice}" Checked="Theme_Checked" Tag="dark" ToolTip="Giao diện tối" AutomationProperties.Name="Giao diện tối">
-                                <StackPanel><ui:SymbolIcon Symbol="WeatherMoon24" Filled="True" Foreground="#6366F1" FontSize="18"/><TextBlock Text="Tối" FontSize="11" HorizontalAlignment="Center"/></StackPanel>
-                            </RadioButton>
-                            <RadioButton x:Name="ThemeSystem" GroupName="Theme" Style="{StaticResource ThemeChoice}" Checked="Theme_Checked" AutomationProperties.Name="Giao diện theo Windows" Tag="system" ToolTip="Theo cài đặt sáng/tối của Windows">
-                                <StackPanel><ui:SymbolIcon Symbol="DarkTheme24" Filled="True" Foreground="#64748B" FontSize="18"/><TextBlock Text="Windows" FontSize="11" HorizontalAlignment="Center"/></StackPanel>
-                            </RadioButton>
-                        </UniformGrid>
+                    <!-- Cài đặt luôn ở đáy menu -->
+                    <StackPanel DockPanel.Dock="Bottom">
+                        <Border Height="1" Margin="8,4,8,4" Background="{DynamicResource DividerStrokeColorDefaultBrush}"/>
+                        <Button x:Name="SettingsNav" Style="{StaticResource NavItem}" Click="SettingsNav_Click" AutomationProperties.Name="Cài đặt"
+                                ToolTip="Giao diện, chiếu màn hình, kết nối, khóa GV">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="Settings24" Style="{StaticResource NavIcon}" Foreground="#64748B"/>
+                                <TextBlock Text="Cài đặt"/>
+                            </StackPanel>
+                        </Button>
                     </StackPanel>
 
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -268,83 +324,127 @@
                         </DockPanel>
                         <ui:Button x:Name="StartButton" Appearance="Primary" Icon="{ui:SymbolIcon Play24}" Content="Bắt đầu"
                                    Click="Start_Click" HorizontalAlignment="Stretch" Margin="4,0,4,6"/>
-                        <DockPanel Margin="8,0,4,2">
-                            <Ellipse x:Name="ServerDot" DockPanel.Dock="Left" Width="9" Height="9" Margin="0,4,8,0" VerticalAlignment="Top"
+                        <DockPanel Margin="10,0,4,0">
+                            <Ellipse x:Name="ServerDot" DockPanel.Dock="Left" Width="9" Height="9" Margin="0,0,8,0" VerticalAlignment="Center"
                                      Fill="{DynamicResource SystemFillColorNeutralBrush}"/>
-                            <TextBlock x:Name="StatusText" Text="Chưa bắt đầu" TextWrapping="Wrap" FontSize="12"
+                            <TextBlock x:Name="ShortStatusText" Text="Chưa bắt đầu" FontSize="13" TextTrimming="CharacterEllipsis"
                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                         </DockPanel>
+                        <TextBlock x:Name="SelectionText" Margin="27,2,4,4" FontSize="13" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                         <ui:Button x:Name="ScanButton" Style="{StaticResource SideCommand}" Content="Quét phòng" Click="Scan_Click" IsEnabled="False"
                                    ToolTip="Hỏi lại mọi máy đang kết nối (Agent và Helper), báo máy không trả lời">
                             <ui:Button.Icon><ui:SymbolIcon Symbol="ArrowSync24" Filled="True" FontSize="20" Foreground="#0284C7"/></ui:Button.Icon>
                         </ui:Button>
-                        <ui:Button x:Name="ExportButton" Style="{StaticResource SideCommand}" Content="Xuất student.json…" Click="Export_Click" IsEnabled="False"
-                                   ToolTip="Xuất file cấu hình để cài Agent lên máy học sinh">
-                            <ui:Button.Icon><ui:SymbolIcon Symbol="Save24" Filled="True" FontSize="20" Foreground="#64748B"/></ui:Button.Icon>
-                        </ui:Button>
 
-                        <TextBlock Text="MÀN HÌNH CHÍNH" Style="{StaticResource SectionHeader}"/>
-                        <ui:Button x:Name="RoomNavButton" Style="{StaticResource SideCommand}" Content="Phòng máy" Click="RoomNav_Click"
-                                   ToolTip="Quay về lưới màn hình các máy trong phòng">
-                            <ui:Button.Icon><ui:SymbolIcon Symbol="Grid24" Filled="True" FontSize="20" Foreground="#0EA5E9"/></ui:Button.Icon>
-                        </ui:Button>
+                        <TextBlock Text="TỔNG QUAN" Style="{StaticResource SectionHeader}"/>
+                        <Button x:Name="RoomNav" Style="{StaticResource NavItem}" Click="RoomNav_Click" Tag="active" AutomationProperties.Name="Phòng máy"
+                                ToolTip="Lưới màn hình và danh sách các máy trong phòng">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="Grid24" Style="{StaticResource NavIcon}" Foreground="#0EA5E9"/>
+                                <TextBlock Text="Phòng máy"/>
+                            </StackPanel>
+                        </Button>
+
                         <TextBlock Text="DẠY HỌC" Style="{StaticResource SectionHeader}"/>
-                        <ui:Button x:Name="GiveButton" Style="{StaticResource SideCommand}" Content="Giao bài…" Click="Give_Click" IsEnabled="False"
-                                   ToolTip="Gửi đề/file mẫu tới các máy đang chọn (hoặc mọi máy trực tuyến)">
-                            <ui:Button.Icon><ui:SymbolIcon Symbol="BookOpen24" Filled="True" FontSize="20" Foreground="#2563EB"/></ui:Button.Icon>
-                        </ui:Button>
-                        <ui:Button x:Name="SubmissionsButton" Style="{StaticResource SideCommand}" Content="Bài nộp…" Click="Submissions_Click"
-                                   ToolTip="Xem bài học sinh đã nộp, thu bài">
-                            <ui:Button.Icon><ui:SymbolIcon Symbol="ArrowDownload24" Filled="True" FontSize="20" Foreground="#16A34A"/></ui:Button.Icon>
-                        </ui:Button>
-                        <ui:Button x:Name="QuizButton" Style="{StaticResource SideCommand}" Content="Thi / Bình chọn…" Click="Quiz_Click"
-                                   ToolTip="Thi trắc nghiệm hoặc bình chọn nhanh trên các máy đang chọn (hoặc mọi máy trực tuyến)">
-                            <ui:Button.Icon><ui:SymbolIcon Symbol="ClipboardTask24" Filled="True" FontSize="20" Foreground="#7C3AED"/></ui:Button.Icon>
-                        </ui:Button>
-                        <ui:Button x:Name="LessonButton" Style="{StaticResource SideCommand}" Content="Bài giảng / Game…" Click="Lesson_Click"
-                                   ToolTip="Mở bài giảng hoặc game HTML trên các máy đang chọn (hoặc mọi máy trực tuyến)">
-                            <ui:Button.Icon><ui:SymbolIcon Symbol="HatGraduation24" Filled="True" FontSize="20" Foreground="#D97706"/></ui:Button.Icon>
-                        </ui:Button>
+                        <Button x:Name="GiveButton" Style="{StaticResource NavItem}" Click="Give_Click" IsEnabled="False" AutomationProperties.Name="Giao bài"
+                                ToolTip="Gửi đề/file mẫu tới các máy đang chọn (hoặc mọi máy trực tuyến)">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="BookOpen24" Style="{StaticResource NavIcon}" Foreground="#2563EB"/>
+                                <TextBlock Text="Giao bài"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="SubmissionsButton" Style="{StaticResource NavItem}" Click="Submissions_Click" AutomationProperties.Name="Bài nộp"
+                                ToolTip="Xem bài học sinh đã nộp, thu bài">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="ArrowDownload24" Style="{StaticResource NavIcon}" Foreground="#16A34A"/>
+                                <TextBlock Text="Bài nộp"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="QuizButton" Style="{StaticResource NavItem}" Click="Quiz_Click" AutomationProperties.Name="Thi / Bình chọn"
+                                ToolTip="Thi trắc nghiệm hoặc bình chọn nhanh trên các máy đang chọn (hoặc mọi máy trực tuyến)">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="ClipboardTask24" Style="{StaticResource NavIcon}" Foreground="#7C3AED"/>
+                                <TextBlock Text="Thi / Bình chọn"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="LessonButton" Style="{StaticResource NavItem}" Click="Lesson_Click" AutomationProperties.Name="Bài giảng / Game"
+                                ToolTip="Mở bài giảng hoặc game HTML trên các máy đang chọn (hoặc mọi máy trực tuyến)">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="HatGraduation24" Style="{StaticResource NavIcon}" Foreground="#D97706"/>
+                                <TextBlock Text="Bài giảng / Game"/>
+                            </StackPanel>
+                        </Button>
 
                         <TextBlock Text="QUẢN TRỊ" Style="{StaticResource SectionHeader}"/>
-                        <ui:Button x:Name="WebButton" Style="{StaticResource SideCommand}" Content="Kiểm soát Internet…" Click="Web_Click" IsEnabled="False"
-                                   ToolTip="Chặn Internet / chặn hoặc chỉ cho phép một số trang cho cả phòng">
-                            <ui:Button.Icon><ui:SymbolIcon Symbol="Globe24" Filled="True" FontSize="20" Foreground="#0891B2"/></ui:Button.Icon>
-                        </ui:Button>
-                        <ui:Button x:Name="NetButton" Style="{StaticResource SideCommand}" Content="Đổi IP / DNS…" Click="Net_Click" IsEnabled="False"
-                                   ToolTip="Đổi IP/DNS máy đang chọn (tự hoàn tác nếu máy mất liên lạc)">
-                            <ui:Button.Icon><ui:SymbolIcon Symbol="NetworkCheck24" Filled="True" FontSize="20" Foreground="#4F46E5"/></ui:Button.Icon>
-                        </ui:Button>
+                        <Button x:Name="WebButton" Style="{StaticResource NavItem}" Click="Web_Click" IsEnabled="False" AutomationProperties.Name="Kiểm soát Internet"
+                                ToolTip="Chặn Internet / chặn hoặc chỉ cho phép một số trang cho cả phòng">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="Globe24" Style="{StaticResource NavIcon}" Foreground="#0891B2"/>
+                                <TextBlock Text="Kiểm soát Internet"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="LogNav" Style="{StaticResource NavItem}" Click="LogNav_Click" AutomationProperties.Name="Nhật ký hoạt động"
+                                ToolTip="Các lệnh đã gửi, máy kết nối/mất kết nối, cảnh báo; lọc theo thời gian">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="History24" Style="{StaticResource NavIcon}" Foreground="#9333EA"/>
+                                <TextBlock Text="Nhật ký hoạt động"/>
+                                <Border x:Name="LogBadge" Margin="8,0,0,0" Padding="6,0" CornerRadius="8" VerticalAlignment="Center" Visibility="Collapsed"
+                                        Background="{DynamicResource SystemFillColorCautionBrush}">
+                                    <TextBlock x:Name="LogBadgeText" FontSize="11" FontWeight="SemiBold" Foreground="Black"/>
+                                </Border>
+                            </StackPanel>
+                        </Button>
                     </StackPanel>
                     </ScrollViewer>
                 </DockPanel>
             </Border>
 
-            <!-- Nội dung -->
-            <Grid Grid.Column="2">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="*"/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
+            <!-- Nội dung: mỗi mục menu là một trang; không có thanh tab, chỉ hiện trang đang chọn -->
+            <TabControl Grid.Column="2" x:Name="MainTabs" SelectionChanged="MainTabs_SelectionChanged" SelectedIndex="0" Background="Transparent" BorderThickness="0" Padding="0">
+                <TabControl.Template>
+                    <ControlTemplate TargetType="TabControl">
+                        <Grid>
+                            <!-- TabPanel ẩn: TabControl cần nơi sinh TabItem thì mới hiện nội dung trang đang chọn -->
+                            <TabPanel IsItemsHost="True" Height="0" Opacity="0" IsHitTestVisible="False"/>
+                            <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"/>
+                        </Grid>
+                    </ControlTemplate>
+                </TabControl.Template>
 
-                <TabControl Grid.Row="0" x:Name="MainTabs" SelectionChanged="MainTabs_SelectionChanged">
-                    <TabItem x:Name="RoomTab">
-                        <TabItem.Header>
-                            <StackPanel Orientation="Horizontal">
-                                <ui:SymbolIcon Symbol="Desktop24" Margin="0,0,6,0"/>
-                                <TextBlock Text="Phòng máy"/>
+                <!-- ───── Phòng máy ───── -->
+                <TabItem x:Name="RoomTab">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top">
+                            <!-- Kiểu xem: lưới màn hình / danh sách -->
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,2,8">
+                                <RadioButton x:Name="ViewTiles" GroupName="View" Style="{StaticResource ThemeChoice}" Padding="12,6" IsChecked="True"
+                                             Checked="View_Checked" AutomationProperties.Name="Xem lưới màn hình">
+                                    <StackPanel Orientation="Horizontal">
+                                        <ui:SymbolIcon Symbol="Grid24" Margin="0,0,6,0"/>
+                                        <TextBlock Text="Màn hình"/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton x:Name="ViewList" GroupName="View" Style="{StaticResource ThemeChoice}" Padding="12,6"
+                                             Checked="View_Checked" AutomationProperties.Name="Xem danh sách">
+                                    <StackPanel Orientation="Horizontal">
+                                        <ui:SymbolIcon Symbol="TextBulletListLtr24" Margin="0,0,6,0"/>
+                                        <TextBlock Text="Danh sách"/>
+                                    </StackPanel>
+                                </RadioButton>
                             </StackPanel>
-                        </TabItem.Header>
-                        <DockPanel>
-                            <!-- Thanh lọc: tất cả / đang kết nối / chờ duyệt / giơ tay; chọn nhanh -->
-                            <DockPanel DockPanel.Dock="Top" Margin="2,10,2,0">
-                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                    <ui:Button x:Name="ApproveAllButton" Appearance="Success" Icon="{ui:SymbolIcon CheckmarkCircle24}" Content="Duyệt tất cả"
-                                               Click="ApproveAll_Click" Margin="0,0,6,0" Visibility="Collapsed"/>
-                                    <ui:Button Appearance="Primary" Icon="{ui:SymbolIcon CheckboxChecked24}" Content="Chọn tất cả" Click="SelectAll_Click" Margin="0,0,6,0"/>
-                                    <ui:Button Icon="{ui:SymbolIcon CheckboxUnchecked24}" Content="Bỏ chọn" Click="SelectNone_Click"/>
-                                </StackPanel>
-                                <StackPanel Orientation="Horizontal">
+                            <TextBlock x:Name="RoomTitle" Text="Phòng máy" Style="{StaticResource PageTitle}"/>
+                        </DockPanel>
+
+                        <!-- Thanh lọc: tất cả / đang kết nối / chờ duyệt / giơ tay; chọn nhanh -->
+                        <DockPanel DockPanel.Dock="Top" Margin="2,0,2,0">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <ui:Button x:Name="ApproveAllButton" Appearance="Success" Icon="{ui:SymbolIcon CheckmarkCircle24}" Content="Duyệt tất cả"
+                                           Click="ApproveAll_Click" Margin="0,0,6,0" Visibility="Collapsed"/>
+                                <ui:Button Appearance="Primary" Icon="{ui:SymbolIcon CheckboxChecked24}" Content="Chọn tất cả" Click="SelectAll_Click" Margin="0,0,6,0"/>
+                                <ui:Button Icon="{ui:SymbolIcon CheckboxUnchecked24}" Content="Bỏ chọn" Click="SelectNone_Click"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal">
                                 <RadioButton GroupName="Filter" Style="{StaticResource ThemeChoice}" Padding="14,6" Tag="all" IsChecked="True"
                                              Checked="Filter_Checked"><TextBlock x:Name="FilterAllText" Text="Tất cả (0)"/></RadioButton>
                                 <RadioButton GroupName="Filter" Style="{StaticResource ThemeChoice}" Padding="14,6" Tag="online"
@@ -353,186 +453,298 @@
                                              Checked="Filter_Checked"><TextBlock x:Name="FilterPendingText" Text="Chờ duyệt (0)"/></RadioButton>
                                 <RadioButton GroupName="Filter" Style="{StaticResource ThemeChoice}" Padding="14,6" Tag="hand"
                                              Checked="Filter_Checked"><TextBlock x:Name="FilterHandText" Text="Đang giơ tay (0)"/></RadioButton>
-                                </StackPanel>
-                            </DockPanel>
-
-                            <!-- Thanh xem: bật/tắt ảnh, cỡ ô, chất lượng ảnh, lớp, mã bài, số máy -->
-                            <DockPanel DockPanel.Dock="Top" Margin="2,8,2,6">
-                                <ui:ToggleSwitch DockPanel.Dock="Left" x:Name="WatchCheck" Content="Xem màn hình" IsChecked="True"
-                                                 Checked="WatchCheck_Changed" Unchecked="WatchCheck_Changed" Margin="0,0,20,0"/>
-                                <ui:SymbolIcon DockPanel.Dock="Left" Symbol="ZoomOut24" Margin="0,0,6,0"
-                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                <Slider DockPanel.Dock="Left" x:Name="TileSize" Minimum="160" Maximum="560" Value="260" Width="140"
-                                        VerticalAlignment="Center" ToolTip="Cỡ ô màn hình"/>
-                                <ui:SymbolIcon DockPanel.Dock="Left" Symbol="ZoomIn24" Margin="6,0,20,0"
-                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                <TextBlock DockPanel.Dock="Left" Text="Chất lượng ảnh" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                <ComboBox DockPanel.Dock="Left" x:Name="QualityBox" Width="230" SelectionChanged="Quality_Changed" Margin="0,0,20,0">
-                                    <ComboBoxItem Tag="auto" Content="Tự động (theo số máy)"/>
-                                    <ComboBoxItem Tag="high" Content="Cao (nét, tốn mạng)"/>
-                                    <ComboBoxItem Tag="medium" Content="Vừa"/>
-                                    <ComboBoxItem Tag="low" Content="Thấp (mạng yếu)"/>
-                                </ComboBox>
-                                <TextBlock DockPanel.Dock="Left" Text="Lớp" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                <TextBox DockPanel.Dock="Left" x:Name="ClassBox" Width="90" MaxLength="30" LostFocus="ClassInfo_LostFocus" Margin="0,0,16,0"
-                                         ToolTip="Lớp đang dạy: bài nộp được xếp vào thư mục của lớp"/>
-                                <TextBlock DockPanel.Dock="Left" Text="Mã bài" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                <TextBox DockPanel.Dock="Left" x:Name="CodeBox" Width="120" MaxLength="100" LostFocus="ClassInfo_LostFocus" Margin="0,0,16,0"
-                                         ToolTip="Tên bài điền sẵn khi Giao bài"/>
-                                <Border/>
-                            </DockPanel>
-
-                            <TabControl x:Name="Tabs" SelectionChanged="Tabs_SelectionChanged">
-                                <!-- Lưới màn hình -->
-                                <TabItem>
-                                    <TabItem.Header>
-                                        <StackPanel Orientation="Horizontal">
-                                            <ui:SymbolIcon Symbol="Grid24" Margin="0,0,6,0"/>
-                                            <TextBlock Text="Màn hình"/>
-                                        </StackPanel>
-                                    </TabItem.Header>
-                                    <ListBox x:Name="TileList" SelectionMode="Extended" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                             SelectionChanged="Selection_Changed" BorderThickness="0" Background="Transparent" Padding="4"
-                                             MouseDoubleClick="Tile_DoubleClick">
-                                        <ListBox.ItemsPanel>
-                                            <ItemsPanelTemplate>
-                                                <WrapPanel/>
-                                            </ItemsPanelTemplate>
-                                        </ListBox.ItemsPanel>
-                                        <ListBox.ItemContainerStyle>
-                                            <Style TargetType="ListBoxItem">
-                                                <Setter Property="Template">
-                                                    <Setter.Value>
-                                                        <ControlTemplate TargetType="ListBoxItem">
-                                                            <ContentPresenter/>
-                                                        </ControlTemplate>
-                                                    </Setter.Value>
-                                                </Setter>
-                                            </Style>
-                                        </ListBox.ItemContainerStyle>
-                                        <ListBox.ItemTemplate>
-                                            <DataTemplate>
-                                                <Border x:Name="Card" Width="{Binding Value, ElementName=TileSize}" Margin="5"
-                                                        Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                                                        BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="2" CornerRadius="8">
-                                                    <DockPanel>
-                                                        <DockPanel DockPanel.Dock="Bottom" Margin="10,6">
-                                                            <TextBlock DockPanel.Dock="Right" Text="✋" FontSize="16" ToolTip="Đang giơ tay"
-                                                                       Visibility="{Binding HandRaised, Converter={StaticResource BoolToVis}}"/>
-                                                            <ui:SymbolIcon DockPanel.Dock="Right" Symbol="LockClosed24" Margin="0,0,6,0" ToolTip="Đang khóa màn hình"
-                                                                           Visibility="{Binding Blanked, Converter={StaticResource BoolToVis}}"/>
-                                                            <Ellipse x:Name="Dot" DockPanel.Dock="Left" Width="9" Height="9" Margin="0,0,8,0" VerticalAlignment="Center"
-                                                                     Fill="{DynamicResource SystemFillColorSuccessBrush}"/>
-                                                            <StackPanel>
-                                                                <TextBlock Text="{Binding MachineName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                                                <TextBlock Text="{Binding UserName}" FontSize="11" TextTrimming="CharacterEllipsis"
-                                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                                            </StackPanel>
-                                                        </DockPanel>
-                                                        <Border CornerRadius="6,6,0,0" Background="#1C1C1C" ClipToBounds="True"
-                                                                Height="{Binding ActualWidth, RelativeSource={RelativeSource Self}, Converter={x:Static local:AspectConverter.Instance}}">
-                                                            <Grid>
-                                                                <Image Source="{Binding Thumbnail}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
-                                                                <TextBlock Text="{Binding TileNote}" Foreground="#A0A0A0" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                                           TextWrapping="Wrap" TextAlignment="Center" Margin="8"/>
-                                                            </Grid>
-                                                        </Border>
-                                                    </DockPanel>
-                                                </Border>
-                                                <DataTemplate.Triggers>
-                                                    <DataTrigger Binding="{Binding Online}" Value="False">
-                                                        <Setter TargetName="Card" Property="Opacity" Value="0.6"/>
-                                                        <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource SystemFillColorNeutralBrush}"/>
-                                                    </DataTrigger>
-                                                    <DataTrigger Binding="{Binding Pending}" Value="True">
-                                            <Setter TargetName="Card" Property="Opacity" Value="1"/>
-                                            <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource SystemFillColorCautionBrush}"/>
-                                            <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource SystemFillColorCautionBrush}"/>
-                                        </DataTrigger>
-                                        <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
-                                                        <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource ControlStrokeColorSecondaryBrush}"/>
-                                                    </DataTrigger>
-                                                    <DataTrigger Binding="{Binding HandRaised}" Value="True">
-                                                        <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource SystemFillColorCautionBrush}"/>
-                                                    </DataTrigger>
-                                                    <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
-                                                        <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource SystemAccentColorPrimaryBrush}"/>
-                                                    </DataTrigger>
-                                                </DataTemplate.Triggers>
-                                            </DataTemplate>
-                                        </ListBox.ItemTemplate>
-                                    </ListBox>
-                                </TabItem>
-
-                                <!-- Danh sách chi tiết -->
-                                <TabItem>
-                                    <TabItem.Header>
-                                        <StackPanel Orientation="Horizontal">
-                                            <ui:SymbolIcon Symbol="TextBulletListLtr24" Margin="0,0,6,0"/>
-                                            <TextBlock Text="Danh sách"/>
-                                        </StackPanel>
-                                    </TabItem.Header>
-                                    <DataGrid x:Name="StudentGrid" AutoGenerateColumns="False" IsReadOnly="True"
-                                              SelectionMode="Extended" CanUserAddRows="False" HeadersVisibility="Column"
-                                              SelectionChanged="Selection_Changed">
-                                        <DataGrid.Columns>
-                                            <DataGridTextColumn Header="Tên máy" Binding="{Binding MachineName}" Width="130"/>
-                                            <DataGridTextColumn Header="Người dùng" Binding="{Binding UserName}" Width="150"/>
-                                            <DataGridTextColumn Header="Địa chỉ" Binding="{Binding RemoteAddress}" Width="110"/>
-                                            <DataGridTextColumn Header="Trạng thái" Binding="{Binding Status}" Width="130"/>
-                                            <DataGridCheckBoxColumn Header="✋" Binding="{Binding HandRaised, Mode=OneWay}" Width="40"/>
-                                            <DataGridCheckBoxColumn Header="Khóa" Binding="{Binding Blanked, Mode=OneWay}" Width="50"/>
-                                            <DataGridTextColumn Header="Heartbeat cuối" Binding="{Binding LastSeenText}" Width="150"/>
-                                            <DataGridTextColumn Header="Helper" Binding="{Binding HelperText}" Width="120"/>
-                                            <DataGridTextColumn Header="MAC" Binding="{Binding MacText}" Width="130"/>
-                                            <DataGridTextColumn Header="Agent" Binding="{Binding AgentVersion}" Width="60"/>
-                                            <DataGridTextColumn Header="Kết quả lệnh gần nhất" Binding="{Binding LastResult}" Width="*"/>
-                                        </DataGrid.Columns>
-                                    </DataGrid>
-                                </TabItem>
-                            </TabControl>
+                            </StackPanel>
                         </DockPanel>
-                    </TabItem>
-                </TabControl>
 
-                <!-- Nhật ký -->
-                <Expander x:Name="LogExpander" Grid.Row="1" Margin="0,8,0,0" IsExpanded="True">
-                    <Expander.Header>
-                        <StackPanel Orientation="Horizontal">
-                            <ui:SymbolIcon Symbol="History24" Margin="0,0,8,0"/>
-                            <TextBlock Text="Nhật ký" FontWeight="SemiBold"/>
+                        <!-- Thanh xem: bật/tắt ảnh, cỡ ô, chất lượng ảnh, lớp, mã bài -->
+                        <DockPanel DockPanel.Dock="Top" Margin="2,8,2,6">
+                            <ui:ToggleSwitch DockPanel.Dock="Left" x:Name="WatchCheck" Content="Xem màn hình" IsChecked="True"
+                                             Checked="WatchCheck_Changed" Unchecked="WatchCheck_Changed" Margin="0,0,20,0"/>
+                            <ui:SymbolIcon DockPanel.Dock="Left" Symbol="ZoomOut24" Margin="0,0,6,0"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                            <Slider DockPanel.Dock="Left" x:Name="TileSize" Minimum="160" Maximum="560" Value="260" Width="140"
+                                    VerticalAlignment="Center" ToolTip="Cỡ ô màn hình"/>
+                            <ui:SymbolIcon DockPanel.Dock="Left" Symbol="ZoomIn24" Margin="6,0,20,0"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                            <TextBlock DockPanel.Dock="Left" Text="Chất lượng ảnh" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <ComboBox DockPanel.Dock="Left" x:Name="QualityBox" Width="230" SelectionChanged="Quality_Changed" Margin="0,0,20,0">
+                                <ComboBoxItem Tag="auto" Content="Tự động (theo số máy)"/>
+                                <ComboBoxItem Tag="high" Content="Cao (nét, tốn mạng)"/>
+                                <ComboBoxItem Tag="medium" Content="Vừa"/>
+                                <ComboBoxItem Tag="low" Content="Thấp (mạng yếu)"/>
+                            </ComboBox>
+                            <TextBlock DockPanel.Dock="Left" Text="Lớp" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBox DockPanel.Dock="Left" x:Name="ClassBox" Width="90" MaxLength="30" LostFocus="ClassInfo_LostFocus" Margin="0,0,16,0"
+                                     ToolTip="Lớp đang dạy: bài nộp được xếp vào thư mục của lớp"/>
+                            <TextBlock DockPanel.Dock="Left" Text="Mã bài" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBox DockPanel.Dock="Left" x:Name="CodeBox" Width="120" MaxLength="100" LostFocus="ClassInfo_LostFocus" Margin="0,0,16,0"
+                                     ToolTip="Tên bài điền sẵn khi Giao bài"/>
+                            <Border/>
+                        </DockPanel>
+
+                        <Grid>
+                            <!-- Lưới màn hình -->
+                            <ListBox x:Name="TileList" SelectionMode="Extended" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     SelectionChanged="Selection_Changed" BorderThickness="0" Background="Transparent" Padding="4"
+                                     MouseDoubleClick="Tile_DoubleClick" ContextMenuOpening="Machines_ContextMenuOpening">
+                                <ListBox.ContextMenu><ContextMenu/></ListBox.ContextMenu>
+                                <ListBox.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel/>
+                                    </ItemsPanelTemplate>
+                                </ListBox.ItemsPanel>
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="ListBoxItem">
+                                                    <ContentPresenter/>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border x:Name="Card" Width="{Binding Value, ElementName=TileSize}" Margin="5"
+                                                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="2" CornerRadius="8">
+                                            <DockPanel>
+                                                <DockPanel DockPanel.Dock="Bottom" Margin="10,6">
+                                                    <TextBlock DockPanel.Dock="Right" Text="✋" FontSize="16" ToolTip="Đang giơ tay"
+                                                               Visibility="{Binding HandRaised, Converter={StaticResource BoolToVis}}"/>
+                                                    <ui:SymbolIcon DockPanel.Dock="Right" Symbol="LockClosed24" Margin="0,0,6,0" ToolTip="Đang khóa màn hình"
+                                                                   Visibility="{Binding Blanked, Converter={StaticResource BoolToVis}}"/>
+                                                    <Ellipse x:Name="Dot" DockPanel.Dock="Left" Width="9" Height="9" Margin="0,0,8,0" VerticalAlignment="Center"
+                                                             Fill="{DynamicResource SystemFillColorSuccessBrush}"/>
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding MachineName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                        <TextBlock Text="{Binding UserName}" FontSize="11" TextTrimming="CharacterEllipsis"
+                                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                                    </StackPanel>
+                                                </DockPanel>
+                                                <Border CornerRadius="6,6,0,0" Background="#1C1C1C" ClipToBounds="True"
+                                                        Height="{Binding ActualWidth, RelativeSource={RelativeSource Self}, Converter={x:Static local:AspectConverter.Instance}}">
+                                                    <Grid>
+                                                        <Image Source="{Binding Thumbnail}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                                        <TextBlock Text="{Binding TileNote}" Foreground="#A0A0A0" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                   TextWrapping="Wrap" TextAlignment="Center" Margin="8"/>
+                                                    </Grid>
+                                                </Border>
+                                            </DockPanel>
+                                        </Border>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding Online}" Value="False">
+                                                <Setter TargetName="Card" Property="Opacity" Value="0.6"/>
+                                                <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource SystemFillColorNeutralBrush}"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Pending}" Value="True">
+                                                <Setter TargetName="Card" Property="Opacity" Value="1"/>
+                                                <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource SystemFillColorCautionBrush}"/>
+                                                <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource SystemFillColorCautionBrush}"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                                <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource ControlStrokeColorSecondaryBrush}"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding HandRaised}" Value="True">
+                                                <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource SystemFillColorCautionBrush}"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                                <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource SystemAccentColorPrimaryBrush}"/>
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+
+                            <!-- Danh sách chi tiết -->
+                            <DataGrid x:Name="StudentGrid" AutoGenerateColumns="False" IsReadOnly="True" Visibility="Collapsed"
+                                      SelectionMode="Extended" CanUserAddRows="False" HeadersVisibility="Column"
+                                      SelectionChanged="Selection_Changed" ContextMenuOpening="Machines_ContextMenuOpening">
+                                <DataGrid.ContextMenu><ContextMenu/></DataGrid.ContextMenu>
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Tên máy" Binding="{Binding MachineName}" Width="130"/>
+                                    <DataGridTextColumn Header="Người dùng" Binding="{Binding UserName}" Width="150"/>
+                                    <DataGridTextColumn Header="Địa chỉ" Binding="{Binding RemoteAddress}" Width="110"/>
+                                    <DataGridTextColumn Header="Trạng thái" Binding="{Binding Status}" Width="130"/>
+                                    <DataGridCheckBoxColumn Header="✋" Binding="{Binding HandRaised, Mode=OneWay}" Width="40"/>
+                                    <DataGridCheckBoxColumn Header="Khóa" Binding="{Binding Blanked, Mode=OneWay}" Width="50"/>
+                                    <DataGridTextColumn Header="Heartbeat cuối" Binding="{Binding LastSeenText}" Width="150"/>
+                                    <DataGridTextColumn Header="Helper" Binding="{Binding HelperText}" Width="120"/>
+                                    <DataGridTextColumn Header="MAC" Binding="{Binding MacText}" Width="130"/>
+                                    <DataGridTextColumn Header="Agent" Binding="{Binding AgentVersion}" Width="60"/>
+                                    <DataGridTextColumn Header="Kết quả lệnh gần nhất" Binding="{Binding LastResult}" Width="*"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Grid>
+                    </DockPanel>
+                </TabItem>
+
+                <!-- ───── Nhật ký hoạt động ───── -->
+                <TabItem x:Name="LogTab">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="Nhật ký hoạt động" Style="{StaticResource PageTitle}"/>
+                        <WrapPanel DockPanel.Dock="Top" Margin="2,0,2,8">
+                            <ui:SymbolIcon Symbol="CalendarClock24" Margin="0,0,6,0" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                            <TextBlock Text="Thời gian" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <ComboBox x:Name="LogRangeBox" Width="210" SelectionChanged="LogFilter_Changed" Margin="0,0,16,0" SelectedIndex="0">
+                                <ComboBoxItem Tag="all" Content="Tất cả"/>
+                                <ComboBoxItem Tag="15m" Content="15 phút gần đây"/>
+                                <ComboBoxItem Tag="1h" Content="1 giờ gần đây"/>
+                                <ComboBoxItem Tag="today" Content="Hôm nay"/>
+                                <ComboBoxItem Tag="7d" Content="7 ngày gần đây"/>
+                                <ComboBoxItem Tag="custom" Content="Khoảng tùy chọn…"/>
+                            </ComboBox>
+                            <StackPanel x:Name="LogCustomPanel" Orientation="Horizontal" Visibility="Collapsed" Margin="0,0,16,0">
+                                <TextBlock Text="Từ" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <DatePicker x:Name="LogFromDate" Width="150" SelectedDateFormat="Short" Language="vi-VN" SelectedDateChanged="LogFilter_Changed"/>
+                                <TextBox x:Name="LogFromTime" Width="76" Margin="4,0,12,0" Text="00:00" MaxLength="5" ToolTip="Giờ:phút, vd. 07:30"
+                                         TextChanged="LogFilter_Changed"/>
+                                <TextBlock Text="Đến" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <DatePicker x:Name="LogToDate" Width="150" SelectedDateFormat="Short" Language="vi-VN" SelectedDateChanged="LogFilter_Changed"/>
+                                <TextBox x:Name="LogToTime" Width="76" Margin="4,0,0,0" Text="23:59" MaxLength="5" ToolTip="Giờ:phút, vd. 11:15"
+                                         TextChanged="LogFilter_Changed"/>
+                            </StackPanel>
+                            <TextBlock Text="Mức" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <ComboBox x:Name="LogLevelBox" Width="170" SelectionChanged="LogFilter_Changed" Margin="0,0,16,0" SelectedIndex="0">
+                                <ComboBoxItem Tag="all" Content="Tất cả"/>
+                                <ComboBoxItem Tag="warn" Content="Cảnh báo và lỗi"/>
+                            </ComboBox>
+                            <ui:TextBox x:Name="LogSearchBox" Width="260" PlaceholderText="Tìm (tên máy, lệnh…)" Icon="{ui:SymbolIcon Search24}"
+                                        TextChanged="LogFilter_Changed"/>
+                        </WrapPanel>
+                        <DockPanel DockPanel.Dock="Bottom" Margin="2,8,2,0">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <ui:Button Icon="{ui:SymbolIcon Copy24}" Content="Sao chép dòng đang lọc" Click="LogCopy_Click" Margin="0,0,6,0"/>
+                                <ui:Button Icon="{ui:SymbolIcon FolderOpen24}" Content="Mở thư mục log" Click="LogFolder_Click"/>
+                            </StackPanel>
+                            <TextBlock x:Name="LogCountText" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                        </DockPanel>
+                        <DataGrid x:Name="LogGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column"
+                                  SelectionMode="Extended" GridLinesVisibility="None">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Thời gian" Binding="{Binding TimeText}" Width="160"/>
+                                <DataGridTemplateColumn Header="Mức" Width="120">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Ellipse x:Name="LevelDot" Width="8" Height="8" Margin="0,0,8,0" Fill="{DynamicResource SystemFillColorNeutralBrush}"/>
+                                                <TextBlock Text="{Binding LevelText}"/>
+                                            </StackPanel>
+                                            <DataTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding LevelKey}" Value="warn">
+                                                    <Setter TargetName="LevelDot" Property="Fill" Value="{DynamicResource SystemFillColorCautionBrush}"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding LevelKey}" Value="error">
+                                                    <Setter TargetName="LevelDot" Property="Fill" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
+                                                </DataTrigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Nội dung" Binding="{Binding Text}" Width="*">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="TextWrapping" Value="Wrap"/>
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                </TabItem>
+
+                <!-- ───── Cài đặt ───── -->
+                <TabItem x:Name="SettingsTab">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel MaxWidth="860" HorizontalAlignment="Left" Margin="0,0,8,0">
+                            <TextBlock Text="Cài đặt" Style="{StaticResource PageTitle}"/>
+
+                            <!-- Kết nối -->
+                            <Border Style="{StaticResource SettingsCard}">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <ui:SymbolIcon Symbol="PlugConnected24" Filled="True" FontSize="22" Foreground="#0284C7" Margin="0,0,10,0"/>
+                                        <TextBlock Text="Kết nối" Style="{StaticResource CardTitle}"/>
+                                    </StackPanel>
+                                    <DockPanel Margin="32,10,0,0">
+                                        <Ellipse x:Name="SettingsDot" DockPanel.Dock="Left" Width="10" Height="10" Margin="0,0,10,0" VerticalAlignment="Center"
+                                                 Fill="{DynamicResource SystemFillColorNeutralBrush}"/>
+                                        <TextBlock x:Name="StatusText" Text="Chưa bắt đầu" TextWrapping="Wrap"/>
+                                    </DockPanel>
+                                    <TextBlock Margin="52,4,0,0" Style="{StaticResource HintText}"
+                                               Text="Máy học sinh tự tìm Console qua UDP trong mạng LAN rồi kết nối TLS, chỉ tin Console có đúng vân tay khóa GV."/>
+                                    <DockPanel Margin="32,12,0,0">
+                                        <ui:Button x:Name="ExportButton" DockPanel.Dock="Right" Icon="{ui:SymbolIcon Save24}" Content="Xuất student.json…"
+                                                   Click="Export_Click" IsEnabled="False" ToolTip="Xuất file cấu hình để cài Agent lên máy học sinh"/>
+                                        <TextBlock Style="{StaticResource HintText}" VerticalAlignment="Center" Margin="0,0,12,0"
+                                                   Text="File cấu hình cho bộ cài Agent trên máy học sinh: tên phòng, cổng, vân tay khóa GV."/>
+                                    </DockPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Khóa giáo viên -->
+                            <Border Style="{StaticResource SettingsCard}">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <ui:SymbolIcon Symbol="Key24" Filled="True" FontSize="22" Foreground="#CA8A04" Margin="0,0,10,0"/>
+                                        <TextBlock Text="Khóa giáo viên" Style="{StaticResource CardTitle}"/>
+                                    </StackPanel>
+                                    <TextBlock Margin="32,8,0,0" Text="Vân tay khóa GV (SHA-256)"/>
+                                    <DockPanel Margin="32,4,0,0">
+                                        <ui:Button DockPanel.Dock="Right" Icon="{ui:SymbolIcon Copy24}" Content="Sao chép" Click="CopyFingerprint_Click" Margin="8,0,0,0"/>
+                                        <TextBox x:Name="FingerprintBox" IsReadOnly="True" FontFamily="Consolas" FontSize="13" TextWrapping="Wrap"/>
+                                    </DockPanel>
+                                    <TextBlock Margin="32,4,0,0" Style="{StaticResource HintText}"
+                                               Text="So vân tay này với student.json trên máy học sinh khi cần kiểm tra. Đổi khóa GV thì phải cài lại student.json cho mọi máy."/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Chiếu màn hình -->
+                            <Border Style="{StaticResource SettingsCard}">
+                                <DockPanel>
+                                    <ui:ToggleSwitch x:Name="PresentLockCheck" DockPanel.Dock="Right" IsChecked="True" VerticalAlignment="Center"
+                                                     Checked="PresentLock_Changed" Unchecked="PresentLock_Changed"
+                                                     AutomationProperties.Name="Khóa phím học sinh khi chiếu"/>
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <ui:SymbolIcon Symbol="ShareScreenStart24" Filled="True" FontSize="22" Foreground="#7C3AED" Margin="0,0,10,0"/>
+                                            <TextBlock Text="Khóa phím học sinh khi chiếu" Style="{StaticResource CardTitle}"/>
+                                        </StackPanel>
+                                        <TextBlock Margin="32,4,12,0" Style="{StaticResource HintText}"
+                                                   Text="Trong lúc chiếu màn hình (của GV hoặc của một học sinh), khóa chuột và bàn phím các máy đang xem. Đổi thiết lập này khi chưa chiếu."/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+
+                            <!-- Giao diện -->
+                            <Border Style="{StaticResource SettingsCard}">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <ui:SymbolIcon Symbol="DarkTheme24" Filled="True" FontSize="22" Foreground="#6366F1" Margin="0,0,10,0"/>
+                                        <TextBlock Text="Giao diện" Style="{StaticResource CardTitle}"/>
+                                    </StackPanel>
+                                    <UniformGrid Columns="3" Margin="30,10,0,0" HorizontalAlignment="Left" Width="420">
+                                        <RadioButton x:Name="ThemeLight" GroupName="Theme" Style="{StaticResource ThemeChoice}" Padding="4,10" Checked="Theme_Checked" Tag="light"
+                                                     AutomationProperties.Name="Giao diện sáng">
+                                            <StackPanel><ui:SymbolIcon Symbol="WeatherSunny24" Filled="True" Foreground="#F59E0B" FontSize="24"/><TextBlock Text="Sáng" HorizontalAlignment="Center" Margin="0,4,0,0"/></StackPanel>
+                                        </RadioButton>
+                                        <RadioButton x:Name="ThemeDark" GroupName="Theme" Style="{StaticResource ThemeChoice}" Padding="4,10" Checked="Theme_Checked" Tag="dark"
+                                                     AutomationProperties.Name="Giao diện tối">
+                                            <StackPanel><ui:SymbolIcon Symbol="WeatherMoon24" Filled="True" Foreground="#6366F1" FontSize="24"/><TextBlock Text="Tối" HorizontalAlignment="Center" Margin="0,4,0,0"/></StackPanel>
+                                        </RadioButton>
+                                        <RadioButton x:Name="ThemeSystem" GroupName="Theme" Style="{StaticResource ThemeChoice}" Padding="4,10" Checked="Theme_Checked" Tag="system"
+                                                     AutomationProperties.Name="Giao diện theo Windows">
+                                            <StackPanel><ui:SymbolIcon Symbol="Desktop24" Filled="True" Foreground="#64748B" FontSize="24"/><TextBlock Text="Theo Windows" HorizontalAlignment="Center" Margin="0,4,0,0"/></StackPanel>
+                                        </RadioButton>
+                                    </UniformGrid>
+                                </StackPanel>
+                            </Border>
                         </StackPanel>
-                    </Expander.Header>
-                    <ListBox x:Name="LogList" Height="130" FontFamily="Consolas" FontSize="13"
-                             Background="Transparent" BorderThickness="0">
-                        <ListBox.ItemContainerStyle>
-                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
-                                <Setter Property="Padding" Value="8,2"/>
-                                <Setter Property="Margin" Value="0"/>
-                                <Setter Property="MinHeight" Value="0"/>
-                            </Style>
-                        </ListBox.ItemContainerStyle>
-                    </ListBox>
-                </Expander>
-            </Grid>
+                    </ScrollViewer>
+                </TabItem>
+            </TabControl>
         </Grid>
-
-        <!-- ═════ Thanh trạng thái: vân tay khóa GV ═════ -->
-        <Border Grid.Row="3" Padding="14,4" BorderThickness="0,1,0,0"
-                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
-            <DockPanel>
-                <ui:SymbolIcon DockPanel.Dock="Left" Symbol="Key24" FontSize="14" Margin="0,0,6,0"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                <TextBlock DockPanel.Dock="Left" Text="Vân tay khóa GV (SHA-256):" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"
-                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                <TextBlock DockPanel.Dock="Right" x:Name="SelectionText" VerticalAlignment="Center" FontSize="13" Margin="16,0,0,0"
-                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                <ui:Button DockPanel.Dock="Right" Appearance="Transparent" BorderThickness="0" Icon="{ui:SymbolIcon Copy24}"
-                           Padding="6,2" Click="CopyFingerprint_Click" ToolTip="Sao chép vân tay"/>
-                <TextBox x:Name="FingerprintBox" IsReadOnly="True" FontFamily="Consolas" FontSize="12" BorderThickness="0"
-                         Background="Transparent" VerticalAlignment="Center" Padding="0"
-                         Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-            </DockPanel>
-        </Border>
     </Grid>
 </ui:FluentWindow>

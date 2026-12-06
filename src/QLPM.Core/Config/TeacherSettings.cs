@@ -21,6 +21,8 @@ public sealed class TeacherSettings
     public string ClassName { get; set; } = "";
     /// <summary>Mã bài mặc định khi giao bài (vd. BaiTap01).</summary>
     public string AssignmentCode { get; set; } = "";
+    /// <summary>Khóa chuột/bàn phím học sinh trong lúc GV chiếu màn hình.</summary>
+    public bool PresentLockInput { get; set; } = true;
 
     public static string DefaultPath => Path.Combine(QlpmPaths.UserDataDir, "teacher.json");
 

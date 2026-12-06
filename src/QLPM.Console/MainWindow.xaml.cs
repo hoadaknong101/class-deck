@@ -1,11 +1,13 @@
 using System.Collections;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Net.Sockets;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Extensions.Logging;
@@ -39,7 +41,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     };
 
     private readonly ObservableCollection<StudentRow> _rows = [];
-    private readonly ObservableCollection<string> _log = [];
+    private readonly ObservableCollection<LogEntry> _log = [];
+    private const int MaxLog = 5000;
+    private static string LogPath => Path.Combine(QlpmPaths.UserDataDir, "logs", "console.log");
     private readonly Dictionary<string, StudentRow> _rowsByMachine = new(StringComparer.OrdinalIgnoreCase);
     private readonly DispatcherTimer _ticker = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly ILoggerFactory _loggerFactory;
@@ -60,13 +64,21 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     public MainWindow()
     {
         InitializeComponent();
+        // Tên đọc màn hình / UI Automation của nút thanh công cụ = chữ trên nút
+        foreach (var button in ToolBarPanel.Children.OfType<ButtonBase>())
+            if (button.Content is StackPanel { Children.Count: > 1 } panel && panel.Children[1] is TextBlock label)
+                System.Windows.Automation.AutomationProperties.SetName(button, label.Text.Replace(" ▾", ""));
         TileList.ItemsSource = _rows;
         StudentGrid.ItemsSource = _rows;
-        LogList.ItemsSource = _log;
+        // Nhật ký các lần chạy trước (đọc trước khi mở logger để không lặp dòng của lần này)
+        foreach (var old in LogFileReader.ReadRecent(LogPath, MaxLog)) _log.Add(new LogEntry(old.Time, old.Level, old.Text));
+        _logView = System.Windows.Data.CollectionViewSource.GetDefaultView(_log);
+        _logView.Filter = o => o is LogEntry l && MatchesLogFilter(l);
+        LogGrid.ItemsSource = _logView;
 
         _loggerFactory = LoggerFactory.Create(b => b
             .SetMinimumLevel(LogLevel.Debug)
-            .AddProvider(new FileLoggerProvider(Path.Combine(QlpmPaths.UserDataDir, "logs", "console.log"), LogLevel.Debug))
+            .AddProvider(new FileLoggerProvider(LogPath, LogLevel.Debug))
             .AddProvider(new UiLoggerProvider(AppendLog)));
         _logger = _loggerFactory.CreateLogger("Console");
 
@@ -84,6 +96,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         _view.Filter = o => o is StudentRow row && MatchesFilter(row);
         (_settings.Theme switch { "light" => ThemeLight, "dark" => ThemeDark, _ => ThemeSystem }).IsChecked = true;
         _themeReady = true;
+        PresentLockCheck.IsChecked = _settings.PresentLockInput;
         _audit = new AuditLog(Path.Combine(QlpmPaths.UserDataDir, "audit", "console-audit.jsonl"));
         // Bài nộp để ở Documents cho GV dễ tìm (dev: QLPM_DATA_DIR thì để trong thư mục dữ liệu).
         string submissionsRoot = Environment.GetEnvironmentVariable("QLPM_DATA_DIR") is { Length: > 0 } dev
@@ -287,24 +300,50 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
 
     private IReadOnlyList<StudentRow> SelectedRows()
     {
-        IList items = Tabs.SelectedIndex == 0 ? TileList.SelectedItems : StudentGrid.SelectedItems;
+        IList items = ViewTiles.IsChecked == true ? TileList.SelectedItems : StudentGrid.SelectedItems;
         return items.OfType<StudentRow>().ToList();
     }
 
-    private void Tabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void View_Checked(object sender, RoutedEventArgs e)
     {
-        if (e.Source == Tabs) UpdateCommandButtons();
+        if (TileList is null || StudentGrid is null) return;
+        bool tiles = ViewTiles.IsChecked == true;
+        TileList.Visibility = tiles ? Visibility.Visible : Visibility.Collapsed;
+        StudentGrid.Visibility = tiles ? Visibility.Collapsed : Visibility.Visible;
+        if (IsLoaded) UpdateCommandButtons();
     }
 
     private void MainTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (e.Source != MainTabs) return;
-        // Nhật ký chỉ hiện ở tab Phòng máy để các trang chức năng có đủ chỗ
-        LogExpander.Visibility = MainTabs.SelectedItem == RoomTab ? Visibility.Visible : Visibility.Collapsed;
+        SyncNav();
         if (IsLoaded) UpdateCommandButtons();
     }
 
     private void RoomNav_Click(object sender, RoutedEventArgs e) => MainTabs.SelectedItem = RoomTab;
+    private void LogNav_Click(object sender, RoutedEventArgs e) => MainTabs.SelectedItem = LogTab;
+    private void SettingsNav_Click(object sender, RoutedEventArgs e) => MainTabs.SelectedItem = SettingsTab;
+
+    /// <summary>Tô sáng mục menu của trang đang hiển thị.</summary>
+    private void SyncNav()
+    {
+        var current = MainTabs.SelectedItem;
+        string key = current == RoomTab ? "room" : current == LogTab ? "log" : current == SettingsTab ? "settings"
+            : _pages.FirstOrDefault(p => p.Value.Tab == current).Key ?? "";
+        (string Key, Button Button)[] nav =
+        [
+            ("room", RoomNav), ("give", GiveButton), ("submissions", SubmissionsButton), ("quiz", QuizButton),
+            ("lesson", LessonButton), ("web", WebButton), ("log", LogNav), ("settings", SettingsNav),
+        ];
+        foreach (var (k, button) in nav) button.Tag = k == key ? "active" : null;
+        if (key == "log")
+        {
+            _unseenWarnings = 0;
+            UpdateLogBadge();
+            ApplyLogFilter(); // "15 phút gần đây"… tính lại theo giờ hiện tại
+            if (_logView.Cast<object>().LastOrDefault() is { } last) LogGrid.ScrollIntoView(last);
+        }
+    }
 
     // ───────────── Lọc máy, chọn nhanh, duyệt máy ─────────────
 
@@ -345,12 +384,12 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
 
     private void SelectAll_Click(object sender, RoutedEventArgs e)
     {
-        if (Tabs.SelectedIndex == 0) TileList.SelectAll(); else StudentGrid.SelectAll();
+        if (ViewTiles.IsChecked == true) TileList.SelectAll(); else StudentGrid.SelectAll();
     }
 
     private void SelectNone_Click(object sender, RoutedEventArgs e)
     {
-        if (Tabs.SelectedIndex == 0) TileList.UnselectAll(); else StudentGrid.UnselectAll();
+        if (ViewTiles.IsChecked == true) TileList.UnselectAll(); else StudentGrid.UnselectAll();
     }
 
     private void Approve_Click(object sender, RoutedEventArgs e)
@@ -469,21 +508,13 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
 
     private void OpenPage(string key, string title, Wpf.Ui.Controls.SymbolRegular icon, HostedPage page)
     {
-        var close = new Wpf.Ui.Controls.Button
-        {
-            Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.Dismiss16),
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Transparent,
-            BorderThickness = new Thickness(0),
-            Padding = new Thickness(4),
-            Margin = new Thickness(8, 0, -4, 0),
-            ToolTip = "Đóng",
-        };
-        var header = new StackPanel { Orientation = Orientation.Horizontal };
-        header.Children.Add(new Wpf.Ui.Controls.SymbolIcon(icon) { Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center });
-        header.Children.Add(new TextBlock { Text = title, VerticalAlignment = VerticalAlignment.Center });
-        header.Children.Add(close);
-        var tab = new TabItem { Header = header, Content = page };
-        close.Click += (_, _) => ClosePage(key);
+        // lề trái trùng lề nội dung trang (24)
+        var heading = new TextBlock { Text = title, Style = (Style)FindResource("PageTitle"), Margin = new Thickness(24, 2, 0, 0) };
+        var body = new DockPanel();
+        DockPanel.SetDock(heading, Dock.Top);
+        body.Children.Add(heading);
+        body.Children.Add(page);
+        var tab = new TabItem { Content = body };
         _pages[key] = (tab, page);
         MainTabs.Items.Add(tab);
         MainTabs.SelectedItem = tab;
@@ -497,7 +528,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         open.Page.RaiseClosed();
     }
 
-    /// <summary>Mở trang kiểu hộp thoại thành tab; true khi người dùng bấm nút chính. Tab tự đóng khi xong.</summary>
+    /// <summary>Mở trang kiểu hộp thoại trong vùng nội dung; true khi người dùng bấm nút chính. Xong thì quay về Phòng máy.</summary>
     private Task<bool> ShowPageAsync(string key, string title, Wpf.Ui.Controls.SymbolRegular icon, HostedPage page)
     {
         var done = new TaskCompletionSource<bool>();
@@ -526,7 +557,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         BlankButton.IsEnabled = room && running && _rows.Any(r => r.Online);
         WebButton.IsEnabled = running;
         PowerButton.IsEnabled = room && running && _rows.Any(r => r.Online);
-        NetButton.IsEnabled = running && online > 0;
+        NetButton.IsEnabled = room && running && online > 0;
         DeployButton.IsEnabled = room && running && online > 0 && !_deploying;
         ApproveButton.IsEnabled = room && running && (selected.Any(r => r.Pending) || _rows.Any(r => r.Pending));
         ScanButton.IsEnabled = running && _rows.Any(r => r.Online);
@@ -534,7 +565,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         GiveButton.IsEnabled = running && _rows.Any(r => r.Online) && !_giving;
         ControlButton.IsEnabled = room && running && selected.Count == 1 && selected[0].Online;
         PresentToggle.IsEnabled = room && running && (_presentation is not null || _rows.Any(r => r.Online));
-        PresentLockCheck.IsEnabled = room && _presentation is null;
+        PresentLockCheck.IsEnabled = _presentation is null;
         UnblankButton.IsEnabled = room && running && _rows.Any(r => r.Blanked);
         WakeButton.IsEnabled = room && running && selected.Any(r => r.CanWake);
         ForgetButton.IsEnabled = room && running && selected.Count > 0 && selected.All(r => !r.Online);
@@ -818,9 +849,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         // Cài phần mềm là thao tác trên máy cụ thể: chỉ các máy đang chọn (dùng "Chọn tất cả" để cài cả phòng)
         var targets = SelectedRows().Where(r => r.Online).ToList();
         if (targets.Count == 0) return;
-        if (SelectPage("deploy")) return;
         var dialog = new DeployPage(targets.Select(r => r.MachineName).ToList());
-        if (!await ShowPageAsync("deploy", "Cài phần mềm", Wpf.Ui.Controls.SymbolRegular.AppsAddIn24, dialog) || dialog.Result is null) return;
+        if (!PageWindow.Show(this, "Cài phần mềm", Wpf.Ui.Controls.SymbolRegular.AppsAddIn24, dialog, 820) || dialog.Result is null) return;
         if (_deploying) return;
         var request = dialog.Result;
         _audit.Append("deploy.start", new
@@ -992,9 +1022,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         var targets = SelectedRows().Where(r => r.Online).ToList();
         if (targets.Count == 0) return;
         string? current = targets.Count == 1 ? targets[0].RemoteAddress.Split(':')[0] : null;
-        if (SelectPage("net")) return;
         var dialog = new NetConfigPage(targets.Select(r => r.MachineName).ToList(), current);
-        if (!await ShowPageAsync("net", "Đổi IP / DNS", Wpf.Ui.Controls.SymbolRegular.NetworkCheck24, dialog) || dialog.Result is null) return;
+        if (!PageWindow.Show(this, "Đổi IP / DNS", Wpf.Ui.Controls.SymbolRegular.NetworkCheck24, dialog, 680) || dialog.Result is null) return;
         var args = dialog.Result;
         _audit.Append("net.config", new { machines = targets.Select(r => r.MachineName), args });
         await Task.WhenAll(targets.Select(r => ApplyNetConfigAsync(r, args)));
@@ -1274,8 +1303,11 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         StartButton.Icon = new Wpf.Ui.Controls.SymbolIcon(running ? Wpf.Ui.Controls.SymbolRegular.Stop24 : Wpf.Ui.Controls.SymbolRegular.Play24);
         StartButton.Appearance = running ? Wpf.Ui.Controls.ControlAppearance.Secondary : Wpf.Ui.Controls.ControlAppearance.Primary;
         RoomBox.IsEnabled = !running;
-        ServerDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty,
-            running ? "SystemFillColorSuccessBrush" : "SystemFillColorNeutralBrush");
+        string dot = running ? "SystemFillColorSuccessBrush" : "SystemFillColorNeutralBrush";
+        ServerDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, dot);
+        SettingsDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, dot);
+        ShortStatusText.Text = running ? $"Đang chạy · {_settings.RoomId}" : "Chưa chạy";
+        RoomTitle.Text = running ? $"Phòng máy · {_settings.RoomId}" : "Phòng máy";
     }
 
     private bool _themeReady;
@@ -1316,19 +1348,163 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         _settings.Save(TeacherSettings.DefaultPath);
     }
 
+    private void PresentLock_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_settings is null || !_themeReady) return; // đang nạp giao diện / thiết lập
+        _settings.PresentLockInput = PresentLockCheck.IsChecked == true;
+        _settings.Save(TeacherSettings.DefaultPath);
+    }
+
+    /// <summary>
+    /// Chuột phải trên lưới màn hình hoặc danh sách: menu gồm đúng các nút trên thanh công cụ (cùng icon, tên, trạng thái bật/tắt).
+    /// ListBox/DataGrid tự chọn máy dưới chuột trước khi menu mở.
+    /// </summary>
+    private void Machines_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        if (sender is not FrameworkElement { ContextMenu: { } menu }) return;
+        UpdateCommandButtons();
+        menu.Items.Clear();
+        foreach (UIElement child in ToolBarPanel.Children)
+        {
+            if (child is Border)
+            {
+                if (menu.Items.Count > 0 && menu.Items[^1] is not Separator) menu.Items.Add(new Separator());
+                continue;
+            }
+            if (child is not ButtonBase { Visibility: Visibility.Visible, Content: StackPanel panel } button || panel.Children.Count < 2) continue;
+            if (panel.Children[0] is not Border { Child: Wpf.Ui.Controls.SymbolIcon icon } || panel.Children[1] is not TextBlock label) continue;
+            var item = new MenuItem
+            {
+                Header = label.Text.Replace(" ▾", ""),
+                IsEnabled = button.IsEnabled,
+                ToolTip = button.ToolTip,
+                Icon = new Wpf.Ui.Controls.SymbolIcon(icon.Symbol) { Filled = true, FontSize = 20, Foreground = icon.Foreground },
+            };
+            if (button == PowerButton)
+            {
+                foreach (var sub in PowerButton.ContextMenu.Items)
+                {
+                    if (sub is not MenuItem source) { item.Items.Add(new Separator()); continue; }
+                    var copy = new MenuItem { Header = source.Header, Tag = source.Tag };
+                    copy.Click += PowerItem_Click;
+                    item.Items.Add(copy);
+                }
+            }
+            else
+            {
+                item.Click += (_, _) => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, button));
+            }
+            menu.Items.Add(item);
+        }
+        if (menu.Items.Count > 0 && menu.Items[^1] is Separator) menu.Items.RemoveAt(menu.Items.Count - 1);
+        if (menu.Items.Count == 0) e.Handled = true;
+    }
+
     private void CopyFingerprint_Click(object sender, RoutedEventArgs e)
     {
         if (_identity is not null) Clipboard.SetText(_identity.Fingerprint);
     }
 
-    private void AppendLog(string line)
+    private void AppendLog(LogEntry entry)
     {
         Dispatcher.BeginInvoke(() =>
         {
-            _log.Add(line);
-            while (_log.Count > 500) _log.RemoveAt(0);
-            LogList.ScrollIntoView(line);
+            _log.Add(entry);
+            while (_log.Count > MaxLog) _log.RemoveAt(0);
+            if (MainTabs.SelectedItem == LogTab)
+            {
+                if (MatchesLogFilter(entry)) LogGrid.ScrollIntoView(entry);
+                UpdateLogCount();
+            }
+            else if (entry.Level >= LogLevel.Warning)
+            {
+                _unseenWarnings++;
+                UpdateLogBadge();
+            }
         });
+    }
+
+    // ───────────── Trang Nhật ký hoạt động: lọc theo thời gian, mức, từ khóa ─────────────
+
+    private readonly System.ComponentModel.ICollectionView _logView;
+    private DateTimeOffset? _logFrom, _logTo;
+    private bool _logWarnOnly;
+    private string _logSearch = "";
+    private int _unseenWarnings;
+
+    private bool MatchesLogFilter(LogEntry l)
+    {
+        if (_logWarnOnly && l.Level < LogLevel.Warning) return false;
+        if (_logFrom is { } from && l.Time < from) return false;
+        if (_logTo is { } to && l.Time > to) return false;
+        return _logSearch.Length == 0 || l.Text.Contains(_logSearch, StringComparison.CurrentCultureIgnoreCase);
+    }
+
+    private void LogFilter_Changed(object sender, RoutedEventArgs e) => ApplyLogFilter();
+
+    private void ApplyLogFilter()
+    {
+        // các ô lọc phát sự kiện ngay trong InitializeComponent, lúc chưa đủ control
+        if (_logView is null || LogRangeBox is null || LogLevelBox is null || LogSearchBox is null || LogCustomPanel is null
+            || LogFromDate is null || LogToDate is null || LogFromTime is null || LogToTime is null || LogCountText is null) return;
+        string range = (LogRangeBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "all";
+        LogCustomPanel.Visibility = range == "custom" ? Visibility.Visible : Visibility.Collapsed;
+        if (range == "custom" && LogFromDate.SelectedDate is null && LogToDate.SelectedDate is null)
+        {
+            LogFromDate.SelectedDate = DateTime.Today; // gọi lại hàm này
+            LogToDate.SelectedDate = DateTime.Today;
+            return;
+        }
+        var now = DateTimeOffset.Now;
+        (_logFrom, _logTo) = range switch
+        {
+            "15m" => ((DateTimeOffset?)now.AddMinutes(-15), (DateTimeOffset?)null),
+            "1h" => (now.AddHours(-1), null),
+            "today" => (new DateTimeOffset(DateTime.Today), null),
+            "7d" => (new DateTimeOffset(DateTime.Today.AddDays(-6)), null),
+            "custom" => (CustomTime(LogFromDate, LogFromTime, end: false), CustomTime(LogToDate, LogToTime, end: true)),
+            _ => (null, null),
+        };
+        _logWarnOnly = (LogLevelBox.SelectedItem as ComboBoxItem)?.Tag as string == "warn";
+        _logSearch = LogSearchBox.Text.Trim();
+        _logView.Refresh();
+        UpdateLogCount();
+    }
+
+    /// <summary>Ngày chọn + giờ:phút gõ tay; giờ sai thì lấy đầu ngày (Từ) hoặc cuối ngày (Đến).</summary>
+    private static DateTimeOffset? CustomTime(DatePicker date, TextBox time, bool end)
+    {
+        if (date.SelectedDate is not { } day) return null;
+        var t = TimeSpan.TryParseExact(time.Text.Trim(), [@"h\:mm", @"hh\:mm"], CultureInfo.InvariantCulture, out var ts) && ts < TimeSpan.FromDays(1)
+            ? ts : end ? new TimeSpan(23, 59, 0) : TimeSpan.Zero;
+        var at = day.Date + t;
+        return new DateTimeOffset(end ? at.AddSeconds(59.999) : at);
+    }
+
+    private void UpdateLogCount()
+    {
+        int shown = _logView.Cast<object>().Count();
+        LogCountText.Text = shown == _log.Count ? $"{_log.Count} dòng" : $"Đang hiện {shown} / {_log.Count} dòng";
+    }
+
+    private void UpdateLogBadge()
+    {
+        LogBadge.Visibility = _unseenWarnings > 0 ? Visibility.Visible : Visibility.Collapsed;
+        LogBadgeText.Text = _unseenWarnings > 99 ? "99+" : _unseenWarnings.ToString();
+        LogBadge.ToolTip = $"{_unseenWarnings} cảnh báo mới";
+    }
+
+    private void LogCopy_Click(object sender, RoutedEventArgs e)
+    {
+        var lines = _logView.Cast<LogEntry>().Select(l => $"{l.Time.ToLocalTime():dd/MM/yyyy HH:mm:ss}  {l.LevelText,-9}  {l.Text}");
+        Clipboard.SetText(string.Join(Environment.NewLine, lines));
+    }
+
+    private void LogFolder_Click(object sender, RoutedEventArgs e)
+    {
+        string dir = Path.GetDirectoryName(LogPath)!;
+        Directory.CreateDirectory(dir);
+        Process.Start(new ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = true });
     }
 
     private async void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
