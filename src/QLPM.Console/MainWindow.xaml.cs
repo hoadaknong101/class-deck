@@ -77,6 +77,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
                 System.Windows.Automation.AutomationProperties.SetName(button, label.Text.Replace(" ▾", ""));
         TileList.ItemsSource = _rows;
         StudentGrid.ItemsSource = _rows;
+        RoomMap.SelectionChanged += (_, _) => UpdateCommandButtons();
+        RoomMap.MachineActivated += OpenControl;
+        _rows.CollectionChanged += (_, _) => RoomMap.SyncRows(_rows);
         // Nhật ký các lần chạy trước (đọc trước khi mở logger để không lặp dòng của lần này)
         foreach (var old in LogFileReader.ReadRecent(LogPath, MaxLog)) _log.Add(new LogEntry(old.Time, old.Level, old.Text));
         _logView = System.Windows.Data.CollectionViewSource.GetDefaultView(_log);
@@ -188,6 +191,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         _roster = null;
         _rows.Clear();
         _rowsByMachine.Clear();
+        RoomMap.Clear();
         SetServerState(running: false);
         StatusText.Text = "Đã dừng.";
         UpdateCommandButtons();
@@ -216,6 +220,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
 
         _roster = new MachineRoster(MachineRoster.PathForRoom(room));
         foreach (var entry in _roster.Entries) GetOrAddRow(entry.MachineName).UpdateRoster(entry);
+        RoomMap.LoadRoom(room, _rows);
         // Phòng mới (chưa có máy nào): lần dựng phòng đầu tiên tự duyệt mọi máy. Từ đó, máy lạ phải chờ GV duyệt.
         _autoApprove = _roster.Entries.Count == 0;
         Thumbs = ThumbsFor(_settings.ThumbQuality, 0);
@@ -259,6 +264,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
             _roster = null;
             _rows.Clear();
             _rowsByMachine.Clear();
+            RoomMap.Clear();
             _logger.LogError("Không mở được cổng {Port}/{DPort}: {Message}", _settings.TlsPort, _settings.DiscoveryPort, ex.Message);
             return $"Không mở được cổng TLS {_settings.TlsPort} hoặc UDP {_settings.DiscoveryPort} (có thể một Console khác đang chạy): {ex.Message}";
         }
@@ -321,16 +327,21 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
 
     private IReadOnlyList<StudentRow> SelectedRows()
     {
+        if (ViewMap.IsChecked == true) return RoomMap.SelectedRows;
         IList items = ViewTiles.IsChecked == true ? TileList.SelectedItems : StudentGrid.SelectedItems;
         return items.OfType<StudentRow>().ToList();
     }
 
     private void View_Checked(object sender, RoutedEventArgs e)
     {
-        if (TileList is null || StudentGrid is null) return;
-        bool tiles = ViewTiles.IsChecked == true;
+        if (TileList is null || StudentGrid is null || RoomMap is null || ViewMap is null) return;
+        bool tiles = ViewTiles.IsChecked == true, map = ViewMap.IsChecked == true;
         TileList.Visibility = tiles ? Visibility.Visible : Visibility.Collapsed;
-        StudentGrid.Visibility = tiles ? Visibility.Collapsed : Visibility.Visible;
+        RoomMap.Visibility = map ? Visibility.Visible : Visibility.Collapsed;
+        StudentGrid.Visibility = !tiles && !map ? Visibility.Visible : Visibility.Collapsed;
+        // Cỡ ô chỉ dùng cho lưới màn hình (sơ đồ có thu phóng riêng)
+        TileSize.Visibility = TileZoomOutIcon.Visibility = TileZoomInIcon.Visibility = map ? Visibility.Collapsed : Visibility.Visible;
+        if (map) RoomMap.Focus();
         if (IsLoaded) UpdateCommandButtons();
     }
 
@@ -385,12 +396,15 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         if (sender is not FrameworkElement { Tag: string filter } || _view is null) return;
         _filter = filter;
         _view.Refresh();
+        RoomMap.ApplyFilter(_filter == "all" ? null : MatchesFilter);
         UpdateCommandButtons();
     }
 
     private void RefreshFilter()
     {
-        if (_filter != "all") _view?.Refresh();
+        if (_filter == "all") return;
+        _view?.Refresh();
+        RoomMap.ApplyFilter(MatchesFilter);
     }
 
     private void UpdateFilterCounts()
@@ -405,7 +419,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
 
     private void SelectAll_Click(object sender, RoutedEventArgs e)
     {
-        if (ViewTiles.IsChecked == true) TileList.SelectAll(); else StudentGrid.SelectAll();
+        if (ViewMap.IsChecked == true) RoomMap.SelectAll();
+        else if (ViewTiles.IsChecked == true) TileList.SelectAll(); else StudentGrid.SelectAll();
     }
 
     // Thanh cuộn ngang của WPF-UI nằm đè lên nội dung: khi thanh công cụ dài hơn cửa sổ thì chừa chỗ bên dưới cho thanh cuộn.
@@ -418,7 +433,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
 
     private void ClearSelection()
     {
-        if (ViewTiles.IsChecked == true) TileList.UnselectAll(); else StudentGrid.UnselectAll();
+        if (ViewMap.IsChecked == true) RoomMap.ClearSelection();
+        else if (ViewTiles.IsChecked == true) TileList.UnselectAll(); else StudentGrid.UnselectAll();
     }
 
     /// <summary>Máy (ô lưới hoặc dòng danh sách) dưới phần tử được bấm; null = bấm vào chỗ trống.</summary>
@@ -430,7 +446,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         {
             if (node is ListBoxItem { DataContext: StudentRow tile }) return tile;
             if (node is DataGridRow { DataContext: StudentRow row }) return row;
-            if (node is ListBox or DataGrid) return null;
+            if (node is FrameworkElement { DataContext: Map.MapNode { Row: { } seat } }) return seat;
+            if (node is ListBox or DataGrid or Map.RoomMapView) return null;
         }
         return null;
     }
@@ -1489,6 +1506,13 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     private void Machines_ContextMenuOpening(object sender, ContextMenuEventArgs e)
     {
         if (sender is not FrameworkElement { ContextMenu: { } menu }) return;
+        if (IsUnder<System.Windows.Controls.Primitives.TextBoxBase>(e.OriginalSource)) return; // menu Cắt/Chép/Dán của ô nhập
+        if (sender == RoomMap && RoomMap.IsEditing)
+        {
+            // Đang chỉnh sơ đồ: menu xoay / nhân bản / xóa thay cho menu lệnh
+            if (!RoomMap.FillEditMenu(menu, e.OriginalSource)) e.Handled = true;
+            return;
+        }
         // Menu chỉ hiện khi bấm phải đúng vào một máy. Máy đó chưa nằm trong nhóm đang chọn thì chọn riêng máy đó;
         // đang nằm trong nhóm đang chọn thì giữ cả nhóm. Mở bằng bàn phím (phím Menu) thì dùng các máy đang chọn.
         bool keyboard = e.CursorLeft < 0 && e.CursorTop < 0;
@@ -1501,6 +1525,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         if (target is not null && !SelectedRows().Contains(target))
         {
             if (sender == TileList) { TileList.UnselectAll(); TileList.SelectedItem = target; }
+            else if (sender == RoomMap) RoomMap.SelectOnly(target);
             else { StudentGrid.UnselectAll(); StudentGrid.SelectedItem = target; }
         }
         UpdateCommandButtons();

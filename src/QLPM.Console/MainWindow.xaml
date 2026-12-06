@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         xmlns:local="clr-namespace:QLPM.Console"
+        xmlns:map="clr-namespace:QLPM.Console.Map"
         Title="QLPM — Quản lý phòng máy" Height="880" Width="1440" MinWidth="1100" MinHeight="660" FontSize="15"
         WindowStartupLocation="CenterScreen" Icon="pack://application:,,,/Assets/qlpm.ico"
         ExtendsContentIntoTitleBar="True" WindowBackdropType="Mica" WindowCornerPreference="Round"
@@ -504,6 +505,13 @@
                                         <TextBlock Text="Danh sách"/>
                                     </StackPanel>
                                 </RadioButton>
+                                <RadioButton x:Name="ViewMap" GroupName="View" Style="{StaticResource ThemeChoice}" Padding="12,6"
+                                             Checked="View_Checked" AutomationProperties.Name="Xem sơ đồ phòng">
+                                    <StackPanel Orientation="Horizontal">
+                                        <ui:SymbolIcon Symbol="Map24" Margin="0,0,6,0"/>
+                                        <TextBlock Text="Sơ đồ"/>
+                                    </StackPanel>
+                                </RadioButton>
                             </StackPanel>
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock x:Name="RoomTitle" Text="Phòng máy" Style="{StaticResource PageTitle}"/>
@@ -538,11 +546,11 @@
                         <DockPanel DockPanel.Dock="Top" Margin="0,8,0,6">
                             <ui:ToggleSwitch DockPanel.Dock="Left" x:Name="WatchCheck" Content="Xem màn hình" IsChecked="True"
                                              Checked="WatchCheck_Changed" Unchecked="WatchCheck_Changed" Margin="0,0,20,0"/>
-                            <ui:SymbolIcon DockPanel.Dock="Left" Symbol="ZoomOut24" Margin="0,0,6,0"
+                            <ui:SymbolIcon x:Name="TileZoomOutIcon" DockPanel.Dock="Left" Symbol="ZoomOut24" Margin="0,0,6,0"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                             <Slider DockPanel.Dock="Left" x:Name="TileSize" Minimum="160" Maximum="560" Value="260" Width="140"
                                     VerticalAlignment="Center" ToolTip="Cỡ ô màn hình"/>
-                            <ui:SymbolIcon DockPanel.Dock="Left" Symbol="ZoomIn24" Margin="6,0,20,0"
+                            <ui:SymbolIcon x:Name="TileZoomInIcon" DockPanel.Dock="Left" Symbol="ZoomIn24" Margin="6,0,20,0"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                             <TextBlock DockPanel.Dock="Left" Text="Chất lượng ảnh" VerticalAlignment="Center" Margin="0,0,8,0"/>
                             <ComboBox DockPanel.Dock="Left" x:Name="QualityBox" Width="230" SelectionChanged="Quality_Changed" Margin="0,0,20,0">
@@ -635,6 +643,11 @@
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>
+
+                            <!-- Sơ đồ phòng: máy theo chỗ ngồi, chỉnh bằng kéo thả -->
+                            <map:RoomMapView x:Name="RoomMap" Visibility="Collapsed" ContextMenuOpening="Machines_ContextMenuOpening">
+                                <map:RoomMapView.ContextMenu><ContextMenu/></map:RoomMapView.ContextMenu>
+                            </map:RoomMapView>
 
                             <!-- Danh sách chi tiết -->
                             <DataGrid x:Name="StudentGrid" AutoGenerateColumns="False" IsReadOnly="True" Visibility="Collapsed"
