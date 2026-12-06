@@ -9,7 +9,7 @@ using QLPM.Core.Protocol;
 namespace QLPM.Console;
 
 /// <summary>Soạn đề (văn bản), mở bài thi/bình chọn trên các máy, theo dõi kết quả trực tiếp, kết thúc, xuất CSV.</summary>
-public partial class QuizWindow : Window
+public partial class QuizWindow : Wpf.Ui.Controls.FluentWindow
 {
     public interface IHost
     {

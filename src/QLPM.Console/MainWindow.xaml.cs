@@ -22,7 +22,7 @@ using QLPM.Core.Teacher;
 
 namespace QLPM.Console;
 
-public partial class MainWindow : Window, QuizWindow.IHost, LessonWindow.IHost, ControlWindow.IProjectionHost
+public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizWindow.IHost, LessonWindow.IHost, ControlWindow.IProjectionHost
 {
     /// <summary>Bật máy theo đợt để tránh sụt áp khi cả phòng khởi động cùng lúc.</summary>
     private const int WakeBatchSize = 5;
@@ -145,9 +145,8 @@ public partial class MainWindow : Window, QuizWindow.IHost, LessonWindow.IHost, 
             _roster = null;
             _rows.Clear();
             _rowsByMachine.Clear();
-            StartButton.Content = "Bắt đầu";
+            SetServerState(running: false);
             StartButton.IsEnabled = true;
-            RoomBox.IsEnabled = true;
             StatusText.Text = "Đã dừng.";
             UpdateCommandButtons();
             return;
@@ -193,8 +192,7 @@ public partial class MainWindow : Window, QuizWindow.IHost, LessonWindow.IHost, 
         }
 
         _server = server;
-        StartButton.Content = "Dừng";
-        RoomBox.IsEnabled = false;
+        SetServerState(running: true);
         StatusText.Text = $"Đang nghe {_settings.ListenAddress}:{server.TlsPort} (TLS), UDP {server.DiscoveryPort} — phòng {room}";
         UpdateCommandButtons();
     }
@@ -837,8 +835,8 @@ public partial class MainWindow : Window, QuizWindow.IHost, LessonWindow.IHost, 
     private void SetPresentToggle()
     {
         PresentToggle.IsChecked = _presentation is not null;
-        PresentToggle.Content = _presentation is null ? "📽 Chiếu màn hình GV"
-            : _presentation.RelaySource is { } src ? $"⏹ Dừng chiếu {src}" : "⏹ Dừng chiếu";
+        PresentToggleText.Text = _presentation is null ? "Chiếu màn hình GV"
+            : _presentation.RelaySource is { } src ? $"Dừng chiếu {src}" : "Dừng chiếu";
         UpdateCommandButtons();
     }
 
@@ -1010,6 +1008,25 @@ public partial class MainWindow : Window, QuizWindow.IHost, LessonWindow.IHost, 
         config.Save(path);
         _audit.Append("config.exported", new { room = config.RoomId, path });
         _logger.LogInformation("Đã xuất {Path}. Chép file này kèm bộ cài sang máy HS rồi chạy tools\\install-student.ps1.", path);
+    }
+
+    /// <summary>Nút Bắt đầu/Dừng và chấm trạng thái theo việc Console có đang mở cổng hay không.</summary>
+    private void SetServerState(bool running)
+    {
+        StartButton.Content = running ? "Dừng" : "Bắt đầu";
+        StartButton.Icon = new Wpf.Ui.Controls.SymbolIcon(running ? Wpf.Ui.Controls.SymbolRegular.Stop24 : Wpf.Ui.Controls.SymbolRegular.Play24);
+        StartButton.Appearance = running ? Wpf.Ui.Controls.ControlAppearance.Secondary : Wpf.Ui.Controls.ControlAppearance.Primary;
+        RoomBox.IsEnabled = !running;
+        ServerDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty,
+            running ? "SystemFillColorSuccessBrush" : "SystemFillColorNeutralBrush");
+    }
+
+    private void Theme_Click(object sender, RoutedEventArgs e)
+    {
+        bool dark = Wpf.Ui.Appearance.ApplicationThemeManager.GetAppTheme() != Wpf.Ui.Appearance.ApplicationTheme.Dark;
+        Wpf.Ui.Appearance.ApplicationThemeManager.Apply(dark ? Wpf.Ui.Appearance.ApplicationTheme.Dark : Wpf.Ui.Appearance.ApplicationTheme.Light,
+            Wpf.Ui.Controls.WindowBackdropType.Mica);
+        ThemeButton.Icon = new Wpf.Ui.Controls.SymbolIcon(dark ? Wpf.Ui.Controls.SymbolRegular.WeatherSunny24 : Wpf.Ui.Controls.SymbolRegular.WeatherMoon24);
     }
 
     private void CopyFingerprint_Click(object sender, RoutedEventArgs e)

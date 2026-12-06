@@ -3,7 +3,7 @@ using QLPM.Core.Admin;
 
 namespace QLPM.Console;
 
-public partial class NetConfigWindow : Window
+public partial class NetConfigWindow : Wpf.Ui.Controls.FluentWindow
 {
     private readonly bool _single;
 

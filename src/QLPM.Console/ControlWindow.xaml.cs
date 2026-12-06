@@ -15,7 +15,7 @@ namespace QLPM.Console;
 /// Xem/điều khiển một máy: nhận khung hình của phiên (thumb có Stream), gửi chuột/bàn phím theo lô mỗi ~15 ms.
 /// Phiên mở bằng lệnh ký control.start; đóng cửa sổ gửi control.stop. Máy HS hiện chỉ báo suốt phiên.
 /// </summary>
-public partial class ControlWindow : Window
+public partial class ControlWindow : Wpf.Ui.Controls.FluentWindow
 {
     private static readonly TimeSpan FlushInterval = TimeSpan.FromMilliseconds(15);
 

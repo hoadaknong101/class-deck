@@ -3,7 +3,7 @@ using QLPM.Core.Admin;
 
 namespace QLPM.Console;
 
-public partial class WebPolicyWindow : Window
+public partial class WebPolicyWindow : Wpf.Ui.Controls.FluentWindow
 {
     public WebPolicyWindow(WebPolicyArgs? current)
     {

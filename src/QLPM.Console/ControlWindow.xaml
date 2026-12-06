@@ -1,10 +1,14 @@
-<Window x:Class="QLPM.Console.ControlWindow"
+<ui:FluentWindow x:Class="QLPM.Console.ControlWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         Title="Điều khiển" Width="1200" Height="780" WindowStartupLocation="CenterOwner"
-        Background="#202020">
+        ExtendsContentIntoTitleBar="True" WindowBackdropType="Mica" WindowCornerPreference="Round">
     <DockPanel>
-        <DockPanel DockPanel.Dock="Top" Background="#F3F3F3" LastChildFill="False">
+        <ui:TitleBar DockPanel.Dock="Top" Title="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}"/>
+
+    <DockPanel>
+        <DockPanel DockPanel.Dock="Top" LastChildFill="False">
             <ToggleButton x:Name="ControlToggle" Content="🖱 Điều khiển chuột + bàn phím" IsChecked="True" Margin="6" Padding="8,2"
                           Checked="Mode_Changed" Unchecked="Mode_Changed" Focusable="False"/>
             <Button x:Name="ProjectToggle" Content="📽 Chiếu máy này cho cả lớp" Margin="0,6" Padding="8,2"
@@ -13,7 +17,7 @@
             <ToggleButton x:Name="ElevateToggle" Content="🛡 Quyền SYSTEM" Margin="6,6,0,6" Padding="8,2" Focusable="False"
                           Click="Elevate_Click"
                           ToolTip="Gửi chuột/phím được vào cửa sổ chạy quyền admin/SYSTEM và hộp UAC. Trong lúc bật, chuột/bàn phím của học sinh bị khóa."/>
-            <TextBlock x:Name="StatusText" VerticalAlignment="Center" Margin="8,0" Foreground="#404040"/>
+            <TextBlock x:Name="StatusText" VerticalAlignment="Center" Margin="8,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
             <Button DockPanel.Dock="Right" Content="Kết thúc" Click="Close_Click" Margin="6" Padding="10,2" Focusable="False"/>
         </DockPanel>
         <Grid x:Name="Surface" Focusable="True" Background="#202020" FocusVisualStyle="{x:Null}">
@@ -24,4 +28,5 @@
                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
         </Grid>
     </DockPanel>
-</Window>
+    </DockPanel>
+</ui:FluentWindow>

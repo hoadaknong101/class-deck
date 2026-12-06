@@ -3,7 +3,7 @@ using QLPM.Core.Protocol;
 
 namespace QLPM.Console;
 
-public partial class SendMessageWindow : Window
+public partial class SendMessageWindow : Wpf.Ui.Controls.FluentWindow
 {
     public SendMessageWindow(int selectedOnlineCount)
     {

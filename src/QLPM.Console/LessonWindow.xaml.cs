@@ -8,7 +8,7 @@ using QLPM.Core.Protocol;
 
 namespace QLPM.Console;
 
-public partial class LessonWindow : Window
+public partial class LessonWindow : Wpf.Ui.Controls.FluentWindow
 {
     public interface IHost
     {

@@ -10,7 +10,7 @@ namespace QLPM.Console;
 /// <summary>Bài cần giao: args (TransferId trong Files chỉ là chỗ giữ, mỗi máy sẽ có id riêng) và đường dẫn file trên máy GV.</summary>
 public sealed record GiveRequest(AssignmentArgs Args, IReadOnlyList<string> Paths);
 
-public partial class GiveAssignmentWindow : Window
+public partial class GiveAssignmentWindow : Wpf.Ui.Controls.FluentWindow
 {
     public GiveAssignmentWindow(IReadOnlyList<string> machines)
     {

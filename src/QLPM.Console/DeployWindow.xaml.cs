@@ -10,7 +10,7 @@ namespace QLPM.Console;
 
 public sealed record DeployRequest(string Path, DeployArgs Args, bool Canary, string? Signer);
 
-public partial class DeployWindow : Window
+public partial class DeployWindow : Wpf.Ui.Controls.FluentWindow
 {
     private string? _path, _hash, _signer, _guessedArgs;
     private long _size;
