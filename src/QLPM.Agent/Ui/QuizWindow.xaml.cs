@@ -1,4 +1,4 @@
-using QLPM.Core.Agent;
+﻿using QLPM.Core.Agent;
 using QLPM.Core.Classroom;
 using WCheckBox = System.Windows.Controls.CheckBox;
 using WRadioButton = System.Windows.Controls.RadioButton;
@@ -68,7 +68,8 @@ internal partial class QuizWindow : Wpf.Ui.Controls.FluentWindow
             {
                 var label = new WTextBlock { Text = $"{(char)('A' + i)}. {q.Choices[order[i]]}", TextWrapping = System.Windows.TextWrapping.Wrap };
                 WToggle button = q.Multiple
-                    ? new WCheckBox { Content = label, Margin = new Thickness(0, 4, 0, 0) }
+                    // CheckBox WPF-UI có Padding trái 11 px: bỏ để ô vuông thẳng lề với RadioButton
+                    ? new WCheckBox { Content = label, Margin = new Thickness(0, 4, 0, 0), Padding = new Thickness(0, 5, 0, 6), MinWidth = 0 }
                     : new WRadioButton { Content = label, GroupName = "q-" + q.Id, Margin = new Thickness(0, 4, 0, 0) };
                 if (session.Answers.TryGetValue(q.Id, out var saved) && saved.Contains(order[i])) button.IsChecked = true;
                 button.Checked += (_, _) => Changed();

@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Text;
 using System.Windows;
 using System.Windows.Threading;
@@ -47,7 +47,7 @@ public partial class QuizPage : HostedPage
     private void Mode_Changed(object sender, RoutedEventArgs e)
     {
         if (!IsLoaded) return;
-        ExamOptions.IsEnabled = !Poll;
+        ExamOptions.IsEnabled = DurationPanel.IsEnabled = !Poll;
         if (Poll && QuizText.Text.Contains('*'))
         {
             TitleInput.Text = "Bình chọn";

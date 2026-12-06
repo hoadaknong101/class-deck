@@ -3,64 +3,120 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         xmlns:local="clr-namespace:QLPM.Console">
-    <DockPanel>
+    <local:HostedPage.Resources>
+        <!-- Form nhập liệu: tiêu đề thẻ, nhãn trường (đậm, cách trường trên 16), chú thích dưới trường -->
+        <Style x:Key="CardHeading" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style x:Key="FieldLabel" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,16,0,6"/>
+        </Style>
+        <Style x:Key="FieldHint" TargetType="TextBlock" BasedOn="{StaticResource HintText}">
+            <Setter Property="Margin" Value="0,6,0,0"/>
+        </Style>
+        <!-- CheckBox WPF-UI: Padding mặc định 11 px bên trái (lề của ô vuông) và MinWidth 120; bỏ đi để ô vuông thẳng lề với nhãn -->
+        <Style x:Key="OptionCheck" TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+            <Setter Property="Margin" Value="0,0,28,0"/>
+            <Setter Property="MinWidth" Value="0"/>
+            <Setter Property="Padding" Value="0,5,0,6"/>
+        </Style>
+    </local:HostedPage.Resources>
 
     <Grid Margin="0,0,0,8">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="430"/>
-            <ColumnDefinition Width="12"/>
+            <ColumnDefinition Width="480"/>
+            <ColumnDefinition Width="16"/>
             <ColumnDefinition/>
         </Grid.ColumnDefinitions>
 
-        <!-- Soạn đề -->
-        <DockPanel Grid.Column="0">
-            <StackPanel DockPanel.Dock="Top">
-                <StackPanel Orientation="Horizontal">
-                    <RadioButton x:Name="ExamMode" Content="Bài thi (chấm điểm)" IsChecked="True" Checked="Mode_Changed" Margin="0,0,16,0"/>
-                    <RadioButton x:Name="PollMode" Content="Bình chọn nhanh (1 câu)" Checked="Mode_Changed"/>
-                </StackPanel>
-                <TextBlock Text="Tên" FontWeight="SemiBold" Margin="0,8,0,0"/>
-                <TextBox x:Name="TitleInput" MaxLength="100" Margin="0,2,0,0"/>
-                <DockPanel Margin="0,8,0,0">
-                    <Button DockPanel.Dock="Right" Content="Mở file .txt…" Click="Open_Click"/>
-                    <TextBlock x:Name="FormatHint" Style="{StaticResource HintText}" TextWrapping="Wrap" VerticalAlignment="Center"
-                               Text="Mỗi câu: dòng câu hỏi, rồi A. B. C. …; thêm * trước đáp án đúng. &quot;(2 điểm)&quot; để đặt điểm."/>
-                </DockPanel>
-            </StackPanel>
-            <StackPanel DockPanel.Dock="Bottom">
-                <WrapPanel x:Name="ExamOptions" Margin="0,8,0,0">
-                    <TextBlock Text="Thời gian (phút)" VerticalAlignment="Center"/>
-                    <TextBox x:Name="DurationInput" Width="64" Text="15" Margin="6,0,12,0"/>
-                    <CheckBox x:Name="ShuffleQ" Content="Xáo câu" IsChecked="True" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                    <CheckBox x:Name="ShuffleC" Content="Xáo đáp án" IsChecked="True" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                    <CheckBox x:Name="ShowScore" Content="Cho HS xem điểm" IsChecked="True" VerticalAlignment="Center"/>
-                </WrapPanel>
-                <TextBlock x:Name="ErrorText" Style="{StaticResource ErrorText}" TextWrapping="Wrap" Margin="0,6,0,0" MaxHeight="80"/>
-                <ui:Button x:Name="StartButton" Appearance="Primary" Icon="{ui:SymbolIcon Play24}" Content="Bắt đầu" Click="Start_Click" HorizontalAlignment="Left" Margin="0,8,0,0" Padding="16,6"/>
-            </StackPanel>
-            <TextBox x:Name="QuizText" Margin="0,6,0,0" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
-                     FontFamily="Consolas" FontSize="13"/>
-        </DockPanel>
+        <!-- ═════ Soạn đề: nội dung cuộn được, nút Bắt đầu luôn ở chân thẻ ═════ -->
+        <Border Grid.Column="0" Style="{StaticResource SettingsCard}" Margin="0" Padding="0">
+            <DockPanel>
+                <Border DockPanel.Dock="Bottom" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Padding="24,14">
+                    <DockPanel>
+                        <ui:Button x:Name="StartButton" DockPanel.Dock="Right" Appearance="Primary" Icon="{ui:SymbolIcon Play24}" Content="Bắt đầu"
+                                   MinWidth="120" Click="Start_Click"/>
+                        <TextBlock x:Name="ErrorText" Style="{StaticResource ErrorText}" VerticalAlignment="Center" Margin="0,0,12,0" MaxHeight="60"/>
+                    </DockPanel>
+                </Border>
+                <DockPanel Margin="24,20,24,20">
+                    <StackPanel DockPanel.Dock="Top">
+                        <TextBlock Text="Soạn đề" Style="{StaticResource CardHeading}"/>
 
-        <!-- Kết quả -->
-        <DockPanel Grid.Column="2">
-            <DockPanel DockPanel.Dock="Top">
-                <ComboBox x:Name="RecordBox" Width="330" SelectionChanged="Record_Changed"/>
-                <Button x:Name="StopButton" Content="⏹ Kết thúc, thu bài" Click="Stop_Click" Margin="8,0,0,0"/>
-                <Button Content="Xuất Excel (CSV)…" Click="Export_Click" Margin="8,0,0,0" HorizontalAlignment="Left"/>
+                        <TextBlock Text="Loại" Style="{StaticResource FieldLabel}"/>
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton x:Name="ExamMode" Content="Bài thi (chấm điểm)" IsChecked="True" Checked="Mode_Changed" Margin="0,0,32,0"/>
+                            <RadioButton x:Name="PollMode" Content="Bình chọn nhanh (1 câu)" Checked="Mode_Changed"/>
+                        </StackPanel>
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition/>
+                                <ColumnDefinition Width="16"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Tên bài" Style="{StaticResource FieldLabel}"/>
+                                <ui:TextBox x:Name="TitleInput" MaxLength="100" PlaceholderText="Ví dụ: Kiểm tra 15 phút" AutomationProperties.Name="Tên bài"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" x:Name="DurationPanel">
+                                <TextBlock Text="Thời gian (phút)" Style="{StaticResource FieldLabel}"/>
+                                <ui:TextBox x:Name="DurationInput" Width="120" Text="15" MaxLength="3" AutomationProperties.Name="Thời gian làm bài (phút)"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <StackPanel x:Name="ExamOptions">
+                            <TextBlock Text="Tùy chọn" Style="{StaticResource FieldLabel}"/>
+                            <WrapPanel>
+                                <CheckBox x:Name="ShuffleQ" Style="{StaticResource OptionCheck}" Content="Xáo câu hỏi" IsChecked="True"
+                                          ToolTip="Mỗi máy nhận câu hỏi theo thứ tự khác nhau"/>
+                                <CheckBox x:Name="ShuffleC" Style="{StaticResource OptionCheck}" Content="Xáo đáp án" IsChecked="True"
+                                          ToolTip="Mỗi máy nhận đáp án A, B, C… theo thứ tự khác nhau"/>
+                                <CheckBox x:Name="ShowScore" Style="{StaticResource OptionCheck}" Content="Cho HS xem điểm" IsChecked="True"
+                                          ToolTip="Học sinh thấy điểm ngay sau khi nộp"/>
+                            </WrapPanel>
+                        </StackPanel>
+
+                        <DockPanel Margin="0,16,0,6">
+                            <ui:Button DockPanel.Dock="Right" Icon="{ui:SymbolIcon FolderOpen24}" Content="Mở file .txt…" Click="Open_Click"
+                                       VerticalAlignment="Bottom"/>
+                            <TextBlock Text="Câu hỏi" FontWeight="SemiBold" VerticalAlignment="Bottom" Margin="0,0,0,2"/>
+                        </DockPanel>
+                    </StackPanel>
+                    <TextBlock x:Name="FormatHint" DockPanel.Dock="Bottom" Style="{StaticResource FieldHint}"
+                               Text="Mỗi câu gồm một dòng câu hỏi rồi các dòng A. B. C. …  Thêm * trước đáp án đúng; ghi &quot;(2 điểm)&quot; sau câu hỏi để đặt điểm."/>
+                    <TextBox x:Name="QuizText" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                             FontFamily="Consolas" FontSize="13" MinHeight="120" AutomationProperties.Name="Câu hỏi"/>
+                </DockPanel>
             </DockPanel>
-            <TextBlock x:Name="SummaryText" DockPanel.Dock="Top" Margin="0,8,0,6" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
-            <TextBlock x:Name="TallyText" DockPanel.Dock="Bottom" FontFamily="Consolas" Margin="0,8,0,0" TextWrapping="Wrap"/>
-            <DataGrid x:Name="Grid" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False">
-                <DataGrid.Columns>
-                    <DataGridTextColumn Header="Máy" Binding="{Binding Machine}" Width="110"/>
-                    <DataGridTextColumn Header="Học sinh" Binding="{Binding Student}" Width="170"/>
-                    <DataGridTextColumn Header="Đã làm" Binding="{Binding Answered}" Width="70"/>
-                    <DataGridTextColumn Header="Trạng thái" Binding="{Binding Status}" Width="120"/>
-                    <DataGridTextColumn Header="Điểm" Binding="{Binding Score}" Width="*"/>
-                </DataGrid.Columns>
-            </DataGrid>
-        </DockPanel>
+        </Border>
+
+        <!-- ═════ Kết quả ═════ -->
+        <Border Grid.Column="2" Style="{StaticResource SettingsCard}" Margin="0" Padding="24,20">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="Kết quả" Style="{StaticResource CardHeading}"/>
+
+                <TextBlock DockPanel.Dock="Top" Text="Bài đã mở" Style="{StaticResource FieldLabel}"/>
+                <DockPanel DockPanel.Dock="Top">
+                    <ui:Button DockPanel.Dock="Right" Icon="{ui:SymbolIcon ArrowExportLtr24}" Content="Xuất Excel (CSV)…" Click="Export_Click" Margin="8,0,0,0"/>
+                    <ui:Button x:Name="StopButton" DockPanel.Dock="Right" Icon="{ui:SymbolIcon Stop24}" Content="Kết thúc, thu bài" Click="Stop_Click" Margin="8,0,0,0"/>
+                    <ComboBox x:Name="RecordBox" SelectionChanged="Record_Changed" AutomationProperties.Name="Bài đã mở"/>
+                </DockPanel>
+
+                <TextBlock x:Name="SummaryText" DockPanel.Dock="Top" Style="{StaticResource FieldHint}" Margin="0,10,0,12"/>
+                <TextBlock x:Name="TallyText" DockPanel.Dock="Bottom" FontFamily="Consolas" Margin="0,12,0,0" TextWrapping="Wrap"/>
+                <DataGrid x:Name="Grid" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Máy" Binding="{Binding Machine}" Width="130"/>
+                        <DataGridTextColumn Header="Học sinh" Binding="{Binding Student}" Width="*" MinWidth="160"/>
+                        <DataGridTextColumn Header="Đã làm" Binding="{Binding Answered}" Width="90"/>
+                        <DataGridTextColumn Header="Trạng thái" Binding="{Binding Status}" Width="130"/>
+                        <DataGridTextColumn Header="Điểm" Binding="{Binding Score}" Width="90"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </DockPanel>
+        </Border>
     </Grid>
-    </DockPanel>
 </local:HostedPage>
