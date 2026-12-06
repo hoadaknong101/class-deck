@@ -57,6 +57,9 @@ public sealed class TeacherServer : IAsyncDisposable
     /// </summary>
     public Func<string, Classroom.SubmitMessage, IReadOnlyList<string>, (string? Error, string? Receipt)>? SubmissionHandler { get; set; }
 
+    /// <summary>Ghi câu trả lời bài thi/bình chọn; trả ack để gửi lại máy HS (null: không trả lời, vd. lưu tạm).</summary>
+    public Func<string, Classroom.QuizAnswerMessage, Classroom.QuizAckMessage?>? QuizHandler { get; set; }
+
     /// <summary>Giới hạn một file HS gửi lên (Console còn kiểm theo bài).</summary>
     public const long MaxInboundFileBytes = (long)Classroom.AssignmentLimits.MaxSubmitMBLimit << 20;
 
@@ -346,6 +349,12 @@ public sealed class TeacherServer : IAsyncDisposable
                     break;
                 case BlobChunkMessage blob:
                     ReceiveBlob(session, blob);
+                    break;
+                case Classroom.QuizAnswerMessage answer:
+                    var quizAck = QuizHandler?.Invoke(session.MachineName, answer)
+                                  ?? (answer.Final ? new Classroom.QuizAckMessage(answer.QuizId, false, "not-accepting") : null);
+                    if (quizAck is not null) _ = session.Connection.SendAsync(quizAck, CancellationToken.None).ContinueWith(_ => { }, TaskScheduler.Default);
+                    if (answer.Final) _audit.Append("quiz.submit", new { machine = session.MachineName, quiz = answer.QuizId, student = answer.StudentName, ok = quizAck?.Ok, score = quizAck?.Score });
                     break;
                 case Classroom.SubmitMessage submit:
                     _ = Task.Run(() => HandleSubmitAsync(session, submit), CancellationToken.None);

@@ -230,6 +230,60 @@ public class EndToEndTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Quiz_Start_Answer_Stop_And_Score()
+    {
+        var book = new QLPM.Core.Classroom.QuizBook(_dir.File("quiz-state"));
+        _server.QuizHandler = book.Accept;
+        var agent = StartAgent(Config());
+        var agent2 = StartAgent(Config(), "PC02");
+        await Wait.UntilAsync(() => _server.Students.Count(s => s.Online) == 2, TimeSpan.FromSeconds(10), "2 Agent kết nối");
+
+        var parsed = QLPM.Core.Classroom.QuizText.Parse("""
+            Câu 1: 1 + 1 = ?
+            A. 1
+            *B. 2
+
+            Câu 2: Số nguyên tố? (2 điểm)
+            *A. 2
+            *B. 3
+            C. 4
+            """, requireAnswers: true);
+        Assert.Empty(parsed.Errors);
+        var args = new QLPM.Core.Classroom.QuizStartArgs(StreamIds.New(), "Kiểm tra 15 phút", parsed.Questions.Select(q => q.Question).ToList(), DurationMinutes: 15);
+        book.Start(args, parsed.Questions, ["PC01", "PC02"]);
+        var started = await _server.SendCommandToManyAsync(["PC01", "PC02"], CommandTypes.QuizStart, CommandArgs.ToElement(args));
+        Assert.All(started.Values, r => Assert.True(r.Ok, r.Error));
+        // Đề trên máy HS không có đáp án
+        Assert.DoesNotContain("correct", CommandArgs.ToElement(args).GetRawText(), StringComparison.OrdinalIgnoreCase);
+
+        // PC01 làm đúng hết và nộp
+        var full = new Dictionary<string, List<int>> { ["q1"] = [1], ["q2"] = [0, 1] };
+        agent.SaveQuizAnswers(args.Id, "Lê C", full);
+        var outcome = await agent.SubmitQuizAsync(args.Id, "Lê C", full, CancellationToken.None);
+        Assert.True(outcome.Ok, outcome.Error);
+        Assert.Equal(3, outcome.Score);
+        Assert.Equal(3, outcome.MaxScore);
+        Assert.Equal("already-submitted", (await agent.SubmitQuizAsync(args.Id, "Lê C", null, CancellationToken.None)).Error);
+
+        // PC02 mới chọn câu 1 (sai câu 2 do chọn thiếu) thì GV kết thúc: máy tự nộp phần đã lưu
+        var finished = new TaskCompletionSource<QLPM.Core.Agent.QuizOutcome>();
+        agent2.QuizFinished += o => finished.TrySetResult(o);
+        agent2.SaveQuizAnswers(args.Id, "Phạm D", new() { ["q1"] = [1], ["q2"] = [0] });
+        await Wait.UntilAsync(() => book.Get(args.Id)!.Results.ContainsKey("PC02"), TimeSpan.FromSeconds(5), "lưu tạm PC02");
+        book.Stop(args.Id);
+        var stop = await _server.SendCommandAsync("PC02", CommandTypes.QuizStop, CommandArgs.ToElement(new QLPM.Core.Classroom.QuizStopArgs(args.Id)));
+        Assert.True(stop.Ok, stop.Error);
+        var o2 = await finished.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(1, o2.Score);
+
+        var record = book.Get(args.Id)!;
+        Assert.True(record.Results["PC02"].Final);
+        string csv = QLPM.Core.Classroom.QuizBook.ToCsv(record);
+        Assert.Contains("PC01,Lê C,3,3,2,có", csv);
+        Assert.Contains("PC02,Phạm D,1,3,1,có", csv);
+    }
+
+    [Fact]
     public async Task Helper_Command_Goes_Console_Agent_Helper_And_Back()
     {
         StartHelper();

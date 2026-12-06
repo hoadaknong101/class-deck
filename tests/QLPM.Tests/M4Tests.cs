@@ -57,6 +57,57 @@ public sealed class AssignmentTests : IDisposable
     }
 
     [Fact]
+    public void Quiz_Text_Parser()
+    {
+        var r = QuizText.Parse("""
+            Câu 1: Thủ đô của Việt Nam?
+            A. Huế
+            *B. Hà Nội
+            C. Đà Nẵng
+
+            2) Chọn các số chẵn (2 điểm)
+            *a) 2
+            b) 3
+            *c) 4
+            Question 3. Không đáp án
+            A. x
+            B. y
+            """, requireAnswers: true);
+        Assert.Equal(2, r.Questions.Count);
+        Assert.Single(r.Errors); // câu 3 thiếu đáp án
+        Assert.Equal("Thủ đô của Việt Nam?", r.Questions[0].Question.Text);
+        Assert.Equal(["Huế", "Hà Nội", "Đà Nẵng"], r.Questions[0].Question.Choices);
+        Assert.Equal([1], r.Questions[0].Correct);
+        Assert.False(r.Questions[0].Question.Multiple);
+        Assert.True(r.Questions[1].Question.Multiple);
+        Assert.Equal(2, r.Questions[1].Question.Points);
+        Assert.Equal("Chọn các số chẵn", r.Questions[1].Question.Text);
+
+        var poll = QuizText.Parse("Hôm nay học vui không?\nA. Có\nB. Không", requireAnswers: false);
+        Assert.Empty(poll.Errors);
+        Assert.Single(poll.Questions);
+        Assert.Equal("bad-choices", new QuizStartArgs(StreamIds.New(), "x", [new QuizQuestion("q1", "?", ["a"])]).Validate());
+    }
+
+    [Fact]
+    public void Quiz_Scoring_And_Sanitizing()
+    {
+        var key = new List<QuizKeyQuestion>
+        {
+            new(new QuizQuestion("q1", "?", ["a", "b"]), [1]),
+            new(new QuizQuestion("q2", "?", ["a", "b", "c"], Multiple: true, Points: 2), [0, 2]),
+        };
+        var questions = key.Select(k => k.Question).ToList();
+        var dirty = new Dictionary<string, List<int>> { ["q1"] = [0, 1], ["q2"] = [2, 0, 0, 9], ["zz"] = [0] };
+        var clean = QuizScoring.Sanitize(questions, dirty);
+        Assert.False(clean.ContainsKey("q1"));     // chọn 2 ở câu 1 đáp án: bỏ
+        Assert.Equal([0, 2], clean["q2"]);
+        Assert.False(clean.ContainsKey("zz"));
+        Assert.Equal((2, 3, 1), QuizScoring.Score(key, clean));
+        Assert.Equal((3, 3, 2), QuizScoring.Score(key, new Dictionary<string, List<int>> { ["q1"] = [1], ["q2"] = [0, 2] }));
+    }
+
+    [Fact]
     public void Book_Persists_And_Rejects_Bad_Submissions()
     {
         var book = new AssignmentBook(Path.Combine(_dir, "state"), Path.Combine(_dir, "nop"));

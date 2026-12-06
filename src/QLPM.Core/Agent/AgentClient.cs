@@ -209,6 +209,7 @@ public sealed partial class AgentClient
         _log.LogInformation("Đã kết nối GV {Teacher} tại {Endpoint} (TLS {Protocol}).", welcome.TeacherName, endpoint, ssl.SslProtocol);
         _connection = connection;
         SetState(AgentState.Connected);
+        ResendPendingQuizzes(connection);
         if (_handRaised) await connection.SendAsync(new HandMessage(true), handshake.Token).ConfigureAwait(false);
 
         using var session = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -281,6 +282,10 @@ public sealed partial class AgentClient
                 else if (message is Classroom.SubmitAckMessage ack)
                 {
                     ReceiveSubmitAck(ack);
+                }
+                else if (message is Classroom.QuizAckMessage quizAck)
+                {
+                    ReceiveQuizAck(quizAck);
                 }
                 else if (message is InputMessage input)
                 {
@@ -355,6 +360,8 @@ public sealed partial class AgentClient
                     CommandTypes.PresentStop => StopPresentation(body),
                     CommandTypes.AssignmentGive => GiveAssignment(body),
                     CommandTypes.AssignmentCollect => Collect(body),
+                    CommandTypes.QuizStart => StartQuiz(body),
+                    CommandTypes.QuizStop => StopQuiz(body),
                     CommandTypes.HelperDeploy => await ForwardDeployAsync(body, message.Command, ct).ConfigureAwait(false),
                     var t when CommandTypes.IsHelperCommand(t) => await ForwardToHelperAsync(body, message.Command, ct).ConfigureAwait(false),
                     _ => new CommandResultMessage(body.Id, false, "unknown-command"),

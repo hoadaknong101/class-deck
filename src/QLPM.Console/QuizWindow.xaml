@@ -1,0 +1,62 @@
+<Window x:Class="QLPM.Console.QuizWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Thi trắc nghiệm / Bình chọn" Width="1100" Height="680" WindowStartupLocation="CenterOwner">
+    <Grid Margin="12">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="430"/>
+            <ColumnDefinition Width="12"/>
+            <ColumnDefinition/>
+        </Grid.ColumnDefinitions>
+
+        <!-- Soạn đề -->
+        <DockPanel Grid.Column="0">
+            <StackPanel DockPanel.Dock="Top">
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton x:Name="ExamMode" Content="Bài thi (chấm điểm)" IsChecked="True" Checked="Mode_Changed" Margin="0,0,16,0"/>
+                    <RadioButton x:Name="PollMode" Content="Bình chọn nhanh (1 câu)" Checked="Mode_Changed"/>
+                </StackPanel>
+                <TextBlock Text="Tên" FontWeight="SemiBold" Margin="0,8,0,0"/>
+                <TextBox x:Name="TitleInput" MaxLength="100" Margin="0,2,0,0"/>
+                <DockPanel Margin="0,8,0,0">
+                    <Button DockPanel.Dock="Right" Content="Mở file .txt…" Click="Open_Click"/>
+                    <TextBlock x:Name="FormatHint" Foreground="Gray" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center"
+                               Text="Mỗi câu: dòng câu hỏi, rồi A. B. C. …; thêm * trước đáp án đúng. &quot;(2 điểm)&quot; để đặt điểm."/>
+                </DockPanel>
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Bottom">
+                <WrapPanel x:Name="ExamOptions" Margin="0,8,0,0">
+                    <TextBlock Text="Thời gian (phút)" VerticalAlignment="Center"/>
+                    <TextBox x:Name="DurationInput" Width="45" Text="15" Margin="6,0,12,0"/>
+                    <CheckBox x:Name="ShuffleQ" Content="Xáo câu" IsChecked="True" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                    <CheckBox x:Name="ShuffleC" Content="Xáo đáp án" IsChecked="True" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                    <CheckBox x:Name="ShowScore" Content="Cho HS xem điểm" IsChecked="True" VerticalAlignment="Center"/>
+                </WrapPanel>
+                <TextBlock x:Name="ErrorText" Foreground="Firebrick" TextWrapping="Wrap" Margin="0,6,0,0" MaxHeight="80"/>
+                <Button x:Name="StartButton" Content="▶ Bắt đầu" Click="Start_Click" HorizontalAlignment="Left" Margin="0,8,0,0" Padding="14,3"/>
+            </StackPanel>
+            <TextBox x:Name="QuizText" Margin="0,6,0,0" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                     FontFamily="Consolas" FontSize="13"/>
+        </DockPanel>
+
+        <!-- Kết quả -->
+        <DockPanel Grid.Column="2">
+            <DockPanel DockPanel.Dock="Top">
+                <ComboBox x:Name="RecordBox" Width="330" SelectionChanged="Record_Changed"/>
+                <Button x:Name="StopButton" Content="⏹ Kết thúc, thu bài" Click="Stop_Click" Margin="8,0,0,0"/>
+                <Button Content="Xuất Excel (CSV)…" Click="Export_Click" Margin="8,0,0,0" HorizontalAlignment="Left"/>
+            </DockPanel>
+            <TextBlock x:Name="SummaryText" DockPanel.Dock="Top" Margin="0,8,0,6" Foreground="Gray" TextWrapping="Wrap"/>
+            <TextBlock x:Name="TallyText" DockPanel.Dock="Bottom" FontFamily="Consolas" Margin="0,8,0,0" TextWrapping="Wrap"/>
+            <DataGrid x:Name="Grid" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Máy" Binding="{Binding Machine}" Width="110"/>
+                    <DataGridTextColumn Header="Học sinh" Binding="{Binding Student}" Width="170"/>
+                    <DataGridTextColumn Header="Đã làm" Binding="{Binding Answered}" Width="70"/>
+                    <DataGridTextColumn Header="Trạng thái" Binding="{Binding Status}" Width="120"/>
+                    <DataGridTextColumn Header="Điểm" Binding="{Binding Score}" Width="*"/>
+                </DataGrid.Columns>
+            </DataGrid>
+        </DockPanel>
+    </Grid>
+</Window>

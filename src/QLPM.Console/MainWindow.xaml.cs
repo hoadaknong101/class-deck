@@ -22,7 +22,7 @@ using QLPM.Core.Teacher;
 
 namespace QLPM.Console;
 
-public partial class MainWindow : Window, ControlWindow.IProjectionHost
+public partial class MainWindow : Window, QuizWindow.IHost, ControlWindow.IProjectionHost
 {
     /// <summary>Bật máy theo đợt để tránh sụt áp khi cả phòng khởi động cùng lúc.</summary>
     private const int WakeBatchSize = 5;
@@ -38,6 +38,8 @@ public partial class MainWindow : Window, ControlWindow.IProjectionHost
     private readonly TeacherSettings _settings;
     private readonly AuditLog _audit;
     private readonly QLPM.Core.Classroom.AssignmentBook _assignments;
+    private readonly QLPM.Core.Classroom.QuizBook _quizzes;
+    private QuizWindow? _quizWindow;
     private TeacherIdentity? _identity;
     private TeacherServer? _server;
     private MachineRoster? _roster;
@@ -69,6 +71,16 @@ public partial class MainWindow : Window, ControlWindow.IProjectionHost
             ? Path.Combine(dev, "Bài nộp")
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "QLPM", "Bài nộp");
         _assignments = new QLPM.Core.Classroom.AssignmentBook(Path.Combine(QlpmPaths.UserDataDir, "assignments"), submissionsRoot);
+        _quizzes = new QLPM.Core.Classroom.QuizBook(Path.Combine(QlpmPaths.UserDataDir, "quizzes"));
+        _quizzes.ResultChanged += (record, r) =>
+        {
+            if (!r.Final) return;
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (_rowsByMachine.TryGetValue(r.Machine, out var row))
+                    row.LastResult = $"Nộp \"{record.Args.Title}\": {r.StudentName}" + (r.Score is { } s ? $", {s:0.##}/{r.Max:0.##} điểm" : "");
+            });
+        };
         _assignments.SubmissionAdded += (record, s) => Dispatcher.BeginInvoke(() =>
         {
             if (_rowsByMachine.TryGetValue(s.Machine, out var row))
@@ -158,6 +170,7 @@ public partial class MainWindow : Window, ControlWindow.IProjectionHost
         server.StudentChanged += info => { _roster?.Observe(info); Dispatcher.BeginInvoke(() => Upsert(info)); };
         server.StudentDisconnected += info => Dispatcher.BeginInvoke(() => Upsert(info));
         server.ThumbnailReceived += OnThumbnail;
+        server.QuizHandler = _quizzes.Accept;
         server.SubmissionHandler = (machine, message, paths) =>
         {
             var (error, record) = _assignments.Accept(machine, message, paths);
@@ -344,6 +357,59 @@ public partial class MainWindow : Window, ControlWindow.IProjectionHost
         {
             await RunOnRowsAsync(rows, CommandTypes.HelperWebPolicy, CommandArgs.ToElement(policy));
         }
+    }
+
+    // ───────────── Thi trắc nghiệm / bình chọn ─────────────
+
+    private void Quiz_Click(object sender, RoutedEventArgs e)
+    {
+        if (_quizWindow is { IsLoaded: true }) { _quizWindow.Activate(); return; }
+        _quizWindow = new QuizWindow(_quizzes, this) { Owner = this };
+        _quizWindow.Closed += (_, _) => _quizWindow = null;
+        _quizWindow.Show();
+    }
+
+    public IReadOnlyList<string> QuizTargets()
+    {
+        var selected = SelectedRows().Where(r => r.Online).ToList();
+        return (selected.Count > 0 ? selected : _rows.Where(r => r.Online)).Select(r => r.MachineName).ToList();
+    }
+
+    public async Task<int> StartQuizAsync(QLPM.Core.Classroom.QuizStartArgs args, List<QLPM.Core.Classroom.QuizKeyQuestion> key, IReadOnlyList<string> machines)
+    {
+        if (_server is null) return 0;
+        var record = _quizzes.Start(args, key, machines);
+        _audit.Append("quiz.start", new { id = args.Id, title = args.Title, mode = args.Mode, questions = args.Questions.Count, args.DurationMinutes, machines });
+        var results = await _server.SendCommandToManyAsync(machines, CommandTypes.QuizStart, CommandArgs.ToElement(args));
+        foreach (var (machine, result) in results)
+        {
+            if (_rowsByMachine.TryGetValue(machine, out var row))
+                row.LastResult = result.Ok ? $"Đang làm \"{args.Title}\"" : $"Mở \"{args.Title}\": LỖI {result.Error}";
+            if (!result.Ok) _logger.LogWarning("{Machine}: mở bài thi lỗi: {Error}", machine, result.Error);
+        }
+        int ok = results.Count(r => r.Value.Ok);
+        _logger.LogInformation("Mở {Mode} \"{Title}\" trên {Ok}/{Total} máy.", args.Mode == "poll" ? "bình chọn" : "bài thi", args.Title, ok, machines.Count);
+        if (args.Mode == QLPM.Core.Classroom.QuizModes.Exam)
+            _ = AutoStopAsync(record); // hết giờ (+30s cho máy chậm) thì tự thu
+        return ok;
+    }
+
+    private async Task AutoStopAsync(QLPM.Core.Classroom.QuizRecord record)
+    {
+        await Task.Delay(record.StartedAt.AddMinutes(record.Args.DurationMinutes).AddSeconds(30) - DateTimeOffset.UtcNow);
+        if (record.StoppedAt is null) await StopQuizAsync(record);
+    }
+
+    public async Task StopQuizAsync(QLPM.Core.Classroom.QuizRecord record)
+    {
+        if (_server is null || record.StoppedAt is not null) return;
+        _quizzes.Stop(record.Args.Id);
+        _audit.Append("quiz.stop", new { id = record.Args.Id });
+        var pending = record.Machines.Where(m => !(record.Results.TryGetValue(m, out var r) && r.Final)).ToList();
+        if (pending.Count > 0)
+            await _server.SendCommandToManyAsync(pending, CommandTypes.QuizStop, CommandArgs.ToElement(new QLPM.Core.Classroom.QuizStopArgs(record.Args.Id)));
+        _logger.LogInformation("Kết thúc \"{Title}\": {Submitted}/{Total} máy đã nộp trước khi thu.", record.Args.Title,
+            record.Machines.Count - pending.Count, record.Machines.Count);
     }
 
     // ───────────── Giao bài / thu bài ─────────────

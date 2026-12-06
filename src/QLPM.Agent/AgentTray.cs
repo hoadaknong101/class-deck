@@ -84,6 +84,12 @@ internal sealed class AgentTray : ApplicationContext
             form.Show();
             NativeShow.Force(form, NativeShow.SW_SHOW);
         });
+        client.QuizStarted += q => OnUi(() =>
+        {
+            var form = new QuizForm(_client, q);
+            form.Show();
+            NativeShow.Force(form, NativeShow.SW_SHOW);
+        });
         client.SubmitCompleted += o => OnUi(() =>
         {
             if (!o.Collected) return; // tự nộp: kết quả đã hiện trong cửa sổ nộp bài

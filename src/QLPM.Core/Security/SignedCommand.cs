@@ -57,6 +57,10 @@ public static class CommandTypes
     public const string AssignmentGive = "assignment.give";
     /// <summary>Thu bài: Agent nén thư mục bài làm và nộp. Args: <see cref="Classroom.CollectArgs"/>.</summary>
     public const string AssignmentCollect = "assignment.collect";
+    /// <summary>Mở bài thi / bình chọn trên máy HS. Args: <see cref="Classroom.QuizStartArgs"/> (không có đáp án).</summary>
+    public const string QuizStart = "quiz.start";
+    /// <summary>Kết thúc: máy HS nộp ngay câu trả lời hiện có. Args: <see cref="Classroom.QuizStopArgs"/>.</summary>
+    public const string QuizStop = "quiz.stop";
     /// <summary>Dừng bộ cài đang chạy của lần chuyển đó. Args: <see cref="Admin.DeployCancelArgs"/>.</summary>
     public const string HelperDeployCancel = "helper.deploy.cancel";
     /// <summary>Bật/gia hạn/tắt bộ phát input quyền SYSTEM trong phiên HS. Args: <see cref="Admin.ElevatedInputArgs"/>.</summary>
