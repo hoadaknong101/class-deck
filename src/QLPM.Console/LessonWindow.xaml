@@ -1,0 +1,39 @@
+<Window x:Class="QLPM.Console.LessonWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Bài giảng / Game" Width="900" Height="600" WindowStartupLocation="CenterOwner">
+    <DockPanel Margin="12">
+        <StackPanel DockPanel.Dock="Top">
+            <DockPanel>
+                <TextBlock Text="Gói bài giảng (.html hoặc .zip có index.html)" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <Button DockPanel.Dock="Right" Content="Chọn file…" Click="Browse_Click" Margin="6,0,0,0"/>
+                <TextBox x:Name="PathInput" IsReadOnly="True"/>
+            </DockPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                <TextBlock Text="Tên" VerticalAlignment="Center"/>
+                <TextBox x:Name="TitleInput" Width="260" Margin="6,0,12,0" MaxLength="100"/>
+                <TextBlock Text="Trang mở đầu" VerticalAlignment="Center"/>
+                <TextBox x:Name="EntryInput" Width="140" Text="index.html" Margin="6,0,12,0"/>
+                <CheckBox x:Name="FullscreenCheck" Content="Toàn màn hình" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                <Button x:Name="OpenButton" Content="▶ Mở trên máy HS" Click="Open_Click" IsEnabled="False"/>
+            </StackPanel>
+            <TextBlock Foreground="Gray" FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap"
+                       Text="Máy HS mở bằng WebView2, không ra Internet. Trang gửi kết quả về đây bằng qlpm.report({ diem: 8 }); tên HS có trong qlpm.student. Mẫu: samples\lessons\game-toan.html."/>
+            <TextBlock x:Name="ErrorText" Foreground="Firebrick" Margin="0,4,0,0" TextWrapping="Wrap"/>
+            <DockPanel Margin="0,8,0,6">
+                <TextBlock Text="Đang mở:" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                <Button DockPanel.Dock="Right" x:Name="CloseButton" Content="⏹ Đóng trên máy HS" Click="Close_Click" Margin="6,0,0,0"/>
+                <ComboBox x:Name="LessonBox" SelectionChanged="Lesson_Changed"/>
+            </DockPanel>
+        </StackPanel>
+        <DataGrid x:Name="Grid" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Máy" Binding="{Binding Machine}" Width="110"/>
+                <DataGridTextColumn Header="Học sinh" Binding="{Binding Student}" Width="160"/>
+                <DataGridTextColumn Header="Lúc" Binding="{Binding At}" Width="70"/>
+                <DataGridTextColumn Header="Lượt" Binding="{Binding Count}" Width="50"/>
+                <DataGridTextColumn Header="Dữ liệu gửi về" Binding="{Binding Data}" Width="*"/>
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</Window>

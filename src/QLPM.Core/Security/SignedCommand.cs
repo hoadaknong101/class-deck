@@ -61,6 +61,10 @@ public static class CommandTypes
     public const string QuizStart = "quiz.start";
     /// <summary>Kết thúc: máy HS nộp ngay câu trả lời hiện có. Args: <see cref="Classroom.QuizStopArgs"/>.</summary>
     public const string QuizStop = "quiz.stop";
+    /// <summary>Mở bài giảng/game HTML (gói gửi trước qua blob). Args: <see cref="Classroom.LessonArgs"/>.</summary>
+    public const string LessonOpen = "lesson.open";
+    /// <summary>Đóng bài giảng trên máy HS. Args: <see cref="Classroom.LessonCloseArgs"/>.</summary>
+    public const string LessonClose = "lesson.close";
     /// <summary>Dừng bộ cài đang chạy của lần chuyển đó. Args: <see cref="Admin.DeployCancelArgs"/>.</summary>
     public const string HelperDeployCancel = "helper.deploy.cancel";
     /// <summary>Bật/gia hạn/tắt bộ phát input quyền SYSTEM trong phiên HS. Args: <see cref="Admin.ElevatedInputArgs"/>.</summary>

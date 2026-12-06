@@ -23,4 +23,6 @@ public sealed class AgentOptions
     public IReadOnlyList<string>? MacAddresses { get; init; }
     /// <summary>Thư mục chứa bài được giao. Null = Documents\QLPM\Bài tập.</summary>
     public string? AssignmentRoot { get; init; }
+    /// <summary>Thư mục giải nén bài giảng. Null = %LOCALAPPDATA%\QLPM\lessons.</summary>
+    public string? LessonRoot { get; init; }
 }

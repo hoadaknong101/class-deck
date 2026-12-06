@@ -182,3 +182,49 @@ Tất cả là lệnh ký `helper.*`: Agent kiểm chữ ký rồi chuyển nguy
 - Bộ phát input SYSTEM tin Agent: trong lúc bật, một tiến trình chạy dưới tài khoản HS mà chèn được mã vào QLPM.Agent.exe thì cũng gửi được input quyền SYSTEM. Cần khóa riêng theo máy giữa GV và Helper để ký từng gói input (để sau).
 - Khi màn hình UAC/Ctrl+Alt+Del hiện, hook khóa input không áp lên desktop bảo mật đó: HS bấm được hộp UAC trong lúc ấy.
 - Chưa có gỡ cài đặt, chưa có kho gói dùng lại, file gửi riêng tới từng máy (chưa multicast).
+
+
+## 11. M4: dạy học (giao/thu bài, thi trắc nghiệm, bình chọn, bài giảng/game)
+
+Mọi lệnh vẫn là lệnh ký (mục 4). File đi theo gói `blob` như M3, theo cả hai chiều: Console → Agent (đề, bài giảng) và Agent → Console (bài nộp). Thông tin HS gửi lên (bài nộp, câu trả lời, dữ liệu bài giảng) không phải lệnh nên không ký; Console coi là dữ liệu không tin cậy và kiểm tra lại.
+
+| Lệnh | Args | Tác dụng trên máy HS |
+|---|---|---|
+| `assignment.give` | `AssignmentArgs { id, title, instructions?, files[{transferId, name, size, sha256}], due?, maxSubmitMB=50 }` | Kiểm SHA-256, chép file vào `Documents\QLPM\Bài tập\<tên bài>` (không ghi đè file HS đã có), hiện cửa sổ bài mới. |
+| `assignment.collect` | `CollectArgs { assignmentId }` | Nén cả thư mục bài thành `.zip` và nộp (`collected: true`). |
+| `quiz.start` | `QuizStartArgs { id, title, questions[{id, text, choices, multiple, points}], mode: exam\|poll, durationMinutes, shuffleQuestions, shuffleChoices, showScore }` | Mở cửa sổ làm bài. **Đề không có đáp án**; đáp án chỉ ở máy GV. |
+| `quiz.stop` | `QuizStopArgs { id }` | Nộp ngay phần đã làm và đóng cửa sổ. |
+| `lesson.open` | `LessonArgs { id, title, package{…}, entry="index.html", fullscreen }` | Giải nén gói, mở bằng WebView2. |
+| `lesson.close` | `LessonCloseArgs { id }` | Đóng cửa sổ bài giảng. |
+
+**Gói mới (không ký):**
+- `submit` (Agent → Console): `{ assignmentId, submissionId, studentName, files[…], collected }`, gửi sau các gói `blob` của bài nộp. Console trả `submit-ack { submissionId, ok, error?, receipt? }`.
+- `quiz-answer` (Agent → Console): `{ quizId, studentName, answers: { q1: [1], q2: [0,2] }, final }`. Chỉ số theo thứ tự gốc dù máy HS đã xáo. Gửi mỗi lần HS chọn (`final: false`, lưu tạm) và lần cuối (`final: true`). Console trả `quiz-ack { quizId, ok, score?, maxScore? }` cho lần cuối.
+- `lesson-report` (Agent → Console): `{ lessonId, studentName, data }`, `data` là object JSON ≤ 4 KB, tối đa ~5 lần/giây.
+
+**Giao bài, nộp bài:**
+- Mỗi máy nhận file với `transferId` riêng; Console gửi tối đa 5 máy cùng lúc.
+- HS nộp tối đa 20 file, tổng ≤ `maxSubmitMB` (GV chọn, ≤ 200 MB). Tên file phải an toàn (không đường dẫn, không tên thiết bị DOS); máy HS kiểm trước, Console kiểm lại.
+- Console nhận file vào thư mục tạm của phiên (xóa khi máy rớt), kiểm SHA-256 từng file rồi chuyển vào `Documents\QLPM\Bài nộp\<bài>\<máy> - <tên HS> - <yyyyMMdd-HHmmss>\`. Nộp lại tạo thư mục mới, không ghi đè.
+- **Mã kiểm tra** = 12 ký tự hex đầu của SHA-256(id bài + tên và SHA-256 từng file, xếp theo tên), dạng `AB12-CD34-EF56`. HS và GV cùng thấy; khi có tranh cãi "em nộp rồi", hai bên so mã. Audit ghi `assignment.submit` kèm SHA-256 từng file.
+- Danh sách bài và bài nộp lưu ở `%LocalAppData%\QLPM\assignments\<id>.json`, mở lại Console vẫn còn.
+
+**Thi trắc nghiệm:**
+- Soạn đề bằng văn bản (dán từ Word hoặc mở `.txt`): dòng câu hỏi (`Câu 1:`, `1.`, `1)` hoặc câu thường), rồi `A.` `B.` … mỗi dòng một lựa chọn, `*` trước đáp án đúng. Nhiều `*` là câu chọn nhiều đáp án. `(2 điểm)` trong câu hỏi đặt điểm.
+- Chấm trên Console: câu phải đúng hoàn toàn mới được điểm. Console bỏ câu trả lời lạ (id lạ, chỉ số ngoài phạm vi, chọn nhiều ở câu một đáp án).
+- Đã nộp (`final`) thì không sửa được. Sau khi GV kết thúc, Console chỉ nhận bài nộp cuối.
+- Máy HS tự nộp khi hết giờ; Console tự gửi `quiz.stop` sau giờ thi + 30 giây. Mất mạng lúc nộp thì máy HS giữ bài và gửi lại khi kết nối lại.
+- Kết quả lưu ở `%LocalAppData%\QLPM\quizzes\`, xuất CSV UTF-8 có BOM (Excel đọc đúng tiếng Việt): máy, tên, điểm, số câu đúng, đáp án từng câu.
+
+**Bình chọn nhanh:** `mode: poll`, đúng một câu, không đáp án, không giờ. Console hiện số lượt chọn từng phương án (biểu đồ chữ), cập nhật mỗi giây.
+
+**Bài giảng / game HTML:**
+- Gói là `.html` hoặc `.zip` (≤ 300 MB). Máy HS giải nén vào `%LocalAppData%\QLPM\lessons\<id>`. Chặn zip-slip (`..`, đường dẫn tuyệt đối), tối đa 5000 file, 1 GB sau giải nén. Không thấy `entry` thì tìm `index.html` nông nhất.
+- Mở bằng WebView2 với tên miền ảo `https://lesson.qlpm/` ánh xạ vào thư mục đó (`SetVirtualHostNameToFolderMapping`): không mở cổng mạng nào trên máy HS hay GV. Chặn điều hướng sang tên miền khác, cửa sổ mới, DevTools, menu chuột phải.
+- Trang có `qlpm.student` (tên HS) và `qlpm.report(obj)` để gửi kết quả về GV. Mẫu: `samples/lessons/game-toan.html`.
+
+**Giới hạn đã biết của M4:**
+- Thi trắc nghiệm không chống gian lận mạnh: HS vẫn Alt+Tab, mở tài liệu khác. Kết hợp lọc Internet (M3) và xem màn hình (M1). Chưa có chế độ khóa máy chỉ còn cửa sổ thi.
+- Đồng hồ thi chạy trên máy HS. Console chặn bằng `quiz.stop` khi hết giờ nhưng không từ chối bài nộp cuối đến trễ.
+- Bài giảng cần Microsoft Edge WebView2 Runtime (có sẵn trên Windows 11; Windows 10 cần cài). Thiếu thì máy HS báo `{"error":"no-webview2"}` về GV.
+- Chưa có ngân hàng câu hỏi, câu hỏi tự luận, hình ảnh trong câu hỏi.

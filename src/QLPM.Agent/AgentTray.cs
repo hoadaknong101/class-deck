@@ -90,6 +90,19 @@ internal sealed class AgentTray : ApplicationContext
             form.Show();
             NativeShow.Force(form, NativeShow.SW_SHOW);
         });
+        client.LessonOpened += l => OnUi(() =>
+        {
+            foreach (var old in _lessons.Where(f => f.LessonId == l.Args.Id).ToList()) old.Close();
+            var form = new LessonForm(_client, l);
+            _lessons.Add(form);
+            form.FormClosed += (_, _) => _lessons.Remove(form);
+            form.Show();
+            NativeShow.Force(form, NativeShow.SW_SHOW);
+        });
+        client.LessonClosed += id => OnUi(() =>
+        {
+            foreach (var f in _lessons.Where(f => f.LessonId == id).ToList()) f.Close();
+        });
         client.SubmitCompleted += o => OnUi(() =>
         {
             if (!o.Collected) return; // tự nộp: kết quả đã hiện trong cửa sổ nộp bài
@@ -100,6 +113,7 @@ internal sealed class AgentTray : ApplicationContext
     }
 
     private SubmitForm? _submitForm;
+    private readonly List<LessonForm> _lessons = [];
 
     private void OpenSubmit(ReceivedAssignment? assignment)
     {

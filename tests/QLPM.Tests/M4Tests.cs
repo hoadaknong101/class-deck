@@ -108,6 +108,27 @@ public sealed class AssignmentTests : IDisposable
     }
 
     [Fact]
+    public void Lesson_Zip_Slip_Is_Blocked()
+    {
+        string zipPath = Path.Combine(_dir, "evil.zip");
+        Directory.CreateDirectory(_dir);
+        using (var zip = System.IO.Compression.ZipFile.Open(zipPath, System.IO.Compression.ZipArchiveMode.Create))
+        {
+            zip.CreateEntry("index.html");
+            zip.CreateEntry("../../evil.txt");
+        }
+        var ex = Assert.Throws<InvalidDataException>(() => LessonPackage.Extract(zipPath, "evil.zip", "index.html", Path.Combine(_dir, "out")));
+        Assert.Equal("bad-entry-name", ex.Message);
+        Assert.False(File.Exists(Path.Combine(_dir, "evil.txt")));
+
+        Assert.True(LessonPackage.IsSafeRelativePath("a/b/index.html"));
+        Assert.False(LessonPackage.IsSafeRelativePath("../index.html"));
+        Assert.False(LessonPackage.IsSafeRelativePath("C:/x.html"));
+        var pkg = new AssignmentFile(StreamIds.New(), "game.exe", 1, new string('A', 64));
+        Assert.Equal("bad-package", new LessonArgs(StreamIds.New(), "x", pkg).Validate());
+    }
+
+    [Fact]
     public void Book_Persists_And_Rejects_Bad_Submissions()
     {
         var book = new AssignmentBook(Path.Combine(_dir, "state"), Path.Combine(_dir, "nop"));

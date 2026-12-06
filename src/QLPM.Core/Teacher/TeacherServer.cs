@@ -60,6 +60,9 @@ public sealed class TeacherServer : IAsyncDisposable
     /// <summary>Ghi câu trả lời bài thi/bình chọn; trả ack để gửi lại máy HS (null: không trả lời, vd. lưu tạm).</summary>
     public Func<string, Classroom.QuizAnswerMessage, Classroom.QuizAckMessage?>? QuizHandler { get; set; }
 
+    /// <summary>Dữ liệu trang bài giảng gửi về (máy, thông điệp).</summary>
+    public Action<string, Classroom.LessonReportMessage>? LessonReportHandler { get; set; }
+
     /// <summary>Giới hạn một file HS gửi lên (Console còn kiểm theo bài).</summary>
     public const long MaxInboundFileBytes = (long)Classroom.AssignmentLimits.MaxSubmitMBLimit << 20;
 
@@ -355,6 +358,9 @@ public sealed class TeacherServer : IAsyncDisposable
                                   ?? (answer.Final ? new Classroom.QuizAckMessage(answer.QuizId, false, "not-accepting") : null);
                     if (quizAck is not null) _ = session.Connection.SendAsync(quizAck, CancellationToken.None).ContinueWith(_ => { }, TaskScheduler.Default);
                     if (answer.Final) _audit.Append("quiz.submit", new { machine = session.MachineName, quiz = answer.QuizId, student = answer.StudentName, ok = quizAck?.Ok, score = quizAck?.Score });
+                    break;
+                case Classroom.LessonReportMessage report:
+                    LessonReportHandler?.Invoke(session.MachineName, report);
                     break;
                 case Classroom.SubmitMessage submit:
                     _ = Task.Run(() => HandleSubmitAsync(session, submit), CancellationToken.None);

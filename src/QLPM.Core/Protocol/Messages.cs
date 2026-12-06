@@ -20,6 +20,7 @@ namespace QLPM.Core.Protocol;
 [JsonDerivedType(typeof(Classroom.SubmitAckMessage), "submit-ack")]
 [JsonDerivedType(typeof(Classroom.QuizAnswerMessage), "quiz-answer")]
 [JsonDerivedType(typeof(Classroom.QuizAckMessage), "quiz-ack")]
+[JsonDerivedType(typeof(Classroom.LessonReportMessage), "lesson-report")]
 public abstract record Message;
 
 /// <summary>Agent → Console, thông điệp đầu tiên sau khi bắt tay TLS.</summary>

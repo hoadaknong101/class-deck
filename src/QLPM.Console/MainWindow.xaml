@@ -58,6 +58,8 @@
                     ToolTip="Xem bài học sinh đã nộp, thu bài"/>
             <Button x:Name="QuizButton" Content="📝 Thi / Bình chọn…" Click="Quiz_Click"
                     ToolTip="Thi trắc nghiệm hoặc bình chọn nhanh trên các máy đang chọn (hoặc mọi máy trực tuyến)"/>
+            <Button x:Name="LessonButton" Content="🎓 Bài giảng / Game…" Click="Lesson_Click"
+                    ToolTip="Mở bài giảng hoặc game HTML trên các máy đang chọn (hoặc mọi máy trực tuyến)"/>
             <Button x:Name="DeployButton" Content="📦 Cài phần mềm…" Click="Deploy_Click" IsEnabled="False"
                     ToolTip="Gửi và cài gói .msi/.exe lên các máy đang chọn (hoặc mọi máy trực tuyến)"/>
             <Button x:Name="DeployCancelButton" Content="⏹ Dừng cài" Click="DeployCancel_Click" Visibility="Collapsed"

@@ -22,7 +22,7 @@ using QLPM.Core.Teacher;
 
 namespace QLPM.Console;
 
-public partial class MainWindow : Window, QuizWindow.IHost, ControlWindow.IProjectionHost
+public partial class MainWindow : Window, QuizWindow.IHost, LessonWindow.IHost, ControlWindow.IProjectionHost
 {
     /// <summary>Bật máy theo đợt để tránh sụt áp khi cả phòng khởi động cùng lúc.</summary>
     private const int WakeBatchSize = 5;
@@ -40,6 +40,8 @@ public partial class MainWindow : Window, QuizWindow.IHost, ControlWindow.IProje
     private readonly QLPM.Core.Classroom.AssignmentBook _assignments;
     private readonly QLPM.Core.Classroom.QuizBook _quizzes;
     private QuizWindow? _quizWindow;
+    private readonly QLPM.Core.Classroom.LessonBoard _lessons = new();
+    private LessonWindow? _lessonWindow;
     private TeacherIdentity? _identity;
     private TeacherServer? _server;
     private MachineRoster? _roster;
@@ -171,6 +173,7 @@ public partial class MainWindow : Window, QuizWindow.IHost, ControlWindow.IProje
         server.StudentDisconnected += info => Dispatcher.BeginInvoke(() => Upsert(info));
         server.ThumbnailReceived += OnThumbnail;
         server.QuizHandler = _quizzes.Accept;
+        server.LessonReportHandler = (machine, report) => _lessons.Accept(machine, report);
         server.SubmissionHandler = (machine, message, paths) =>
         {
             var (error, record) = _assignments.Accept(machine, message, paths);
@@ -410,6 +413,52 @@ public partial class MainWindow : Window, QuizWindow.IHost, ControlWindow.IProje
             await _server.SendCommandToManyAsync(pending, CommandTypes.QuizStop, CommandArgs.ToElement(new QLPM.Core.Classroom.QuizStopArgs(record.Args.Id)));
         _logger.LogInformation("Kết thúc \"{Title}\": {Submitted}/{Total} máy đã nộp trước khi thu.", record.Args.Title,
             record.Machines.Count - pending.Count, record.Machines.Count);
+    }
+
+    // ───────────── Bài giảng / game HTML ─────────────
+
+    private void Lesson_Click(object sender, RoutedEventArgs e)
+    {
+        if (_lessonWindow is { IsLoaded: true }) { _lessonWindow.Activate(); return; }
+        _lessonWindow = new LessonWindow(_lessons, this) { Owner = this };
+        _lessonWindow.Closed += (_, _) => _lessonWindow = null;
+        _lessonWindow.Show();
+    }
+
+    public async Task<int> OpenLessonAsync(QLPM.Core.Classroom.LessonArgs args, string path, IReadOnlyList<string> machines)
+    {
+        if (_server is null) return 0;
+        _lessons.Open(args, machines);
+        _audit.Append("lesson.open", new { id = args.Id, title = args.Title, file = args.Package.Name, sha256 = args.Package.Sha256, machines });
+        using var gate = new SemaphoreSlim(5);
+        var results = await Task.WhenAll(machines.Select(async machine =>
+        {
+            await gate.WaitAsync();
+            try
+            {
+                var server = _server;
+                if (server is null) return false;
+                var mine = args with { Package = args.Package with { TransferId = StreamIds.New() } };
+                if (!await server.SendFileAsync(machine, mine.Package.TransferId, path)) return false;
+                var r = await server.SendCommandAsync(machine, CommandTypes.LessonOpen, CommandArgs.ToElement(mine), TimeSpan.FromSeconds(60));
+                if (!r.Ok) _logger.LogWarning("{Machine}: mở bài giảng lỗi: {Error}", machine, r.Error);
+                if (_rowsByMachine.TryGetValue(machine, out var row)) row.LastResult = r.Ok ? $"Đang mở bài giảng \"{args.Title}\"" : "Bài giảng: LỖI " + r.Error;
+                return r.Ok;
+            }
+            finally { gate.Release(); }
+        }));
+        int ok = results.Count(x => x);
+        _logger.LogInformation("Mở bài giảng \"{Title}\" trên {Ok}/{Total} máy.", args.Title, ok, machines.Count);
+        return ok;
+    }
+
+    public async Task CloseLessonAsync(QLPM.Core.Classroom.LessonArgs args)
+    {
+        if (_server is null) return;
+        var online = _rows.Where(r => r.Online).Select(r => r.MachineName).ToList();
+        await _server.SendCommandToManyAsync(online, CommandTypes.LessonClose, CommandArgs.ToElement(new QLPM.Core.Classroom.LessonCloseArgs(args.Id)));
+        _audit.Append("lesson.close", new { id = args.Id });
+        _logger.LogInformation("Đóng bài giảng \"{Title}\".", args.Title);
     }
 
     // ───────────── Giao bài / thu bài ─────────────

@@ -71,6 +71,7 @@ public class EndToEndTests : IAsyncLifetime
             DiscoveryTargets = [new IPEndPoint(IPAddress.Loopback, _server.DiscoveryPort)],
             DiscoveryBindAddress = IPAddress.Loopback,
             AssignmentRoot = _dir.File("bai-tap-" + machine),
+            LessonRoot = _dir.File("lessons-" + machine),
         }, Log.Null);
         _ = Task.Run(() => agent.RunAsync(ct ?? _cts.Token));
         return agent;
@@ -281,6 +282,45 @@ public class EndToEndTests : IAsyncLifetime
         string csv = QLPM.Core.Classroom.QuizBook.ToCsv(record);
         Assert.Contains("PC01,Lê C,3,3,2,có", csv);
         Assert.Contains("PC02,Phạm D,1,3,1,có", csv);
+    }
+
+    [Fact]
+    public async Task Lesson_Open_Report_Close()
+    {
+        var board = new QLPM.Core.Classroom.LessonBoard();
+        _server.LessonReportHandler = (m, r) => board.Accept(m, r);
+        var agent = StartAgent(Config());
+        await Wait.UntilAsync(() => _server.Students.Any(s => s.Online), TimeSpan.FromSeconds(10), "Agent kết nối");
+
+        // Gói zip có thư mục ngoài: máy HS tự tìm index.html
+        string zipPath = _dir.File("bai-giang.zip");
+        using (var zip = System.IO.Compression.ZipFile.Open(zipPath, System.IO.Compression.ZipArchiveMode.Create))
+        {
+            using (var w = new StreamWriter(zip.CreateEntry("bai1/index.html").Open())) w.Write("<h1>Bài 1</h1>");
+            using (var w = new StreamWriter(zip.CreateEntry("bai1/img/a.txt").Open())) w.Write("x");
+        }
+        var package = new QLPM.Core.Classroom.AssignmentFile(StreamIds.New(), "bai-giang.zip", new FileInfo(zipPath).Length, QLPM.Core.Admin.DeployArgs.HashFile(zipPath));
+        var args = new QLPM.Core.Classroom.LessonArgs(StreamIds.New(), "Bài 1", package);
+        board.Open(args, ["PC01"]);
+        var opened = new TaskCompletionSource<QLPM.Core.Agent.LessonSession>();
+        agent.LessonOpened += s => opened.TrySetResult(s);
+        Assert.True(await _server.SendFileAsync("PC01", package.TransferId, zipPath));
+        var r = await _server.SendCommandAsync("PC01", CommandTypes.LessonOpen, CommandArgs.ToElement(args));
+        Assert.True(r.Ok, r.Error);
+        var session = await opened.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal("bai1/index.html", session.Entry);
+        Assert.Equal("<h1>Bài 1</h1>", File.ReadAllText(Path.Combine(session.Folder, "bai1", "index.html")));
+
+        Assert.True(agent.ReportLesson(args.Id, "{\"diem\":8}"));
+        await Wait.UntilAsync(() => board.Rows(args.Id).Any(x => x.Count == 1), TimeSpan.FromSeconds(5), "báo cáo bài giảng");
+        Assert.Contains("\"diem\":8", board.Rows(args.Id).Single().Data);
+        Assert.False(agent.ReportLesson(args.Id, "[1,2]"));              // chỉ nhận object
+        Assert.False(agent.ReportLesson(StreamIds.New(), "{}"));          // bài lạ
+
+        var closed = new TaskCompletionSource<string>();
+        agent.LessonClosed += id => closed.TrySetResult(id);
+        Assert.True((await _server.SendCommandAsync("PC01", CommandTypes.LessonClose, CommandArgs.ToElement(new QLPM.Core.Classroom.LessonCloseArgs(args.Id)))).Ok);
+        Assert.Equal(args.Id, await closed.Task.WaitAsync(TimeSpan.FromSeconds(5)));
     }
 
     [Fact]

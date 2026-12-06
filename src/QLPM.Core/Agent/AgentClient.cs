@@ -362,6 +362,8 @@ public sealed partial class AgentClient
                     CommandTypes.AssignmentCollect => Collect(body),
                     CommandTypes.QuizStart => StartQuiz(body),
                     CommandTypes.QuizStop => StopQuiz(body),
+                    CommandTypes.LessonOpen => OpenLesson(body),
+                    CommandTypes.LessonClose => CloseLesson(body),
                     CommandTypes.HelperDeploy => await ForwardDeployAsync(body, message.Command, ct).ConfigureAwait(false),
                     var t when CommandTypes.IsHelperCommand(t) => await ForwardToHelperAsync(body, message.Command, ct).ConfigureAwait(false),
                     _ => new CommandResultMessage(body.Id, false, "unknown-command"),
