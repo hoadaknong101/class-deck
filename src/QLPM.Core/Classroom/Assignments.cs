@@ -118,6 +118,8 @@ public sealed class AssignmentRecord
 {
     public required AssignmentArgs Args { get; init; }
     public DateTimeOffset GivenAt { get; init; }
+    /// <summary>Lớp lúc giao bài (vd. 10A1): bài nộp nằm trong Bài nộp\&lt;lớp&gt;\&lt;bài&gt;.</summary>
+    public string? ClassName { get; init; }
     public List<string> Machines { get; init; } = [];
     public List<SubmissionRecord> Submissions { get; init; } = [];
 }
@@ -162,18 +164,28 @@ public sealed class AssignmentBook
 
     public AssignmentRecord? Get(string id) { lock (_lock) return _records.GetValueOrDefault(id); }
 
-    public string FolderOf(AssignmentArgs args) =>
-        Path.Combine(_submissionsRoot, AssignmentLimits.SafeFolderName(args.Title, "Bai") + " (" + args.Id[..6] + ")");
-
-    public AssignmentRecord Add(AssignmentArgs args, IEnumerable<string> machines)
+    public string FolderOf(AssignmentArgs args, string? className = null)
     {
-        var record = new AssignmentRecord { Args = args, GivenAt = _time.GetUtcNow(), Machines = machines.ToList() };
+        string root = string.IsNullOrWhiteSpace(className) ? _submissionsRoot
+            : Path.Combine(_submissionsRoot, AssignmentLimits.SafeFolderName(className.Trim(), "Lop"));
+        return Path.Combine(root, AssignmentLimits.SafeFolderName(args.Title, "Bai") + " (" + args.Id[..6] + ")");
+    }
+
+    public string FolderOf(AssignmentRecord record) => FolderOf(record.Args, record.ClassName);
+
+    public AssignmentRecord Add(AssignmentArgs args, IEnumerable<string> machines, string? className = null)
+    {
+        var record = new AssignmentRecord
+        {
+            Args = args, GivenAt = _time.GetUtcNow(), Machines = machines.ToList(),
+            ClassName = string.IsNullOrWhiteSpace(className) ? null : className.Trim(),
+        };
         lock (_lock)
         {
             _records[args.Id] = record;
             Save(record);
         }
-        Directory.CreateDirectory(FolderOf(args));
+        Directory.CreateDirectory(FolderOf(record));
         return record;
     }
 
@@ -192,7 +204,7 @@ public sealed class AssignmentBook
 
         string student = AssignmentLimits.SafeFolderName(message.StudentName, "(không tên)");
         var now = _time.GetUtcNow();
-        string folder = Path.Combine(FolderOf(record.Args),
+        string folder = Path.Combine(FolderOf(record),
             $"{AssignmentLimits.SafeFolderName(machine, "may")} - {student} - {now.ToLocalTime():yyyyMMdd-HHmmss}");
         if (Directory.Exists(folder)) folder += "-" + message.SubmissionId[..4];
         Directory.CreateDirectory(folder);

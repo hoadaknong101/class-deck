@@ -19,7 +19,7 @@ public partial class SubmissionsPage : HostedPage
         _book = book;
         _collect = collect;
         var all = book.All;
-        foreach (var a in all) AssignmentBox.Items.Add(new Item(a.Args.Id, $"{a.Args.Title} — giao {a.GivenAt.ToLocalTime():HH:mm dd/MM}, {a.Machines.Count} máy"));
+        foreach (var a in all) AssignmentBox.Items.Add(new Item(a.Args.Id, $"{(a.ClassName is { } c ? c + " · " : "")}{a.Args.Title} — giao {a.GivenAt.ToLocalTime():HH:mm dd/MM}, {a.Machines.Count} máy"));
         int index = all.ToList().FindIndex(a => a.Args.Id == selectId);
         if (AssignmentBox.Items.Count > 0) AssignmentBox.SelectedIndex = Math.Max(0, index);
         book.SubmissionAdded += OnSubmission;
@@ -68,7 +68,7 @@ public partial class SubmissionsPage : HostedPage
 
     private void OpenFolder_Click(object sender, RoutedEventArgs e)
     {
-        string folder = Current is { } r ? _book.FolderOf(r.Args) : _book.SubmissionsRoot;
+        string folder = Current is { } r ? _book.FolderOf(r) : _book.SubmissionsRoot;
         Directory.CreateDirectory(folder);
         Process.Start(new ProcessStartInfo("explorer.exe", $"\"{folder}\"") { UseShellExecute = true });
     }

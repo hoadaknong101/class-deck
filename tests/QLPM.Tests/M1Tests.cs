@@ -337,6 +337,30 @@ public class M1Tests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task New_Machine_Waits_For_Approval_Old_Roster_Is_Approved()
+    {
+        StartAgent("PC-NEW");
+        await Connected("PC-NEW");
+        var info = _server.Students.Single();
+        var path = _dir.File("rooms/PHONG-DUYET.json");
+        // File cũ không có trường "approved": coi là đã duyệt
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, """[{"machineName":"PC-OLD","macAddresses":[],"lastAddress":"10.0.0.2","lastSeen":"2026-01-01T00:00:00Z"}]""");
+        var roster = new MachineRoster(path);
+        Assert.True(roster.Find("PC-OLD")!.Approved);
+
+        Assert.False(roster.Observe(info).Approved);                 // máy lạ: chờ duyệt
+        Assert.False(new MachineRoster(path).Find("PC-NEW")!.Approved);
+        Assert.True(roster.Approve("PC-NEW")!.Approved);
+        Assert.True(new MachineRoster(path).Find("PC-NEW")!.Approved); // duyệt được lưu
+        Assert.True(roster.Observe(info).Approved);                  // kết nối lại vẫn đã duyệt
+        Assert.Null(roster.Approve("PC-KHONG-CO"));
+
+        var fresh = new MachineRoster(_dir.File("rooms/PHONG-MOI.json"));
+        Assert.True(fresh.Observe(info, autoApprove: true).Approved);  // dựng phòng lần đầu
+    }
+
+    [Fact]
     public void Adaptive_Quality_Moves_Within_Bounds()
     {
         var interval = TimeSpan.FromSeconds(1);

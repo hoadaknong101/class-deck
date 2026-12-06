@@ -22,13 +22,20 @@ public sealed class StudentRow : INotifyPropertyChanged
     public string UserName => _info is { Online: true } ? _info.UserName : "";
     public string RemoteAddress => _info?.RemoteAddress ?? _roster?.LastAddress ?? "";
     public string AgentVersion => _info?.AgentVersion ?? "";
-    public bool Online => _info?.Online == true;
-    public string Status => Online ? "Trực tuyến" : "Tắt / mất kết nối";
+    /// <summary>Đang có kết nối (kể cả máy chờ duyệt).</summary>
+    public bool Connected => _info?.Online == true;
+    /// <summary>GV đã duyệt máy vào phòng (máy lạ lần đầu kết nối thì chưa).</summary>
+    public bool Approved => _roster?.Approved ?? true;
+    /// <summary>Đang kết nối nhưng chưa được duyệt: không nhận lệnh, không hiện màn hình.</summary>
+    public bool Pending => Connected && !Approved;
+    /// <summary>Đang kết nối VÀ đã duyệt: chỉ những máy này nhận lệnh của GV.</summary>
+    public bool Online => Connected && Approved;
+    public string Status => Online ? "Trực tuyến" : Pending ? "Chờ duyệt" : "Tắt / mất kết nối";
     public long HeartbeatSeq => _info?.HeartbeatSeq ?? 0;
     public bool HandRaised => Online && _info!.HandRaised;
     public IReadOnlyList<string> MacAddresses => _info?.MacAddresses is { Count: > 0 } m ? m : _roster?.MacAddresses ?? [];
     public string MacText => string.Join(", ", MacAddresses);
-    public bool CanWake => !Online && MacAddresses.Count > 0;
+    public bool CanWake => !Connected && MacAddresses.Count > 0;
 
     /// <summary>Máy đang bị GV khóa màn hình (theo kết quả lệnh gần nhất; Agent tự mở khi mất kết nối).</summary>
     public bool Blanked
@@ -61,7 +68,8 @@ public sealed class StudentRow : INotifyPropertyChanged
     public ImageSource? Thumbnail => Online ? _thumbnail : null;
 
     /// <summary>Chữ hiện trên ô khi không có ảnh.</summary>
-    public string? TileNote => !Online ? "Đang tắt / mất kết nối"
+    public string? TileNote => Pending ? "Máy mới, chờ duyệt.\nChọn máy rồi bấm Duyệt máy."
+        : !Online ? "Đang tắt / mất kết nối"
         : _unavailable == "locked" ? "Màn hình đang khóa"
         : _thumbnail is null ? "Chờ ảnh màn hình…"
         : null;
@@ -74,7 +82,7 @@ public sealed class StudentRow : INotifyPropertyChanged
 
     public void Update(StudentInfo info)
     {
-        bool wasOnline = Online;
+        bool wasOnline = Connected;
         _info = info;
         if (wasOnline != info.Online) { _thumbnail = null; _unavailable = null; _blanked = false; }
         Raise(string.Empty);

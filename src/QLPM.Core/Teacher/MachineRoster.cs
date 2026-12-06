@@ -4,7 +4,8 @@ using QLPM.Core.Protocol;
 
 namespace QLPM.Core.Teacher;
 
-public sealed record RosterEntry(string MachineName, IReadOnlyList<string> MacAddresses, string LastAddress, DateTimeOffset LastSeen);
+/// <param name="Approved">GV đã duyệt máy vào phòng. Máy lạ lần đầu kết nối ở trạng thái chờ duyệt; file cũ (không có trường này) coi là đã duyệt.</param>
+public sealed record RosterEntry(string MachineName, IReadOnlyList<string> MacAddresses, string LastAddress, DateTimeOffset LastSeen, bool Approved = true);
 
 /// <summary>
 /// Danh sách máy từng kết nối vào phòng (tên, MAC, IP cuối). Dùng để hiện cả máy đang tắt và bật bằng WOL.
@@ -43,21 +44,42 @@ public sealed class MachineRoster
         lock (_lock) return _entries.GetValueOrDefault(machineName);
     }
 
-    /// <summary>Cập nhật từ một máy vừa kết nối. Ghi file nếu có gì đổi.</summary>
-    public void Observe(StudentInfo info)
+    /// <summary>
+    /// Cập nhật từ một máy vừa kết nối. Ghi file nếu có gì đổi. Máy chưa có trong danh sách vào ở trạng thái
+    /// chờ duyệt, trừ khi <paramref name="autoApprove"/> (danh sách phòng đang trống: lần đầu dựng phòng).
+    /// </summary>
+    public RosterEntry Observe(StudentInfo info, bool autoApprove = false)
     {
         lock (_lock)
         {
             var macs = (info.MacAddresses ?? []).Where(m => WakeOnLan.TryParseMac(m, out _)).ToList();
+            bool approved = autoApprove;
             if (_entries.TryGetValue(info.MachineName, out var old))
             {
+                approved = old.Approved;
                 if (macs.Count == 0) macs = [.. old.MacAddresses];
                 if (old.LastAddress == info.RemoteAddress && old.MacAddresses.SequenceEqual(macs) &&
                     info.LastSeen - old.LastSeen < TimeSpan.FromHours(1))
-                    return;
+                    return old;
             }
-            _entries[info.MachineName] = new RosterEntry(info.MachineName, macs, info.RemoteAddress, info.LastSeen);
+            var entry = new RosterEntry(info.MachineName, macs, info.RemoteAddress, info.LastSeen, approved);
+            _entries[info.MachineName] = entry;
             Save();
+            return entry;
+        }
+    }
+
+    /// <summary>GV duyệt máy vào phòng.</summary>
+    public RosterEntry? Approve(string machineName)
+    {
+        lock (_lock)
+        {
+            if (!_entries.TryGetValue(machineName, out var old)) return null;
+            if (old.Approved) return old;
+            var entry = old with { Approved = true };
+            _entries[machineName] = entry;
+            Save();
+            return entry;
         }
     }
 

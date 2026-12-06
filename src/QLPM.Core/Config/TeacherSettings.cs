@@ -15,6 +15,12 @@ public sealed class TeacherSettings
     public int HeartbeatSeconds { get; set; } = ProtocolConstants.DefaultHeartbeatSeconds;
     /// <summary>Giao diện Console: "light", "dark" hoặc "system" (theo Windows).</summary>
     public string Theme { get; set; } = "system";
+    /// <summary>Chất lượng ảnh màn hình: "auto" (theo số máy), "high", "medium", "low".</summary>
+    public string ThumbQuality { get; set; } = "auto";
+    /// <summary>Lớp đang dạy (vd. 10A1): bài nộp xếp theo lớp.</summary>
+    public string ClassName { get; set; } = "";
+    /// <summary>Mã bài mặc định khi giao bài (vd. BaiTap01).</summary>
+    public string AssignmentCode { get; set; } = "";
 
     public static string DefaultPath => Path.Combine(QlpmPaths.UserDataDir, "teacher.json");
 

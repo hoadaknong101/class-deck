@@ -27,7 +27,16 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     /// <summary>Bật máy theo đợt để tránh sụt áp khi cả phòng khởi động cùng lúc.</summary>
     private const int WakeBatchSize = 5;
     private static readonly TimeSpan WakeBatchDelay = TimeSpan.FromSeconds(3);
-    private static readonly ThumbnailSettings Thumbs = new(MaxWidth: 400, IntervalMs: 1000);
+    /// <summary>Cỡ ảnh màn hình đang dùng; đổi theo ô "Chất lượng ảnh" (Tự động: theo số máy trực tuyến).</summary>
+    private ThumbnailSettings Thumbs = new(MaxWidth: 400, IntervalMs: 1000);
+
+    private static ThumbnailSettings ThumbsFor(string quality, int online) => quality switch
+    {
+        "high" => new(640, 1000),
+        "medium" => new(400, 1000),
+        "low" => new(240, 2000),
+        _ => online <= 8 ? new(560, 1000) : online <= 20 ? new(400, 1000) : online <= 40 ? new(320, 1500) : new(240, 2000),
+    };
 
     private readonly ObservableCollection<StudentRow> _rows = [];
     private readonly ObservableCollection<string> _log = [];
@@ -65,6 +74,14 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         if (ArgValue("--listen") is { } listen) _settings.ListenAddress = listen;
         if (ArgValue("--room") is { } room) _settings.RoomId = room;
         RoomBox.Text = _settings.RoomId;
+        LoadRoomList();
+        ClassBox.Text = _settings.ClassName;
+        CodeBox.Text = _settings.AssignmentCode;
+        foreach (ComboBoxItem item in QualityBox.Items)
+            if ((string)item.Tag == _settings.ThumbQuality) QualityBox.SelectedItem = item;
+        if (QualityBox.SelectedItem is null) QualityBox.SelectedIndex = 0;
+        _view = System.Windows.Data.CollectionViewSource.GetDefaultView(_rows);
+        _view.Filter = o => o is StudentRow row && MatchesFilter(row);
         (_settings.Theme switch { "light" => ThemeLight, "dark" => ThemeDark, _ => ThemeSystem }).IsChecked = true;
         _themeReady = true;
         _audit = new AuditLog(Path.Combine(QlpmPaths.UserDataDir, "audit", "console-audit.jsonl"));
@@ -91,7 +108,11 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
                 s.Machine, s.StudentName, s.Collected ? "được thu bài" : "nộp bài", record.Args.Title, string.Join(", ", s.Files), s.Receipt);
         });
 
-        _ticker.Tick += (_, _) => { foreach (var r in _rows) r.Tick(); };
+        _ticker.Tick += (_, _) =>
+        {
+            foreach (var r in _rows) r.Tick();
+            ApplyThumbQualityAsync(quiet: true).Forget();
+        };
         _ticker.Start();
         _webRenew.Tick += async (_, _) => await PushWebPolicyAsync(_rows.Where(r => r.Online).ToList(), quiet: true);
 
@@ -163,12 +184,30 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
 
         _roster = new MachineRoster(MachineRoster.PathForRoom(room));
         foreach (var entry in _roster.Entries) GetOrAddRow(entry.MachineName).UpdateRoster(entry);
+        // Phòng mới (chưa có máy nào): lần dựng phòng đầu tiên tự duyệt mọi máy. Từ đó, máy lạ phải chờ GV duyệt.
+        _autoApprove = _roster.Entries.Count == 0;
+        Thumbs = ThumbsFor(_settings.ThumbQuality, 0);
 
         var server = new TeacherServer(_identity, _settings, _audit, _loggerFactory.CreateLogger("Server"))
         {
             AutoThumbnails = WatchCheck.IsChecked == true ? Thumbs : null,
         };
-        server.StudentChanged += info => { _roster?.Observe(info); Dispatcher.BeginInvoke(() => Upsert(info)); };
+        server.StudentChanged += info =>
+        {
+            var entry = _roster?.Observe(info, _autoApprove);
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (entry is not null)
+                {
+                    var row = GetOrAddRow(info.MachineName);
+                    bool wasPending = row.Pending;
+                    row.UpdateRoster(entry);
+                    if (!entry.Approved && !wasPending && info.Online)
+                        _logger.LogWarning("Máy mới {Machine} ({Address}) xin vào phòng: chọn máy rồi bấm Duyệt máy.", info.MachineName, info.RemoteAddress);
+                }
+                Upsert(info);
+            });
+        };
         server.StudentDisconnected += info => Dispatcher.BeginInvoke(() => Upsert(info));
         server.ThumbnailReceived += OnThumbnail;
         server.QuizHandler = _quizzes.Accept;
@@ -226,6 +265,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         }
         if (!handWasRaised && row.HandRaised) System.Media.SystemSounds.Asterisk.Play();
         UpdateCommandButtons();
+        RefreshFilter();
     }
 
     /// <summary>Giải mã JPEG trên luồng mạng (đóng băng để dùng chéo luồng), rồi gán vào ô trên luồng UI.</summary>
@@ -265,6 +305,155 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     }
 
     private void RoomNav_Click(object sender, RoutedEventArgs e) => MainTabs.SelectedItem = RoomTab;
+
+    // ───────────── Lọc máy, chọn nhanh, duyệt máy ─────────────
+
+    private System.ComponentModel.ICollectionView? _view;
+    private bool _autoApprove;
+    private string _filter = "all";
+
+    private bool MatchesFilter(StudentRow row) => _filter switch
+    {
+        "online" => row.Online,
+        "pending" => row.Pending,
+        "hand" => row.HandRaised,
+        _ => true,
+    };
+
+    private void Filter_Checked(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: string filter } || _view is null) return;
+        _filter = filter;
+        _view.Refresh();
+        UpdateCommandButtons();
+    }
+
+    private void RefreshFilter()
+    {
+        if (_filter != "all") _view?.Refresh();
+    }
+
+    private void UpdateFilterCounts()
+    {
+        int pending = _rows.Count(r => r.Pending);
+        FilterAllText.Text = $"Tất cả ({_rows.Count})";
+        FilterOnlineText.Text = $"Đang kết nối ({_rows.Count(r => r.Online)})";
+        FilterPendingText.Text = $"Chờ duyệt ({pending})";
+        FilterHandText.Text = $"Đang giơ tay ({_rows.Count(r => r.HandRaised)})";
+        ApproveAllButton.Visibility = pending > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void SelectAll_Click(object sender, RoutedEventArgs e)
+    {
+        if (Tabs.SelectedIndex == 0) TileList.SelectAll(); else StudentGrid.SelectAll();
+    }
+
+    private void SelectNone_Click(object sender, RoutedEventArgs e)
+    {
+        if (Tabs.SelectedIndex == 0) TileList.UnselectAll(); else StudentGrid.UnselectAll();
+    }
+
+    private void Approve_Click(object sender, RoutedEventArgs e)
+    {
+        var pending = SelectedRows().Where(r => r.Pending).ToList();
+        ApproveRows(pending.Count > 0 ? pending : _rows.Where(r => r.Pending).ToList());
+    }
+
+    private void ApproveAll_Click(object sender, RoutedEventArgs e) => ApproveRows(_rows.Where(r => r.Pending).ToList());
+
+    private void ApproveRows(IReadOnlyList<StudentRow> rows)
+    {
+        if (_roster is null || rows.Count == 0) return;
+        if (MessageBox.Show(this, $"Duyệt {rows.Count} máy vào phòng {_settings.RoomId}?\n\n{string.Join(", ", rows.Select(r => $"{r.MachineName} ({r.RemoteAddress})").Take(10))}" +
+                (rows.Count > 10 ? "…" : "") + "\n\nChỉ duyệt máy đúng là của phòng này.",
+                "Duyệt máy", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        foreach (var row in rows)
+        {
+            if (_roster.Approve(row.MachineName) is not { } entry) continue;
+            row.UpdateRoster(entry);
+            _audit.Append("machine.approve", new { machine = row.MachineName, address = row.RemoteAddress });
+            _logger.LogInformation("Đã duyệt máy {Machine} vào phòng.", row.MachineName);
+            if (_webPolicy is not null) PushWebPolicyAsync([row], quiet: false).Forget();
+            _presentation?.AddViewersAsync([row.MachineName]).Forget();
+        }
+        UpdateCommandButtons();
+        RefreshFilter();
+    }
+
+    /// <summary>Quét phòng: hỏi lại mọi máy đang kết nối (Agent và Helper) và báo máy nào không trả lời.</summary>
+    private async void Scan_Click(object sender, RoutedEventArgs e)
+    {
+        if (_server is null) return;
+        var online = _rows.Where(r => r.Online).ToList();
+        ScanButton.IsEnabled = false;
+        try
+        {
+            var results = await Task.WhenAll(online.Select(async r =>
+            {
+                var res = await _server.SendCommandAsync(r.MachineName, CommandTypes.AgentPing, null);
+                r.LastResult = res.Ok ? "Quét phòng: trả lời" : "Quét phòng: KHÔNG trả lời " + res.Error;
+                return res.Ok;
+            }));
+            await RunOnRowsAsync(online, CommandTypes.HelperStatus, null);
+            int pending = _rows.Count(r => r.Pending), off = _rows.Count(r => !r.Connected);
+            _logger.LogInformation("Quét phòng: {Ok}/{Total} máy trả lời, {Pending} chờ duyệt, {Off} đang tắt.",
+                results.Count(x => x), online.Count, pending, off);
+        }
+        finally { UpdateCommandButtons(); }
+    }
+
+    // ───────────── Phòng, lớp, mã bài, chất lượng ảnh ─────────────
+
+    private void LoadRoomList()
+    {
+        string current = RoomBox.Text;
+        RoomBox.Items.Clear();
+        string dir = Path.Combine(QlpmPaths.UserDataDir, "rooms");
+        var rooms = Directory.Exists(dir) ? Directory.EnumerateFiles(dir, "*.json").Select(Path.GetFileNameWithoutExtension).OfType<string>() : [];
+        foreach (var room in rooms.Append(_settings.RoomId).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase))
+            RoomBox.Items.Add(room);
+        RoomBox.Text = current;
+    }
+
+    private void NewRoom_Click(object sender, RoutedEventArgs e)
+    {
+        if (_server is not null) { MessageBox.Show(this, "Bấm Dừng trước khi đổi sang phòng khác.", "Phòng máy"); return; }
+        RoomBox.Text = "";
+        RoomBox.Focus();
+        _logger.LogInformation("Nhập tên phòng mới (chữ, số, '-' hoặc '_') rồi bấm Bắt đầu.");
+    }
+
+    private void ClassInfo_LostFocus(object sender, RoutedEventArgs e)
+    {
+        string cls = ClassBox.Text.Trim(), code = CodeBox.Text.Trim();
+        if (cls == _settings.ClassName && code == _settings.AssignmentCode) return;
+        (_settings.ClassName, _settings.AssignmentCode) = (cls, code);
+        _settings.Save(TeacherSettings.DefaultPath);
+    }
+
+    private void Quality_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (QualityBox.SelectedItem is not ComboBoxItem { Tag: string q } || _settings is null) return;
+        if (q != _settings.ThumbQuality)
+        {
+            _settings.ThumbQuality = q;
+            _settings.Save(TeacherSettings.DefaultPath);
+        }
+        ApplyThumbQualityAsync(quiet: false).Forget();
+    }
+
+    /// <summary>Đổi cỡ ảnh khi GV chọn chất lượng khác, hoặc (Tự động) khi số máy trực tuyến sang nấc khác.</summary>
+    private async Task ApplyThumbQualityAsync(bool quiet)
+    {
+        var wanted = ThumbsFor(_settings.ThumbQuality, _rows.Count(r => r.Online));
+        if (wanted == Thumbs) return;
+        Thumbs = wanted;
+        if (_server is null || WatchCheck.IsChecked != true) return;
+        _server.AutoThumbnails = Thumbs;
+        if (!quiet) _logger.LogInformation("Ảnh màn hình: rộng {Width}px, {Interval} giây/ảnh.", Thumbs.MaxWidth, Thumbs.IntervalMs / 1000.0);
+        await _server.SendCommandToManyAsync(_rows.Where(r => r.Online).Select(r => r.MachineName).ToList(),
+            CommandTypes.ScreenThumbsStart, CommandArgs.ToElement(Thumbs));
+    }
 
     // ───────────── Chức năng dạng tab ─────────────
 
@@ -338,7 +527,10 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         WebButton.IsEnabled = running;
         PowerButton.IsEnabled = room && running && _rows.Any(r => r.Online);
         NetButton.IsEnabled = running && online > 0;
-        DeployButton.IsEnabled = running && _rows.Any(r => r.Online) && !_deploying;
+        DeployButton.IsEnabled = room && running && online > 0 && !_deploying;
+        ApproveButton.IsEnabled = room && running && (selected.Any(r => r.Pending) || _rows.Any(r => r.Pending));
+        ScanButton.IsEnabled = running && _rows.Any(r => r.Online);
+        UpdateFilterCounts();
         GiveButton.IsEnabled = running && _rows.Any(r => r.Online) && !_giving;
         ControlButton.IsEnabled = room && running && selected.Count == 1 && selected[0].Online;
         PresentToggle.IsEnabled = room && running && (_presentation is not null || _rows.Any(r => r.Online));
@@ -530,10 +722,10 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         var targets = selected.Count > 0 ? selected : _rows.Where(r => r.Online).ToList();
         if (targets.Count == 0) return;
         if (SelectPage("give")) return;
-        var dialog = new GiveAssignmentPage(targets.Select(r => r.MachineName).ToList());
+        var dialog = new GiveAssignmentPage(targets.Select(r => r.MachineName).ToList(), _settings.AssignmentCode, _settings.ClassName);
         if (!await ShowPageAsync("give", "Giao bài", Wpf.Ui.Controls.SymbolRegular.BookOpen24, dialog) || dialog.Result is null) return;
         var request = dialog.Result;
-        _assignments.Add(request.Args, targets.Select(r => r.MachineName));
+        _assignments.Add(request.Args, targets.Select(r => r.MachineName), _settings.ClassName);
         _audit.Append("assignment.give", new
         {
             id = request.Args.Id, title = request.Args.Title, machines = targets.Select(r => r.MachineName),
@@ -623,8 +815,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     private async void Deploy_Click(object sender, RoutedEventArgs e)
     {
         if (_server is null || _deploying) return;
-        var selected = SelectedRows().Where(r => r.Online).ToList();
-        var targets = selected.Count > 0 ? selected : _rows.Where(r => r.Online).ToList();
+        // Cài phần mềm là thao tác trên máy cụ thể: chỉ các máy đang chọn (dùng "Chọn tất cả" để cài cả phòng)
+        var targets = SelectedRows().Where(r => r.Online).ToList();
         if (targets.Count == 0) return;
         if (SelectPage("deploy")) return;
         var dialog = new DeployPage(targets.Select(r => r.MachineName).ToList());

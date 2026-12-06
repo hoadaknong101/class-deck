@@ -12,12 +12,13 @@ public sealed record GiveRequest(AssignmentArgs Args, IReadOnlyList<string> Path
 
 public partial class GiveAssignmentPage : HostedPage
 {
-    public GiveAssignmentPage(IReadOnlyList<string> machines)
+    public GiveAssignmentPage(IReadOnlyList<string> machines, string? code = null, string? className = null)
     {
         InitializeComponent();
-        TargetText.Text = machines.Count == 1 ? $"Giao cho máy {machines[0]}"
-            : $"Giao cho {machines.Count} máy: {string.Join(", ", machines.Take(6))}{(machines.Count > 6 ? "…" : "")}";
-        TitleInput.Text = $"Bài {DateTime.Now:dd/MM HH'h'mm}";
+        TargetText.Text = (machines.Count == 1 ? $"Giao cho máy {machines[0]}"
+            : $"Giao cho {machines.Count} máy: {string.Join(", ", machines.Take(6))}{(machines.Count > 6 ? "…" : "")}") +
+            (string.IsNullOrWhiteSpace(className) ? "" : $" · lớp {className}");
+        TitleInput.Text = string.IsNullOrWhiteSpace(code) ? $"Bài {DateTime.Now:dd/MM HH'h'mm}" : code;
         Loaded += (_, _) => { TitleInput.Focus(); TitleInput.SelectAll(); };
     }
 

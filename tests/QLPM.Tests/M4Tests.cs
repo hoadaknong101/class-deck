@@ -129,6 +129,23 @@ public sealed class AssignmentTests : IDisposable
     }
 
     [Fact]
+    public void Submissions_Are_Filed_By_Class()
+    {
+        var book = new AssignmentBook(Path.Combine(_dir, "state"), Path.Combine(_dir, "nop"));
+        var args = new AssignmentArgs(StreamIds.New(), "BaiTap01", null, []);
+        var record = book.Add(args, ["PC01"], " 10A1 ");
+        Assert.Equal("10A1", record.ClassName);
+        Assert.Equal(Path.Combine(_dir, "nop", "10A1", "BaiTap01 (" + args.Id[..6] + ")"), book.FolderOf(record));
+        string temp = Path.Combine(_dir, "t-lop");
+        File.WriteAllText(temp, "x");
+        var (error, sub) = book.Accept("PC01", new SubmitMessage(args.Id, StreamIds.New(), "An", [F("a.txt", 1)]), [temp]);
+        Assert.Null(error);
+        Assert.StartsWith(Path.Combine(_dir, "nop", "10A1"), sub!.Folder);
+        Assert.Equal("10A1", new AssignmentBook(Path.Combine(_dir, "state"), Path.Combine(_dir, "nop")).Get(args.Id)!.ClassName);
+        Assert.Equal(Path.Combine(_dir, "nop", "Khong lop (" + args.Id[..6] + ")").Replace("Khong lop", "BaiTap01"), book.FolderOf(args));
+    }
+
+    [Fact]
     public void Book_Persists_And_Rejects_Bad_Submissions()
     {
         var book = new AssignmentBook(Path.Combine(_dir, "state"), Path.Combine(_dir, "nop"));
