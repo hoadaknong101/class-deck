@@ -92,8 +92,6 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         _settings = TeacherSettings.LoadOrDefault(TeacherSettings.DefaultPath);
         if (ArgValue("--listen") is { } listen) _settings.ListenAddress = listen;
         if (ArgValue("--room") is { } room) _settings.RoomId = room;
-        RoomBox.Text = _settings.RoomId;
-        LoadRoomList();
         ClassBox.Text = _settings.ClassName;
         CodeBox.Text = _settings.AssignmentCode;
         foreach (ComboBoxItem item in QualityBox.Items)
@@ -136,7 +134,6 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         _ticker.Start();
         _webRenew.Tick += async (_, _) => await PushWebPolicyAsync(_rows.Where(r => r.Online).ToList(), quiet: true);
 
-        Loaded += (_, _) => LoadIdentity();
     }
 
     private static string? ArgValue(string name)
@@ -146,7 +143,14 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
     }
 
-    private void LoadIdentity()
+    /// <summary>Phòng đã lưu (hoặc --room) để điền sẵn ở cửa sổ chọn phòng.</summary>
+    public string CurrentRoom => _settings.RoomId;
+
+    /// <summary>Hiện cửa sổ chọn phòng; màn hình chính chỉ hiện lại khi đã vào phòng.</summary>
+    public void ShowLogin(string? error = null) => new StartWindow(this, _settings.RoomId, error).Show();
+
+    /// <summary>Nạp khóa GV trước khi hiện cửa sổ nào; false nếu không nạp được (thoát ứng dụng).</summary>
+    public bool Initialize()
     {
         try
         {
@@ -162,43 +166,51 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         catch (Exception ex)
         {
             _logger.LogError(ex, "Không nạp được khóa GV.");
-            MessageBox.Show(this, $"Không nạp được khóa GV:\n{ex.Message}", "QLPM", MessageBoxButton.OK, MessageBoxImage.Error);
-            StartButton.IsEnabled = false;
-            return;
+            MessageBox.Show($"Không nạp được khóa GV:\n{ex.Message}", "QLPM", MessageBoxButton.OK, MessageBoxImage.Error);
+            return false;
         }
 
         if (ArgValue("--export-student") is { } exportPath) ExportStudentConfig(exportPath);
-        if (Environment.GetCommandLineArgs().Contains("--autostart")) Start_Click(this, new RoutedEventArgs());
+        return true;
     }
 
     // ───────────── Bắt đầu / dừng ─────────────
 
-    private async void Start_Click(object sender, RoutedEventArgs e)
+    /// <summary>Dừng phòng đang mở: ngắt mọi máy, xóa lưới.</summary>
+    private async Task StopServerAsync()
     {
-        if (_identity is null) return;
+        if (_server is null) return;
+        await StopPresentationAsync();
+        _webRenew.Stop();
+        _webPolicy = null;
+        await _server.DisposeAsync();
+        _server = null;
+        _roster = null;
+        _rows.Clear();
+        _rowsByMachine.Clear();
+        SetServerState(running: false);
+        StatusText.Text = "Đã dừng.";
+        UpdateCommandButtons();
+    }
 
-        if (_server is not null)
-        {
-            StartButton.IsEnabled = false;
-            await StopPresentationAsync();
-            await _server.DisposeAsync();
-            _server = null;
-            _roster = null;
-            _rows.Clear();
-            _rowsByMachine.Clear();
-            SetServerState(running: false);
-            StartButton.IsEnabled = true;
-            StatusText.Text = "Đã dừng.";
-            UpdateCommandButtons();
-            return;
-        }
+    private async void ChangeRoom_Click(object sender, RoutedEventArgs e)
+    {
+        if (MessageBox.Show(this, $"Dừng phòng {_settings.RoomId}? Mọi máy học sinh của phòng sẽ mất kết nối tới khi anh/chị mở lại phòng.",
+                "Đổi phòng", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+        foreach (var w in _controlWindows.Values.ToList()) w.Close();
+        await StopServerAsync();
+        MainTabs.SelectedItem = RoomTab;
+        Hide();
+        ShowLogin();
+    }
 
-        string room = RoomBox.Text.Trim();
-        if (!StudentConfig.IsValidRoomId(room))
-        {
-            MessageBox.Show(this, "Tên phòng chỉ gồm 1–32 ký tự chữ, số, '-' hoặc '_'.", "QLPM", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
-        }
+    /// <summary>Mở phòng (bật máy chủ TLS + tìm kiếm UDP). Trả về lỗi để hiện ở cửa sổ chọn phòng, null nếu thành công.</summary>
+    public async Task<string?> StartRoomAsync(string roomName)
+    {
+        if (_identity is null) return "Chưa nạp được khóa GV.";
+        if (_server is not null) return null;
+        string room = roomName.Trim();
+        if (!StudentConfig.IsValidRoomId(room)) return "Tên phòng chỉ gồm 1–32 ký tự chữ, số, '-' hoặc '_'.";
         _settings.RoomId = room;
         _settings.Save(TeacherSettings.DefaultPath);
 
@@ -244,16 +256,18 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         catch (SocketException ex)
         {
             await server.DisposeAsync();
+            _roster = null;
+            _rows.Clear();
+            _rowsByMachine.Clear();
             _logger.LogError("Không mở được cổng {Port}/{DPort}: {Message}", _settings.TlsPort, _settings.DiscoveryPort, ex.Message);
-            MessageBox.Show(this, $"Không mở được cổng TLS {_settings.TlsPort} hoặc UDP {_settings.DiscoveryPort}:\n{ex.Message}",
-                "QLPM", MessageBoxButton.OK, MessageBoxImage.Error);
-            return;
+            return $"Không mở được cổng TLS {_settings.TlsPort} hoặc UDP {_settings.DiscoveryPort} (có thể một Console khác đang chạy): {ex.Message}";
         }
 
         _server = server;
         SetServerState(running: true);
         StatusText.Text = $"Đang nghe {_settings.ListenAddress}:{server.TlsPort} (TLS), UDP {server.DiscoveryPort} — phòng {room}";
         UpdateCommandButtons();
+        return null;
     }
 
     // ───────────── Cập nhật lưới ─────────────
@@ -450,25 +464,6 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
 
     // ───────────── Phòng, lớp, mã bài, chất lượng ảnh ─────────────
 
-    private void LoadRoomList()
-    {
-        string current = RoomBox.Text;
-        RoomBox.Items.Clear();
-        string dir = Path.Combine(QlpmPaths.UserDataDir, "rooms");
-        var rooms = Directory.Exists(dir) ? Directory.EnumerateFiles(dir, "*.json").Select(Path.GetFileNameWithoutExtension).OfType<string>() : [];
-        foreach (var room in rooms.Append(_settings.RoomId).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase))
-            RoomBox.Items.Add(room);
-        RoomBox.Text = current;
-    }
-
-    private void NewRoom_Click(object sender, RoutedEventArgs e)
-    {
-        if (_server is not null) { MessageBox.Show(this, "Bấm Dừng trước khi đổi sang phòng khác.", "Phòng máy"); return; }
-        RoomBox.Text = "";
-        RoomBox.Focus();
-        _logger.LogInformation("Nhập tên phòng mới (chữ, số, '-' hoặc '_') rồi bấm Bắt đầu.");
-    }
-
     private void ClassInfo_LostFocus(object sender, RoutedEventArgs e)
     {
         string cls = ClassBox.Text.Trim(), code = CodeBox.Text.Trim();
@@ -567,7 +562,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         NetButton.IsEnabled = room && running && online > 0;
         DeployButton.IsEnabled = room && running && online > 0 && !_deploying;
         ApproveButton.IsEnabled = room && running && (selected.Any(r => r.Pending) || _rows.Any(r => r.Pending));
-        ScanButton.IsEnabled = running && _rows.Any(r => r.Online);
+        ScanButton.IsEnabled = room && running && _rows.Any(r => r.Online);
         UpdateFilterCounts();
         GiveButton.IsEnabled = running && _rows.Any(r => r.Online) && !_giving;
         ControlButton.IsEnabled = room && running && selected.Count == 1 && selected[0].Online;
@@ -1275,12 +1270,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     private void Export_Click(object sender, RoutedEventArgs e)
     {
         if (_identity is null) return;
-        string room = RoomBox.Text.Trim();
-        if (!StudentConfig.IsValidRoomId(room))
-        {
-            MessageBox.Show(this, "Nhập tên phòng hợp lệ trước khi xuất.", "QLPM", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
-        }
+        string room = _settings.RoomId;
 
         var dialog = new SaveFileDialog { FileName = "student.json", Filter = "JSON (*.json)|*.json", Title = "Xuất cấu hình máy học sinh" };
         if (dialog.ShowDialog(this) != true) return;
@@ -1306,23 +1296,38 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     /// <summary>Nút Bắt đầu/Dừng và chấm trạng thái theo việc Console có đang mở cổng hay không.</summary>
     private void SetServerState(bool running)
     {
-        StartButton.Content = running ? "Dừng" : "Bắt đầu";
-        StartButton.Icon = new Wpf.Ui.Controls.SymbolIcon(running ? Wpf.Ui.Controls.SymbolRegular.Stop24 : Wpf.Ui.Controls.SymbolRegular.Play24);
-        StartButton.Appearance = running ? Wpf.Ui.Controls.ControlAppearance.Secondary : Wpf.Ui.Controls.ControlAppearance.Primary;
-        RoomBox.IsEnabled = !running;
         string dot = running ? "SystemFillColorSuccessBrush" : "SystemFillColorNeutralBrush";
-        ServerDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, dot);
         SettingsDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, dot);
-        ShortStatusText.Text = running ? $"Đang chạy · {_settings.RoomId}" : "Chưa chạy";
+        RoomInfoText.Text = running ? $"Đang mở phòng {_settings.RoomId}" : "Chưa mở phòng";
         RoomTitle.Text = running ? $"Phòng máy · {_settings.RoomId}" : "Phòng máy";
     }
 
     private bool _themeReady;
     private bool _watchingTheme;
+    private bool _accentHooked;
 
     /// <summary>Áp giao diện "light", "dark" hoặc "system" (theo Windows, tự đổi khi Windows đổi).</summary>
+    /// <summary>
+    /// Giao diện sáng: chữ trên nút màu nhấn (Primary) luôn trắng cho dễ đọc. Giao diện tối giữ mặc định của Fluent
+    /// (màu nhấn sáng, chữ tối). Gọi lại mỗi khi theme đổi, kể cả khi Windows tự đổi.
+    /// </summary>
+    private static void FixAccentText(Wpf.Ui.Appearance.ApplicationTheme theme)
+    {
+        var resources = Application.Current.Resources;
+        foreach (var key in new[] { "AccentButtonForeground", "AccentButtonForegroundPointerOver", "AccentButtonForegroundPressed", "TextOnAccentFillColorPrimaryBrush" })
+        {
+            if (theme == Wpf.Ui.Appearance.ApplicationTheme.Light) resources[key] = System.Windows.Media.Brushes.White;
+            else resources.Remove(key);
+        }
+    }
+
     private void ApplyTheme(string theme)
     {
+        if (!_accentHooked)
+        {
+            Wpf.Ui.Appearance.ApplicationThemeManager.Changed += (t, _) => FixAccentText(t);
+            _accentHooked = true;
+        }
         if (_watchingTheme) { Wpf.Ui.Appearance.SystemThemeWatcher.UnWatch(this); _watchingTheme = false; }
         switch (theme)
         {
@@ -1338,6 +1343,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
                 else Loaded += (_, _) => { if (ThemeSystem.IsChecked == true && !_watchingTheme) WatchSystemTheme(); };
                 break;
         }
+        FixAccentText(Wpf.Ui.Appearance.ApplicationThemeManager.GetAppTheme());
     }
 
     private void WatchSystemTheme()

@@ -258,6 +258,15 @@
                         <TextBlock Text="Duyệt máy" Style="{StaticResource ToolLabel}"/>
                     </StackPanel>
                 </ui:Button>
+                <ui:Button x:Name="ScanButton" Style="{StaticResource ToolCommand}" Click="Scan_Click" IsEnabled="False"
+                           ToolTip="Hỏi lại mọi máy đang kết nối (Agent và Helper), báo máy không trả lời">
+                    <StackPanel>
+                        <Border Style="{StaticResource ToolIconTile}" Background="#380EA5E9">
+                            <ui:SymbolIcon Symbol="ArrowSync24" Filled="True" FontSize="28" Foreground="#0EA5E9"/>
+                        </Border>
+                        <TextBlock Text="Quét phòng" Style="{StaticResource ToolLabel}"/>
+                    </StackPanel>
+                </ui:Button>
                 <ui:Button x:Name="PingButton" Style="{StaticResource ToolCommand}" Click="PingAgent_Click" IsEnabled="False"
                            ToolTip="Kiểm tra Agent trên máy đang chọn còn trả lời">
                     <StackPanel>
@@ -315,28 +324,6 @@
 
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel>
-                        <!-- Phòng học -->
-                        <TextBlock Text="PHÒNG HỌC" Style="{StaticResource SectionHeader}"/>
-                        <DockPanel Margin="4,2,4,6">
-                            <ui:Button DockPanel.Dock="Right" Icon="{ui:SymbolIcon Add24}" Click="NewRoom_Click" Margin="6,0,0,0" Padding="8"
-                                       ToolTip="Thêm phòng máy mới" AutomationProperties.Name="Thêm phòng máy"/>
-                            <ComboBox x:Name="RoomBox" IsEditable="True" ToolTip="Chọn phòng đã có, hoặc gõ tên phòng mới (vd. PHONG-A1)"/>
-                        </DockPanel>
-                        <ui:Button x:Name="StartButton" Appearance="Primary" Icon="{ui:SymbolIcon Play24}" Content="Bắt đầu"
-                                   Click="Start_Click" HorizontalAlignment="Stretch" Margin="4,0,4,6"/>
-                        <DockPanel Margin="10,0,4,0">
-                            <Ellipse x:Name="ServerDot" DockPanel.Dock="Left" Width="9" Height="9" Margin="0,0,8,0" VerticalAlignment="Center"
-                                     Fill="{DynamicResource SystemFillColorNeutralBrush}"/>
-                            <TextBlock x:Name="ShortStatusText" Text="Chưa bắt đầu" FontSize="13" TextTrimming="CharacterEllipsis"
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                        </DockPanel>
-                        <TextBlock x:Name="SelectionText" Margin="27,2,4,4" FontSize="13" TextWrapping="Wrap"
-                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                        <ui:Button x:Name="ScanButton" Style="{StaticResource SideCommand}" Content="Quét phòng" Click="Scan_Click" IsEnabled="False"
-                                   ToolTip="Hỏi lại mọi máy đang kết nối (Agent và Helper), báo máy không trả lời">
-                            <ui:Button.Icon><ui:SymbolIcon Symbol="ArrowSync24" Filled="True" FontSize="20" Foreground="#0284C7"/></ui:Button.Icon>
-                        </ui:Button>
-
                         <TextBlock Text="TỔNG QUAN" Style="{StaticResource SectionHeader}"/>
                         <Button x:Name="RoomNav" Style="{StaticResource NavItem}" Click="RoomNav_Click" Tag="active" AutomationProperties.Name="Phòng máy"
                                 ToolTip="Lưới màn hình và danh sách các máy trong phòng">
@@ -433,7 +420,11 @@
                                     </StackPanel>
                                 </RadioButton>
                             </StackPanel>
-                            <TextBlock x:Name="RoomTitle" Text="Phòng máy" Style="{StaticResource PageTitle}"/>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock x:Name="RoomTitle" Text="Phòng máy" Style="{StaticResource PageTitle}"/>
+                                <TextBlock x:Name="SelectionText" Margin="16,0,0,10" VerticalAlignment="Bottom" FontSize="14"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                            </StackPanel>
                         </DockPanel>
 
                         <!-- Thanh lọc: tất cả / đang kết nối / chờ duyệt / giơ tay; chọn nhanh -->
@@ -662,6 +653,24 @@
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel MaxWidth="860" HorizontalAlignment="Left" Margin="0,0,8,0">
                             <TextBlock Text="Cài đặt" Style="{StaticResource PageTitle}"/>
+
+                            <!-- Phòng học -->
+                            <Border Style="{StaticResource SettingsCard}">
+                                <DockPanel>
+                                    <ui:Button DockPanel.Dock="Right" x:Name="ChangeRoomButton" Icon="{ui:SymbolIcon ArrowSwap24}" Content="Dừng và đổi phòng…"
+                                               VerticalAlignment="Center" Click="ChangeRoom_Click"
+                                               ToolTip="Ngắt mọi máy học sinh, quay về cửa sổ chọn phòng"/>
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <ui:SymbolIcon Symbol="Building24" Filled="True" FontSize="22" Foreground="#0EA5E9" Margin="0,0,10,0"/>
+                                            <TextBlock Text="Phòng học" Style="{StaticResource CardTitle}"/>
+                                        </StackPanel>
+                                        <TextBlock x:Name="RoomInfoText" Margin="32,8,12,0" FontWeight="SemiBold"/>
+                                        <TextBlock Margin="32,4,12,0" Style="{StaticResource HintText}"
+                                                   Text="Máy học sinh chỉ vào đúng phòng ghi trong student.json của máy. Đổi sang phòng khác thì các máy của phòng này sẽ mất kết nối."/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
 
                             <!-- Kết nối -->
                             <Border Style="{StaticResource SettingsCard}">
