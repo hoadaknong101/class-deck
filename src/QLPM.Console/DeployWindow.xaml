@@ -14,13 +14,14 @@
         <TextBlock x:Name="InfoText" Foreground="Gray" Margin="0,4,0,0" TextWrapping="Wrap"/>
 
         <TextBlock Text="Tham số cài im lặng thêm" FontWeight="SemiBold" Margin="0,12,0,0"/>
-        <TextBox x:Name="ArgsInput" Margin="0,4,0,0"/>
+        <TextBox x:Name="ArgsInput" Margin="0,4,0,0" TextChanged="Args_Changed"/>
         <TextBlock x:Name="ArgsHint" Foreground="Gray" FontSize="11" Margin="0,2,0,0" TextWrapping="Wrap"
-                   Text=".msi luôn chạy với /qn /norestart. Với .exe phải tự nhập tham số im lặng của bộ cài đó (vd. /S, /quiet, /VERYSILENT); nếu không, bộ cài sẽ treo chờ bấm Next tới khi hết giờ."/>
+                   Text=".msi luôn chạy với /qn /norestart. Bộ cài chạy ngầm, không hiện lên màn hình nào: .exe phải có tham số cài im lặng (vd. /S, /quiet, /VERYSILENT). Bộ cài kiểu bấm Next nhiều bước mà không có tham số này sẽ treo tới khi hết giờ rồi bị dừng."/>
 
         <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
             <TextBlock Text="Giới hạn thời gian (phút)" VerticalAlignment="Center"/>
             <TextBox x:Name="TimeoutInput" Width="50" Text="30" Margin="8,0,0,0"/>
+            <TextBlock x:Name="TimeoutHint" Foreground="Gray" FontSize="11" VerticalAlignment="Center" Margin="8,0,0,0"/>
         </StackPanel>
         <CheckBox x:Name="CanaryCheck" Content="Cài thử trên 1 máy trước, thành công mới cài các máy còn lại" IsChecked="True" Margin="0,10,0,0"/>
         <CheckBox x:Name="UnsignedCheck" Margin="0,6,0,0" Checked="Unsigned_Changed" Unchecked="Unsigned_Changed">

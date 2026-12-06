@@ -53,6 +53,8 @@ public static class CommandTypes
     public const string HelperNetConfirm = "helper.net.confirm";
     /// <summary>Helper cài gói .msi/.exe đã chuyển qua blob. Args: <see cref="Admin.DeployArgs"/>.</summary>
     public const string HelperDeploy = "helper.deploy";
+    /// <summary>Dừng bộ cài đang chạy của lần chuyển đó. Args: <see cref="Admin.DeployCancelArgs"/>.</summary>
+    public const string HelperDeployCancel = "helper.deploy.cancel";
 
     public const string AllTargets = "*";
 

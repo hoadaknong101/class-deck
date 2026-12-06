@@ -7,6 +7,50 @@ public static class PackageKinds
     public const string Msi = "msi", Exe = "exe";
 }
 
+public sealed record DeployCancelArgs(string TransferId);
+
+/// <summary>
+/// Đoán loại bộ cài .exe từ dấu hiệu trong file để gợi ý tham số cài im lặng. Chỉ là gợi ý cho GV, không ảnh hưởng an toàn.
+/// </summary>
+public static class InstallerDetect
+{
+    public sealed record Guess(string Name, string? SilentArguments);
+
+    private static readonly (string Marker, Guess Guess)[] Markers =
+    [
+        ("Nullsoft Install System", new("NSIS", "/S")),
+        ("NullsoftInst", new("NSIS", "/S")),
+        ("Inno Setup Setup Data", new("Inno Setup", "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-")),
+        ("Inno Setup", new("Inno Setup", "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-")),
+        (".wixburn", new("WiX Burn", "/quiet /norestart")),
+        ("Squirrel", new("Squirrel", "--silent")),
+        ("Advanced Installer", new("Advanced Installer", "/exenoui /qn /norestart")),
+        ("InstallShield", new("InstallShield", null)), // tham số tùy bản, phải xem tài liệu của gói
+    ];
+
+    /// <summary>Đọc tối đa 8 MB đầu và 1 MB cuối của file (dấu hiệu nằm ở stub hoặc phần cuối).</summary>
+    public static Guess? Detect(string path)
+    {
+        using var stream = File.OpenRead(path);
+        var head = new byte[(int)Math.Min(stream.Length, 8 << 20)];
+        stream.ReadExactly(head);
+        var guess = Find(head);
+        if (guess is not null || stream.Length <= head.Length) return guess;
+        long tailStart = Math.Max(head.Length, stream.Length - (1 << 20));
+        stream.Position = tailStart;
+        var tail = new byte[(int)(stream.Length - tailStart)];
+        stream.ReadExactly(tail);
+        return Find(tail);
+    }
+
+    public static Guess? Find(ReadOnlySpan<byte> data)
+    {
+        foreach (var (marker, guess) in Markers)
+            if (data.IndexOf(System.Text.Encoding.ASCII.GetBytes(marker)) >= 0) return guess;
+        return null;
+    }
+}
+
 /// <summary>
 /// Tham số helper.deploy. File đã được gửi trước qua các gói <c>blob</c> có cùng <see cref="TransferId"/>.
 /// <see cref="Sha256"/> nằm trong lệnh ký: Helper chỉ chạy đúng file GV đã chọn. Mặc định còn đòi chữ ký

@@ -40,12 +40,23 @@ public partial class DeployWindow : Window
         {
             var info = new FileInfo(path);
             if (info.Length > DeployArgs.MaxSize) { InfoText.Text = ""; ErrorText.Text = "File lớn hơn 1 GB."; return; }
-            var (hash, signer) = await Task.Run(() => (DeployArgs.HashFile(path), ReadSigner(path)));
+            bool isExe = path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase);
+            var (hash, signer, guess) = await Task.Run(() => (DeployArgs.HashFile(path), ReadSigner(path), isExe ? SafeDetect(path) : null));
             if (PathInput.Text != path) return; // đã chọn file khác
             (_path, _hash, _signer, _size) = (path, hash, signer, info.Length);
             InfoText.Text = $"{info.Length / 1024.0 / 1024.0:0.0} MB · SHA-256 {hash[..16]}… · " +
                             (signer is null ? "⚠ KHÔNG có chữ ký số" : $"ký bởi: {signer}");
             UnsignedCheck.IsChecked = false;
+            if (isExe)
+            {
+                ArgsInput.Text = guess?.SilentArguments ?? "";
+                InfoText.Text += guess is null
+                    ? "\nKhông nhận ra loại bộ cài: hãy nhập tham số cài im lặng của nó (xem tài liệu nhà phát hành)."
+                    : guess.SilentArguments is null
+                        ? $"\nBộ cài {guess.Name}: tham số im lặng tùy bản, hãy xem tài liệu của gói."
+                        : $"\nBộ cài {guess.Name}: đã điền sẵn tham số cài im lặng.";
+            }
+            UpdateTimeoutDefault();
             InstallButton.IsEnabled = true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -68,7 +79,26 @@ public partial class DeployWindow : Window
         catch (CryptographicException) { return null; }
     }
 
+    private static InstallerDetect.Guess? SafeDetect(string path)
+    {
+        try { return InstallerDetect.Detect(path); }
+        catch (IOException) { return null; }
+    }
+
+    /// <summary>.exe chưa có tham số im lặng gần như chắc chắn treo: chờ 5 phút thay vì 30.</summary>
+    private void UpdateTimeoutDefault()
+    {
+        bool risky = _path?.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) == true && string.IsNullOrWhiteSpace(ArgsInput.Text);
+        if (TimeoutInput.Text is "30" or "5") TimeoutInput.Text = risky ? "5" : "30";
+        TimeoutHint.Text = risky ? "(chưa có tham số im lặng: rút còn 5 phút)" : "";
+    }
+
     private void Unsigned_Changed(object sender, RoutedEventArgs e) => ErrorText.Text = "";
+
+    private void Args_Changed(object sender, System.Windows.Controls.TextChangedEventArgs e)
+    {
+        if (IsLoaded) UpdateTimeoutDefault();
+    }
 
     private void Install_Click(object sender, RoutedEventArgs e)
     {
@@ -97,7 +127,7 @@ public partial class DeployWindow : Window
             return;
         }
         if (kind == PackageKinds.Exe && arguments is null &&
-            MessageBox.Show(this, "Chưa có tham số cài im lặng cho .exe. Bộ cài có thể treo tới khi hết giờ. Vẫn tiếp tục?",
+            MessageBox.Show(this, "Chưa có tham số cài im lặng cho .exe.\n\nBộ cài chạy ngầm, không ai thấy để bấm Next. Nếu đây là bộ cài nhiều bước, nó sẽ treo tới khi hết giờ rồi bị dừng. Vẫn tiếp tục?",
                 "Cài phần mềm", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
             return;
         Result = new DeployRequest(_path, args, CanaryCheck.IsChecked == true, _signer);

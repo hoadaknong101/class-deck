@@ -26,6 +26,19 @@ public interface IPackageBackend
 public sealed class PackageInstaller(string workRoot, IPackageBackend backend, ILogger log)
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly object _currentLock = new();
+    private (string TransferId, CancellationTokenSource Cts)? _current;
+
+    /// <summary>GV bấm "Dừng cài": giết bộ cài đang chạy của đúng lần chuyển đó.</summary>
+    public bool Cancel(string transferId)
+    {
+        lock (_currentLock)
+        {
+            if (_current is not { } current || current.TransferId != transferId) return false;
+            current.Cts.Cancel();
+            return true;
+        }
+    }
 
     public static bool IsSuccess(int exitCode, out bool rebootRequired)
     {
@@ -74,14 +87,25 @@ public sealed class PackageInstaller(string workRoot, IPackageBackend backend, I
                 args.FileName, args.Size, signer ?? "(không ký)", exe, arguments);
             var watch = Stopwatch.StartNew();
             int code;
+            using var cancel = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            lock (_currentLock) _current = (args.TransferId, cancel);
             try
             {
-                code = await backend.RunAsync(exe, arguments, TimeSpan.FromMinutes(args.TimeoutMinutes), ct).ConfigureAwait(false);
+                code = await backend.RunAsync(exe, arguments, TimeSpan.FromMinutes(args.TimeoutMinutes), cancel.Token).ConfigureAwait(false);
             }
             catch (TimeoutException)
             {
                 log.LogError("Cài gói {File} quá {Minutes} phút, đã dừng.", args.FileName, args.TimeoutMinutes);
                 return PipeResponse.Fail("timeout");
+            }
+            catch (OperationCanceledException) when (cancel.IsCancellationRequested && !ct.IsCancellationRequested)
+            {
+                log.LogWarning("GV dừng cài gói {File} sau {Seconds:0}s.", args.FileName, watch.Elapsed.TotalSeconds);
+                return PipeResponse.Fail("cancelled");
+            }
+            finally
+            {
+                lock (_currentLock) _current = null;
             }
             log.LogInformation("Cài gói {File} xong sau {Seconds:0}s, exit code {Code}.", args.FileName, watch.Elapsed.TotalSeconds, code);
             if (!IsSuccess(code, out bool reboot)) return PipeResponse.Fail("exit-code-" + code);

@@ -330,6 +330,8 @@ public partial class MainWindow : Window, ControlWindow.IProjectionHost
     // ───────────── Cài phần mềm ─────────────
 
     private bool _deploying;
+    private CancellationTokenSource? _deployCts;
+    private readonly Dictionary<string, string> _installing = new(); // máy → transferId đang cài
 
     private async void Deploy_Click(object sender, RoutedEventArgs e)
     {
@@ -346,17 +348,39 @@ public partial class MainWindow : Window, ControlWindow.IProjectionHost
             sha256 = request.Args.Sha256, signer = request.Signer, request.Args.Arguments, request.Args.AllowUnsigned,
         });
         _deploying = true;
+        _deployCts = new CancellationTokenSource();
+        DeployCancelButton.Visibility = Visibility.Visible;
+        DeployCancelButton.IsEnabled = true;
         UpdateCommandButtons();
-        try { await DeployAsync(targets, request); }
+        try { await DeployAsync(targets, request, _deployCts.Token); }
         finally
         {
             _deploying = false;
+            _deployCts.Dispose();
+            _deployCts = null;
+            _installing.Clear();
+            DeployCancelButton.Visibility = Visibility.Collapsed;
             UpdateCommandButtons();
         }
     }
 
+    private async void DeployCancel_Click(object sender, RoutedEventArgs e)
+    {
+        if (_server is null || _deployCts is null) return;
+        if (MessageBox.Show(this, "Dừng bộ cài đang chạy trên các máy và bỏ qua các máy chưa cài?", "Dừng cài",
+                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        DeployCancelButton.IsEnabled = false;
+        _deployCts.Cancel();
+        _audit.Append("deploy.cancel", new { machines = _installing.Keys.ToList() });
+        foreach (var (machine, transferId) in _installing.ToList())
+        {
+            var r = await _server.SendCommandAsync(machine, CommandTypes.HelperDeployCancel, CommandArgs.ToElement(new DeployCancelArgs(transferId)));
+            _logger.LogInformation("{Machine}: dừng cài: {Result}", machine, r.Ok ? "OK" : r.Error);
+        }
+    }
+
     /// <summary>Máy đầu tiên cài thử (nếu chọn), rồi các máy còn lại tối đa 5 máy cùng lúc để không nghẽn mạng.</summary>
-    private async Task DeployAsync(IReadOnlyList<StudentRow> targets, DeployRequest request)
+    private async Task DeployAsync(IReadOnlyList<StudentRow> targets, DeployRequest request, CancellationToken ct)
     {
         string name = request.Args.FileName;
         _logger.LogInformation("Cài {File} lên {Count} máy…", name, targets.Count);
@@ -366,20 +390,25 @@ public partial class MainWindow : Window, ControlWindow.IProjectionHost
         {
             var canary = rest[0];
             rest.RemoveAt(0);
-            if (await DeployOneAsync(canary, request)) ok++;
+            if (await DeployOneAsync(canary, request, ct)) ok++;
             else
             {
                 failed++;
                 _logger.LogWarning("Cài thử trên {Machine} không thành công: dừng, chưa cài {Count} máy còn lại.", canary.MachineName, rest.Count);
-                foreach (var r in rest) r.LastResult = $"Cài {name}: bỏ qua (máy cài thử lỗi)";
+                foreach (var r in rest) r.LastResult = ct.IsCancellationRequested ? $"Cài {name}: đã bỏ qua (GV dừng)" : $"Cài {name}: bỏ qua (máy cài thử lỗi)";
                 return;
             }
         }
         using var gate = new SemaphoreSlim(5);
         var results = await Task.WhenAll(rest.Select(async row =>
         {
-            await gate.WaitAsync();
-            try { return await DeployOneAsync(row, request); }
+            try { await gate.WaitAsync(ct); }
+            catch (OperationCanceledException)
+            {
+                row.LastResult = $"Cài {name}: đã bỏ qua (GV dừng)";
+                return false;
+            }
+            try { return await DeployOneAsync(row, request, ct); }
             finally { gate.Release(); }
         }));
         ok += results.Count(r => r);
@@ -388,7 +417,7 @@ public partial class MainWindow : Window, ControlWindow.IProjectionHost
         _audit.Append("deploy.done", new { file = name, ok, failed });
     }
 
-    private async Task<bool> DeployOneAsync(StudentRow row, DeployRequest request)
+    private async Task<bool> DeployOneAsync(StudentRow row, DeployRequest request, CancellationToken ct)
     {
         var server = _server;
         if (server is null) return false;
@@ -403,16 +432,44 @@ public partial class MainWindow : Window, ControlWindow.IProjectionHost
             lastPercent = percent;
             row.LastResult = $"Cài {name}: gửi file {percent}%";
         });
+        if (ct.IsCancellationRequested)
+        {
+            row.LastResult = $"Cài {name}: đã bỏ qua (GV dừng)";
+            return false;
+        }
         row.LastResult = $"Cài {name}: gửi file…";
-        if (!await server.SendFileAsync(row.MachineName, args.TransferId, request.Path, progress))
+        bool sent;
+        try { sent = await server.SendFileAsync(row.MachineName, args.TransferId, request.Path, progress, ct); }
+        catch (OperationCanceledException) { sent = false; }
+        if (ct.IsCancellationRequested)
+        {
+            row.LastResult = $"Cài {name}: đã dừng khi đang gửi file";
+            return false;
+        }
+        if (!sent)
         {
             row.LastResult = $"Cài {name}: LỖI gửi file (máy mất kết nối?)";
             _logger.LogWarning("{Machine}: gửi {File} lỗi.", row.MachineName, name);
             return false;
         }
         row.LastResult = $"Cài {name}: đang cài…";
-        var result = await server.SendCommandAsync(row.MachineName, CommandTypes.HelperDeploy, CommandArgs.ToElement(args),
-            TimeSpan.FromMinutes(args.TimeoutMinutes + 5));
+        _installing[row.MachineName] = args.TransferId;
+        var started = Stopwatch.StartNew();
+        var ticker = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
+        ticker.Tick += (_, _) => row.LastResult =
+            $"Cài {name}: đang cài… {started.Elapsed:mm\\:ss} (tối đa {args.TimeoutMinutes} phút)";
+        ticker.Start();
+        CommandResultMessage result;
+        try
+        {
+            result = await server.SendCommandAsync(row.MachineName, CommandTypes.HelperDeploy, CommandArgs.ToElement(args),
+                TimeSpan.FromMinutes(args.TimeoutMinutes + 5));
+        }
+        finally
+        {
+            ticker.Stop();
+            _installing.Remove(row.MachineName);
+        }
         if (result.Ok)
         {
             bool reboot = result.Data?.TryGetProperty("rebootRequired", out var rb) == true && rb.GetBoolean();
@@ -432,7 +489,8 @@ public partial class MainWindow : Window, ControlWindow.IProjectionHost
     {
         "hash-mismatch" => "file nhận được bị sai lệch",
         "file-incomplete" => "file nhận chưa đủ",
-        "timeout" => "quá thời gian, đã dừng bộ cài",
+        "timeout" => "quá thời gian, đã dừng bộ cài (bộ cài .exe chờ bấm Next? cần tham số cài im lặng)",
+        "cancelled" => "GV đã dừng bộ cài",
         "untrusted-no-signature" => "gói không có chữ ký số",
         "busy" => "máy đang cài gói khác",
         "exit-code-1618" => "máy đang chạy bộ cài khác (1618)",

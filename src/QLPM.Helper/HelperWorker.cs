@@ -134,6 +134,12 @@ public sealed class HelperWorker(HelperOptions options, WebPolicyManager web, Wi
                 if (args is null) return Task.FromResult(PipeResponse.Fail("bad-args"));
                 return installer.InstallAsync(args, filePath, ct);
             }
+            case CommandTypes.HelperDeployCancel:
+            {
+                var args = CommandArgs.Read<DeployCancelArgs>(command.Args);
+                if (args is null || !StreamIds.IsValid(args.TransferId)) return Task.FromResult(PipeResponse.Fail("bad-args"));
+                return Task.FromResult(installer.Cancel(args.TransferId) ? PipeResponse.Success(new { cancelled = args.TransferId }) : PipeResponse.Fail("not-running"));
+            }
             default:
                 return Task.FromResult(PipeResponse.Fail("unknown-command"));
         }
