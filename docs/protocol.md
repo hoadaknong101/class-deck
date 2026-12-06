@@ -1,0 +1,100 @@
+# Giao thức QLPM — phiên bản 1 (M0)
+
+Tài liệu này mô tả đúng những gì code M0 đang làm. Code nằm ở `src/QLPM.Core`.
+
+## 1. Danh tính và gốc tin cậy
+
+- **Khóa GV**: một cặp khóa ECDSA P-256, bọc trong chứng chỉ X.509 tự ký (`CN=QLPM Teacher <máy>`, EKU serverAuth, hạn 10 năm). Khóa này dùng cho **cả** TLS server **lẫn** ký lệnh.
+- Khóa lưu ở `%LocalAppData%\QLPM\teacher-identity.bin`: file PFX được mã hóa DPAPI theo tài khoản Windows của GV. Người khác đăng nhập cùng máy không giải mã được.
+- **Vân tay** = SHA-256 của SubjectPublicKeyInfo (khóa công khai), viết thành 64 ký tự hex in hoa. Vân tay được pin theo khóa, không theo chứng chỉ.
+- Máy HS pin vân tay này trong `student.json`. **Không có `roomKey`** hay bí mật dùng chung nào. File cũ có `roomKey` vẫn đọc được, nhưng trường đó bị bỏ qua.
+
+## 2. Dò GV (UDP, cổng 7444)
+
+```
+Agent → broadcast   {"t":"discover","v":1,"room":"PHONG-TIN-1"}
+Console → unicast   {"t":"teacher","v":1,"room":"PHONG-TIN-1","port":7443,"fp":"<64 hex>","name":"<tên GV>"}
+```
+
+- Agent gửi gói dò tới 255.255.255.255, tới broadcast có hướng của từng card IPv4 đang bật, và tới 127.0.0.1.
+- Gói trả lời **không được tin**. Agent bỏ gói nào sai phòng hoặc có `fp` khác vân tay đã pin, và ghi cảnh báo. Ngay cả gói khớp cũng chỉ cho Agent biết địa chỉ; danh tính GV vẫn được xác minh lại ở bước TLS.
+- Nếu `teacherHost` trong `student.json` khác rỗng, Agent bỏ qua bước dò và kết nối thẳng tới host đó.
+- Mỗi gói dài tối đa 1024 byte.
+
+## 3. Kênh TLS (TCP, cổng 7443)
+
+- Agent luôn là bên kết nối tới Console. TLS 1.2 hoặc 1.3, SNI cố định là `qlpm-teacher`.
+- Agent chấp nhận chứng chỉ server **chỉ khi** SHA-256(SPKI) khớp vân tay đã pin. Chuỗi CA và tên máy không được xét.
+- Chưa có xác thực máy HS (mTLS). Xem mục 7.
+
+### Khung (frame)
+
+`[4 byte độ dài, big-endian][payload JSON UTF-8]`. Độ dài phải nằm trong khoảng 1 đến 4 MiB. Frame có độ dài sai, JSON hỏng hoặc kiểu thông điệp lạ đều làm đóng kết nối.
+
+### Thông điệp (`"t"` là kiểu)
+
+| t | Chiều | Trường |
+| --- | --- | --- |
+| `hello` | Agent → Console (bắt buộc là thông điệp đầu tiên, trong 10s) | protocolVersion, roomId, machineName, userName, agentVersion, osVersion |
+| `welcome` | Console → Agent | protocolVersion, teacherName, heartbeatSeconds |
+| `hb` | hai chiều | seq, sentAt, helperStatus (Agent gửi: `ok` hoặc `unreachable`) |
+| `cmd` | Console → Agent | command: SignedCommand |
+| `result` | Agent → Console | commandId, ok, error, data |
+| `bye` | hai chiều | reason (`wrong-room`, `protocol-version`, `replaced`, `heartbeat-timeout`, `console-stop`…) |
+
+### Heartbeat và failsafe
+
+- Chu kỳ mặc định là 5s và được báo trong `welcome`. Mỗi bên ngắt kết nối nếu không nhận được thông điệp nào trong 3 chu kỳ.
+- Khi mất kết nối, Agent gọi hook `OnConnectionLost`, rồi kết nối lại với backoff 1s, 2s, 4s… tối đa 30s, cộng thêm jitter. Ở M0 hook này chỉ ghi log; từ M3 nó sẽ mở lại Internet và hủy chính sách đang áp dở.
+- Cùng tên máy kết nối lại thì phiên cũ bị đóng (`replaced`).
+
+## 4. Lệnh ký
+
+```
+CommandBody  = { id, type, roomId, target, issuedAt, expiresAt, args? }
+SignedCommand = {
+  body:      base64( JSON(CommandBody) ),
+  signerKey: base64( SPKI khóa GV ),
+  signature: base64( ECDSA-P256-SHA256-P1363( "QLPM-CMD-v1\n" || bytes(body) ) )
+}
+```
+
+Chữ ký phủ đúng các byte của `body`, nên không cần chuẩn hóa JSON. Chuỗi tiền tố `QLPM-CMD-v1\n` ngăn việc lấy một chữ ký từ ngữ cảnh khác đem dùng lại.
+
+**Thứ tự kiểm tra**, ở Agent và **độc lập lần nữa ở Helper**:
+
+1. `fingerprint(signerKey)` khớp vân tay đã pin, nếu không thì `untrusted-signer`.
+2. Chữ ký đúng, nếu không thì `bad-signature`.
+3. `roomId` khớp, nếu không thì `wrong-room`. `target` bằng tên máy này hoặc `*`, nếu không thì `wrong-target`.
+4. `0 < expiresAt − issuedAt ≤ 10 phút`, nếu không thì `bad-lifetime`. Mặc định Console cho lệnh sống 2 phút.
+5. Thời điểm hiện tại nằm trong `[issuedAt − 5', expiresAt + 5']` (cho phép lệch giờ ±5 phút), nếu không thì `not-yet-valid` hoặc `expired`.
+6. `id` chưa từng gặp, nếu đã gặp thì `replay`. Id được nhớ tới khi lệnh hết hạn; bộ nhớ đầy thì từ chối (fail-closed).
+
+Lệnh M0:
+
+| type | Ai xử lý | Kết quả |
+| --- | --- | --- |
+| `agent.ping` | Agent | machine, user, time |
+| `helper.status` | Agent chuyển nguyên văn sang Helper | version, account, isSystem, isService, processId, uptimeSeconds |
+
+## 5. Agent ↔ Helper (named pipe `\\.\pipe\QLPM.Helper.v1`)
+
+- Dùng cùng định dạng frame như kênh TLS. Yêu cầu có dạng `{op:"ping"}` hoặc `{op:"exec", command: SignedCommand}`; phản hồi có dạng `{ok, error, data}`.
+- `ping` không cần chữ ký và chỉ trả về phiên bản.
+- `exec` **luôn được verify lại** bằng vân tay đọc từ `%ProgramData%\QLPM\student.json`. Chỉ SYSTEM và Administrators ghi được file này. Helper có bộ chống phát lại riêng. Helper không tin Agent.
+- ACL của pipe: SYSTEM và Administrators có toàn quyền, Authenticated Users chỉ được đọc/ghi (không được tạo instance).
+
+## 6. Audit
+
+`%LocalAppData%\QLPM\audit\console-audit.jsonl` là file JSON Lines. Mỗi dòng có dạng `{seq, ts, action, data, prev, hash}`, trong đó `hash = SHA-256(seq|ts|action|data|prev)`. Hàm `AuditLog.Verify` phát hiện khi có dòng bị sửa, bị xóa hoặc bị chèn ở giữa.
+
+Các sự kiện được ghi: `console.start/stop`, `identity.created`, `config.exported`, `student.connect/disconnect`, `command.issued`, `command.result`.
+
+## 7. Giới hạn đã biết của M0 (làm ở các mốc sau)
+
+- **Chưa xác thực máy HS.** Máy nào biết tên phòng và kết nối được tới Console đều xuất hiện trong danh sách. Máy đó không ra lệnh được, nhưng có thể làm nhiễu danh sách. Kế hoạch: mỗi máy có một cặp khóa riêng, GV duyệt vân tay máy HS một lần. Khóa máy HS nên do Helper (SYSTEM) giữ, vì học sinh đọc được mọi file mà Agent đọc được.
+- **Pipe squatting.** Khi Helper không chạy, tiến trình của học sinh có thể tạo pipe trùng tên. Nó không lấy được quyền gì (lệnh đều có chữ ký), nhưng có thể trả trạng thái giả cho Agent. Kế hoạch: Agent kiểm tra tiến trình server của pipe chạy dưới tài khoản SYSTEM.
+- **Audit chưa chống được việc cắt đuôi file.** Cần gửi hash cuối ra một nơi khác máy GV (M3).
+- **Chưa có quy trình xoay khóa GV.** Đổi khóa thì phải cài lại `student.json` trên mọi máy. Cần thiết kế lệnh "pin vân tay mới" được ký bằng khóa cũ.
+- **Phụ thuộc đồng hồ.** Máy HS lệch giờ quá 5 phút sẽ từ chối lệnh. Phòng máy cần đồng bộ giờ (NTP/w32time).
+- **Agent chưa có giao diện.** Chưa có banner minh bạch kiểu "GV có thể xem màn hình", sẽ thêm ở M1.

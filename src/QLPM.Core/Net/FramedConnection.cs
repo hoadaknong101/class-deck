@@ -1,0 +1,43 @@
+using System.Text.Json;
+using QLPM.Core.Protocol;
+
+namespace QLPM.Core.Net;
+
+/// <summary>Gửi/nhận <see cref="Message"/> trên một stream (thường là SslStream). Ghi được tuần tự hóa.</summary>
+public sealed class FramedConnection
+{
+    private readonly Stream _stream;
+    private readonly SemaphoreSlim _writeLock = new(1, 1);
+
+    public FramedConnection(Stream stream) => _stream = stream;
+
+    public async Task SendAsync(Message message, CancellationToken ct)
+    {
+        byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(message, QlpmJson.Options);
+        await _writeLock.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            await FrameIO.WriteAsync(_stream, bytes, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
+    /// <summary>Nhận một thông điệp; null khi đầu kia đóng. Ném <see cref="InvalidDataException"/> nếu hỏng.</summary>
+    public async Task<Message?> ReceiveAsync(CancellationToken ct)
+    {
+        byte[]? frame = await FrameIO.ReadAsync(_stream, ct).ConfigureAwait(false);
+        if (frame is null) return null;
+        try
+        {
+            return JsonSerializer.Deserialize<Message>(frame, QlpmJson.Options)
+                   ?? throw new InvalidDataException("Thông điệp rỗng.");
+        }
+        catch (Exception ex) when (ex is JsonException or NotSupportedException)
+        {
+            throw new InvalidDataException("Thông điệp không đúng định dạng.", ex);
+        }
+    }
+}

@@ -1,0 +1,19 @@
+using System.Net;
+using QLPM.Core.Config;
+
+namespace QLPM.Core.Agent;
+
+public sealed class AgentOptions
+{
+    public required StudentConfig Config { get; init; }
+    public string MachineName { get; init; } = Environment.MachineName;
+    public string UserName { get; init; } = Environment.UserDomainName + "\\" + Environment.UserName;
+    public string AgentVersion { get; init; } = QlpmPaths.ProductVersion;
+    public string OsVersion { get; init; } = Environment.OSVersion.VersionString;
+    public string HelperPipeName { get; init; } = QlpmPaths.HelperPipeName;
+    public TimeSpan DiscoveryTimeout { get; init; } = TimeSpan.FromSeconds(3);
+    public TimeSpan MaxBackoff { get; init; } = TimeSpan.FromSeconds(30);
+    /// <summary>Chỉ dùng cho test: đích gửi gói dò thay cho broadcast.</summary>
+    public IEnumerable<IPEndPoint>? DiscoveryTargets { get; init; }
+    public IPAddress? DiscoveryBindAddress { get; init; }
+}

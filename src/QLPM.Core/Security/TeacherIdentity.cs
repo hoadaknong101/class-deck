@@ -1,0 +1,79 @@
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Text;
+
+namespace QLPM.Core.Security;
+
+/// <summary>
+/// Danh tính GV: một cặp khóa ECDSA P-256 trong chứng chỉ tự ký, dùng cho cả TLS server lẫn ký lệnh.
+/// Lưu dạng PFX được mã hóa DPAPI theo tài khoản Windows của GV (CurrentUser).
+/// </summary>
+public sealed class TeacherIdentity : IDisposable
+{
+    private static readonly byte[] Entropy = Encoding.ASCII.GetBytes("QLPM.TeacherIdentity.v1");
+    private readonly ECDsa _privateKey;
+
+    private TeacherIdentity(X509Certificate2 certificate)
+    {
+        Certificate = certificate;
+        _privateKey = certificate.GetECDsaPrivateKey()
+                      ?? throw new CryptographicException("Chứng chỉ GV không có khóa riêng ECDSA.");
+        Fingerprint = Security.Fingerprint.Of(certificate);
+        Signer = new CommandSigner(_privateKey);
+    }
+
+    public X509Certificate2 Certificate { get; }
+    public string Fingerprint { get; }
+    public CommandSigner Signer { get; }
+
+    public static string DefaultPath => Path.Combine(QlpmPaths.UserDataDir, "teacher-identity.bin");
+
+    /// <summary>Nạp khóa GV; nếu chưa có thì tạo mới. created = true khi vừa tạo.</summary>
+    public static TeacherIdentity LoadOrCreate(string path, out bool created)
+    {
+        created = false;
+        if (File.Exists(path))
+        {
+            byte[] pfx = ProtectedData.Unprotect(File.ReadAllBytes(path), Entropy, DataProtectionScope.CurrentUser);
+            return FromPfx(pfx);
+        }
+
+        byte[] newPfx = CreatePfx(Environment.MachineName);
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        File.WriteAllBytes(path, ProtectedData.Protect(newPfx, Entropy, DataProtectionScope.CurrentUser));
+        created = true;
+        return FromPfx(newPfx);
+    }
+
+    /// <summary>Tạo chứng chỉ mới trong bộ nhớ (dùng cho test).</summary>
+    public static TeacherIdentity CreateEphemeral(string name = "test") => FromPfx(CreatePfx(name));
+
+    internal static byte[] CreatePfx(string name)
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var request = new CertificateRequest($"CN=QLPM Teacher {name}, O=QLPM", key, HashAlgorithmName.SHA256);
+        request.CertificateExtensions.Add(new X509BasicConstraintsExtension(false, false, 0, true));
+        request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature, true));
+        request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension(
+            new OidCollection { new Oid("1.3.6.1.5.5.7.3.1") }, false)); // serverAuth
+        var san = new SubjectAlternativeNameBuilder();
+        san.AddDnsName(Protocol.ProtocolConstants.TlsTargetHost);
+        request.CertificateExtensions.Add(san.Build());
+
+        using var cert = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(10));
+        return cert.Export(X509ContentType.Pkcs12);
+    }
+
+    private static TeacherIdentity FromPfx(byte[] pfx)
+    {
+        // SChannel (TLS server trên Windows) không dùng được khóa EphemeralKeySet → để mặc định UserKeySet.
+        var cert = X509CertificateLoader.LoadPkcs12(pfx, null, X509KeyStorageFlags.UserKeySet);
+        return new TeacherIdentity(cert);
+    }
+
+    public void Dispose()
+    {
+        _privateKey.Dispose();
+        Certificate.Dispose();
+    }
+}

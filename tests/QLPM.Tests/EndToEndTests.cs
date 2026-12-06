@@ -1,0 +1,223 @@
+using System.Collections.Concurrent;
+using System.Net;
+using QLPM.Core.Agent;
+using QLPM.Core.Audit;
+using QLPM.Core.Config;
+using QLPM.Core.Discovery;
+using QLPM.Core.Helper;
+using QLPM.Core.Protocol;
+using QLPM.Core.Security;
+using QLPM.Core.Teacher;
+
+namespace QLPM.Tests;
+
+/// <summary>
+/// Console ↔ Agent ↔ Helper thật trên loopback (không mở cổng ra mạng, không cần quyền admin).
+/// </summary>
+public class EndToEndTests : IAsyncLifetime
+{
+    private const string Room = "PHONG-TEST";
+    private readonly TempDir _dir = new();
+    private readonly TeacherIdentity _identity = TeacherIdentity.CreateEphemeral();
+    private readonly string _pipe = "QLPM.Test." + Guid.NewGuid().ToString("N");
+    private readonly CancellationTokenSource _cts = new();
+    private readonly ConcurrentQueue<StudentInfo> _changes = new();
+    private TeacherServer _server = null!;
+    private AuditLog _audit = null!;
+
+    public Task InitializeAsync()
+    {
+        _audit = new AuditLog(_dir.File("audit.jsonl"));
+        _server = new TeacherServer(_identity, new TeacherSettings
+        {
+            RoomId = Room,
+            TeacherName = "GV-TEST",
+            ListenAddress = "127.0.0.1",
+            TlsPort = 0,
+            DiscoveryPort = 0,
+            HeartbeatSeconds = 1,
+        }, _audit, Log.Null);
+        _server.StudentChanged += _changes.Enqueue;
+        _server.Start();
+        return Task.CompletedTask;
+    }
+
+    public async Task DisposeAsync()
+    {
+        _cts.Cancel();
+        await _server.DisposeAsync();
+        _identity.Dispose();
+        _dir.Dispose();
+    }
+
+    private StudentConfig Config(string? fp = null, bool useDiscovery = false) => new()
+    {
+        RoomId = Room,
+        TeacherFingerprint = fp ?? _identity.Fingerprint,
+        TeacherHost = useDiscovery ? "" : "127.0.0.1",
+        TeacherPort = _server.TlsPort,
+        DiscoveryPort = _server.DiscoveryPort,
+    };
+
+    private AgentClient StartAgent(StudentConfig config, string machine = "PC01", CancellationToken? ct = null)
+    {
+        var agent = new AgentClient(new AgentOptions
+        {
+            Config = config,
+            MachineName = machine,
+            UserName = "HS\\hocsinh",
+            HelperPipeName = _pipe,
+            DiscoveryTimeout = TimeSpan.FromSeconds(1),
+            DiscoveryTargets = [new IPEndPoint(IPAddress.Loopback, _server.DiscoveryPort)],
+            DiscoveryBindAddress = IPAddress.Loopback,
+        }, Log.Null);
+        _ = Task.Run(() => agent.RunAsync(ct ?? _cts.Token));
+        return agent;
+    }
+
+    private void StartHelper(string? fp = null)
+    {
+        var cfg = Config(fp);
+        var helper = new HelperPipeServer(_pipe, () => cfg,
+            (body, _) => Task.FromResult(PipeResponse.Success(new { handled = body.Type, account = Environment.UserName })),
+            Log.Null, machineName: "PC01");
+        _ = Task.Run(() => helper.RunAsync(_cts.Token));
+    }
+
+    [Fact]
+    public async Task Agent_Connects_Shows_Name_And_Heartbeats()
+    {
+        StartAgent(Config());
+        await Wait.UntilAsync(() => _server.Students.Any(s => s.MachineName == "PC01"), TimeSpan.FromSeconds(10), "Agent kết nối");
+        await Wait.UntilAsync(() => _server.Students.Single().HeartbeatSeq >= 2, TimeSpan.FromSeconds(10), "nhận ≥2 heartbeat");
+
+        var info = _server.Students.Single();
+        Assert.Equal("HS\\hocsinh", info.UserName);
+        Assert.Equal("127.0.0.1", info.RemoteAddress);
+        Assert.True(info.Online);
+        Assert.Equal(HelperStatuses.Unreachable, info.HelperStatus); // chưa chạy Helper
+    }
+
+    [Fact]
+    public async Task Discovery_Finds_Teacher_By_Room_Then_Connects()
+    {
+        var found = await TeacherDiscovery.FindAsync(Room, _identity.Fingerprint, _server.DiscoveryPort, TimeSpan.FromSeconds(2),
+            Log.Null, default, [new IPEndPoint(IPAddress.Loopback, _server.DiscoveryPort)], IPAddress.Loopback);
+        Assert.NotNull(found);
+        Assert.Equal(_server.TlsPort, found!.Port);
+
+        StartAgent(Config(useDiscovery: true), "PC-DISC");
+        await Wait.UntilAsync(() => _server.Students.Any(s => s.MachineName == "PC-DISC"), TimeSpan.FromSeconds(10), "Agent kết nối qua discovery");
+    }
+
+    [Fact]
+    public async Task Discovery_Ignores_Wrong_Room_And_Wrong_Fingerprint()
+    {
+        var targets = new[] { new IPEndPoint(IPAddress.Loopback, _server.DiscoveryPort) };
+        Assert.Null(await TeacherDiscovery.FindAsync("PHONG-KHAC", _identity.Fingerprint, 0, TimeSpan.FromMilliseconds(700), Log.Null, default, targets, IPAddress.Loopback));
+        Assert.Null(await TeacherDiscovery.FindAsync(Room, new string('A', 64), 0, TimeSpan.FromMilliseconds(700), Log.Null, default, targets, IPAddress.Loopback));
+    }
+
+    [Fact]
+    public async Task Agent_With_Wrong_Pinned_Fingerprint_Never_Connects()
+    {
+        using var other = TeacherIdentity.CreateEphemeral("khac");
+        StartAgent(Config(fp: other.Fingerprint), "PC-BAD");
+        await Task.Delay(2500);
+        Assert.Empty(_server.Students);
+    }
+
+    [Fact]
+    public async Task Signed_Command_Roundtrip_Agent_Ping()
+    {
+        StartAgent(Config());
+        await Wait.UntilAsync(() => _server.Students.Any(), TimeSpan.FromSeconds(10), "Agent kết nối");
+        var result = await _server.SendCommandAsync("PC01", CommandTypes.AgentPing);
+        Assert.True(result.Ok, result.Error);
+        Assert.Equal("PC01", result.Data!.Value.GetProperty("machine").GetString());
+        Assert.Null(AuditLog.Verify(_audit.FilePath));
+        Assert.Contains("command.issued", File.ReadAllText(_audit.FilePath));
+    }
+
+    [Fact]
+    public async Task Helper_Command_Goes_Console_Agent_Helper_And_Back()
+    {
+        StartHelper();
+        StartAgent(Config());
+        await Wait.UntilAsync(() => _server.Students.FirstOrDefault()?.HelperStatus == HelperStatuses.Ok, TimeSpan.FromSeconds(10), "Agent thấy Helper");
+
+        var result = await _server.SendCommandAsync("PC01", CommandTypes.HelperStatus);
+        Assert.True(result.Ok, result.Error);
+        Assert.Equal(CommandTypes.HelperStatus, result.Data!.Value.GetProperty("handled").GetString());
+    }
+
+    [Fact]
+    public async Task Helper_Rejects_Command_Not_Signed_By_Its_Pinned_Teacher()
+    {
+        // Helper pin một GV khác → dù Agent chấp nhận, Helper vẫn phải từ chối (không tin Agent).
+        using var other = TeacherIdentity.CreateEphemeral("khac");
+        StartHelper(fp: other.Fingerprint);
+        StartAgent(Config());
+        await Wait.UntilAsync(() => _server.Students.FirstOrDefault()?.HelperStatus == HelperStatuses.Ok, TimeSpan.FromSeconds(10), "Agent thấy Helper");
+
+        var result = await _server.SendCommandAsync("PC01", CommandTypes.HelperStatus);
+        Assert.False(result.Ok);
+        Assert.Equal("untrusted-signer", result.Error);
+    }
+
+    [Fact]
+    public async Task Helper_Rejects_Unsigned_Or_Replayed_Exec_Directly()
+    {
+        StartHelper();
+        var client = new HelperPipeClient(_pipe);
+        await Wait.UntilAsync(() => client.PingAsync(TimeSpan.FromMilliseconds(300), default).Result == HelperStatuses.Ok, TimeSpan.FromSeconds(5), "Helper sẵn sàng");
+
+        // Tiến trình bất kỳ của học sinh gọi thẳng pipe với lệnh giả
+        var bogus = await client.ExecAsync(new SignedCommand("e30=", "AAAA", "AAAA"), TimeSpan.FromSeconds(3), default);
+        Assert.False(bogus.Ok);
+
+        var signed = _identity.Signer.Sign(_identity.Signer.CreateBody(CommandTypes.HelperStatus, Room, "PC01"));
+        Assert.True((await client.ExecAsync(signed, TimeSpan.FromSeconds(3), default)).Ok);
+        var replay = await client.ExecAsync(signed, TimeSpan.FromSeconds(3), default);
+        Assert.Equal("replay", replay.Error);
+    }
+
+    [Fact]
+    public async Task Wrong_Room_Is_Refused_By_Console()
+    {
+        var cfg = Config();
+        cfg.RoomId = "PHONG-KHAC";
+        StartAgent(cfg, "PC-ROOM");
+        await Task.Delay(2000);
+        Assert.Empty(_server.Students);
+    }
+
+    [Fact]
+    public async Task Agent_Reconnects_After_Drop_And_Console_Marks_Offline()
+    {
+        using var agentCts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
+        var disconnected = new TaskCompletionSource<StudentInfo>();
+        _server.StudentDisconnected += i => disconnected.TrySetResult(i);
+
+        StartAgent(Config(), "PC-DROP", agentCts.Token);
+        await Wait.UntilAsync(() => _server.Students.Any(), TimeSpan.FromSeconds(10), "Agent kết nối");
+
+        agentCts.Cancel(); // tắt Agent đột ngột
+        var info = await disconnected.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.False(info.Online);
+        Assert.Empty(_server.Students);
+
+        StartAgent(Config(), "PC-DROP");
+        await Wait.UntilAsync(() => _server.Students.Any(s => s.MachineName == "PC-DROP"), TimeSpan.FromSeconds(10), "Agent kết nối lại");
+    }
+
+    [Fact]
+    public async Task Two_Agents_Show_Up_Separately()
+    {
+        StartAgent(Config(), "PC01");
+        StartAgent(Config(), "PC02");
+        await Wait.UntilAsync(() => _server.Students.Count == 2, TimeSpan.FromSeconds(10), "2 máy");
+        var r = await _server.SendCommandAsync("PC02", CommandTypes.AgentPing);
+        Assert.Equal("PC02", r.Data!.Value.GetProperty("machine").GetString());
+    }
+}

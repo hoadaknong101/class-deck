@@ -1,0 +1,38 @@
+using System.Text.Json;
+using QLPM.Core.Protocol;
+
+namespace QLPM.Core.Config;
+
+/// <summary>Thiết lập Console GV (%LocalAppData%\QLPM\teacher.json).</summary>
+public sealed class TeacherSettings
+{
+    public string RoomId { get; set; } = "PHONG-1";
+    public string TeacherName { get; set; } = Environment.MachineName;
+    /// <summary>"0.0.0.0" = mọi card mạng. Dùng "127.0.0.1" khi thử trên một máy.</summary>
+    public string ListenAddress { get; set; } = "0.0.0.0";
+    public int TlsPort { get; set; } = ProtocolConstants.DefaultTlsPort;
+    public int DiscoveryPort { get; set; } = ProtocolConstants.DefaultDiscoveryPort;
+    public int HeartbeatSeconds { get; set; } = ProtocolConstants.DefaultHeartbeatSeconds;
+
+    public static string DefaultPath => Path.Combine(QlpmPaths.UserDataDir, "teacher.json");
+
+    public static TeacherSettings LoadOrDefault(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+                return JsonSerializer.Deserialize<TeacherSettings>(File.ReadAllText(path), QlpmJson.Options) ?? new();
+        }
+        catch (JsonException)
+        {
+            // file hỏng → dùng mặc định
+        }
+        return new TeacherSettings();
+    }
+
+    public void Save(string path)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        File.WriteAllText(path, JsonSerializer.Serialize(this, QlpmJson.Pretty));
+    }
+}

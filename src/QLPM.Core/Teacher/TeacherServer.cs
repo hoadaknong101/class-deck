@@ -1,0 +1,361 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Security;
+using System.Net.Sockets;
+using System.Security.Authentication;
+using System.Text.Json;
+using Microsoft.Extensions.Logging;
+using QLPM.Core.Audit;
+using QLPM.Core.Config;
+using QLPM.Core.Discovery;
+using QLPM.Core.Net;
+using QLPM.Core.Protocol;
+using QLPM.Core.Security;
+
+namespace QLPM.Core.Teacher;
+
+/// <summary>
+/// Phía Console: nghe TLS, nhận Agent, theo dõi heartbeat, gửi lệnh đã ký, ghi audit.
+/// Không phụ thuộc UI để test được.
+/// </summary>
+public sealed class TeacherServer : IAsyncDisposable
+{
+    private const int MaxSessions = 512;
+
+    private readonly TeacherIdentity _identity;
+    private readonly TeacherSettings _settings;
+    private readonly AuditLog _audit;
+    private readonly ILogger _log;
+    private readonly TimeProvider _time;
+    private readonly ConcurrentDictionary<string, Session> _sessions = new(StringComparer.OrdinalIgnoreCase);
+    private readonly CancellationTokenSource _cts = new();
+    private TcpListener? _listener;
+    private TeacherDiscoveryResponder? _discovery;
+    private readonly List<Task> _loops = [];
+
+    public TeacherServer(TeacherIdentity identity, TeacherSettings settings, AuditLog audit, ILogger log, TimeProvider? time = null)
+    {
+        _identity = identity;
+        _settings = settings;
+        _audit = audit;
+        _log = log;
+        _time = time ?? TimeProvider.System;
+    }
+
+    /// <summary>Có máy mới kết nối hoặc trạng thái (heartbeat, Helper) thay đổi.</summary>
+    public event Action<StudentInfo>? StudentChanged;
+    /// <summary>Máy rớt kết nối (Online = false).</summary>
+    public event Action<StudentInfo>? StudentDisconnected;
+
+    public int TlsPort => ((IPEndPoint?)_listener?.LocalEndpoint)?.Port ?? 0;
+    public int DiscoveryPort => _discovery?.LocalPort ?? 0;
+    public string Fingerprint => _identity.Fingerprint;
+    public TimeSpan HeartbeatInterval => TimeSpan.FromSeconds(Math.Clamp(_settings.HeartbeatSeconds, 1, 60));
+
+    public IReadOnlyList<StudentInfo> Students => _sessions.Values.Select(s => s.Snapshot()).ToList();
+
+    public void Start()
+    {
+        var bind = IPAddress.Parse(_settings.ListenAddress);
+        _listener = new TcpListener(bind, _settings.TlsPort);
+        _listener.Start();
+
+        _discovery = new TeacherDiscoveryResponder(bind, _settings.DiscoveryPort, () => new DiscoveryPacket
+        {
+            T = DiscoveryPacket.TeacherType,
+            Room = _settings.RoomId,
+            Port = TlsPort,
+            Fp = _identity.Fingerprint,
+            Name = _settings.TeacherName,
+        }, _log);
+
+        _loops.Add(Task.Run(() => AcceptLoopAsync(_cts.Token)));
+        _loops.Add(Task.Run(() => _discovery.RunAsync(_cts.Token)));
+
+        _audit.Append("console.start", new { room = _settings.RoomId, fingerprint = _identity.Fingerprint, tlsPort = TlsPort, discoveryPort = DiscoveryPort });
+        _log.LogInformation("Console nghe TLS {Address}:{Port}, discovery UDP {DPort}, phòng {Room}.",
+            bind, TlsPort, DiscoveryPort, _settings.RoomId);
+    }
+
+    public async Task<CommandResultMessage> SendCommandAsync(string machineName, string type, JsonElement? args = null,
+        TimeSpan? timeout = null, CancellationToken ct = default)
+    {
+        if (!_sessions.TryGetValue(machineName, out var session))
+            return new CommandResultMessage("", false, "offline");
+
+        var body = _identity.Signer.CreateBody(type, _settings.RoomId, session.MachineName, args);
+        var signed = _identity.Signer.Sign(body);
+        var tcs = new TaskCompletionSource<CommandResultMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+        session.Pending[body.Id] = tcs;
+
+        _audit.Append("command.issued", new { id = body.Id, type, target = session.MachineName, args });
+        try
+        {
+            await session.Connection.SendAsync(new CommandMessage(signed), ct).ConfigureAwait(false);
+            var result = await tcs.Task.WaitAsync(timeout ?? TimeSpan.FromSeconds(15), ct).ConfigureAwait(false);
+            _audit.Append("command.result", new { id = body.Id, ok = result.Ok, error = result.Error });
+            return result;
+        }
+        catch (TimeoutException)
+        {
+            _audit.Append("command.result", new { id = body.Id, ok = false, error = "timeout" });
+            return new CommandResultMessage(body.Id, false, "timeout");
+        }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException)
+        {
+            _audit.Append("command.result", new { id = body.Id, ok = false, error = "send-failed" });
+            return new CommandResultMessage(body.Id, false, "send-failed");
+        }
+        finally
+        {
+            session.Pending.TryRemove(body.Id, out _);
+        }
+    }
+
+    private async Task AcceptLoopAsync(CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            TcpClient client;
+            try
+            {
+                client = await _listener!.AcceptTcpClientAsync(ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) { break; }
+            catch (ObjectDisposedException) { break; }
+            catch (SocketException ex)
+            {
+                _log.LogWarning("Accept lỗi: {Code}", ex.SocketErrorCode);
+                continue;
+            }
+
+            if (_sessions.Count >= MaxSessions)
+            {
+                client.Dispose();
+                continue;
+            }
+            _ = Task.Run(() => HandleClientAsync(client, ct), CancellationToken.None);
+        }
+    }
+
+    private async Task HandleClientAsync(TcpClient client, CancellationToken ct)
+    {
+        using var _ = client;
+        client.NoDelay = true;
+        string remote = (client.Client.RemoteEndPoint as IPEndPoint)?.Address.ToString() ?? "?";
+        Session? session = null;
+
+        try
+        {
+            await using var ssl = new SslStream(client.GetStream(), leaveInnerStreamOpen: false);
+            using var handshake = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            handshake.CancelAfter(ProtocolConstants.HandshakeTimeout);
+
+            await ssl.AuthenticateAsServerAsync(new SslServerAuthenticationOptions
+            {
+                ServerCertificate = _identity.Certificate,
+                EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13,
+                ClientCertificateRequired = false,
+                CertificateRevocationCheckMode = System.Security.Cryptography.X509Certificates.X509RevocationMode.NoCheck,
+            }, handshake.Token).ConfigureAwait(false);
+
+            var connection = new FramedConnection(ssl);
+            var first = await connection.ReceiveAsync(handshake.Token).ConfigureAwait(false);
+            if (first is not HelloMessage hello)
+            {
+                _log.LogWarning("{Remote}: thông điệp đầu không phải hello, đóng.", remote);
+                return;
+            }
+
+            string? reject = ValidateHello(hello);
+            if (reject is not null)
+            {
+                _log.LogWarning("{Remote}: từ chối {Machine}: {Reason}", remote, hello.MachineName, reject);
+                await connection.SendAsync(new ByeMessage(reject), handshake.Token).ConfigureAwait(false);
+                return;
+            }
+
+            session = new Session(hello, remote, connection, client, _time.GetUtcNow(), ct);
+            if (_sessions.TryGetValue(hello.MachineName, out var old))
+            {
+                _log.LogInformation("{Machine} kết nối lại, đóng phiên cũ.", hello.MachineName);
+                await old.CloseAsync("replaced").ConfigureAwait(false);
+            }
+            _sessions[hello.MachineName] = session;
+
+            await connection.SendAsync(new WelcomeMessage(ProtocolConstants.Version, _settings.TeacherName,
+                (int)HeartbeatInterval.TotalSeconds), handshake.Token).ConfigureAwait(false);
+
+            _log.LogInformation("Máy {Machine} ({User}) đã kết nối từ {Remote}.", hello.MachineName, hello.UserName, remote);
+            _audit.Append("student.connect", new { machine = hello.MachineName, user = hello.UserName, remote, version = hello.AgentVersion });
+            StudentChanged?.Invoke(session.Snapshot());
+
+            var heartbeat = Task.Run(() => HeartbeatLoopAsync(session), CancellationToken.None);
+            await ReceiveLoopAsync(session).ConfigureAwait(false);
+            await session.CloseAsync(null).ConfigureAwait(false);
+            await heartbeat.ConfigureAwait(false);
+        }
+        catch (AuthenticationException ex)
+        {
+            _log.LogWarning("{Remote}: bắt tay TLS thất bại: {Message}", remote, ex.Message);
+        }
+        catch (OperationCanceledException) when (session is null && !ct.IsCancellationRequested)
+        {
+            _log.LogWarning("{Remote}: quá thời gian bắt tay.", remote);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or SocketException or ObjectDisposedException or OperationCanceledException)
+        {
+            _log.LogDebug("{Remote}: kết nối kết thúc: {Message}", remote, ex.Message);
+        }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "{Remote}: lỗi không mong đợi.", remote);
+        }
+        finally
+        {
+            if (session is not null)
+            {
+                session.Online = false;
+                session.FailPending();
+                _sessions.TryRemove(new KeyValuePair<string, Session>(session.MachineName, session));
+                _log.LogInformation("Máy {Machine} mất kết nối.", session.MachineName);
+                _audit.Append("student.disconnect", new { machine = session.MachineName, reason = session.CloseReason ?? "closed" });
+                StudentDisconnected?.Invoke(session.Snapshot());
+            }
+        }
+    }
+
+    private string? ValidateHello(HelloMessage hello)
+    {
+        if (hello.ProtocolVersion != ProtocolConstants.Version) return "protocol-version";
+        if (!string.Equals(hello.RoomId, _settings.RoomId, StringComparison.OrdinalIgnoreCase)) return "wrong-room";
+        if (string.IsNullOrWhiteSpace(hello.MachineName) || hello.MachineName.Length > 64) return "bad-machine-name";
+        if ((hello.UserName?.Length ?? 0) > 256) return "bad-user-name";
+        return null;
+    }
+
+    private async Task ReceiveLoopAsync(Session session)
+    {
+        while (true)
+        {
+            var message = await session.Connection.ReceiveAsync(session.Token).ConfigureAwait(false);
+            if (message is null) return;
+            session.LastSeen = _time.GetUtcNow();
+
+            switch (message)
+            {
+                case HeartbeatMessage hb:
+                    bool helperChanged = hb.HelperStatus != session.HelperStatus;
+                    session.HeartbeatSeq = hb.Seq;
+                    session.HelperStatus = hb.HelperStatus;
+                    StudentChanged?.Invoke(session.Snapshot());
+                    if (helperChanged)
+                        _log.LogInformation("{Machine}: Helper = {Status}", session.MachineName, hb.HelperStatus ?? "?");
+                    break;
+                case CommandResultMessage result:
+                    if (session.Pending.TryRemove(result.CommandId, out var tcs)) tcs.TrySetResult(result);
+                    break;
+                case ByeMessage bye:
+                    session.CloseReason = "agent:" + bye.Reason;
+                    return;
+            }
+        }
+    }
+
+    private async Task HeartbeatLoopAsync(Session session)
+    {
+        long seq = 0;
+        var interval = HeartbeatInterval;
+        var dropAfter = interval * ProtocolConstants.MissedHeartbeatsBeforeDrop;
+        try
+        {
+            while (!session.Token.IsCancellationRequested)
+            {
+                await Task.Delay(interval, _time, session.Token).ConfigureAwait(false);
+                if (_time.GetUtcNow() - session.LastSeen > dropAfter)
+                {
+                    _log.LogWarning("{Machine}: mất heartbeat quá {Seconds}s, ngắt.", session.MachineName, dropAfter.TotalSeconds);
+                    await session.CloseAsync("heartbeat-timeout").ConfigureAwait(false);
+                    return;
+                }
+                await session.Connection.SendAsync(new HeartbeatMessage(++seq, _time.GetUtcNow()), session.Token).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or IOException or ObjectDisposedException)
+        {
+            // phiên đã đóng
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _cts.Cancel();
+        _listener?.Stop();
+        _discovery?.Dispose();
+        foreach (var s in _sessions.Values) await s.CloseAsync("console-stop").ConfigureAwait(false);
+        try { await Task.WhenAll(_loops).WaitAsync(TimeSpan.FromSeconds(3)).ConfigureAwait(false); }
+        catch (Exception) { /* đã dừng */ }
+        _audit.Append("console.stop", new { room = _settings.RoomId });
+        _cts.Dispose();
+    }
+
+    private sealed class Session
+    {
+        private readonly TcpClient _client;
+        private readonly CancellationTokenSource _cts;
+        private int _closed;
+
+        public Session(HelloMessage hello, string remote, FramedConnection connection, TcpClient client, DateTimeOffset now, CancellationToken serverToken)
+        {
+            Id = Guid.NewGuid().ToString("N");
+            Hello = hello;
+            Remote = remote;
+            Connection = connection;
+            _client = client;
+            ConnectedAt = now;
+            LastSeen = now;
+            _cts = CancellationTokenSource.CreateLinkedTokenSource(serverToken);
+        }
+
+        public string Id { get; }
+        public HelloMessage Hello { get; }
+        public string MachineName => Hello.MachineName;
+        public string Remote { get; }
+        public FramedConnection Connection { get; }
+        public DateTimeOffset ConnectedAt { get; }
+        public DateTimeOffset LastSeen { get; set; }
+        public long HeartbeatSeq { get; set; }
+        public string? HelperStatus { get; set; }
+        public bool Online { get; set; } = true;
+        public string? CloseReason { get; set; }
+        public CancellationToken Token => _cts.Token;
+        public ConcurrentDictionary<string, TaskCompletionSource<CommandResultMessage>> Pending { get; } = new();
+
+        public StudentInfo Snapshot() => new(Id, Hello.MachineName, Hello.UserName, Remote, Hello.AgentVersion,
+            Hello.OsVersion, ConnectedAt, LastSeen, HeartbeatSeq, HelperStatus, Online);
+
+        public async Task CloseAsync(string? reason)
+        {
+            if (Interlocked.Exchange(ref _closed, 1) == 1) return;
+            CloseReason ??= reason;
+            if (reason is not null)
+            {
+                try
+                {
+                    using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(1));
+                    await Connection.SendAsync(new ByeMessage(reason), cts.Token).ConfigureAwait(false);
+                }
+                catch (Exception) { /* có thể đã đứt */ }
+            }
+            _cts.Cancel();
+            _client.Close(); // buộc ReadAsync đang chờ phải thoát
+        }
+
+        public void FailPending()
+        {
+            foreach (var (id, tcs) in Pending)
+                tcs.TrySetResult(new CommandResultMessage(id, false, "disconnected"));
+            Pending.Clear();
+        }
+    }
+}

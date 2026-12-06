@@ -1,0 +1,50 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using QLPM.Core.Protocol;
+using QLPM.Core.Security;
+
+namespace QLPM.Core.Config;
+
+/// <summary>
+/// Cấu hình máy học sinh (student.json), do Console GV xuất ra và script cài đặt chép vào %ProgramData%\QLPM.
+/// Khác bản gốc: KHÔNG có roomKey dùng chung. Gốc tin cậy duy nhất là vân tay khóa công khai GV.
+/// </summary>
+public sealed partial class StudentConfig
+{
+    public string RoomId { get; set; } = "";
+    public string TeacherFingerprint { get; set; } = "";
+    /// <summary>Để trống = dò GV theo tên phòng qua UDP broadcast.</summary>
+    public string TeacherHost { get; set; } = "";
+    public int TeacherPort { get; set; } = ProtocolConstants.DefaultTlsPort;
+    public int DiscoveryPort { get; set; } = ProtocolConstants.DefaultDiscoveryPort;
+
+    public static StudentConfig Load(string path)
+    {
+        using var stream = File.OpenRead(path);
+        return JsonSerializer.Deserialize<StudentConfig>(stream, QlpmJson.Options)
+               ?? throw new InvalidDataException($"File cấu hình rỗng: {path}");
+    }
+
+    public void Save(string path)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        File.WriteAllText(path, JsonSerializer.Serialize(this, QlpmJson.Pretty));
+    }
+
+    public IReadOnlyList<string> Validate()
+    {
+        var errors = new List<string>();
+        if (!RoomIdRegex().IsMatch(RoomId ?? ""))
+            errors.Add("roomId phải gồm 1–32 ký tự chữ, số, '-' hoặc '_'.");
+        if (!Fingerprint.IsValid(TeacherFingerprint))
+            errors.Add("teacherFingerprint phải là SHA-256 (64 ký tự hex).");
+        if (TeacherPort is < 1 or > 65535) errors.Add("teacherPort không hợp lệ.");
+        if (DiscoveryPort is < 1 or > 65535) errors.Add("discoveryPort không hợp lệ.");
+        return errors;
+    }
+
+    public static bool IsValidRoomId(string? roomId) => RoomIdRegex().IsMatch(roomId ?? "");
+
+    [GeneratedRegex("^[A-Za-z0-9_-]{1,32}$")]
+    private static partial Regex RoomIdRegex();
+}

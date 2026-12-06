@@ -1,0 +1,32 @@
+using System.Text.Json;
+
+namespace QLPM.Core.Security;
+
+/// <summary>Nội dung lệnh được ký. Được tuần tự hóa một lần thành byte và ký trên đúng các byte đó.</summary>
+public sealed record CommandBody(
+    string Id,
+    string Type,
+    string RoomId,
+    /// <summary>Tên máy đích (so khớp không phân biệt hoa thường) hoặc "*" cho cả phòng.</summary>
+    string Target,
+    DateTimeOffset IssuedAt,
+    DateTimeOffset ExpiresAt,
+    JsonElement? Args = null);
+
+/// <summary>
+/// Lệnh đã ký. <see cref="Body"/> = base64 của JSON CommandBody; <see cref="SignerKey"/> = base64 SPKI của GV;
+/// <see cref="Signature"/> = ECDSA P-256/SHA-256 (định dạng IEEE P1363) trên "QLPM-CMD-v1\n" + byte của Body.
+/// </summary>
+public sealed record SignedCommand(string Body, string SignerKey, string Signature);
+
+public static class CommandTypes
+{
+    /// <summary>Agent tự trả lời; dùng để thử đường lệnh ký đầu-cuối.</summary>
+    public const string AgentPing = "agent.ping";
+    /// <summary>Agent chuyển cho Helper; Helper tự verify chữ ký rồi trả trạng thái dịch vụ.</summary>
+    public const string HelperStatus = "helper.status";
+
+    public const string AllTargets = "*";
+
+    public static bool IsHelperCommand(string type) => type.StartsWith("helper.", StringComparison.Ordinal);
+}
