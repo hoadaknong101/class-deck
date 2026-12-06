@@ -554,8 +554,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
 
     private void OpenPage(string key, string title, Wpf.Ui.Controls.SymbolRegular icon, HostedPage page)
     {
-        // lề trái trùng lề nội dung trang (24)
-        var heading = new TextBlock { Text = title, Style = (Style)FindResource("PageTitle"), Margin = new Thickness(24, 2, 0, 0) };
+        // Tiêu đề và nội dung cùng lề trái (0) như các trang Phòng máy, Nhật ký, Cài đặt
+        var heading = new TextBlock { Text = title, Style = (Style)FindResource("PageTitle") };
         var body = new DockPanel();
         DockPanel.SetDock(heading, Dock.Top);
         body.Children.Add(heading);

@@ -124,7 +124,7 @@
             <Setter Property="HorizontalAlignment" Value="Stretch"/>
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
             <Setter Property="Padding" Value="2,6"/>
-            <Setter Property="Margin" Value="2,0"/>
+            <Setter Property="Margin" Value="0,0,4,0"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
             <!-- Template riêng: nền xanh khi đang chọn giữ nguyên khi rê chuột (chỉ phủ nhẹ), không bị nhạt thành trắng như template WPF-UI -->
@@ -489,7 +489,7 @@
                     <DockPanel>
                         <DockPanel DockPanel.Dock="Top">
                             <!-- Kiểu xem: lưới màn hình / danh sách -->
-                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,2,8">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,8">
                                 <RadioButton x:Name="ViewTiles" GroupName="View" Style="{StaticResource ThemeChoice}" Padding="12,6" IsChecked="True"
                                              Checked="View_Checked" AutomationProperties.Name="Xem lưới màn hình">
                                     <StackPanel Orientation="Horizontal">
@@ -513,7 +513,7 @@
                         </DockPanel>
 
                         <!-- Thanh lọc: tất cả / đang kết nối / chờ duyệt / giơ tay; chọn nhanh -->
-                        <DockPanel DockPanel.Dock="Top" Margin="2,0,2,0">
+                        <DockPanel DockPanel.Dock="Top" Margin="0">
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                                 <ui:Button x:Name="ApproveAllButton" Content="Duyệt tất cả"
                                            Click="ApproveAll_Click" Margin="0,0,6,0" Visibility="Collapsed">
@@ -535,7 +535,7 @@
                         </DockPanel>
 
                         <!-- Thanh xem: bật/tắt ảnh, cỡ ô, chất lượng ảnh, lớp, mã bài -->
-                        <DockPanel DockPanel.Dock="Top" Margin="2,8,2,6">
+                        <DockPanel DockPanel.Dock="Top" Margin="0,8,0,6">
                             <ui:ToggleSwitch DockPanel.Dock="Left" x:Name="WatchCheck" Content="Xem màn hình" IsChecked="True"
                                              Checked="WatchCheck_Changed" Unchecked="WatchCheck_Changed" Margin="0,0,20,0"/>
                             <ui:SymbolIcon DockPanel.Dock="Left" Symbol="ZoomOut24" Margin="0,0,6,0"
@@ -563,7 +563,7 @@
                         <Grid>
                             <!-- Lưới màn hình -->
                             <ListBox x:Name="TileList" SelectionMode="Extended" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                     SelectionChanged="Selection_Changed" BorderThickness="0" Background="Transparent" Padding="4"
+                                     SelectionChanged="Selection_Changed" BorderThickness="0" Background="Transparent" Padding="0,4"
                                      MouseDoubleClick="Tile_DoubleClick" ContextMenuOpening="Machines_ContextMenuOpening"
                                      PreviewMouseLeftButtonDown="Machines_PreviewMouseDown" PreviewKeyDown="Machines_PreviewKeyDown">
                                 <ListBox.ContextMenu><ContextMenu/></ListBox.ContextMenu>
@@ -585,7 +585,7 @@
                                 </ListBox.ItemContainerStyle>
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
-                                        <Border x:Name="Card" Width="{Binding Value, ElementName=TileSize}" Margin="5"
+                                        <Border x:Name="Card" Width="{Binding Value, ElementName=TileSize}" Margin="0,5,10,5"
                                                 Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                                                 BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="2" CornerRadius="8">
                                             <DockPanel>
@@ -664,7 +664,7 @@
                 <TabItem x:Name="LogTab">
                     <DockPanel>
                         <TextBlock DockPanel.Dock="Top" Text="Nhật ký hoạt động" Style="{StaticResource PageTitle}"/>
-                        <WrapPanel DockPanel.Dock="Top" Margin="2,0,2,8">
+                        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                             <ui:SymbolIcon Symbol="CalendarClock24" Margin="0,0,6,0" VerticalAlignment="Center"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                             <TextBlock Text="Thời gian" VerticalAlignment="Center" Margin="0,0,8,0"/>

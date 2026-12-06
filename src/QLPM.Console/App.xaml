@@ -1,4 +1,4 @@
-<Application x:Class="QLPM.Console.App"
+﻿<Application x:Class="QLPM.Console.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
@@ -94,7 +94,7 @@
             <Style x:Key="PageTitle" TargetType="TextBlock">
                 <Setter Property="FontSize" Value="22"/>
                 <Setter Property="FontWeight" Value="SemiBold"/>
-                <Setter Property="Margin" Value="4,2,0,10"/>
+                <Setter Property="Margin" Value="0,2,0,10"/>
             </Style>
 
             <!-- Thẻ nhóm thiết lập -->
