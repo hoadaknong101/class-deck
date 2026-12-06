@@ -23,6 +23,7 @@ internal sealed class LessonForm : Form
         _client = client;
         _session = session;
         Text = "Bài giảng: " + session.Args.Title;
+        Icon = AppIcon.Window;
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.Dpi;
         Width = 1200;

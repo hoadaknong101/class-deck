@@ -43,7 +43,7 @@ internal sealed class AgentTray : ApplicationContext
 
         _icon = new NotifyIcon
         {
-            Icon = SystemIcons.Shield,
+            Icon = AppIcon.Tray(),
             Text = "QLPM — phòng " + room,
             ContextMenuStrip = menu,
             Visible = true,

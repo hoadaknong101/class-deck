@@ -7,7 +7,13 @@
     <RootNamespace>QLPM.Console</RootNamespace>
     <AssemblyName>QLPM.Console</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\..\assets\branding\qlpm.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Logo cho cửa sổ chính và thanh tiêu đề: pack://application:,,,/Assets/qlpm.ico -->
+    <Resource Include="..\..\assets\branding\qlpm.ico" Link="Assets\qlpm.ico" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="WPF-UI" Version="4.3.0" />

@@ -19,6 +19,7 @@ internal sealed class AssignmentForm : Form
     {
         var args = assignment.Args;
         Text = "Bài tập mới từ giáo viên";
+        Icon = AppIcon.Window;
         TopMost = true;
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -67,6 +68,7 @@ internal sealed class SubmitForm : Form
     {
         _client = client;
         Text = "Nộp bài cho giáo viên";
+        Icon = AppIcon.Window;
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MinimizeBox = false;

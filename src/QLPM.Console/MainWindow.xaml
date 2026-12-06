@@ -4,7 +4,7 @@
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         xmlns:local="clr-namespace:QLPM.Console"
         Title="QLPM — Quản lý phòng máy" Height="880" Width="1440" MinWidth="1100" MinHeight="660" FontSize="15"
-        WindowStartupLocation="CenterScreen"
+        WindowStartupLocation="CenterScreen" Icon="pack://application:,,,/Assets/qlpm.ico"
         ExtendsContentIntoTitleBar="True" WindowBackdropType="Mica" WindowCornerPreference="Round"
         Closing="Window_Closing">
     <ui:FluentWindow.Resources>
@@ -130,7 +130,7 @@
         </Grid.RowDefinitions>
 
         <!-- ═════ Thanh tiêu đề ═════ -->
-        <ui:TitleBar Grid.Row="0" Title="QLPM — Quản lý phòng máy" Icon="{ui:SymbolIcon Desktop24}"/>
+        <ui:TitleBar x:Name="AppTitleBar" Grid.Row="0" Title="QLPM — Quản lý phòng máy"/>
 
         <!-- ═════ Thanh công cụ: thao tác trên máy học sinh (máy đang chọn, hoặc cả phòng). Chỉ dùng được ở trang Phòng máy ═════ -->
         <Border Grid.Row="1" Margin="12,0,12,8" Padding="6,4" CornerRadius="8"

@@ -27,6 +27,7 @@ internal sealed class QuizForm : Form
         _session = session;
         var args = session.Args;
         Text = (IsPoll ? "Bình chọn: " : "Bài thi: ") + args.Title;
+        Icon = AppIcon.Window;
         TopMost = true;
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.Dpi;

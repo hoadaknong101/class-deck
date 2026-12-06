@@ -64,6 +64,13 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     public MainWindow()
     {
         InitializeComponent();
+        // Logo ở thanh tiêu đề: khung 16 px vẽ riêng (khung lớn hơn khi DPI cao)
+        AppTitleBar.Icon = new Wpf.Ui.Controls.ImageIcon
+        {
+            Source = AppIcon.Frame(16, System.Windows.Media.VisualTreeHelper.GetDpi(this)),
+            Width = 16,
+            Height = 16,
+        };
         // Tên đọc màn hình / UI Automation của nút thanh công cụ = chữ trên nút
         foreach (var button in ToolBarPanel.Children.OfType<ButtonBase>())
             if (button.Content is StackPanel { Children.Count: > 1 } panel && panel.Children[1] is TextBlock label)

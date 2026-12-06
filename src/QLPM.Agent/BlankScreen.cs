@@ -156,6 +156,7 @@ internal sealed class BlankScreen : IDisposable
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = !topmost; // chiếu không khóa: học sinh Alt+Tab quay lại được
             Text = "QLPM — màn hình giáo viên";
+            Icon = AppIcon.Window;
             TopMost = topmost;
             StartPosition = FormStartPosition.Manual;
             Bounds = bounds;

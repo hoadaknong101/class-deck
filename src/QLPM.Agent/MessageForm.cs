@@ -9,6 +9,7 @@ internal sealed class MessageForm : Form
     public MessageForm(MessageArgs message)
     {
         Text = "Tin nhắn từ giáo viên";
+        Icon = AppIcon.Window;
         TopMost = true;
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;

@@ -8,11 +8,17 @@
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <RootNamespace>QLPM.Agent</RootNamespace>
+    <ApplicationIcon>..\..\assets\branding\qlpm.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.15" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Logo cho cửa sổ và icon khay (AppIcon.cs) -->
+    <EmbeddedResource Include="..\..\assets\branding\qlpm.ico" LogicalName="QLPM.Agent.qlpm.ico" Link="qlpm.ico" />
   </ItemGroup>
 
   <ItemGroup>

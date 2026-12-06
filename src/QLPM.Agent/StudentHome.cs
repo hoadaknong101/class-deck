@@ -38,7 +38,7 @@ internal sealed class StudentHome : Form
         StartPosition = FormStartPosition.CenterScreen;
         ClientSize = new Size(640, 720);
         MinimumSize = new Size(560, 600);
-        Icon = SystemIcons.Shield;
+        Icon = AppIcon.Window;
 
         // ── Đầu trang: lời chào, phòng, trạng thái kết nối ──
         var header = new Panel { Dock = DockStyle.Top, Height = 104, BackColor = Accent, Padding = new Padding(24, 18, 24, 12) };
