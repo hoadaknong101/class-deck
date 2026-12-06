@@ -408,9 +408,45 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         if (ViewTiles.IsChecked == true) TileList.SelectAll(); else StudentGrid.SelectAll();
     }
 
-    private void SelectNone_Click(object sender, RoutedEventArgs e)
+    private void ClearSelection()
     {
         if (ViewTiles.IsChecked == true) TileList.UnselectAll(); else StudentGrid.UnselectAll();
+    }
+
+    /// <summary>Máy (ô lưới hoặc dòng danh sách) dưới phần tử được bấm; null = bấm vào chỗ trống.</summary>
+    private static StudentRow? MachineAt(object source)
+    {
+        for (var node = source as DependencyObject; node is not null;
+             node = node is System.Windows.Media.Visual or System.Windows.Media.Media3D.Visual3D
+                 ? System.Windows.Media.VisualTreeHelper.GetParent(node) : LogicalTreeHelper.GetParent(node))
+        {
+            if (node is ListBoxItem { DataContext: StudentRow tile }) return tile;
+            if (node is DataGridRow { DataContext: StudentRow row }) return row;
+            if (node is ListBox or DataGrid) return null;
+        }
+        return null;
+    }
+
+    private static bool IsUnder<T>(object source) where T : DependencyObject
+    {
+        for (var node = source as DependencyObject; node is not null;
+             node = node is System.Windows.Media.Visual or System.Windows.Media.Media3D.Visual3D
+                 ? System.Windows.Media.VisualTreeHelper.GetParent(node) : LogicalTreeHelper.GetParent(node))
+            if (node is T) return true;
+        return false;
+    }
+
+    // Bấm chuột trái vào chỗ trống trong lưới/danh sách (không trúng máy nào, không phải thanh cuộn hay tiêu đề cột) thì bỏ chọn.
+    private void Machines_PreviewMouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (MachineAt(e.OriginalSource) is not null) return;
+        if (IsUnder<ScrollBar>(e.OriginalSource) || IsUnder<System.Windows.Controls.Primitives.DataGridColumnHeader>(e.OriginalSource)) return;
+        ClearSelection();
+    }
+
+    private void Machines_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == System.Windows.Input.Key.Escape) { ClearSelection(); e.Handled = true; }
     }
 
     private void Approve_Click(object sender, RoutedEventArgs e)
@@ -1428,6 +1464,20 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     private void Machines_ContextMenuOpening(object sender, ContextMenuEventArgs e)
     {
         if (sender is not FrameworkElement { ContextMenu: { } menu }) return;
+        // Menu chỉ hiện khi bấm phải đúng vào một máy. Máy đó chưa nằm trong nhóm đang chọn thì chọn riêng máy đó;
+        // đang nằm trong nhóm đang chọn thì giữ cả nhóm. Mở bằng bàn phím (phím Menu) thì dùng các máy đang chọn.
+        bool keyboard = e.CursorLeft < 0 && e.CursorTop < 0;
+        var target = MachineAt(e.OriginalSource);
+        if (target is null && !(keyboard && SelectedRows().Count > 0))
+        {
+            e.Handled = true;
+            return;
+        }
+        if (target is not null && !SelectedRows().Contains(target))
+        {
+            if (sender == TileList) { TileList.UnselectAll(); TileList.SelectedItem = target; }
+            else { StudentGrid.UnselectAll(); StudentGrid.SelectedItem = target; }
+        }
         UpdateCommandButtons();
         menu.Items.Clear();
         foreach (UIElement child in ToolBarPanel.Children)

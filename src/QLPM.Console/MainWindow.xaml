@@ -509,8 +509,8 @@
                                            Click="ApproveAll_Click" Margin="0,0,6,0" Visibility="Collapsed">
                                     <ui:Button.Icon><ui:SymbolIcon Symbol="CheckmarkCircle24" Filled="True" Foreground="#16A34A"/></ui:Button.Icon>
                                 </ui:Button>
-                                <ui:Button Icon="{ui:SymbolIcon CheckboxChecked24}" Content="Chọn tất cả" Click="SelectAll_Click" Margin="0,0,6,0"/>
-                                <ui:Button Icon="{ui:SymbolIcon CheckboxUnchecked24}" Content="Bỏ chọn" Click="SelectNone_Click"/>
+                                <ui:Button Icon="{ui:SymbolIcon CheckboxChecked24}" Content="Chọn tất cả" Click="SelectAll_Click"
+                                           ToolTip="Chọn mọi máy đang hiện. Bấm vào chỗ trống (hoặc Esc) để bỏ chọn"/>
                             </StackPanel>
                             <StackPanel Orientation="Horizontal">
                                 <RadioButton GroupName="Filter" Style="{StaticResource ThemeChoice}" Padding="14,6" Tag="all" IsChecked="True"
@@ -554,7 +554,8 @@
                             <!-- Lưới màn hình -->
                             <ListBox x:Name="TileList" SelectionMode="Extended" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                      SelectionChanged="Selection_Changed" BorderThickness="0" Background="Transparent" Padding="4"
-                                     MouseDoubleClick="Tile_DoubleClick" ContextMenuOpening="Machines_ContextMenuOpening">
+                                     MouseDoubleClick="Tile_DoubleClick" ContextMenuOpening="Machines_ContextMenuOpening"
+                                     PreviewMouseLeftButtonDown="Machines_PreviewMouseDown" PreviewKeyDown="Machines_PreviewKeyDown">
                                 <ListBox.ContextMenu><ContextMenu/></ListBox.ContextMenu>
                                 <ListBox.ItemsPanel>
                                     <ItemsPanelTemplate>
@@ -628,7 +629,8 @@
                             <!-- Danh sách chi tiết -->
                             <DataGrid x:Name="StudentGrid" AutoGenerateColumns="False" IsReadOnly="True" Visibility="Collapsed"
                                       SelectionMode="Extended" CanUserAddRows="False" HeadersVisibility="Column"
-                                      SelectionChanged="Selection_Changed" ContextMenuOpening="Machines_ContextMenuOpening">
+                                      SelectionChanged="Selection_Changed" ContextMenuOpening="Machines_ContextMenuOpening"
+                                      PreviewMouseLeftButtonDown="Machines_PreviewMouseDown" PreviewKeyDown="Machines_PreviewKeyDown">
                                 <DataGrid.ContextMenu><ContextMenu/></DataGrid.ContextMenu>
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="Tên máy" Binding="{Binding MachineName}" Width="130"/>
