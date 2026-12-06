@@ -1,0 +1,26 @@
+<ui:FluentWindow x:Class="QLPM.Agent.NoticeWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        Width="520" SizeToContent="Height" ResizeMode="NoResize" Topmost="True"
+        WindowStartupLocation="CenterScreen" FontSize="14" Icon="pack://application:,,,/QLPM.Agent;component/Assets/qlpm.ico"
+        ExtendsContentIntoTitleBar="True" WindowBackdropType="Mica" WindowCornerPreference="Round">
+    <!-- Hộp thông báo chung cho HS (tin nhắn GV, bài tập mới): ô icon, tiêu đề, nội dung, các dòng phụ, hàng nút bên phải -->
+    <DockPanel>
+        <ui:TitleBar DockPanel.Dock="Top" Title="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}"
+                     ShowMaximize="False" ShowMinimize="False"/>
+        <StackPanel Margin="24,4,24,24">
+            <DockPanel>
+                <Border x:Name="NoticeTile" DockPanel.Dock="Left" Style="{StaticResource IconTile}" VerticalAlignment="Top" Margin="0,0,16,0">
+                    <ui:SymbolIcon x:Name="NoticeIcon" Filled="True" FontSize="28"/>
+                </Border>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="Heading" Style="{StaticResource PageTitle}" FontSize="20"/>
+                    <TextBlock x:Name="Body" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed"/>
+                    <StackPanel x:Name="Details" Margin="0,8,0,0"/>
+                </StackPanel>
+            </DockPanel>
+            <StackPanel x:Name="Buttons" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,24,0,0"/>
+        </StackPanel>
+    </DockPanel>
+</ui:FluentWindow>

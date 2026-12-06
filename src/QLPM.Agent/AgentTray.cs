@@ -1,4 +1,4 @@
-using QLPM.Core.Agent;
+﻿using QLPM.Core.Agent;
 using QLPM.Core.Protocol;
 
 namespace QLPM.Agent;
@@ -20,7 +20,7 @@ internal sealed class AgentTray : ApplicationContext
     private int _framePending; // 1 = đã có khung đang chờ vẽ: bỏ khung mới để không dồn ứ
     private readonly MonitoringBanner _controlBanner = new("🖱  Giáo viên đang điều khiển máy của bạn", Color.FromArgb(200, 110, 0), topCenter: true);
     private readonly Control _ui = new();
-    private readonly StudentHome _home;
+    private readonly StudentHomeWindow _home;
 
     public AgentTray(AgentClient client, string room)
     {
@@ -29,7 +29,7 @@ internal sealed class AgentTray : ApplicationContext
         _ui.CreateControl(); // để Invoke về luồng UI
         _blank.KeepAbove = _banner; // chỉ báo "GV đang xem" vẫn hiện trên lớp khóa
 
-        _home = new StudentHome(client, room, OpenSubmit);
+        _home = new StudentHomeWindow(client, room, OpenSubmit);
         _statusItem = new ToolStripMenuItem("Đang tìm giáo viên…") { Enabled = false };
         _handItem = new ToolStripMenuItem("✋ Giơ tay", null, async (_, _) => await _client.SetHandRaisedAsync(!_client.HandRaised));
         var menu = new ContextMenuStrip();
@@ -56,9 +56,7 @@ internal sealed class AgentTray : ApplicationContext
         client.MessageReceived += m => OnUi(() =>
         {
             _home.AddMessage(m);
-            var form = new MessageForm(m);
-            form.Show();
-            NativeShow.Force(form, NativeShow.SW_SHOW);
+            WpfHost.Show(NoticeWindow.ForMessage(m));
         });
         client.BlankChanged += args => OnUi(() =>
         {
@@ -85,15 +83,11 @@ internal sealed class AgentTray : ApplicationContext
         client.AssignmentReceived += a => OnUi(() =>
         {
             _home.RefreshAssignments();
-            var form = new AssignmentForm(a, OpenSubmit);
-            form.Show();
-            NativeShow.Force(form, NativeShow.SW_SHOW);
+            WpfHost.Show(NoticeWindow.ForAssignment(a, OpenSubmit));
         });
         client.QuizStarted += q => OnUi(() =>
         {
-            var form = new QuizForm(_client, q);
-            form.Show();
-            NativeShow.Force(form, NativeShow.SW_SHOW);
+            WpfHost.Show(new QuizWindow(_client, q));
         });
         client.LessonOpened += l => OnUi(() =>
         {
@@ -118,15 +112,15 @@ internal sealed class AgentTray : ApplicationContext
         UpdateStatus(client.State);
     }
 
-    private SubmitForm? _submitForm;
+    private SubmitWindow? _submitWindow;
     private readonly List<LessonForm> _lessons = [];
 
     private void OpenSubmit(ReceivedAssignment? assignment)
     {
-        if (_submitForm is { IsDisposed: false }) { _submitForm.Activate(); return; }
-        _submitForm = new SubmitForm(_client, assignment);
-        _submitForm.Show();
-        NativeShow.Force(_submitForm, NativeShow.SW_SHOW);
+        if (_submitWindow is not null) { WpfHost.Show(_submitWindow); return; }
+        _submitWindow = new SubmitWindow(_client, assignment);
+        _submitWindow.Closed += (_, _) => _submitWindow = null;
+        WpfHost.Show(_submitWindow);
     }
 
     private void OnPresentationFrame(QLPM.Core.Protocol.ThumbnailMessage frame)
@@ -190,6 +184,25 @@ internal sealed class AgentTray : ApplicationContext
 
     public void ExitThreadSafe() => OnUi(ExitThread);
 
+#if DEBUG
+    /// <summary>Chỉ bản Debug (--demo-ui): mở mọi cửa sổ học sinh với dữ liệu mẫu để xem giao diện mà không cần máy GV.</summary>
+    public void DemoUi() => OnUi(() =>
+    {
+        var files = new List<QLPM.Core.Classroom.AssignmentFile> { new("t1", "de-bai.docx", 1000, ""), new("t2", "mau.xlsx", 1000, "") };
+        var a = new ReceivedAssignment(new QLPM.Core.Classroom.AssignmentArgs("demo1", "Bài 07/12 00h59", "Làm bài 1, 2 trong file đề rồi nộp file Word.", files,
+            DateTimeOffset.Now.AddMinutes(45)), Path.Combine(Path.GetTempPath(), "qlpm-demo"), DateTimeOffset.Now);
+        _home.ShowHome();
+        _home.AddMessage(new MessageArgs("Các em mở file đề trong thư mục Bài tập nhé.", "https://example.com"));
+        WpfHost.Show(NoticeWindow.ForMessage(new MessageArgs("Các em mở file đề trong thư mục Bài tập nhé.", "https://example.com")));
+        WpfHost.Show(NoticeWindow.ForAssignment(a, x => WpfHost.Show(new SubmitWindow(_client, x, [x]))));
+        WpfHost.Show(new SubmitWindow(_client, a, [a]));
+        var quiz = new QLPM.Core.Classroom.QuizStartArgs("q1", "Kiểm tra 07/12", [
+            new("c1", "Thủ đô của Việt Nam là?", ["Huế", "Hà Nội", "Đà Nẵng"]),
+            new("c2", "Chọn các số nguyên tố", ["2", "3", "4"], Multiple: true, Points: 2)], QLPM.Core.Classroom.QuizModes.Poll);
+        WpfHost.Show(new QuizWindow(_client, new QuizSession(quiz, DateTimeOffset.UtcNow)));
+    });
+#endif
+
     /// <summary>Mở cửa sổ chính của học sinh (tham số --show, hoặc nhấp đúp icon khay).</summary>
     public void ShowHome() => OnUi(_home.ShowHome);
 
@@ -205,7 +218,7 @@ internal sealed class AgentTray : ApplicationContext
             _blank.Dispose();
             _presentation.Dispose();
             _controlBanner.Dispose();
-            _home.Dispose();
+            _home.CloseForReal();
             _ui.Dispose();
         }
         base.Dispose(disposing);

@@ -13,7 +13,9 @@ param(
     [Parameter(Mandatory)][string]$Version,
     [string]$VmName = 'QLPM-HS1',
     [string]$WorkDir = 'D:\qlpm-dev',
-    [switch]$SkipBuild
+    [switch]$SkipBuild,
+    # Chỉ đóng gói, không chép vào máy ảo (không hiện UAC); chép tay bằng Copy-VMFile sau
+    [switch]$NoCopy
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -38,6 +40,8 @@ if (-not (Test-Path (Join-Path $stage 'student.json'))) {
 Remove-Item $zip -Force -ErrorAction SilentlyContinue
 Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip
 "Đã nén: $zip ({0:N1} MB)" -f ((Get-Item $zip).Length / 1MB)
+
+if ($NoCopy) { return }
 
 # Chép vào máy ảo: cần admin → chạy một PowerShell nâng quyền (hiện UAC)
 $dest = "C:\QLPM-setup\qlpm-vm-setup-$Version.zip"

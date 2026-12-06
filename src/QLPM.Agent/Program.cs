@@ -1,4 +1,4 @@
-using Microsoft.Extensions.DependencyInjection;
+﻿using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using QLPM.Core;
@@ -74,11 +74,15 @@ internal static class Program
             string.IsNullOrWhiteSpace(config.TeacherHost) ? "(dò theo tên phòng)" : config.TeacherHost,
             Fingerprint.Pretty(config.TeacherFingerprint));
 
+        WpfHost.Init(); // tài nguyên giao diện WPF-UI cho các cửa sổ học sinh (cùng kiểu với Console)
         host.Start();
         var lifetime = host.Services.GetRequiredService<IHostApplicationLifetime>();
         using var tray = new AgentTray(host.Services.GetRequiredService<AgentClient>(), config.RoomId);
         lifetime.ApplicationStopping.Register(() => tray.ExitThreadSafe());
         if (args.Contains("--show")) tray.ShowHome();
+#if DEBUG
+        if (args.Contains("--demo-ui")) tray.DemoUi();
+#endif
         Application.Run(tray);
 
         host.StopAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
