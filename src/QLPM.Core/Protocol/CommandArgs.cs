@@ -45,8 +45,9 @@ public sealed record BlankArgs(string? Text = null)
 /// <summary>
 /// Tham số control.start. <see cref="Stream"/>: id phiên do Console sinh, gắn vào mọi khung hình và gói input.
 /// <see cref="ViewOnly"/>: chỉ xem độ phân giải cao, không nhận input.
+/// <see cref="Projected"/>: hình của máy này đang được chiếu cho cả lớp; máy HS phải hiện chỉ báo riêng tư.
 /// </summary>
-public sealed record ControlArgs(string Stream, int MaxWidth = 1600, int IntervalMs = 100, bool ViewOnly = false)
+public sealed record ControlArgs(string Stream, int MaxWidth = 1600, int IntervalMs = 100, bool ViewOnly = false, bool Projected = false)
 {
     public ControlArgs Clamp() => this with { MaxWidth = Math.Clamp(MaxWidth, 320, 3840), IntervalMs = Math.Clamp(IntervalMs, 50, 2000) };
 

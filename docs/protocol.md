@@ -133,6 +133,8 @@ Lệnh mới, đều là lệnh ký như mục 4:
 
 **Failsafe khi mất kết nối GV:** Agent tự mở khóa màn hình, dừng chiếu, kết thúc phiên điều khiển và nhả mọi phím/nút chuột đang giữ. Học sinh không bao giờ bị kẹt ở màn hình khóa vì GV tắt máy hay rớt mạng. Console cũng nhả phím khi cửa sổ điều khiển mất focus (Alt+Tab).
 
+**Chiếu màn hình 1 HS cho cả lớp:** trong cửa sổ điều khiển, GV bấm "Chiếu máy này cho cả lớp". Console gửi lại `control.start` cùng id phiên với `projected: true`, và giảm luồng hình về 1280 px, 5 khung/s. Máy HS đó hiện dải "Màn hình của bạn đang được chiếu cho cả lớp", không tắt được. Console chuyển tiếp từng khung của phiên tới các máy khác qua `present.start` / `thumb`, đổi `stream` sang id buổi chiếu. Máy nguồn không bị khóa input. Mỗi lúc chỉ có một buổi chiếu: bắt đầu chiếu HS sẽ dừng buổi chiếu màn hình GV và ngược lại. Audit ghi `present.start` kèm `source`.
+
 **Băng thông chiếu:** Console chụp màn hình GV rộng tối đa 1280 px, 5 khung/s, JPEG chất lượng thích ứng. Khung không đổi thì không gửi; máy mới vào giữa buổi được gửi ngay một khung đầy đủ. Hình gửi unicast qua TLS tới từng máy. Slide tĩnh gần như không tốn gì; video hay cuộn trang liên tục tới 40 máy cần mạng 1 Gbps. Multicast/H.264 để sau.
 
 **Giới hạn đã biết của M2:**
@@ -140,4 +142,3 @@ Lệnh mới, đều là lệnh ký như mục 4:
 - Điều khiển không chạm được cửa sổ chạy quyền admin (UIPI) và secure desktop (UAC, màn hình khóa); Console báo "màn hình khóa / UAC". Cần thành phần SYSTEM trên secure desktop (M5).
 - Phím hệ thống của máy GV (Win, Alt+Tab, Ctrl+Alt+Del) do Windows máy GV xử lý, không gửi sang máy HS được.
 - Luồng hình điều khiển là JPEG, khoảng 10 khung/s; đủ để hướng dẫn, chưa mượt như H.264.
-- Chưa có "chiếu màn hình 1 HS cho cả lớp" (cần chỉ báo riêng tư cho HS đó).

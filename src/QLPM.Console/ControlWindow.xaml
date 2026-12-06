@@ -7,6 +7,9 @@
         <DockPanel DockPanel.Dock="Top" Background="#F3F3F3" LastChildFill="False">
             <ToggleButton x:Name="ControlToggle" Content="🖱 Điều khiển chuột + bàn phím" IsChecked="True" Margin="6" Padding="8,2"
                           Checked="Mode_Changed" Unchecked="Mode_Changed" Focusable="False"/>
+            <Button x:Name="ProjectToggle" Content="📽 Chiếu máy này cho cả lớp" Margin="0,6" Padding="8,2"
+                          Click="Project_Click" Focusable="False"
+                          ToolTip="Chuyển tiếp màn hình máy này tới các máy khác. Học sinh này sẽ thấy thông báo đang được chiếu."/>
             <TextBlock x:Name="StatusText" VerticalAlignment="Center" Margin="8,0" Foreground="#404040"/>
             <Button DockPanel.Dock="Right" Content="Kết thúc" Click="Close_Click" Margin="6" Padding="10,2" Focusable="False"/>
         </DockPanel>

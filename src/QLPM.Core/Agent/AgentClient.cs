@@ -458,7 +458,7 @@ public sealed class AgentClient
             catch (Exception ex) when (ex is OperationCanceledException or IOException or ObjectDisposedException) { }
             catch (Exception ex) { _log.LogError(ex, "Luồng hình điều khiển lỗi."); }
         }, CancellationToken.None);
-        return Ok(body, new { args.Stream, args.MaxWidth, args.IntervalMs, args.ViewOnly });
+        return Ok(body, new { args.Stream, args.MaxWidth, args.IntervalMs, args.ViewOnly, args.Projected });
     }
 
     private CommandResultMessage StopControlCommand(CommandBody body)

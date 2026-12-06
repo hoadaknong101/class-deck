@@ -67,8 +67,13 @@ internal sealed class AgentTray : ApplicationContext
         client.ControlChanged += args => OnUi(() =>
         {
             if (args is null) { _controlBanner.Hide(); return; }
-            _controlBanner.ShowBanner(args.ViewOnly ? "🔍  Giáo viên đang xem chi tiết màn hình của bạn" : "🖱  Giáo viên đang điều khiển máy của bạn");
-            _icon.ShowBalloonTip(5000, "QLPM", args.ViewOnly ? "Giáo viên đang xem chi tiết màn hình của bạn." : "Giáo viên đang điều khiển chuột và bàn phím máy của bạn.", ToolTipIcon.Info);
+            string text = args.Projected ? "📽  Màn hình của bạn đang được chiếu cho cả lớp"
+                : args.ViewOnly ? "🔍  Giáo viên đang xem chi tiết màn hình của bạn"
+                : "🖱  Giáo viên đang điều khiển máy của bạn";
+            if (args.Projected && !args.ViewOnly) text += " · GV đang điều khiển";
+            _controlBanner.ShowBanner(text);
+            _icon.ShowBalloonTip(5000, "QLPM", args.Projected ? "Màn hình của bạn đang được chiếu cho cả lớp xem."
+                : args.ViewOnly ? "Giáo viên đang xem chi tiết màn hình của bạn." : "Giáo viên đang điều khiển chuột và bàn phím máy của bạn.", ToolTipIcon.Info);
         });
         UpdateStatus(client.State);
     }

@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Threading;
 using Microsoft.Extensions.Logging;
+using QLPM.Core;
 using QLPM.Core.Protocol;
 using QLPM.Core.Security;
 using QLPM.Core.Teacher;
@@ -31,9 +32,22 @@ public partial class ControlWindow : Window
     private int _sentPackets, _sentEvents, _sendFailures;
     private bool _closingSent;
 
-    public ControlWindow(TeacherServer server, string machine, ILogger logger)
+    /// <summary>Do MainWindow cung cấp: bắt đầu/dừng chiếu máy này cho cả lớp (chỉ một buổi chiếu tại một thời điểm).</summary>
+    public interface IProjectionHost
+    {
+        Task<PresentationController?> StartStudentProjectionAsync(string machine);
+        Task StopPresentationAsync();
+        event Action? PresentationEnded;
+    }
+
+    private readonly IProjectionHost _host;
+    private PresentationController? _projection;
+
+    public ControlWindow(TeacherServer server, string machine, ILogger logger, IProjectionHost host)
     {
         InitializeComponent();
+        _host = host;
+        _host.PresentationEnded += OnPresentationEnded;
         _server = server;
         _machine = machine;
         _logger = logger;
@@ -53,7 +67,11 @@ public partial class ControlWindow : Window
 
     private async Task StartAsync()
     {
-        var args = new ControlArgs(_stream, ViewOnly: !ControlMode);
+        // Khi chiếu cho cả lớp: giảm về 1280 px, 5 khung/s để cả phòng chịu được băng thông.
+        var args = _projection is null
+            ? new ControlArgs(_stream, ViewOnly: !ControlMode)
+            : new ControlArgs(_stream, MaxWidth: PresentationController.MaxWidth, IntervalMs: (int)PresentationController.Interval.TotalMilliseconds,
+                ViewOnly: !ControlMode, Projected: true);
         var result = await _server.SendCommandAsync(_machine, CommandTypes.ControlStart, CommandArgs.ToElement(args));
         if (!result.Ok)
         {
@@ -72,6 +90,8 @@ public partial class ControlWindow : Window
         _flush.Stop();
         _server.ScreenFrameReceived -= OnFrame;
         _server.StudentDisconnected -= OnDisconnected;
+        _host.PresentationEnded -= OnPresentationEnded;
+        if (_projection is not null) { _projection = null; await _host.StopPresentationAsync(); }
         ReleaseKeys();
         await FlushAsync(force: true);
         var result = await _server.SendCommandAsync(_machine, CommandTypes.ControlStop);
@@ -88,11 +108,45 @@ public partial class ControlWindow : Window
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
 
+    private async void Project_Click(object sender, RoutedEventArgs e)
+    {
+        ProjectToggle.IsEnabled = false;
+        try
+        {
+            if (_projection is null)
+            {
+                _projection = await _host.StartStudentProjectionAsync(_machine);
+                if (_projection is not null) await StartAsync(); // báo máy HS: đang bị chiếu
+            }
+            else
+            {
+                _projection = null;
+                await _host.StopPresentationAsync();
+                await StartAsync();
+            }
+        }
+        finally
+        {
+            ProjectToggle.Content = _projection is null ? "📽 Chiếu máy này cho cả lớp" : "⏹ Dừng chiếu";
+            ProjectToggle.IsEnabled = true;
+        }
+    }
+
+    /// <summary>Buổi chiếu bị dừng từ cửa sổ chính (hoặc thay bằng buổi chiếu khác).</summary>
+    private void OnPresentationEnded()
+    {
+        if (_projection is null || _closingSent) return;
+        _projection = null;
+        ProjectToggle.Content = "📽 Chiếu máy này cho cả lớp";
+        StartAsync().Forget(); // gỡ chỉ báo "đang được chiếu" trên máy HS
+    }
+
     // ───────────── Khung hình ─────────────
 
     private void OnFrame(string machine, ThumbnailMessage frame)
     {
         if (!string.Equals(machine, _machine, StringComparison.OrdinalIgnoreCase) || frame.Stream != _stream) return;
+        _projection?.PushFrame(frame);
         var image = ImageDecode.TryJpeg(frame.Jpeg);
         Dispatcher.BeginInvoke(() =>
         {

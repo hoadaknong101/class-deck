@@ -21,7 +21,7 @@ using QLPM.Core.Teacher;
 
 namespace QLPM.Console;
 
-public partial class MainWindow : Window
+public partial class MainWindow : Window, ControlWindow.IProjectionHost
 {
     /// <summary>Bật máy theo đợt để tránh sụt áp khi cả phòng khởi động cùng lúc.</summary>
     private const int WakeBatchSize = 5;
@@ -264,7 +264,7 @@ public partial class MainWindow : Window
                 var presentation = new PresentationController(_server, _logger, PresentLockCheck.IsChecked == true);
                 _presentation = presentation;
                 await presentation.StartAsync(_rows.Where(r => r.Online).Select(r => r.MachineName));
-                _audit.Append("present.start", new { viewers = presentation.ViewerCount, lockInput = PresentLockCheck.IsChecked == true });
+                _audit.Append("present.start", new { source = "teacher", viewers = presentation.ViewerCount, lockInput = PresentLockCheck.IsChecked == true });
             }
             else
             {
@@ -273,19 +273,42 @@ public partial class MainWindow : Window
         }
         finally
         {
-            PresentToggle.IsChecked = _presentation is not null;
-            PresentToggle.Content = _presentation is null ? "📽 Chiếu màn hình GV" : "⏹ Dừng chiếu";
-            UpdateCommandButtons();
+            SetPresentToggle();
         }
     }
 
-    private async Task StopPresentationAsync()
+    public event Action? PresentationEnded;
+
+    public async Task StopPresentationAsync()
     {
         var presentation = _presentation;
         _presentation = null;
         if (presentation is null) return;
         await presentation.DisposeAsync();
-        _audit.Append("present.stop", new { });
+        _audit.Append("present.stop", new { source = presentation.RelaySource ?? "teacher" });
+        SetPresentToggle();
+        PresentationEnded?.Invoke();
+    }
+
+    /// <summary>Chiếu màn hình một máy HS cho các máy còn lại (thay buổi chiếu đang có, nếu có).</summary>
+    public async Task<PresentationController?> StartStudentProjectionAsync(string machine)
+    {
+        if (_server is null) return null;
+        await StopPresentationAsync();
+        var presentation = new PresentationController(_server, _logger, PresentLockCheck.IsChecked == true, relaySource: machine);
+        _presentation = presentation;
+        await presentation.StartAsync(_rows.Where(r => r.Online).Select(r => r.MachineName));
+        _audit.Append("present.start", new { source = machine, viewers = presentation.ViewerCount, lockInput = PresentLockCheck.IsChecked == true });
+        SetPresentToggle();
+        return presentation;
+    }
+
+    private void SetPresentToggle()
+    {
+        PresentToggle.IsChecked = _presentation is not null;
+        PresentToggle.Content = _presentation is null ? "📽 Chiếu màn hình GV"
+            : _presentation.RelaySource is { } src ? $"⏹ Dừng chiếu {src}" : "⏹ Dừng chiếu";
+        UpdateCommandButtons();
     }
 
     private readonly Dictionary<string, ControlWindow> _controlWindows = new(StringComparer.OrdinalIgnoreCase);
@@ -305,7 +328,7 @@ public partial class MainWindow : Window
     {
         if (_server is null || !row.Online) return;
         if (_controlWindows.TryGetValue(row.MachineName, out var existing)) { existing.Activate(); return; }
-        var window = new ControlWindow(_server, row.MachineName, _logger) { Owner = this };
+        var window = new ControlWindow(_server, row.MachineName, _logger, this) { Owner = this };
         _controlWindows[row.MachineName] = window;
         window.Closed += (_, _) => _controlWindows.Remove(row.MachineName);
         window.Show();
