@@ -8,18 +8,61 @@
         ExtendsContentIntoTitleBar="True" WindowBackdropType="Mica" WindowCornerPreference="Round"
         Closing="Window_Closing">
     <ui:FluentWindow.Resources>
-        <!-- Nút bật/tắt ở thanh bên (chiếu màn hình): cùng dáng với nút lệnh -->
-        <Style x:Key="SideToggle" TargetType="ToggleButton" BasedOn="{StaticResource {x:Type ToggleButton}}">
+        <!-- Nút trên thanh công cụ: ô icon màu phía trên, chữ phía dưới -->
+        <Style x:Key="ToolCommand" TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
             <Style.Resources>
                 <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="Transparent"/>
                 <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="Transparent"/>
             </Style.Resources>
-            <Setter Property="HorizontalAlignment" Value="Stretch"/>
-            <Setter Property="HorizontalContentAlignment" Value="Left"/>
-            <Setter Property="Padding" Value="10,5"/>
-            <Setter Property="Margin" Value="0,1"/>
+            <Setter Property="Appearance" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Width" Value="84"/>
+            <Setter Property="Padding" Value="2,6,2,4"/>
+            <Setter Property="Margin" Value="1,0"/>
+            <Setter Property="VerticalAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Top"/>
+            <Style.Triggers>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Opacity" Value="0.4"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="ToolToggle" TargetType="ToggleButton" BasedOn="{StaticResource {x:Type ToggleButton}}">
+            <Style.Resources>
+                <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="Transparent"/>
+                <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="Transparent"/>
+            </Style.Resources>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Width" Value="92"/>
+            <Setter Property="Padding" Value="2,6,2,4"/>
+            <Setter Property="Margin" Value="1,0"/>
+            <Setter Property="VerticalContentAlignment" Value="Top"/>
+            <Style.Triggers>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Opacity" Value="0.4"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="ToolIconTile" TargetType="Border">
+            <Setter Property="Width" Value="40"/>
+            <Setter Property="Height" Value="40"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="ToolLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Margin" Value="0,5,0,0"/>
+            <Setter Property="TextAlignment" Value="Center"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <!-- Ô chọn giao diện: RadioButton mang dáng nút bật/tắt -->
+        <Style x:Key="ThemeChoice" TargetType="RadioButton" BasedOn="{StaticResource {x:Type ToggleButton}}">
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="Padding" Value="2,6"/>
+            <Setter Property="Margin" Value="2,0"/>
         </Style>
     </ui:FluentWindow.Resources>
 
@@ -32,125 +75,217 @@
         </Grid.RowDefinitions>
 
         <!-- ═════ Thanh tiêu đề ═════ -->
-        <ui:TitleBar Grid.Row="0" Title="QLPM — Quản lý phòng máy" Icon="{ui:SymbolIcon Desktop24}">
-            <ui:TitleBar.TrailingContent>
-                <ui:Button x:Name="ThemeButton" AutomationProperties.Name="Đổi giao diện sáng tối" Appearance="Transparent" BorderThickness="0" Icon="{ui:SymbolIcon WeatherMoon24}"
-                           Click="Theme_Click" ToolTip="Đổi giao diện sáng / tối" Margin="0,0,4,0"/>
-            </ui:TitleBar.TrailingContent>
-        </ui:TitleBar>
+        <ui:TitleBar Grid.Row="0" Title="QLPM — Quản lý phòng máy" Icon="{ui:SymbolIcon Desktop24}"/>
 
-        <!-- ═════ Thanh phòng: tên phòng, bắt đầu/dừng, trạng thái ═════ -->
-        <Border Grid.Row="1" Margin="12,0,12,8" Padding="14,10" CornerRadius="8"
+        <!-- ═════ Thanh công cụ: thao tác trên máy học sinh (máy đang chọn, hoặc cả phòng) ═════ -->
+        <Border Grid.Row="1" Margin="12,0,12,8" Padding="6,4" CornerRadius="8"
                 Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                 BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
-            <DockPanel>
-                <ui:SymbolIcon DockPanel.Dock="Left" Symbol="Building24" FontSize="22" Margin="0,0,10,0"
-                               Foreground="{DynamicResource SystemAccentColorPrimaryBrush}"/>
-                <TextBlock DockPanel.Dock="Left" Text="Phòng" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,8,0"/>
-                <ui:TextBox DockPanel.Dock="Left" x:Name="RoomBox" Width="170" PlaceholderText="Tên phòng, vd. PHONG-A1"
-                            VerticalContentAlignment="Center" Margin="0,0,10,0"/>
-                <ui:Button DockPanel.Dock="Left" x:Name="StartButton" Appearance="Primary" Icon="{ui:SymbolIcon Play24}"
-                           Content="Bắt đầu" Click="Start_Click" MinWidth="110"/>
-                <ui:Button DockPanel.Dock="Right" x:Name="ExportButton" Icon="{ui:SymbolIcon Save24}"
-                           Content="Xuất student.json…" Click="Export_Click" IsEnabled="False"
-                           ToolTip="Xuất file cấu hình để cài Agent lên máy học sinh"/>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,12,0">
-                    <Ellipse x:Name="ServerDot" Width="10" Height="10" Margin="0,0,8,0" Fill="{DynamicResource SystemFillColorNeutralBrush}"/>
-                    <TextBlock x:Name="StatusText" Text="Chưa bắt đầu" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                </StackPanel>
-            </DockPanel>
+            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+            <StackPanel Orientation="Horizontal">
+                <ui:Button x:Name="ControlButton" Style="{StaticResource ToolCommand}" Click="Control_Click" IsEnabled="False"
+                           ToolTip="Xem và điều khiển máy đang chọn (nhấp đúp vào ô cũng được)">
+                    <StackPanel>
+                        <Border Style="{StaticResource ToolIconTile}" Background="#382563EB">
+                            <ui:SymbolIcon Symbol="DesktopCursor24" Filled="True" FontSize="24" Foreground="#2563EB"/>
+                        </Border>
+                        <TextBlock Text="Điều khiển" Style="{StaticResource ToolLabel}"/>
+                    </StackPanel>
+                </ui:Button>
+                <ToggleButton x:Name="PresentToggle" Style="{StaticResource ToolToggle}" Click="Present_Click" IsEnabled="False"
+                              ToolTip="Chiếu màn hình máy này cho mọi máy đang trực tuyến">
+                    <StackPanel>
+                        <Border Style="{StaticResource ToolIconTile}" Background="#387C3AED">
+                            <ui:SymbolIcon Symbol="ShareScreenStart24" Filled="True" FontSize="24" Foreground="#7C3AED"/>
+                        </Border>
+                        <TextBlock x:Name="PresentToggleText" Text="Chiếu màn hình" Style="{StaticResource ToolLabel}"/>
+                    </StackPanel>
+                </ToggleButton>
+                <CheckBox x:Name="PresentLockCheck" IsChecked="True" VerticalAlignment="Center" Margin="2,0,8,0" FontSize="11"
+                          ToolTip="Khóa chuột và bàn phím học sinh trong lúc chiếu">
+                    <TextBlock Text="Khóa phím&#10;HS khi chiếu" FontSize="11"/>
+                </CheckBox>
+                <ui:Button x:Name="BlankButton" Style="{StaticResource ToolCommand}" Click="Blank_Click" IsEnabled="False"
+                           ToolTip="Khóa màn hình các máy đang chọn (hoặc cả phòng)">
+                    <StackPanel>
+                        <Border Style="{StaticResource ToolIconTile}" Background="#38DC2626">
+                            <ui:SymbolIcon Symbol="LockClosed24" Filled="True" FontSize="24" Foreground="#DC2626"/>
+                        </Border>
+                        <TextBlock Text="Khóa màn hình" Style="{StaticResource ToolLabel}"/>
+                    </StackPanel>
+                </ui:Button>
+                <ui:Button x:Name="UnblankButton" Style="{StaticResource ToolCommand}" Click="Unblank_Click" IsEnabled="False"
+                           ToolTip="Mở khóa màn hình">
+                    <StackPanel>
+                        <Border Style="{StaticResource ToolIconTile}" Background="#3816A34A">
+                            <ui:SymbolIcon Symbol="LockOpen24" Filled="True" FontSize="24" Foreground="#16A34A"/>
+                        </Border>
+                        <TextBlock Text="Mở khóa" Style="{StaticResource ToolLabel}"/>
+                    </StackPanel>
+                </ui:Button>
+                <ui:Button x:Name="MessageButton" Style="{StaticResource ToolCommand}" Click="Message_Click" IsEnabled="False"
+                           ToolTip="Gửi tin nhắn hoặc liên kết">
+                    <StackPanel>
+                        <Border Style="{StaticResource ToolIconTile}" Background="#380891B2">
+                            <ui:SymbolIcon Symbol="Chat24" Filled="True" FontSize="24" Foreground="#0891B2"/>
+                        </Border>
+                        <TextBlock Text="Nhắn tin" Style="{StaticResource ToolLabel}"/>
+                    </StackPanel>
+                </ui:Button>
+                <ui:Button x:Name="LowerHandButton" Style="{StaticResource ToolCommand}" Click="LowerHand_Click" IsEnabled="False"
+                           ToolTip="Hạ tay các máy đang chọn">
+                    <StackPanel>
+                        <Border Style="{StaticResource ToolIconTile}" Background="#38D97706">
+                            <ui:SymbolIcon Symbol="HandRight24" Filled="True" FontSize="24" Foreground="#D97706"/>
+                        </Border>
+                        <TextBlock Text="Hạ tay" Style="{StaticResource ToolLabel}"/>
+                    </StackPanel>
+                </ui:Button>
+                <Border Width="1" Margin="6,8" Background="{DynamicResource DividerStrokeColorDefaultBrush}"/>
+                <ui:Button x:Name="PowerButton" Style="{StaticResource ToolCommand}" Click="Power_Click" IsEnabled="False"
+                           ToolTip="Tắt máy, khởi động lại, đăng xuất">
+                    <ui:Button.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Header="Tắt máy (báo trước 30 giây)" Tag="shutdown" Click="PowerItem_Click"/>
+                            <MenuItem Header="Khởi động lại (báo trước 30 giây)" Tag="restart" Click="PowerItem_Click"/>
+                            <MenuItem Header="Đăng xuất người dùng" Tag="logoff" Click="PowerItem_Click"/>
+                            <Separator/>
+                            <MenuItem Header="Hủy hẹn giờ tắt / khởi động lại" Tag="cancel" Click="PowerItem_Click"/>
+                        </ContextMenu>
+                    </ui:Button.ContextMenu>
+                    <StackPanel>
+                        <Border Style="{StaticResource ToolIconTile}" Background="#38E11D48">
+                            <ui:SymbolIcon Symbol="Power24" Filled="True" FontSize="24" Foreground="#E11D48"/>
+                        </Border>
+                        <TextBlock Text="Nguồn ▾" Style="{StaticResource ToolLabel}"/>
+                    </StackPanel>
+                </ui:Button>
+                <ui:Button x:Name="WakeButton" Style="{StaticResource ToolCommand}" Click="Wake_Click" IsEnabled="False"
+                           ToolTip="Bật máy đang tắt bằng Wake-on-LAN">
+                    <StackPanel>
+                        <Border Style="{StaticResource ToolIconTile}" Background="#38CA8A04">
+                            <ui:SymbolIcon Symbol="Flash24" Filled="True" FontSize="24" Foreground="#CA8A04"/>
+                        </Border>
+                        <TextBlock Text="Bật máy" Style="{StaticResource ToolLabel}"/>
+                    </StackPanel>
+                </ui:Button>
+                <Border Width="1" Margin="6,8" Background="{DynamicResource DividerStrokeColorDefaultBrush}"/>
+                <ui:Button x:Name="PingButton" Style="{StaticResource ToolCommand}" Click="PingAgent_Click" IsEnabled="False"
+                           ToolTip="Kiểm tra Agent trên máy đang chọn còn trả lời">
+                    <StackPanel>
+                        <Border Style="{StaticResource ToolIconTile}" Background="#380D9488">
+                            <ui:SymbolIcon Symbol="Pulse24" Filled="True" FontSize="24" Foreground="#0D9488"/>
+                        </Border>
+                        <TextBlock Text="Ping" Style="{StaticResource ToolLabel}"/>
+                    </StackPanel>
+                </ui:Button>
+                <ui:Button x:Name="HelperButton" Style="{StaticResource ToolCommand}" Click="HelperStatus_Click" IsEnabled="False"
+                           ToolTip="Kiểm tra dịch vụ Helper (quyền SYSTEM)">
+                    <StackPanel>
+                        <Border Style="{StaticResource ToolIconTile}" Background="#384F46E5">
+                            <ui:SymbolIcon Symbol="ShieldCheckmark24" Filled="True" FontSize="24" Foreground="#4F46E5"/>
+                        </Border>
+                        <TextBlock Text="Helper" Style="{StaticResource ToolLabel}"/>
+                    </StackPanel>
+                </ui:Button>
+                <ui:Button x:Name="ForgetButton" Style="{StaticResource ToolCommand}" Click="Forget_Click" IsEnabled="False"
+                           ToolTip="Xóa máy đang tắt khỏi danh sách phòng">
+                    <StackPanel>
+                        <Border Style="{StaticResource ToolIconTile}" Background="#3864748B">
+                            <ui:SymbolIcon Symbol="Delete24" Filled="True" FontSize="24" Foreground="#64748B"/>
+                        </Border>
+                        <TextBlock Text="Xóa khỏi DS" Style="{StaticResource ToolLabel}"/>
+                    </StackPanel>
+                </ui:Button>
+            </StackPanel>
+            </ScrollViewer>
         </Border>
 
-        <!-- ═════ Thân: thanh lệnh bên trái + nội dung ═════ -->
+        <!-- ═════ Thân: sidebar chức năng + nội dung ═════ -->
         <Grid Grid.Row="2" Margin="12,0,12,8">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="244"/>
+                <ColumnDefinition Width="236"/>
                 <ColumnDefinition Width="10"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <!-- Thanh lệnh -->
             <Border Grid.Column="0" CornerRadius="8" Padding="6,0,6,8"
                     Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                     BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <DockPanel>
+                    <!-- Giao diện sáng / tối -->
+                    <StackPanel DockPanel.Dock="Bottom" Margin="4,4,4,0">
+                        <TextBlock Text="GIAO DIỆN" Style="{StaticResource SectionHeader}" Margin="6,10,0,6"/>
+                        <UniformGrid Columns="3">
+                            <RadioButton x:Name="ThemeLight" GroupName="Theme" Style="{StaticResource ThemeChoice}" Checked="Theme_Checked" Tag="light" ToolTip="Giao diện sáng" AutomationProperties.Name="Giao diện sáng">
+                                <StackPanel><ui:SymbolIcon Symbol="WeatherSunny24" Filled="True" Foreground="#F59E0B" FontSize="18"/><TextBlock Text="Sáng" FontSize="11" HorizontalAlignment="Center"/></StackPanel>
+                            </RadioButton>
+                            <RadioButton x:Name="ThemeDark" GroupName="Theme" Style="{StaticResource ThemeChoice}" Checked="Theme_Checked" Tag="dark" ToolTip="Giao diện tối" AutomationProperties.Name="Giao diện tối">
+                                <StackPanel><ui:SymbolIcon Symbol="WeatherMoon24" Filled="True" Foreground="#6366F1" FontSize="18"/><TextBlock Text="Tối" FontSize="11" HorizontalAlignment="Center"/></StackPanel>
+                            </RadioButton>
+                            <RadioButton x:Name="ThemeSystem" GroupName="Theme" Style="{StaticResource ThemeChoice}" Checked="Theme_Checked" AutomationProperties.Name="Giao diện theo Windows" Tag="system" ToolTip="Theo cài đặt sáng/tối của Windows">
+                                <StackPanel><ui:SymbolIcon Symbol="DarkTheme24" Filled="True" Foreground="#64748B" FontSize="18"/><TextBlock Text="Windows" FontSize="11" HorizontalAlignment="Center"/></StackPanel>
+                            </RadioButton>
+                        </UniformGrid>
+                    </StackPanel>
+
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel>
-                        <TextBlock Text="LỚP HỌC" Style="{StaticResource SectionHeader}"/>
-                        <ui:Button x:Name="ControlButton" Style="{StaticResource SideCommand}" Icon="{ui:SymbolIcon DesktopCursor24}"
-                                   Content="Điều khiển máy…" Click="Control_Click" IsEnabled="False"
-                                   ToolTip="Xem và điều khiển máy đang chọn (nhấp đúp vào ô cũng được)"/>
-                        <ToggleButton x:Name="PresentToggle" Style="{StaticResource SideToggle}" Click="Present_Click" IsEnabled="False"
-                                      ToolTip="Chiếu màn hình máy này cho mọi máy đang trực tuyến">
-                            <StackPanel Orientation="Horizontal">
-                                <ui:SymbolIcon Symbol="ShareScreenStart24" Margin="0,0,8,0"/>
-                                <TextBlock x:Name="PresentToggleText" Text="Chiếu màn hình GV"/>
-                            </StackPanel>
-                        </ToggleButton>
-                        <CheckBox x:Name="PresentLockCheck" Content="Khóa chuột/phím HS khi chiếu" IsChecked="True"
-                                  Margin="12,2,0,4" FontSize="12"/>
-                        <ui:Button x:Name="BlankButton" Style="{StaticResource SideCommand}" Icon="{ui:SymbolIcon LockClosed24}"
-                                   Content="Khóa màn hình" Click="Blank_Click" IsEnabled="False"
-                                   ToolTip="Khóa màn hình các máy đang chọn (hoặc cả phòng)"/>
-                        <ui:Button x:Name="UnblankButton" Style="{StaticResource SideCommand}" Icon="{ui:SymbolIcon LockOpen24}"
-                                   Content="Mở khóa màn hình" Click="Unblank_Click" IsEnabled="False"/>
-                        <ui:Button x:Name="MessageButton" Style="{StaticResource SideCommand}" Icon="{ui:SymbolIcon Chat24}"
-                                   Content="Nhắn tin / gửi link…" Click="Message_Click" IsEnabled="False"/>
-                        <ui:Button x:Name="LowerHandButton" Style="{StaticResource SideCommand}" Icon="{ui:SymbolIcon HandRight24}"
-                                   Content="Hạ tay" Click="LowerHand_Click" IsEnabled="False"/>
+                        <!-- Phòng học -->
+                        <TextBlock Text="PHÒNG HỌC" Style="{StaticResource SectionHeader}"/>
+                        <ui:TextBox x:Name="RoomBox" PlaceholderText="Tên phòng, vd. PHONG-A1" Margin="4,2,4,6"
+                                    Icon="{ui:SymbolIcon Building24}"/>
+                        <ui:Button x:Name="StartButton" Appearance="Primary" Icon="{ui:SymbolIcon Play24}" Content="Bắt đầu"
+                                   Click="Start_Click" HorizontalAlignment="Stretch" Margin="4,0,4,6"/>
+                        <DockPanel Margin="8,0,4,2">
+                            <Ellipse x:Name="ServerDot" DockPanel.Dock="Left" Width="9" Height="9" Margin="0,4,8,0" VerticalAlignment="Top"
+                                     Fill="{DynamicResource SystemFillColorNeutralBrush}"/>
+                            <TextBlock x:Name="StatusText" Text="Chưa bắt đầu" TextWrapping="Wrap" FontSize="12"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                        </DockPanel>
+                        <ui:Button x:Name="ExportButton" Style="{StaticResource SideCommand}" Content="Xuất student.json…" Click="Export_Click" IsEnabled="False"
+                                   ToolTip="Xuất file cấu hình để cài Agent lên máy học sinh">
+                            <ui:Button.Icon><ui:SymbolIcon Symbol="Save24" Filled="True" Foreground="#64748B"/></ui:Button.Icon>
+                        </ui:Button>
 
                         <TextBlock Text="DẠY HỌC" Style="{StaticResource SectionHeader}"/>
-                        <ui:Button x:Name="GiveButton" Style="{StaticResource SideCommand}" Icon="{ui:SymbolIcon BookOpen24}"
-                                   Content="Giao bài…" Click="Give_Click" IsEnabled="False"
-                                   ToolTip="Gửi đề/file mẫu tới các máy đang chọn (hoặc mọi máy trực tuyến)"/>
-                        <ui:Button x:Name="SubmissionsButton" Style="{StaticResource SideCommand}" Icon="{ui:SymbolIcon ArrowDownload24}"
-                                   Content="Bài nộp…" Click="Submissions_Click"
-                                   ToolTip="Xem bài học sinh đã nộp, thu bài"/>
-                        <ui:Button x:Name="QuizButton" Style="{StaticResource SideCommand}" Icon="{ui:SymbolIcon ClipboardTask24}"
-                                   Content="Thi / Bình chọn…" Click="Quiz_Click"
-                                   ToolTip="Thi trắc nghiệm hoặc bình chọn nhanh trên các máy đang chọn (hoặc mọi máy trực tuyến)"/>
-                        <ui:Button x:Name="LessonButton" Style="{StaticResource SideCommand}" Icon="{ui:SymbolIcon HatGraduation24}"
-                                   Content="Bài giảng / Game…" Click="Lesson_Click"
-                                   ToolTip="Mở bài giảng hoặc game HTML trên các máy đang chọn (hoặc mọi máy trực tuyến)"/>
+                        <ui:Button x:Name="GiveButton" Style="{StaticResource SideCommand}" Content="Giao bài…" Click="Give_Click" IsEnabled="False"
+                                   ToolTip="Gửi đề/file mẫu tới các máy đang chọn (hoặc mọi máy trực tuyến)">
+                            <ui:Button.Icon><ui:SymbolIcon Symbol="BookOpen24" Filled="True" Foreground="#2563EB"/></ui:Button.Icon>
+                        </ui:Button>
+                        <ui:Button x:Name="SubmissionsButton" Style="{StaticResource SideCommand}" Content="Bài nộp…" Click="Submissions_Click"
+                                   ToolTip="Xem bài học sinh đã nộp, thu bài">
+                            <ui:Button.Icon><ui:SymbolIcon Symbol="ArrowDownload24" Filled="True" Foreground="#16A34A"/></ui:Button.Icon>
+                        </ui:Button>
+                        <ui:Button x:Name="QuizButton" Style="{StaticResource SideCommand}" Content="Thi / Bình chọn…" Click="Quiz_Click"
+                                   ToolTip="Thi trắc nghiệm hoặc bình chọn nhanh trên các máy đang chọn (hoặc mọi máy trực tuyến)">
+                            <ui:Button.Icon><ui:SymbolIcon Symbol="ClipboardTask24" Filled="True" Foreground="#7C3AED"/></ui:Button.Icon>
+                        </ui:Button>
+                        <ui:Button x:Name="LessonButton" Style="{StaticResource SideCommand}" Content="Bài giảng / Game…" Click="Lesson_Click"
+                                   ToolTip="Mở bài giảng hoặc game HTML trên các máy đang chọn (hoặc mọi máy trực tuyến)">
+                            <ui:Button.Icon><ui:SymbolIcon Symbol="HatGraduation24" Filled="True" Foreground="#D97706"/></ui:Button.Icon>
+                        </ui:Button>
 
                         <TextBlock Text="QUẢN TRỊ" Style="{StaticResource SectionHeader}"/>
-                        <ui:Button x:Name="WebButton" Style="{StaticResource SideCommand}" Icon="{ui:SymbolIcon Globe24}"
-                                   Content="Kiểm soát Internet…" Click="Web_Click" IsEnabled="False"
-                                   ToolTip="Chặn Internet / chặn hoặc chỉ cho phép một số trang cho cả phòng"/>
-                        <ui:Button x:Name="PowerButton" Style="{StaticResource SideCommand}" Icon="{ui:SymbolIcon Power24}"
-                                   Content="Nguồn  ▾" Click="Power_Click" IsEnabled="False"
-                                   ToolTip="Tắt máy, khởi động lại, đăng xuất">
-                            <ui:Button.ContextMenu>
-                                <ContextMenu>
-                                    <MenuItem Header="Tắt máy (báo trước 30 giây)" Tag="shutdown" Click="PowerItem_Click"/>
-                                    <MenuItem Header="Khởi động lại (báo trước 30 giây)" Tag="restart" Click="PowerItem_Click"/>
-                                    <MenuItem Header="Đăng xuất người dùng" Tag="logoff" Click="PowerItem_Click"/>
-                                    <Separator/>
-                                    <MenuItem Header="Hủy hẹn giờ tắt / khởi động lại" Tag="cancel" Click="PowerItem_Click"/>
-                                </ContextMenu>
-                            </ui:Button.ContextMenu>
+                        <ui:Button x:Name="WebButton" Style="{StaticResource SideCommand}" Content="Kiểm soát Internet…" Click="Web_Click" IsEnabled="False"
+                                   ToolTip="Chặn Internet / chặn hoặc chỉ cho phép một số trang cho cả phòng">
+                            <ui:Button.Icon><ui:SymbolIcon Symbol="Globe24" Filled="True" Foreground="#0891B2"/></ui:Button.Icon>
                         </ui:Button>
-                        <ui:Button x:Name="NetButton" Style="{StaticResource SideCommand}" Icon="{ui:SymbolIcon NetworkCheck24}"
-                                   Content="Đổi IP / DNS…" Click="Net_Click" IsEnabled="False"
-                                   ToolTip="Đổi IP/DNS máy đang chọn (tự hoàn tác nếu máy mất liên lạc)"/>
-                        <ui:Button x:Name="DeployButton" Style="{StaticResource SideCommand}" Icon="{ui:SymbolIcon AppsAddIn24}"
-                                   Content="Cài phần mềm…" Click="Deploy_Click" IsEnabled="False"
-                                   ToolTip="Gửi và cài gói .msi/.exe lên các máy đang chọn (hoặc mọi máy trực tuyến)"/>
-                        <ui:Button x:Name="DeployCancelButton" Style="{StaticResource SideCommand}" Appearance="Danger"
-                                   Icon="{ui:SymbolIcon Dismiss24}" Content="Dừng cài" Click="DeployCancel_Click" Visibility="Collapsed"
-                                   ToolTip="Dừng bộ cài đang chạy trên các máy và bỏ các máy chưa cài"/>
-
-                        <TextBlock Text="MÁY" Style="{StaticResource SectionHeader}"/>
-                        <ui:Button x:Name="WakeButton" Style="{StaticResource SideCommand}" Icon="{ui:SymbolIcon Flash24}"
-                                   Content="Bật máy (Wake-on-LAN)" Click="Wake_Click" IsEnabled="False"/>
-                        <ui:Button x:Name="PingButton" Style="{StaticResource SideCommand}" Icon="{ui:SymbolIcon Pulse24}"
-                                   Content="Ping Agent" Click="PingAgent_Click" IsEnabled="False"/>
-                        <ui:Button x:Name="HelperButton" Style="{StaticResource SideCommand}" Icon="{ui:SymbolIcon ShieldCheckmark24}"
-                                   Content="Kiểm tra Helper" Click="HelperStatus_Click" IsEnabled="False"/>
-                        <ui:Button x:Name="ForgetButton" Style="{StaticResource SideCommand}" Icon="{ui:SymbolIcon Delete24}"
-                                   Content="Xóa khỏi danh sách" Click="Forget_Click" IsEnabled="False"/>
+                        <ui:Button x:Name="NetButton" Style="{StaticResource SideCommand}" Content="Đổi IP / DNS…" Click="Net_Click" IsEnabled="False"
+                                   ToolTip="Đổi IP/DNS máy đang chọn (tự hoàn tác nếu máy mất liên lạc)">
+                            <ui:Button.Icon><ui:SymbolIcon Symbol="NetworkCheck24" Filled="True" Foreground="#4F46E5"/></ui:Button.Icon>
+                        </ui:Button>
+                        <ui:Button x:Name="DeployButton" Style="{StaticResource SideCommand}" Content="Cài phần mềm…" Click="Deploy_Click" IsEnabled="False"
+                                   ToolTip="Gửi và cài gói .msi/.exe lên các máy đang chọn (hoặc mọi máy trực tuyến)">
+                            <ui:Button.Icon><ui:SymbolIcon Symbol="AppsAddIn24" Filled="True" Foreground="#DB2777"/></ui:Button.Icon>
+                        </ui:Button>
+                        <ui:Button x:Name="DeployCancelButton" Style="{StaticResource SideCommand}" Content="Dừng cài" Click="DeployCancel_Click" Visibility="Collapsed"
+                                   ToolTip="Dừng bộ cài đang chạy trên các máy và bỏ các máy chưa cài">
+                            <ui:Button.Icon><ui:SymbolIcon Symbol="Dismiss24" Filled="True" Foreground="#DC2626"/></ui:Button.Icon>
+                        </ui:Button>
                     </StackPanel>
-                </ScrollViewer>
+                    </ScrollViewer>
+                </DockPanel>
             </Border>
 
             <!-- Nội dung -->

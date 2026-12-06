@@ -41,6 +41,11 @@
                 <Setter Property="HorizontalContentAlignment" Value="Left"/>
                 <Setter Property="Padding" Value="10,5"/>
                 <Setter Property="Margin" Value="0,1"/>
+                <Style.Triggers>
+                    <Trigger Property="IsEnabled" Value="False">
+                        <Setter Property="Opacity" Value="0.45"/>
+                    </Trigger>
+                </Style.Triggers>
             </Style>
 
             <!-- Hàng nút OK/Hủy cuối hộp thoại -->

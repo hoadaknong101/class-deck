@@ -67,6 +67,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizWindow.IHost
         if (ArgValue("--listen") is { } listen) _settings.ListenAddress = listen;
         if (ArgValue("--room") is { } room) _settings.RoomId = room;
         RoomBox.Text = _settings.RoomId;
+        (_settings.Theme switch { "light" => ThemeLight, "dark" => ThemeDark, _ => ThemeSystem }).IsChecked = true;
+        _themeReady = true;
         _audit = new AuditLog(Path.Combine(QlpmPaths.UserDataDir, "audit", "console-audit.jsonl"));
         // Bài nộp để ở Documents cho GV dễ tìm (dev: QLPM_DATA_DIR thì để trong thư mục dữ liệu).
         string submissionsRoot = Environment.GetEnvironmentVariable("QLPM_DATA_DIR") is { Length: > 0 } dev
@@ -1021,12 +1023,42 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizWindow.IHost
             running ? "SystemFillColorSuccessBrush" : "SystemFillColorNeutralBrush");
     }
 
-    private void Theme_Click(object sender, RoutedEventArgs e)
+    private bool _themeReady;
+    private bool _watchingTheme;
+
+    /// <summary>Áp giao diện "light", "dark" hoặc "system" (theo Windows, tự đổi khi Windows đổi).</summary>
+    private void ApplyTheme(string theme)
     {
-        bool dark = Wpf.Ui.Appearance.ApplicationThemeManager.GetAppTheme() != Wpf.Ui.Appearance.ApplicationTheme.Dark;
-        Wpf.Ui.Appearance.ApplicationThemeManager.Apply(dark ? Wpf.Ui.Appearance.ApplicationTheme.Dark : Wpf.Ui.Appearance.ApplicationTheme.Light,
-            Wpf.Ui.Controls.WindowBackdropType.Mica);
-        ThemeButton.Icon = new Wpf.Ui.Controls.SymbolIcon(dark ? Wpf.Ui.Controls.SymbolRegular.WeatherSunny24 : Wpf.Ui.Controls.SymbolRegular.WeatherMoon24);
+        if (_watchingTheme) { Wpf.Ui.Appearance.SystemThemeWatcher.UnWatch(this); _watchingTheme = false; }
+        switch (theme)
+        {
+            case "dark":
+                Wpf.Ui.Appearance.ApplicationThemeManager.Apply(Wpf.Ui.Appearance.ApplicationTheme.Dark, Wpf.Ui.Controls.WindowBackdropType.Mica);
+                break;
+            case "light":
+                Wpf.Ui.Appearance.ApplicationThemeManager.Apply(Wpf.Ui.Appearance.ApplicationTheme.Light, Wpf.Ui.Controls.WindowBackdropType.Mica);
+                break;
+            default:
+                Wpf.Ui.Appearance.ApplicationThemeManager.ApplySystemTheme();
+                if (IsLoaded) WatchSystemTheme();
+                else Loaded += (_, _) => { if (ThemeSystem.IsChecked == true && !_watchingTheme) WatchSystemTheme(); };
+                break;
+        }
+    }
+
+    private void WatchSystemTheme()
+    {
+        Wpf.Ui.Appearance.SystemThemeWatcher.Watch(this, Wpf.Ui.Controls.WindowBackdropType.Mica);
+        _watchingTheme = true;
+    }
+
+    private void Theme_Checked(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: string theme }) return;
+        ApplyTheme(theme);
+        if (!_themeReady) return;
+        _settings.Theme = theme;
+        _settings.Save(TeacherSettings.DefaultPath);
     }
 
     private void CopyFingerprint_Click(object sender, RoutedEventArgs e)

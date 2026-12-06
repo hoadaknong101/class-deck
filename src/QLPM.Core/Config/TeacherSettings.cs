@@ -13,6 +13,8 @@ public sealed class TeacherSettings
     public int TlsPort { get; set; } = ProtocolConstants.DefaultTlsPort;
     public int DiscoveryPort { get; set; } = ProtocolConstants.DefaultDiscoveryPort;
     public int HeartbeatSeconds { get; set; } = ProtocolConstants.DefaultHeartbeatSeconds;
+    /// <summary>Giao diện Console: "light", "dark" hoặc "system" (theo Windows).</summary>
+    public string Theme { get; set; } = "system";
 
     public static string DefaultPath => Path.Combine(QlpmPaths.UserDataDir, "teacher.json");
 
