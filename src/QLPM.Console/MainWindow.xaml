@@ -37,6 +37,23 @@
             <CheckBox x:Name="PresentLockCheck" Content="khóa chuột/phím HS khi chiếu" IsChecked="True" VerticalAlignment="Center" Margin="4,0,12,0"/>
             <Button x:Name="BlankButton" Content="🔒 Khóa màn hình" Click="Blank_Click" IsEnabled="False"/>
             <Button x:Name="UnblankButton" Content="Mở khóa" Click="Unblank_Click" IsEnabled="False"/>
+            <Button x:Name="WebButton" Content="🌐 Internet…" Click="Web_Click" IsEnabled="False"
+                    ToolTip="Chặn Internet / chặn hoặc chỉ cho phép một số trang cho cả phòng"/>
+            <Button x:Name="PowerButton" Content="⏻ Nguồn ▾" Click="Power_Click" IsEnabled="False">
+                <Button.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="Tắt máy (báo trước 30 giây)" Tag="shutdown" Click="PowerItem_Click"/>
+                        <MenuItem Header="Khởi động lại (báo trước 30 giây)" Tag="restart" Click="PowerItem_Click"/>
+                        <MenuItem Header="Đăng xuất người dùng" Tag="logoff" Click="PowerItem_Click"/>
+                        <Separator/>
+                        <MenuItem Header="Hủy hẹn giờ tắt / khởi động lại" Tag="cancel" Click="PowerItem_Click"/>
+                    </ContextMenu>
+                </Button.ContextMenu>
+            </Button>
+            <Button x:Name="NetButton" Content="🖧 IP/DNS…" Click="Net_Click" IsEnabled="False"
+                    ToolTip="Đổi IP/DNS máy đang chọn (tự hoàn tác nếu máy mất liên lạc)"/>
+            <Button x:Name="DeployButton" Content="📦 Cài phần mềm…" Click="Deploy_Click" IsEnabled="False"
+                    ToolTip="Gửi và cài gói .msi/.exe lên các máy đang chọn (hoặc mọi máy trực tuyến)"/>
             <Button x:Name="MessageButton" Content="Nhắn tin / gửi link…" Click="Message_Click" IsEnabled="False"/>
             <Button x:Name="LowerHandButton" Content="Hạ tay" Click="LowerHand_Click" IsEnabled="False"/>
             <Button x:Name="WakeButton" Content="Bật máy (WOL)" Click="Wake_Click" IsEnabled="False"/>

@@ -2,8 +2,10 @@ using System.Diagnostics;
 using System.Security.Principal;
 using Microsoft.Extensions.Hosting.WindowsServices;
 using QLPM.Core;
+using QLPM.Core.Admin;
 using QLPM.Core.Config;
 using QLPM.Core.Helper;
+using QLPM.Core.Protocol;
 using QLPM.Core.Security;
 
 namespace QLPM.Helper;
@@ -14,7 +16,7 @@ public sealed class HelperOptions
     public required string PipeName { get; init; }
 }
 
-public sealed class HelperWorker(HelperOptions options, ILogger<HelperWorker> log) : BackgroundService
+public sealed class HelperWorker(HelperOptions options, WebPolicyManager web, Win32Power power, NetConfigManager net, PackageInstaller installer, ILogger<HelperWorker> log) : BackgroundService
 {
     private readonly DateTimeOffset _startedAt = DateTimeOffset.UtcNow;
     private StudentConfig? _cached;
@@ -28,6 +30,21 @@ public sealed class HelperWorker(HelperOptions options, ILogger<HelperWorker> lo
 
         if (LoadConfig() is null)
             log.LogWarning("Chưa có student.json hợp lệ; Helper sẽ từ chối mọi lệnh tới khi có.");
+
+        // Lọc web: áp lại nếu còn hạn thuê, gỡ nếu đã hết (vd. máy tắt giữa giờ). Sau đó kiểm tra hạn mỗi 5s.
+        try { web.Restore(); }
+        catch (Exception ex) { log.LogError(ex, "Khôi phục chính sách web lỗi."); }
+        _ = Task.Run(async () =>
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
+            while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
+            {
+                try { web.CheckExpiry(); }
+                catch (Exception ex) { log.LogError(ex, "Gỡ chính sách web hết hạn lỗi."); }
+                try { net.CheckExpiry(); }
+                catch (Exception ex) { log.LogError(ex, "Hoàn tác cấu hình mạng lỗi."); }
+            }
+        }, CancellationToken.None);
 
         var server = new HelperPipeServer(options.PipeName, LoadConfig, HandleAsync, log);
         await server.RunAsync(stoppingToken);
@@ -63,7 +80,7 @@ public sealed class HelperWorker(HelperOptions options, ILogger<HelperWorker> lo
     }
 
     /// <summary>Lệnh đặc quyền đã qua verify. M0 chỉ có helper.status; M3 thêm deploy, IP/DNS, shutdown…</summary>
-    private Task<PipeResponse> HandleAsync(CommandBody command, CancellationToken ct)
+    private Task<PipeResponse> HandleAsync(CommandBody command, string? filePath, CancellationToken ct)
     {
         switch (command.Type)
         {
@@ -80,6 +97,43 @@ public sealed class HelperWorker(HelperOptions options, ILogger<HelperWorker> lo
                         uptimeSeconds = (long)(DateTimeOffset.UtcNow - _startedAt).TotalSeconds,
                     }));
                 }
+            case CommandTypes.HelperPower:
+            {
+                var args = CommandArgs.Read<PowerArgs>(command.Args);
+                string? error = args is null ? "bad-args" : args.Validate();
+                if (error is not null) return Task.FromResult(PipeResponse.Fail(error));
+                log.LogWarning("Lệnh nguồn {Action} (sau {Delay}s) từ GV, lệnh {Id}.", args!.Action, args.DelaySeconds, command.Id);
+                return Task.FromResult(PipeResponse.Success(power.Execute(args)));
+            }
+            case CommandTypes.HelperWebPolicy:
+            {
+                var args = CommandArgs.Read<WebPolicyArgs>(command.Args);
+                string? error = args is null ? "bad-args" : args.Validate();
+                if (error is not null) return Task.FromResult(PipeResponse.Fail(error));
+                return Task.FromResult(PipeResponse.Success(web.Set(args!)));
+            }
+            case CommandTypes.HelperNetConfig:
+            {
+                var args = CommandArgs.Read<NetConfigArgs>(command.Args);
+                string? error = args is null ? "bad-args" : args.Validate();
+                if (error is not null) return Task.FromResult(PipeResponse.Fail(error));
+                if (net.PendingChangeId is not null) return Task.FromResult(PipeResponse.Fail("change-pending"));
+                // Trả kết quả trước rồi mới áp: đổi IP sẽ cắt kết nối hiện tại của Agent.
+                var data = net.Begin(args!, apply => Task.Run(async () => { await Task.Delay(1500).ConfigureAwait(false); apply(); }));
+                return Task.FromResult(PipeResponse.Success(data));
+            }
+            case CommandTypes.HelperNetConfirm:
+            {
+                var args = CommandArgs.Read<NetConfirmArgs>(command.Args);
+                if (args is null || string.IsNullOrEmpty(args.ChangeId)) return Task.FromResult(PipeResponse.Fail("bad-args"));
+                return Task.FromResult(net.Confirm(args.ChangeId) ? PipeResponse.Success(new { confirmed = args.ChangeId }) : PipeResponse.Fail("no-such-change"));
+            }
+            case CommandTypes.HelperDeploy:
+            {
+                var args = CommandArgs.Read<DeployArgs>(command.Args);
+                if (args is null) return Task.FromResult(PipeResponse.Fail("bad-args"));
+                return installer.InstallAsync(args, filePath, ct);
+            }
             default:
                 return Task.FromResult(PipeResponse.Fail("unknown-command"));
         }

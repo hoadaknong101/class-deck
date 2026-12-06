@@ -79,7 +79,7 @@ public class EndToEndTests : IAsyncLifetime
     {
         var cfg = Config(fp);
         var helper = new HelperPipeServer(_pipe, () => cfg,
-            (body, _) => Task.FromResult(PipeResponse.Success(new { handled = body.Type, account = Environment.UserName })),
+            (body, file, _) => Task.FromResult(PipeResponse.Success(new { handled = body.Type, account = Environment.UserName, fileHash = file is null ? null : QLPM.Core.Admin.DeployArgs.HashFile(file) })),
             Log.Null, machineName: "PC01");
         _ = Task.Run(() => helper.RunAsync(_cts.Token));
     }
@@ -137,6 +137,34 @@ public class EndToEndTests : IAsyncLifetime
         Assert.Equal("PC01", result.Data!.Value.GetProperty("machine").GetString());
         Assert.Null(AuditLog.Verify(_audit.FilePath));
         Assert.Contains("command.issued", File.ReadAllText(_audit.FilePath));
+    }
+
+    [Fact]
+    public async Task Deploy_Sends_File_Then_Helper_Gets_Local_Copy()
+    {
+        StartHelper();
+        StartAgent(Config());
+        await Wait.UntilAsync(() => _server.Students.FirstOrDefault()?.HelperStatus == HelperStatuses.Ok, TimeSpan.FromSeconds(10), "Agent thấy Helper");
+
+        string file = Path.Combine(Path.GetTempPath(), "qlpm-e2e-" + Guid.NewGuid().ToString("N") + ".msi");
+        var bytes = new byte[600_000]; // > 2 gói blob
+        Random.Shared.NextBytes(bytes);
+        File.WriteAllBytes(file, bytes);
+        try
+        {
+            string hash = QLPM.Core.Admin.DeployArgs.HashFile(file);
+            string id = StreamIds.New();
+            Assert.True(await _server.SendFileAsync("PC01", id, file));
+            var args = new QLPM.Core.Admin.DeployArgs(id, "app.msi", bytes.Length, hash, "msi");
+            var result = await _server.SendCommandAsync("PC01", CommandTypes.HelperDeploy, CommandArgs.ToElement(args));
+            Assert.True(result.Ok, result.Error);
+            Assert.Equal(hash, result.Data!.Value.GetProperty("fileHash").GetString());
+
+            // Không có file đã gửi → Agent từ chối, không làm phiền Helper.
+            var missing = await _server.SendCommandAsync("PC01", CommandTypes.HelperDeploy, CommandArgs.ToElement(args with { TransferId = StreamIds.New() }));
+            Assert.Equal("file-incomplete", missing.Error);
+        }
+        finally { File.Delete(file); }
     }
 
     [Fact]

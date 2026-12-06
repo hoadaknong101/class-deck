@@ -11,6 +11,7 @@ using System.Windows.Threading;
 using Microsoft.Extensions.Logging;
 using Microsoft.Win32;
 using QLPM.Core;
+using QLPM.Core.Admin;
 using QLPM.Core.Audit;
 using QLPM.Core.Config;
 using QLPM.Core.Logging;
@@ -40,6 +41,9 @@ public partial class MainWindow : Window, ControlWindow.IProjectionHost
     private TeacherServer? _server;
     private MachineRoster? _roster;
     private PresentationController? _presentation;
+    private WebPolicyArgs? _webPolicy;
+    /// <summary>Gia hạn chính sách web mỗi 60s (hạn thuê 180s): Console tắt thì máy HS tự gỡ chặn.</summary>
+    private readonly DispatcherTimer _webRenew = new() { Interval = TimeSpan.FromSeconds(60) };
 
     public MainWindow()
     {
@@ -62,6 +66,7 @@ public partial class MainWindow : Window, ControlWindow.IProjectionHost
 
         _ticker.Tick += (_, _) => { foreach (var r in _rows) r.Tick(); };
         _ticker.Start();
+        _webRenew.Tick += async (_, _) => await PushWebPolicyAsync(_rows.Where(r => r.Online).ToList(), quiet: true);
 
         Loaded += (_, _) => LoadIdentity();
     }
@@ -181,6 +186,7 @@ public partial class MainWindow : Window, ControlWindow.IProjectionHost
         var row = GetOrAddRow(info.MachineName);
         bool handWasRaised = row.HandRaised, wasOnline = row.Online;
         row.Update(info);
+        if (!wasOnline && row.Online && _webPolicy is not null) PushWebPolicyAsync([row], quiet: false).Forget();
         if (_presentation is not null)
         {
             if (!wasOnline && row.Online) _presentation.AddViewersAsync([row.MachineName]).Forget();
@@ -234,6 +240,10 @@ public partial class MainWindow : Window, ControlWindow.IProjectionHost
         LowerHandButton.IsEnabled = running && selected.Any(r => r.HandRaised);
         MessageButton.IsEnabled = running && _rows.Any(r => r.Online);
         BlankButton.IsEnabled = running && _rows.Any(r => r.Online);
+        WebButton.IsEnabled = running;
+        PowerButton.IsEnabled = running && _rows.Any(r => r.Online);
+        NetButton.IsEnabled = running && online > 0;
+        DeployButton.IsEnabled = running && _rows.Any(r => r.Online) && !_deploying;
         ControlButton.IsEnabled = running && selected.Count == 1 && selected[0].Online;
         PresentToggle.IsEnabled = running && (_presentation is not null || _rows.Any(r => r.Online));
         PresentLockCheck.IsEnabled = _presentation is null;
@@ -242,6 +252,7 @@ public partial class MainWindow : Window, ControlWindow.IProjectionHost
         ForgetButton.IsEnabled = running && selected.Count > 0 && selected.All(r => !r.Online);
         int hands = _rows.Count(r => r.HandRaised);
         SelectionText.Text = $"{_rows.Count(r => r.Online)}/{_rows.Count} máy trực tuyến" +
+                             (_webPolicy is null ? "" : " · 🌐 " + WebPolicyLabel(_webPolicy)) +
                              (hands > 0 ? $" · ✋ {hands} giơ tay" : "") +
                              (selected.Count > 0 ? $" · đang chọn {selected.Count}" : "");
     }
@@ -275,6 +286,238 @@ public partial class MainWindow : Window, ControlWindow.IProjectionHost
         {
             SetPresentToggle();
         }
+    }
+
+    // ───────────── Internet ─────────────
+
+    private static string WebPolicyLabel(WebPolicyArgs p) => p.Mode switch
+    {
+        WebModes.BlockAll => "đang chặn Internet",
+        WebModes.Blocklist => $"chặn {p.Domains?.Count ?? 0} trang",
+        WebModes.Allowlist => $"chỉ cho {p.Domains?.Count ?? 0} trang",
+        _ => "",
+    };
+
+    private async void Web_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new WebPolicyWindow(_webPolicy) { Owner = this };
+        if (dialog.ShowDialog() != true || dialog.Result is null) return;
+        var policy = dialog.Result;
+        _webPolicy = policy.Mode == WebModes.Off ? null : policy;
+        if (_webPolicy is null) _webRenew.Stop(); else _webRenew.Start();
+        _audit.Append("web.policy", new { mode = policy.Mode, domains = policy.Domains });
+        _logger.LogInformation("Internet cả phòng: {Mode}.", policy.Mode == WebModes.Off ? "cho phép" : WebPolicyLabel(policy));
+        await PushWebPolicyAsync(_rows.Where(r => r.Online).ToList(), quiet: false, policy);
+        UpdateCommandButtons();
+    }
+
+    private async Task PushWebPolicyAsync(IReadOnlyList<StudentRow> rows, bool quiet, WebPolicyArgs? policy = null)
+    {
+        policy ??= _webPolicy;
+        if (_server is null || policy is null || rows.Count == 0) return;
+        if (quiet)
+        {
+            var results = await _server.SendCommandToManyAsync(rows.Select(r => r.MachineName), CommandTypes.HelperWebPolicy, CommandArgs.ToElement(policy));
+            foreach (var (machine, r) in results.Where(r => !r.Value.Ok))
+                _logger.LogWarning("{Machine}: gia hạn chính sách Internet lỗi: {Error}", machine, r.Error);
+        }
+        else
+        {
+            await RunOnRowsAsync(rows, CommandTypes.HelperWebPolicy, CommandArgs.ToElement(policy));
+        }
+    }
+
+    // ───────────── Cài phần mềm ─────────────
+
+    private bool _deploying;
+
+    private async void Deploy_Click(object sender, RoutedEventArgs e)
+    {
+        if (_server is null || _deploying) return;
+        var selected = SelectedRows().Where(r => r.Online).ToList();
+        var targets = selected.Count > 0 ? selected : _rows.Where(r => r.Online).ToList();
+        if (targets.Count == 0) return;
+        var dialog = new DeployWindow(targets.Select(r => r.MachineName).ToList()) { Owner = this };
+        if (dialog.ShowDialog() != true || dialog.Result is null) return;
+        var request = dialog.Result;
+        _audit.Append("deploy.start", new
+        {
+            machines = targets.Select(r => r.MachineName), file = request.Args.FileName, size = request.Args.Size,
+            sha256 = request.Args.Sha256, signer = request.Signer, request.Args.Arguments, request.Args.AllowUnsigned,
+        });
+        _deploying = true;
+        UpdateCommandButtons();
+        try { await DeployAsync(targets, request); }
+        finally
+        {
+            _deploying = false;
+            UpdateCommandButtons();
+        }
+    }
+
+    /// <summary>Máy đầu tiên cài thử (nếu chọn), rồi các máy còn lại tối đa 5 máy cùng lúc để không nghẽn mạng.</summary>
+    private async Task DeployAsync(IReadOnlyList<StudentRow> targets, DeployRequest request)
+    {
+        string name = request.Args.FileName;
+        _logger.LogInformation("Cài {File} lên {Count} máy…", name, targets.Count);
+        var rest = targets.ToList();
+        int ok = 0, failed = 0;
+        if (request.Canary && rest.Count > 1)
+        {
+            var canary = rest[0];
+            rest.RemoveAt(0);
+            if (await DeployOneAsync(canary, request)) ok++;
+            else
+            {
+                failed++;
+                _logger.LogWarning("Cài thử trên {Machine} không thành công: dừng, chưa cài {Count} máy còn lại.", canary.MachineName, rest.Count);
+                foreach (var r in rest) r.LastResult = $"Cài {name}: bỏ qua (máy cài thử lỗi)";
+                return;
+            }
+        }
+        using var gate = new SemaphoreSlim(5);
+        var results = await Task.WhenAll(rest.Select(async row =>
+        {
+            await gate.WaitAsync();
+            try { return await DeployOneAsync(row, request); }
+            finally { gate.Release(); }
+        }));
+        ok += results.Count(r => r);
+        failed += results.Count(r => !r);
+        _logger.LogInformation("Cài {File}: {Ok} máy thành công, {Failed} máy lỗi.", name, ok, failed);
+        _audit.Append("deploy.done", new { file = name, ok, failed });
+    }
+
+    private async Task<bool> DeployOneAsync(StudentRow row, DeployRequest request)
+    {
+        var server = _server;
+        if (server is null) return false;
+        // Mỗi máy một mã chuyển riêng; lệnh ký vẫn mang SHA-256 của gói.
+        var args = request.Args with { TransferId = StreamIds.New() };
+        string name = args.FileName;
+        int lastPercent = -1;
+        var progress = new Progress<long>(sent =>
+        {
+            int percent = (int)(sent * 100 / Math.Max(1, args.Size));
+            if (percent == lastPercent) return;
+            lastPercent = percent;
+            row.LastResult = $"Cài {name}: gửi file {percent}%";
+        });
+        row.LastResult = $"Cài {name}: gửi file…";
+        if (!await server.SendFileAsync(row.MachineName, args.TransferId, request.Path, progress))
+        {
+            row.LastResult = $"Cài {name}: LỖI gửi file (máy mất kết nối?)";
+            _logger.LogWarning("{Machine}: gửi {File} lỗi.", row.MachineName, name);
+            return false;
+        }
+        row.LastResult = $"Cài {name}: đang cài…";
+        var result = await server.SendCommandAsync(row.MachineName, CommandTypes.HelperDeploy, CommandArgs.ToElement(args),
+            TimeSpan.FromMinutes(args.TimeoutMinutes + 5));
+        if (result.Ok)
+        {
+            bool reboot = result.Data?.TryGetProperty("rebootRequired", out var rb) == true && rb.GetBoolean();
+            row.LastResult = $"Cài {name}: OK{(reboot ? " (cần khởi động lại)" : "")} {DateTime.Now:HH:mm}";
+            _logger.LogInformation("{Machine}: cài {File} xong. {Detail}", row.MachineName, name, Summarize(result.Data));
+        }
+        else
+        {
+            row.LastResult = $"Cài {name}: LỖI {DeployErrorText(result.Error)}";
+            _logger.LogWarning("{Machine}: cài {File} lỗi: {Error}", row.MachineName, name, result.Error);
+        }
+        _audit.Append("deploy.result", new { machine = row.MachineName, file = name, ok = result.Ok, error = result.Error });
+        return result.Ok;
+    }
+
+    private static string DeployErrorText(string? error) => error switch
+    {
+        "hash-mismatch" => "file nhận được bị sai lệch",
+        "file-incomplete" => "file nhận chưa đủ",
+        "timeout" => "quá thời gian, đã dừng bộ cài",
+        "untrusted-no-signature" => "gói không có chữ ký số",
+        "busy" => "máy đang cài gói khác",
+        "exit-code-1618" => "máy đang chạy bộ cài khác (1618)",
+        "exit-code-1603" => "bộ cài báo lỗi (1603)",
+        "exit-code-1638" => "đã cài phiên bản khác (1638)",
+        _ when error?.StartsWith("untrusted-") == true => "chữ ký không hợp lệ: " + error["untrusted-".Length..],
+        _ => error ?? "",
+    };
+
+    // ───────────── IP / DNS ─────────────
+
+    private async void Net_Click(object sender, RoutedEventArgs e)
+    {
+        if (_server is null) return;
+        var targets = SelectedRows().Where(r => r.Online).ToList();
+        if (targets.Count == 0) return;
+        string? current = targets.Count == 1 ? targets[0].RemoteAddress.Split(':')[0] : null;
+        var dialog = new NetConfigWindow(targets.Select(r => r.MachineName).ToList(), current) { Owner = this };
+        if (dialog.ShowDialog() != true || dialog.Result is null) return;
+        var args = dialog.Result;
+        _audit.Append("net.config", new { machines = targets.Select(r => r.MachineName), args });
+        await Task.WhenAll(targets.Select(r => ApplyNetConfigAsync(r, args)));
+    }
+
+    /// <summary>
+    /// Gửi cấu hình rồi thử xác nhận mỗi 3s. Đổi IP làm Agent rớt và kết nối lại; xác nhận chỉ tới được máy
+    /// khi Agent đã kết nối lại bằng cấu hình mới. Không xác nhận được trước hạn thì máy tự hoàn tác.
+    /// </summary>
+    private async Task ApplyNetConfigAsync(StudentRow row, NetConfigArgs args)
+    {
+        var server = _server;
+        if (server is null) return;
+        row.LastResult = "IP/DNS: đang gửi…";
+        var result = await server.SendCommandAsync(row.MachineName, CommandTypes.HelperNetConfig, CommandArgs.ToElement(args));
+        if (!result.Ok || result.Data?.TryGetProperty("changeId", out var idElement) != true)
+        {
+            row.LastResult = "IP/DNS: LỖI " + result.Error;
+            _logger.LogWarning("{Machine}: đổi IP/DNS lỗi: {Error}", row.MachineName, result.Error);
+            return;
+        }
+        string changeId = idElement.GetString()!;
+        _logger.LogInformation("{Machine}: đã áp thử cấu hình mạng {Id}, chờ máy liên lạc lại để xác nhận…", row.MachineName, changeId);
+        row.LastResult = "IP/DNS: đang chờ máy liên lạc lại…";
+
+        var deadline = DateTime.UtcNow.AddSeconds(args.RevertSeconds - 5);
+        while (DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(3));
+            var confirm = await server.SendCommandAsync(row.MachineName, CommandTypes.HelperNetConfirm,
+                CommandArgs.ToElement(new NetConfirmArgs(changeId)), TimeSpan.FromSeconds(5));
+            if (confirm.Ok)
+            {
+                row.LastResult = $"IP/DNS: đã đổi và xác nhận ({DateTime.Now:HH:mm:ss})";
+                _logger.LogInformation("{Machine}: xác nhận cấu hình mạng {Id}.", row.MachineName, changeId);
+                _audit.Append("net.confirm", new { machine = row.MachineName, changeId });
+                return;
+            }
+            if (confirm.Error == "no-such-change") break; // máy đã tự hoàn tác
+        }
+        row.LastResult = "IP/DNS: không liên lạc lại được, máy sẽ tự trả về cấu hình cũ";
+        _logger.LogWarning("{Machine}: không xác nhận được cấu hình mạng {Id}; máy tự hoàn tác.", row.MachineName, changeId);
+    }
+
+    // ───────────── Nguồn ─────────────
+
+    private void Power_Click(object sender, RoutedEventArgs e)
+    {
+        PowerButton.ContextMenu.PlacementTarget = PowerButton;
+        PowerButton.ContextMenu.IsOpen = true;
+    }
+
+    private async void PowerItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem { Tag: string action } item) return;
+        var selected = SelectedRows().Where(r => r.Online).ToList();
+        var targets = selected.Count > 0 ? selected : _rows.Where(r => r.Online).ToList();
+        if (targets.Count == 0) return;
+        string scope = selected.Count > 0 ? $"{targets.Count} máy đang chọn" : $"CẢ PHÒNG ({targets.Count} máy)";
+        if (action != PowerActions.Cancel &&
+            MessageBox.Show(this, $"{item.Header} cho {scope}?" + Environment.NewLine + Environment.NewLine +
+                "Học sinh chưa lưu bài có thể mất dữ liệu.", "QLPM",
+                MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) != MessageBoxResult.OK) return;
+        int delay = action is PowerActions.Shutdown or PowerActions.Restart ? 30 : 0;
+        _audit.Append("power", new { action, machines = targets.Select(r => r.MachineName) });
+        await RunOnRowsAsync(targets, CommandTypes.HelperPower, CommandArgs.ToElement(new PowerArgs(action, delay)));
     }
 
     public event Action? PresentationEnded;

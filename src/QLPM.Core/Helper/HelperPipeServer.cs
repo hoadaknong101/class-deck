@@ -9,7 +9,7 @@ using QLPM.Core.Security;
 
 namespace QLPM.Core.Helper;
 
-public delegate Task<PipeResponse> HelperCommandHandler(CommandBody command, CancellationToken ct);
+public delegate Task<PipeResponse> HelperCommandHandler(CommandBody command, string? filePath, CancellationToken ct);
 
 /// <summary>
 /// Named pipe của Helper Service. Nguyên tắc: Helper KHÔNG tin Agent. Mỗi lệnh "exec" được verify lại
@@ -95,7 +95,7 @@ public sealed class HelperPipeServer
             response = request?.Op switch
             {
                 PipeRequest.PingOp => PipeResponse.Success(new { version = QlpmPaths.ProductVersion }),
-                PipeRequest.ExecOp => await ExecAsync(request.Command, cts.Token).ConfigureAwait(false),
+                PipeRequest.ExecOp => await ExecAsync(request.Command, request.FilePath, cts).ConfigureAwait(false),
                 _ => PipeResponse.Fail("bad-request"),
             };
 
@@ -112,8 +112,9 @@ public sealed class HelperPipeServer
         }
     }
 
-    private async Task<PipeResponse> ExecAsync(SignedCommand? command, CancellationToken ct)
+    private async Task<PipeResponse> ExecAsync(SignedCommand? command, string? filePath, CancellationTokenSource cts)
     {
+        var ct = cts.Token;
         StudentConfig? config;
         try { config = _configProvider(); }
         catch (Exception ex)
@@ -133,9 +134,11 @@ public sealed class HelperPipeServer
 
         var body = result.Body!;
         _log.LogInformation("Helper thực thi lệnh {Type} ({Id}).", body.Type, body.Id);
+        // Cài phần mềm có thể lâu: nới hạn của kết nối pipe (bộ xử lý tự giới hạn thời gian của nó).
+        if (body.Type == CommandTypes.HelperDeploy) cts.CancelAfter(TimeSpan.FromMinutes(65));
         try
         {
-            return await _handler(body, ct).ConfigureAwait(false);
+            return await _handler(body, filePath, ct).ConfigureAwait(false);
         }
         catch (Exception ex)
         {

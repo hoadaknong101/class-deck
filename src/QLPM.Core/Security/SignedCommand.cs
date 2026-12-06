@@ -43,6 +43,17 @@ public static class CommandTypes
     public const string PresentStart = "present.start";
     public const string PresentStop = "present.stop";
 
+    /// <summary>Helper tắt máy / khởi động lại / đăng xuất / hủy hẹn giờ. Args: <see cref="Admin.PowerArgs"/>.</summary>
+    public const string HelperPower = "helper.power";
+    /// <summary>Helper áp chính sách lọc web có thời hạn thuê. Args: <see cref="Admin.WebPolicyArgs"/>.</summary>
+    public const string HelperWebPolicy = "helper.web.policy";
+    /// <summary>Helper đổi IPv4/DNS tạm thời, tự hoàn tác nếu không được xác nhận. Args: <see cref="Admin.NetConfigArgs"/>.</summary>
+    public const string HelperNetConfig = "helper.net.config";
+    /// <summary>Xác nhận giữ cấu hình mạng mới. Args: <see cref="Admin.NetConfirmArgs"/>.</summary>
+    public const string HelperNetConfirm = "helper.net.confirm";
+    /// <summary>Helper cài gói .msi/.exe đã chuyển qua blob. Args: <see cref="Admin.DeployArgs"/>.</summary>
+    public const string HelperDeploy = "helper.deploy";
+
     public const string AllTargets = "*";
 
     public static bool IsHelperCommand(string type) => type.StartsWith("helper.", StringComparison.Ordinal);

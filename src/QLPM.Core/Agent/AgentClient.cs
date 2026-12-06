@@ -83,6 +83,7 @@ public sealed class AgentClient
 
     private int _orphanInputPackets;
 
+    private readonly Admin.TransferStore _transfers = new();
     private readonly object _presentLock = new();
     private PresentArgs? _present;
 
@@ -273,6 +274,10 @@ public sealed class AgentClient
                     var present = Presentation;
                     if (present is not null && frame.Stream == present.Stream) PresentationFrame?.Invoke(frame);
                 }
+                else if (message is BlobChunkMessage blob)
+                {
+                    ReceiveBlob(blob); // ghi ngay trên vòng nhận: lệnh dùng file luôn tới sau các gói của nó
+                }
                 else if (message is InputMessage input)
                 {
                     HandleInput(input); // xử lý ngay trên vòng nhận để giữ đúng thứ tự sự kiện
@@ -299,6 +304,7 @@ public sealed class AgentClient
             _connection = null;
             StopThumbnails();
             StopControl();
+            _transfers.AbortAll();
             SetPresentation(null);
             SetBlank(null); // failsafe: không bao giờ để máy HS bị khóa khi GV không còn kết nối
             session.Cancel();
@@ -343,6 +349,7 @@ public sealed class AgentClient
                     CommandTypes.ControlStop => StopControlCommand(body),
                     CommandTypes.PresentStart => StartPresentation(body),
                     CommandTypes.PresentStop => StopPresentation(body),
+                    CommandTypes.HelperDeploy => await ForwardDeployAsync(body, message.Command, ct).ConfigureAwait(false),
                     var t when CommandTypes.IsHelperCommand(t) => await ForwardToHelperAsync(body, message.Command, ct).ConfigureAwait(false),
                     _ => new CommandResultMessage(body.Id, false, "unknown-command"),
                 };
@@ -506,6 +513,35 @@ public sealed class AgentClient
             if (e is null || !InputValidation.IsValid(e)) { stats.Invalid++; continue; }
             if (_injector.Inject(e)) stats.Injected++;
             else if (++stats.Failed <= 3) _log.LogWarning("SendInput thất bại cho {Kind} (lỗi Win32 {Error}).", e.Kind, System.Runtime.InteropServices.Marshal.GetLastPInvokeError());
+        }
+    }
+
+    private void ReceiveBlob(BlobChunkMessage blob)
+    {
+        byte[] data;
+        try { data = Convert.FromBase64String(blob.Data ?? ""); }
+        catch (FormatException) { return; }
+        string? error = _transfers.Write(blob.TransferId, blob.Offset, blob.Total, data);
+        if (error is not null) _log.LogWarning("Bỏ gói file {Id} @{Offset}: {Error}", blob.TransferId, blob.Offset, error);
+    }
+
+    /// <summary>Chuyển lệnh cài kèm đường dẫn file đã nhận cho Helper; chờ tới khi cài xong.</summary>
+    private async Task<CommandResultMessage> ForwardDeployAsync(CommandBody body, SignedCommand signed, CancellationToken ct)
+    {
+        var args = CommandArgs.Read<Admin.DeployArgs>(body.Args);
+        string? error = args is null ? "bad-args" : args.Validate();
+        if (error is not null) return new CommandResultMessage(body.Id, false, error);
+        string? path = _transfers.Complete(args!.TransferId, args.Size);
+        if (path is null) return new CommandResultMessage(body.Id, false, "file-incomplete");
+        try
+        {
+            _log.LogInformation("Chuyển gói {File} ({Size} byte) cho Helper cài.", args.FileName, args.Size);
+            var response = await _helper.ExecAsync(signed, TimeSpan.FromMinutes(args.TimeoutMinutes + 2), ct, path).ConfigureAwait(false);
+            return new CommandResultMessage(body.Id, response.Ok, response.Error, response.Data);
+        }
+        finally
+        {
+            _transfers.Delete(args.TransferId);
         }
     }
 

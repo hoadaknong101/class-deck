@@ -142,3 +142,33 @@ Lệnh mới, đều là lệnh ký như mục 4:
 - Điều khiển không chạm được cửa sổ chạy quyền admin (UIPI) và secure desktop (UAC, màn hình khóa); Console báo "màn hình khóa / UAC". Cần thành phần SYSTEM trên secure desktop (M5).
 - Phím hệ thống của máy GV (Win, Alt+Tab, Ctrl+Alt+Del) do Windows máy GV xử lý, không gửi sang máy HS được.
 - Luồng hình điều khiển là JPEG, khoảng 10 khung/s; đủ để hướng dẫn, chưa mượt như H.264.
+
+## 10. M3: tắt/khởi động máy, lọc Internet, đổi IP/DNS, cài phần mềm
+
+Tất cả là lệnh ký `helper.*`: Agent kiểm chữ ký rồi chuyển nguyên lệnh ký qua pipe, Helper (SYSTEM) kiểm lại lần nữa trước khi làm.
+
+| Lệnh | Args | Tác dụng trên máy HS |
+|---|---|---|
+| `helper.power` | `PowerArgs { action: shutdown\|restart\|logoff\|cancel, delaySeconds=30, message? }` | `shutdown.exe /s` hoặc `/r` có đếm ngược và thông báo; `cancel` là `/a`; `logoff` gọi `WTSLogoffSession` cho phiên console. |
+| `helper.web.policy` | `WebPolicyArgs { mode: off\|block-all\|blocklist\|allowlist, domains, leaseSeconds=180 }` | Ghi policy Chrome/Edge (`URLBlocklist`/`URLAllowlist`, tắt DoH) và Firefox (`WebsiteFilter`, tắt DoH). `block-all` thêm luật tường lửa `QLPM-WebBlock`/`QLPM-WebBlock6` chặn mọi địa chỉ công cộng (mạng LAN vẫn đi được). |
+| `helper.net.config` | `NetConfigArgs { ipMode, address, prefixLength, gateway, dnsMode, dns, adapterMac?, revertSeconds=60 }` | Áp thử IP/DNS bằng `netsh` cho card mạng đang nối tới GV. Trả `changeId` trước rồi mới áp (1,5 s sau). |
+| `helper.net.confirm` | `NetConfirmArgs { changeId }` | Giữ cấu hình mới. Không có lệnh này trước hạn thì Helper trả về cấu hình cũ. |
+| `helper.deploy` | `DeployArgs { transferId, fileName, size, sha256, kind: msi\|exe, arguments?, allowUnsigned=false, timeoutMinutes=30 }` | Cài gói đã gửi qua `blob`. Trả `exitCode`, `rebootRequired`, `signer`. |
+
+**Lọc web có hạn thuê:** chính sách chỉ sống `leaseSeconds` (mặc định 3 phút). Console gửi lại mỗi phút khi đang bật. Console tắt, rớt mạng hay hết giờ học thì Helper tự gỡ khi hết hạn, kể cả sau khi máy khởi động lại (trạng thái lưu ở `ProgramData\QLPM\state\web-policy.json`). Tên miền được chuẩn hóa (bỏ `http://`, đường dẫn, `www.`; tên tiếng Việt chuyển sang punycode).
+
+**Đổi IP/DNS an toàn:** đổi IP làm Agent rớt kết nối. Console thử gửi `helper.net.confirm` mỗi 3 giây; lệnh chỉ tới được khi Agent đã kết nối lại bằng cấu hình mới. Đặt sai IP (máy không về được với GV) thì sau `revertSeconds` Helper tự hoàn tác. Nhiều máy một lúc chỉ được đổi DHCP hoặc DNS; IP tĩnh phải đặt từng máy.
+
+**Cài phần mềm:**
+1. Console tính SHA-256 của gói, gửi file tới từng máy bằng các gói `blob { transferId, offset, total, data }` (256 KB/gói, base64), mỗi máy một `transferId`.
+2. Agent ghi nối tiếp vào `%TEMP%\QLPM-transfers\<transferId>.part`. Chỉ nhận gói đúng offset kế tiếp, tổng ≤ 1 GB, tối đa 2 file đang nhận; mất kết nối GV thì xóa file dở.
+3. Console gửi lệnh ký `helper.deploy`. Agent chuyển cho Helper kèm đường dẫn file rồi xóa file sau khi Helper trả lời.
+4. Helper không tin Agent: sao chép file vào `ProgramData\QLPM\deploy\<transferId>\` (ACL chỉ SYSTEM và Administrators), băm lại trên bản sao và so với `sha256` trong lệnh ký. Sau đó kiểm chữ ký Authenticode bằng `WinVerifyTrust` (không tra thu hồi qua mạng). Gói không ký bị từ chối trừ khi GV chọn `allowUnsigned`.
+5. `.msi` chạy `msiexec /i <gói> /qn /norestart /l*v install.log <tham số>`. `.exe` chạy với đúng tham số GV nhập, GV phải tự biết tham số im lặng của bộ cài. Exit code 0, 3010 và 1641 là thành công (3010/1641: cần khởi động lại). Quá `timeoutMinutes` thì dừng cả cây tiến trình. Mỗi lúc một máy chỉ cài một gói.
+6. Console cài thử trên một máy trước (mặc định bật); máy đó lỗi thì dừng, không cài các máy còn lại. Sau đó cài tối đa 5 máy cùng lúc. Audit ghi `deploy.start` (kèm SHA-256 và người ký), `deploy.result` từng máy, `deploy.done`.
+
+**Giới hạn đã biết của M3:**
+- Lọc web dựa vào policy trình duyệt: trình duyệt không hỗ trợ policy (bản portable, trình duyệt lạ) hay VPN/proxy vẫn lọt, trừ chế độ `block-all` (tường lửa chặn theo địa chỉ). Firefox chỉ đọc policy khi khởi động lại.
+- `allowlist` chỉ hiệu lực trên Chrome/Edge/Firefox; muốn chặn cứng phải kết hợp `block-all` với danh sách IP cho phép (chưa làm).
+- Gói `.exe` không có tham số im lặng sẽ treo (chạy trong session 0, không ai bấm được) tới khi hết giờ.
+- Chưa có gỡ cài đặt, chưa có kho gói dùng lại, file gửi riêng tới từng máy (chưa multicast).

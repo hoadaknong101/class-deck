@@ -11,6 +11,8 @@ public sealed class PipeRequest
 
     public string Op { get; set; } = "";
     public SignedCommand? Command { get; set; }
+    /// <summary>File cục bộ đi kèm lệnh (helper.deploy). Helper tự sao chép, băm và kiểm chữ ký; không tin Agent.</summary>
+    public string? FilePath { get; set; }
 }
 
 public sealed class PipeResponse

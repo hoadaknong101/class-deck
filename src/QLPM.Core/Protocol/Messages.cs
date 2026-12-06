@@ -15,6 +15,7 @@ namespace QLPM.Core.Protocol;
 [JsonDerivedType(typeof(ThumbnailMessage), "thumb")]
 [JsonDerivedType(typeof(HandMessage), "hand")]
 [JsonDerivedType(typeof(InputMessage), "input")]
+[JsonDerivedType(typeof(BlobChunkMessage), "blob")]
 public abstract record Message;
 
 /// <summary>Agent → Console, thông điệp đầu tiên sau khi bắt tay TLS.</summary>
@@ -61,6 +62,15 @@ public sealed record ThumbnailMessage(long Seq, int Width, int Height, int Quali
 /// (quá nhiều): phiên chỉ được mở bằng lệnh ký control.start, và gói input chỉ được nhận trên chính kết nối TLS
 /// đã pin vân tay GV, với đúng id phiên đang mở.
 /// </summary>
+/// <summary>
+/// Console → Agent: một đoạn file (base64) của lần chuyển <see cref="TransferId"/>, gửi nối tiếp trước lệnh ký
+/// dùng tới file đó (helper.deploy). Nội dung không cần tin: Helper đối chiếu SHA-256 trong lệnh ký.
+/// </summary>
+public sealed record BlobChunkMessage(string TransferId, long Offset, long Total, string Data) : Message
+{
+    public const int ChunkBytes = 256 * 1024;
+}
+
 public sealed record InputMessage(string Stream, IReadOnlyList<InputEvent> Events) : Message
 {
     public const int MaxEvents = 256;

@@ -84,6 +84,30 @@ public sealed class TeacherServer : IAsyncDisposable
             bind, TlsPort, DiscoveryPort, _settings.RoomId);
     }
 
+    /// <summary>Gửi một file tới máy HS thành các gói blob nối tiếp (TCP tự điều tiết tốc độ).</summary>
+    public async Task<bool> SendFileAsync(string machineName, string transferId, string path, IProgress<long>? progress = null, CancellationToken ct = default)
+    {
+        if (!_sessions.TryGetValue(machineName, out var session)) return false;
+        await using var file = File.OpenRead(path);
+        long total = file.Length, offset = 0;
+        var buffer = new byte[BlobChunkMessage.ChunkBytes];
+        try
+        {
+            int read;
+            while ((read = await file.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
+            {
+                await session.Connection.SendAsync(new BlobChunkMessage(transferId, offset, total, Convert.ToBase64String(buffer, 0, read)), ct).ConfigureAwait(false);
+                offset += read;
+                progress?.Report(offset);
+            }
+            return offset == total;
+        }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>Gửi cùng một gói tới nhiều máy song song (khung chiếu màn hình). Trả số máy gửi được.</summary>
     public async Task<int> SendToManyAsync(IEnumerable<string> machineNames, Message message, CancellationToken ct = default)
     {

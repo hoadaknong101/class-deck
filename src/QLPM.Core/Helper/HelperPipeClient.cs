@@ -27,11 +27,11 @@ public sealed class HelperPipeClient
         }
     }
 
-    public async Task<PipeResponse> ExecAsync(SignedCommand command, TimeSpan timeout, CancellationToken ct)
+    public async Task<PipeResponse> ExecAsync(SignedCommand command, TimeSpan timeout, CancellationToken ct, string? filePath = null)
     {
         try
         {
-            return await SendAsync(new PipeRequest { Op = PipeRequest.ExecOp, Command = command }, timeout, ct).ConfigureAwait(false);
+            return await SendAsync(new PipeRequest { Op = PipeRequest.ExecOp, Command = command, FilePath = filePath }, timeout, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is TimeoutException or IOException or UnauthorizedAccessException or InvalidDataException)
         {
