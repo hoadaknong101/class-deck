@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Globalization;
@@ -568,6 +568,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         ControlButton.IsEnabled = room && running && selected.Count == 1 && selected[0].Online;
         PresentToggle.IsEnabled = room && running && (_presentation is not null || _rows.Any(r => r.Online));
         PresentLockCheck.IsEnabled = _presentation is null;
+        UpdatePresentLabel();
         UnblankButton.IsEnabled = room && running && _rows.Any(r => r.Blanked);
         WakeButton.IsEnabled = room && running && selected.Any(r => r.CanWake);
         ForgetButton.IsEnabled = room && running && selected.Count > 0 && selected.All(r => !r.Online);
@@ -585,13 +586,22 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     private async void LowerHand_Click(object sender, RoutedEventArgs e) =>
         await RunOnRowsAsync(SelectedRows().Where(r => r.HandRaised).ToList(), CommandTypes.HandLower, null);
 
+    // Gắn vào Checked/Unchecked (không phải Click) để bật/tắt qua bàn phím hay UI Automation cũng chạy.
+    private bool _syncingPresent;
+
     private async void Present_Click(object sender, RoutedEventArgs e)
     {
-        if (_server is null) return;
+        if (_syncingPresent) return;
+        if (_server is null) { SetPresentToggle(); return; }
         PresentToggle.IsEnabled = false;
         try
         {
-            if (_presentation is null)
+            if (_presentation is null && ProjectionSource() is { } source)
+            {
+                // Chọn đúng một máy HS: chiếu màn hình máy đó cho cả lớp (khung hình lấy qua cửa sổ điều khiển của máy đó).
+                await ProjectStudentAsync(source);
+            }
+            else if (_presentation is null)
             {
                 var presentation = new PresentationController(_server, _logger, PresentLockCheck.IsChecked == true);
                 _presentation = presentation;
@@ -1122,10 +1132,52 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
 
     private void SetPresentToggle()
     {
-        PresentToggle.IsChecked = _presentation is not null;
-        PresentToggleText.Text = _presentation is null ? "Chiếu màn hình GV"
-            : _presentation.RelaySource is { } src ? $"Dừng chiếu {src}" : "Dừng chiếu";
+        _syncingPresent = true;
+        try { PresentToggle.IsChecked = _presentation is not null; }
+        finally { _syncingPresent = false; }
         UpdateCommandButtons();
+    }
+
+    /// <summary>Máy HS sẽ được chiếu khi bấm "Chiếu màn hình": đúng một máy đang chọn và đang trực tuyến; null = chiếu màn hình GV.</summary>
+    private StudentRow? ProjectionSource()
+    {
+        var selected = SelectedRows();
+        return selected.Count == 1 && selected[0].Online ? selected[0] : null;
+    }
+
+    private void UpdatePresentLabel()
+    {
+        if (_presentation is not null)
+        {
+            PresentToggleText.Text = _presentation.RelaySource is null ? "Dừng chiếu GV" : "Dừng chiếu HS";
+            PresentToggle.ToolTip = _presentation.RelaySource is { } src ? $"Dừng chiếu màn hình máy {src}" : "Dừng chiếu màn hình GV";
+        }
+        else if (ProjectionSource() is { } row)
+        {
+            PresentToggleText.Text = "Chiếu máy HS";
+            PresentToggle.ToolTip = $"Chiếu màn hình máy {row.MachineName} cho các máy còn lại (bỏ chọn để chiếu màn hình GV)";
+        }
+        else
+        {
+            PresentToggleText.Text = "Chiếu màn hình GV";
+            PresentToggle.ToolTip = "Chiếu màn hình máy GV cho mọi máy đang trực tuyến (chọn một máy HS để chiếu màn hình máy đó)";
+        }
+    }
+
+    /// <summary>Mở (hoặc dùng lại) cửa sổ điều khiển của máy HS rồi bắt đầu chiếu máy đó cho cả lớp.</summary>
+    private async Task ProjectStudentAsync(StudentRow row)
+    {
+        if (_server is null || !row.Online) return;
+        if (_controlWindows.TryGetValue(row.MachineName, out var existing))
+        {
+            existing.Activate();
+            await existing.StartProjectionAsync();
+            return;
+        }
+        var window = new ControlWindow(_server, row.MachineName, _logger, this) { Owner = this, ProjectOnStart = true };
+        _controlWindows[row.MachineName] = window;
+        window.Closed += (_, _) => _controlWindows.Remove(row.MachineName);
+        window.Show();
     }
 
     private readonly Dictionary<string, ControlWindow> _controlWindows = new(StringComparer.OrdinalIgnoreCase);
@@ -1314,7 +1366,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     private static void FixAccentText(Wpf.Ui.Appearance.ApplicationTheme theme)
     {
         var resources = Application.Current.Resources;
-        foreach (var key in new[] { "AccentButtonForeground", "AccentButtonForegroundPointerOver", "AccentButtonForegroundPressed", "TextOnAccentFillColorPrimaryBrush" })
+        foreach (var key in new[] { "AccentButtonForeground", "AccentButtonForegroundPointerOver", "AccentButtonForegroundPressed", "TextOnAccentFillColorPrimaryBrush",
+                                   "ToggleButtonForegroundChecked", "ToggleButtonForegroundCheckedPointerOver", "ToggleButtonForegroundCheckedPressed" })
         {
             if (theme == Wpf.Ui.Appearance.ApplicationTheme.Light) resources[key] = System.Windows.Media.Brushes.White;
             else resources.Remove(key);
@@ -1405,7 +1458,11 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
             }
             else
             {
-                item.Click += (_, _) => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, button));
+                item.Click += (_, _) =>
+                {
+                    if (button is System.Windows.Controls.Primitives.ToggleButton toggle) toggle.IsChecked = toggle.IsChecked != true;
+                    else button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, button));
+                };
             }
             menu.Items.Add(item);
         }

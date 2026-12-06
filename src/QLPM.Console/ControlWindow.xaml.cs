@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Threading;
@@ -60,7 +60,12 @@ public partial class ControlWindow : Wpf.Ui.Controls.FluentWindow
         PreviewKeyDown += OnKey;
         PreviewKeyUp += OnKey;
         Deactivated += (_, _) => ReleaseKeys();
-        Loaded += async (_, _) => { Surface.Focus(); await StartAsync(); };
+        Loaded += async (_, _) =>
+        {
+            Surface.Focus();
+            if (ProjectOnStart) await StartProjectionAsync();
+            else await StartAsync();
+        };
         Closing += async (_, _) => await StopAsync();
     }
 
@@ -164,8 +169,8 @@ public partial class ControlWindow : Wpf.Ui.Controls.FluentWindow
         {
             if (_projection is null)
             {
-                _projection = await _host.StartStudentProjectionAsync(_machine);
-                if (_projection is not null) await StartAsync(); // báo máy HS: đang bị chiếu
+                await StartProjectionAsync();
+                return;
             }
             else
             {
@@ -178,6 +183,29 @@ public partial class ControlWindow : Wpf.Ui.Controls.FluentWindow
         {
             ProjectToggle.Content = _projection is null ? "📽 Chiếu máy này cho cả lớp" : "⏹ Dừng chiếu";
             ProjectToggle.IsEnabled = true;
+        }
+    }
+
+    /// <summary>Mở cửa sổ là chiếu luôn máy này cho cả lớp (nút "Chiếu màn hình" ở cửa sổ chính khi đang chọn một máy).</summary>
+    public bool ProjectOnStart { get; init; }
+
+    /// <summary>Chiếu máy này cho cả lớp. Gọi khi chưa mở phiên (ProjectOnStart) cũng được: phiên mở luôn ở chế độ đang chiếu.</summary>
+    public async Task StartProjectionAsync()
+    {
+        if (_closingSent) return;
+        if (_projection is null)
+        {
+            ProjectToggle.IsEnabled = false;
+            try
+            {
+                _projection = await _host.StartStudentProjectionAsync(_machine);
+                await StartAsync(); // mở/ làm mới phiên; nếu đang chiếu thì báo máy HS "đang bị chiếu"
+            }
+            finally
+            {
+                ProjectToggle.Content = _projection is null ? "📽 Chiếu máy này cho cả lớp" : "⏹ Dừng chiếu";
+                ProjectToggle.IsEnabled = true;
+            }
         }
     }
 

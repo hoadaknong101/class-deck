@@ -1,4 +1,4 @@
-<ui:FluentWindow x:Class="QLPM.Console.MainWindow"
+﻿<ui:FluentWindow x:Class="QLPM.Console.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
@@ -147,7 +147,7 @@
                         <TextBlock Text="Điều khiển" Style="{StaticResource ToolLabel}"/>
                     </StackPanel>
                 </ui:Button>
-                <ToggleButton x:Name="PresentToggle" Style="{StaticResource ToolToggle}" Click="Present_Click" IsEnabled="False"
+                <ToggleButton x:Name="PresentToggle" Style="{StaticResource ToolToggle}" Checked="Present_Click" Unchecked="Present_Click" IsEnabled="False"
                               ToolTip="Chiếu màn hình máy này cho mọi máy đang trực tuyến (khóa phím HS: xem Cài đặt)">
                     <StackPanel>
                         <Border Style="{StaticResource ToolIconTile}" Background="#387C3AED">
