@@ -1,10 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <!-- Debug: cửa sổ console để xem log. Release: chạy ngầm, chỉ ghi log ra file. -->
+    <!-- Debug: kèm cửa sổ console để xem log. Release: chạy ngầm (chỉ icon khay), log ra file. -->
     <OutputType>Exe</OutputType>
     <OutputType Condition="'$(Configuration)' == 'Release'">WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <RootNamespace>QLPM.Agent</RootNamespace>
   </PropertyGroup>
 

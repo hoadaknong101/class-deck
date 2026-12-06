@@ -46,6 +46,11 @@ public sealed class TeacherServer : IAsyncDisposable
     public event Action<StudentInfo>? StudentChanged;
     /// <summary>Máy rớt kết nối (Online = false).</summary>
     public event Action<StudentInfo>? StudentDisconnected;
+    /// <summary>Ảnh màn hình thu nhỏ mới (tên máy, thông điệp). Gọi trên luồng mạng.</summary>
+    public event Action<string, ThumbnailMessage>? ThumbnailReceived;
+
+    /// <summary>Nếu khác null: tự gửi lệnh bắt đầu xem màn hình cho mỗi máy vừa kết nối.</summary>
+    public ThumbnailSettings? AutoThumbnails { get; set; }
 
     public int TlsPort => ((IPEndPoint?)_listener?.LocalEndpoint)?.Port ?? 0;
     public int DiscoveryPort => _discovery?.LocalPort ?? 0;
@@ -110,6 +115,16 @@ public sealed class TeacherServer : IAsyncDisposable
         {
             session.Pending.TryRemove(body.Id, out _);
         }
+    }
+
+    /// <summary>Gửi cùng một lệnh (ký riêng cho từng máy) tới các máy chỉ định, hoặc mọi máy đang kết nối nếu null.</summary>
+    public async Task<IReadOnlyDictionary<string, CommandResultMessage>> SendCommandToManyAsync(IEnumerable<string>? machines, string type,
+        JsonElement? args = null, TimeSpan? timeout = null, CancellationToken ct = default)
+    {
+        var targets = (machines ?? _sessions.Keys).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var tasks = targets.Select(m => SendCommandAsync(m, type, args, timeout, ct)).ToList();
+        var results = await Task.WhenAll(tasks).ConfigureAwait(false);
+        return targets.Zip(results).ToDictionary(p => p.First, p => p.Second, StringComparer.OrdinalIgnoreCase);
     }
 
     private async Task AcceptLoopAsync(CancellationToken ct)
@@ -189,6 +204,8 @@ public sealed class TeacherServer : IAsyncDisposable
             _log.LogInformation("Máy {Machine} ({User}) đã kết nối từ {Remote}.", hello.MachineName, hello.UserName, remote);
             _audit.Append("student.connect", new { machine = hello.MachineName, user = hello.UserName, remote, version = hello.AgentVersion });
             StudentChanged?.Invoke(session.Snapshot());
+            if (AutoThumbnails is { } thumbs)
+                Task.Run(() => SendCommandAsync(hello.MachineName, CommandTypes.ScreenThumbsStart, CommandArgs.ToElement(thumbs)), CancellationToken.None).Forget();
 
             var heartbeat = Task.Run(() => HeartbeatLoopAsync(session), CancellationToken.None);
             await ReceiveLoopAsync(session).ConfigureAwait(false);
@@ -231,6 +248,7 @@ public sealed class TeacherServer : IAsyncDisposable
         if (!string.Equals(hello.RoomId, _settings.RoomId, StringComparison.OrdinalIgnoreCase)) return "wrong-room";
         if (string.IsNullOrWhiteSpace(hello.MachineName) || hello.MachineName.Length > 64) return "bad-machine-name";
         if ((hello.UserName?.Length ?? 0) > 256) return "bad-user-name";
+        if ((hello.MacAddresses?.Count ?? 0) > 16) return "bad-mac-list";
         return null;
     }
 
@@ -254,6 +272,18 @@ public sealed class TeacherServer : IAsyncDisposable
                     break;
                 case CommandResultMessage result:
                     if (session.Pending.TryRemove(result.CommandId, out var tcs)) tcs.TrySetResult(result);
+                    break;
+                case ThumbnailMessage thumb:
+                    ThumbnailReceived?.Invoke(session.MachineName, thumb);
+                    break;
+                case HandMessage hand:
+                    if (session.HandRaised != hand.Raised)
+                    {
+                        session.HandRaised = hand.Raised;
+                        _audit.Append(hand.Raised ? "student.hand.raise" : "student.hand.lower", new { machine = session.MachineName });
+                        _log.LogInformation(hand.Raised ? "✋ {Machine} giơ tay." : "{Machine} hạ tay.", session.MachineName);
+                        StudentChanged?.Invoke(session.Snapshot());
+                    }
                     break;
                 case ByeMessage bye:
                     session.CloseReason = "agent:" + bye.Reason;
@@ -327,12 +357,13 @@ public sealed class TeacherServer : IAsyncDisposable
         public long HeartbeatSeq { get; set; }
         public string? HelperStatus { get; set; }
         public bool Online { get; set; } = true;
+        public bool HandRaised { get; set; }
         public string? CloseReason { get; set; }
         public CancellationToken Token => _cts.Token;
         public ConcurrentDictionary<string, TaskCompletionSource<CommandResultMessage>> Pending { get; } = new();
 
         public StudentInfo Snapshot() => new(Id, Hello.MachineName, Hello.UserName, Remote, Hello.AgentVersion,
-            Hello.OsVersion, ConnectedAt, LastSeen, HeartbeatSeq, HelperStatus, Online);
+            Hello.OsVersion, ConnectedAt, LastSeen, HeartbeatSeq, HelperStatus, Online, HandRaised, Hello.MacAddresses);
 
         public async Task CloseAsync(string? reason)
         {

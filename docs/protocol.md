@@ -1,6 +1,6 @@
-# Giao thức QLPM — phiên bản 1 (M0)
+# Giao thức QLPM — phiên bản 1 (M0 + M1)
 
-Tài liệu này mô tả đúng những gì code M0 đang làm. Code nằm ở `src/QLPM.Core`.
+Tài liệu này mô tả đúng những gì code đang làm sau M0 và phần M1 đã xong. Code nằm ở `src/QLPM.Core`.
 
 ## 1. Danh tính và gốc tin cậy
 
@@ -35,12 +35,14 @@ Console → unicast   {"t":"teacher","v":1,"room":"PHONG-TIN-1","port":7443,"fp"
 
 | t | Chiều | Trường |
 | --- | --- | --- |
-| `hello` | Agent → Console (bắt buộc là thông điệp đầu tiên, trong 10s) | protocolVersion, roomId, machineName, userName, agentVersion, osVersion |
+| `hello` | Agent → Console (bắt buộc là thông điệp đầu tiên, trong 10s) | protocolVersion, roomId, machineName, userName, agentVersion, osVersion, macAddresses (M1, tối đa 16) |
 | `welcome` | Console → Agent | protocolVersion, teacherName, heartbeatSeconds |
 | `hb` | hai chiều | seq, sentAt, helperStatus (Agent gửi: `ok` hoặc `unreachable`) |
 | `cmd` | Console → Agent | command: SignedCommand |
 | `result` | Agent → Console | commandId, ok, error, data |
 | `bye` | hai chiều | reason (`wrong-room`, `protocol-version`, `replaced`, `heartbeat-timeout`, `console-stop`…) |
+| `thumb` | Agent → Console (M1) | seq, width, height, quality, jpeg (base64) hoặc null + unavailable (`locked`) |
+| `hand` | Agent → Console (M1) | raised |
 
 ### Heartbeat và failsafe
 
@@ -76,6 +78,10 @@ Lệnh M0:
 | --- | --- | --- |
 | `agent.ping` | Agent | machine, user, time |
 | `helper.status` | Agent chuyển nguyên văn sang Helper | version, account, isSystem, isService, processId, uptimeSeconds |
+| `screen.thumbs.start` | Agent (M1) | args `{maxWidth 64–1280, intervalMs 200–10000}`; bật dải chỉ báo "GV đang xem màn hình" |
+| `screen.thumbs.stop` | Agent (M1) | tắt luồng ảnh và dải chỉ báo |
+| `msg.show` | Agent (M1) | args `{text ≤2000, url?}`; url chỉ http/https, học sinh tự bấm mới mở |
+| `hand.lower` | Agent (M1) | GV hạ tay giúp học sinh |
 
 ## 5. Agent ↔ Helper (named pipe `\\.\pipe\QLPM.Helper.v1`)
 
@@ -98,3 +104,13 @@ Các sự kiện được ghi: `console.start/stop`, `identity.created`, `config
 - **Chưa có quy trình xoay khóa GV.** Đổi khóa thì phải cài lại `student.json` trên mọi máy. Cần thiết kế lệnh "pin vân tay mới" được ký bằng khóa cũ.
 - **Phụ thuộc đồng hồ.** Máy HS lệch giờ quá 5 phút sẽ từ chối lệnh. Phòng máy cần đồng bộ giờ (NTP/w32time).
 - **Agent chưa có giao diện.** Chưa có banner minh bạch kiểu "GV có thể xem màn hình", sẽ thêm ở M1.
+
+## 8. M1: giám sát, giơ tay, tin nhắn, bật máy
+
+- **Ảnh màn hình thu nhỏ.** Agent chụp bằng GDI (BitBlt) và thu nhỏ về `maxWidth` (Console mặc định dùng 400 px, chu kỳ 1s). Nén JPEG với chất lượng thích ứng 25–80: gửi chậm hơn ½ chu kỳ thì giảm 10, chậm hơn ¼ chu kỳ thì giảm 5, nhanh hơn 1/10 chu kỳ thì tăng 5. Agent chỉ chụp khung tiếp theo khi khung trước đã gửi xong. Khung không đổi (so bằng hash XxHash64 của điểm ảnh) thì không gửi, nhưng cứ 10s vẫn gửi lại một lần. Khi màn hình khóa hoặc đang ở secure desktop, Agent gửi `unavailable: "locked"`.
+- **Minh bạch.** Suốt thời gian luồng ảnh chạy, máy HS hiện một dải đỏ "Giáo viên đang xem màn hình của bạn" ở góc phải dưới. Dải này luôn nằm trên cùng, chuột bấm xuyên qua được, và học sinh không đóng được. Luồng ảnh tự dừng khi mất kết nối.
+- **Giơ tay.** Học sinh dùng icon khay (menu hoặc nhấp đúp). Nếu đang mất kết nối, trạng thái giơ tay được gửi lại khi kết nối lại. Console hiện ✋, viền cam và phát âm báo. Sự kiện được ghi audit.
+- **Wake-on-LAN.** Agent báo MAC của các card vật lý trong `hello`. Console lưu danh sách máy của từng phòng ở `%LocalAppData%\QLPM\rooms\{phòng}.json`, nên máy đang tắt vẫn hiện trên lưới. Magic packet gửi tới cổng UDP 9, qua 255.255.255.255 và broadcast có hướng của từng card, theo đợt 5 máy cách nhau 3s. WOL không qua được router/VLAN; cần wake-proxy (M5).
+- Các lệnh M1 đều đi qua cơ chế lệnh ký như mục 4, kể cả lệnh nhẹ. Như vậy chỉ có một đường lệnh duy nhất để kiểm soát và audit.
+
+**Còn lại của M1, cần máy ảo hoặc máy thật để kiểm:** hành vi khi khóa màn hình hay chuyển người dùng (Fast User Switching), nhiều màn hình có DPI khác nhau, băng thông thật khi cả phòng 30–40 máy, WOL thật (cần BIOS bật WOL và máy cắm dây mạng).

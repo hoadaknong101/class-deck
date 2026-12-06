@@ -1,6 +1,8 @@
 # QLPM — Phần mềm quản lý phòng máy (viết lại)
 
-Mốc hiện tại: **M0 — Khung.** Console giáo viên ↔ Agent máy học sinh ↔ Helper Service. Có TLS với vân tay GV được pin, dò phòng qua UDP, giao thức theo khung, heartbeat hai chiều, lệnh ký bằng khóa riêng GV, và cài/gỡ máy HS bằng `student.json`.
+Mốc hiện tại: **M0 xong, M1 đang làm** (lưới màn hình, giơ tay, tin nhắn/link, bật máy WOL đã chạy; còn chờ thử trên máy ảo).
+
+**M0 — Khung.** Console giáo viên ↔ Agent máy học sinh ↔ Helper Service. Có TLS với vân tay GV được pin, dò phòng qua UDP, giao thức theo khung, heartbeat hai chiều, lệnh ký bằng khóa riêng GV, và cài/gỡ máy HS bằng `student.json`.
 
 Nền tảng là **.NET 10 (LTS, hỗ trợ tới 11/2028)**. Kế hoạch gốc ghi .NET 8, nhưng .NET 8 đã hết hỗ trợ từ 10/11/2026 nên dự án chuyển sang .NET 10.
 
@@ -11,7 +13,7 @@ src/QLPM.Core      Thư viện dùng chung: giao thức, ký/verify lệnh, pin 
 src/QLPM.Console   Console giáo viên (WPF)
 src/QLPM.Agent     Agent máy HS (chạy trong phiên người dùng, quyền thường)
 src/QLPM.Helper    Helper Service (Windows Service, LocalSystem)
-tests/QLPM.Tests   40 test: đơn vị + đầu-cuối Console↔Agent↔Helper qua loopback
+tests/QLPM.Tests   62 test: đơn vị + đầu-cuối Console↔Agent↔Helper qua loopback
 tools/             build, ký mã, cài/gỡ máy HS, firewall máy GV
 docs/protocol.md   Đặc tả giao thức v1 và giới hạn đã biết
 ```

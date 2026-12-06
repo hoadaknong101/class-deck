@@ -26,6 +26,14 @@ public static class CommandTypes
     /// <summary>Agent chuyển cho Helper; Helper tự verify chữ ký rồi trả trạng thái dịch vụ.</summary>
     public const string HelperStatus = "helper.status";
 
+    /// <summary>Bắt đầu gửi ảnh thu nhỏ. Args: <see cref="ThumbnailSettings"/>.</summary>
+    public const string ScreenThumbsStart = "screen.thumbs.start";
+    public const string ScreenThumbsStop = "screen.thumbs.stop";
+    /// <summary>Hiện tin nhắn (có thể kèm link) trên máy HS. Args: <see cref="MessageArgs"/>.</summary>
+    public const string MessageShow = "msg.show";
+    /// <summary>GV hạ tay giúp học sinh.</summary>
+    public const string HandLower = "hand.lower";
+
     public const string AllTargets = "*";
 
     public static bool IsHelperCommand(string type) => type.StartsWith("helper.", StringComparison.Ordinal);

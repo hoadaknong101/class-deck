@@ -5,6 +5,7 @@ using QLPM.Helper;
 
 // Helper Service: chạy dưới quyền SYSTEM (khi cài bằng tools\install-student.ps1).
 // Dev: chạy thẳng exe (không phải service) với --config <đường dẫn student.json>.
+QlpmRuntime.ConfigureThreadPool();
 var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
 {
     Args = args,

@@ -1,9 +1,12 @@
+using System.Collections;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Net.Sockets;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Extensions.Logging;
 using Microsoft.Win32;
@@ -11,6 +14,7 @@ using QLPM.Core;
 using QLPM.Core.Audit;
 using QLPM.Core.Config;
 using QLPM.Core.Logging;
+using QLPM.Core.Net;
 using QLPM.Core.Protocol;
 using QLPM.Core.Security;
 using QLPM.Core.Teacher;
@@ -19,6 +23,11 @@ namespace QLPM.Console;
 
 public partial class MainWindow : Window
 {
+    /// <summary>Bật máy theo đợt để tránh sụt áp khi cả phòng khởi động cùng lúc.</summary>
+    private const int WakeBatchSize = 5;
+    private static readonly TimeSpan WakeBatchDelay = TimeSpan.FromSeconds(3);
+    private static readonly ThumbnailSettings Thumbs = new(MaxWidth: 400, IntervalMs: 1000);
+
     private readonly ObservableCollection<StudentRow> _rows = [];
     private readonly ObservableCollection<string> _log = [];
     private readonly Dictionary<string, StudentRow> _rowsByMachine = new(StringComparer.OrdinalIgnoreCase);
@@ -29,10 +38,12 @@ public partial class MainWindow : Window
     private readonly AuditLog _audit;
     private TeacherIdentity? _identity;
     private TeacherServer? _server;
+    private MachineRoster? _roster;
 
     public MainWindow()
     {
         InitializeComponent();
+        TileList.ItemsSource = _rows;
         StudentGrid.ItemsSource = _rows;
         LogList.ItemsSource = _log;
 
@@ -43,7 +54,8 @@ public partial class MainWindow : Window
         _logger = _loggerFactory.CreateLogger("Console");
 
         _settings = TeacherSettings.LoadOrDefault(TeacherSettings.DefaultPath);
-        ApplyCommandLine(_settings);
+        if (ArgValue("--listen") is { } listen) _settings.ListenAddress = listen;
+        if (ArgValue("--room") is { } room) _settings.RoomId = room;
         RoomBox.Text = _settings.RoomId;
         _audit = new AuditLog(Path.Combine(QlpmPaths.UserDataDir, "audit", "console-audit.jsonl"));
 
@@ -53,15 +65,11 @@ public partial class MainWindow : Window
         Loaded += (_, _) => LoadIdentity();
     }
 
-    /// <summary>--listen 127.0.0.1 để thử trên một máy mà không mở cổng ra mạng (không hiện hộp thoại Firewall).</summary>
-    private static void ApplyCommandLine(TeacherSettings settings)
+    private static string? ArgValue(string name)
     {
         string[] args = Environment.GetCommandLineArgs();
-        for (int i = 1; i < args.Length - 1; i++)
-        {
-            if (args[i] == "--listen") settings.ListenAddress = args[i + 1];
-            if (args[i] == "--room") settings.RoomId = args[i + 1];
-        }
+        int i = Array.IndexOf(args, name);
+        return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
     }
 
     private void LoadIdentity()
@@ -82,20 +90,14 @@ public partial class MainWindow : Window
             _logger.LogError(ex, "Không nạp được khóa GV.");
             MessageBox.Show(this, $"Không nạp được khóa GV:\n{ex.Message}", "QLPM", MessageBoxButton.OK, MessageBoxImage.Error);
             StartButton.IsEnabled = false;
+            return;
         }
 
-        string? exportPath = ArgValue("--export-student");
-        if (_identity is not null && exportPath is not null) ExportStudentConfig(exportPath);
-
+        if (ArgValue("--export-student") is { } exportPath) ExportStudentConfig(exportPath);
         if (Environment.GetCommandLineArgs().Contains("--autostart")) Start_Click(this, new RoutedEventArgs());
     }
 
-    private static string? ArgValue(string name)
-    {
-        string[] args = Environment.GetCommandLineArgs();
-        int i = Array.IndexOf(args, name);
-        return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
-    }
+    // ───────────── Bắt đầu / dừng ─────────────
 
     private async void Start_Click(object sender, RoutedEventArgs e)
     {
@@ -106,11 +108,14 @@ public partial class MainWindow : Window
             StartButton.IsEnabled = false;
             await _server.DisposeAsync();
             _server = null;
-            foreach (var r in _rows.ToList()) if (!r.Online) RemoveRow(r);
+            _roster = null;
+            _rows.Clear();
+            _rowsByMachine.Clear();
             StartButton.Content = "Bắt đầu";
             StartButton.IsEnabled = true;
             RoomBox.IsEnabled = true;
             StatusText.Text = "Đã dừng.";
+            UpdateCommandButtons();
             return;
         }
 
@@ -123,9 +128,16 @@ public partial class MainWindow : Window
         _settings.RoomId = room;
         _settings.Save(TeacherSettings.DefaultPath);
 
-        var server = new TeacherServer(_identity, _settings, _audit, _loggerFactory.CreateLogger("Server"));
-        server.StudentChanged += info => Dispatcher.BeginInvoke(() => Upsert(info));
+        _roster = new MachineRoster(MachineRoster.PathForRoom(room));
+        foreach (var entry in _roster.Entries) GetOrAddRow(entry.MachineName).UpdateRoster(entry);
+
+        var server = new TeacherServer(_identity, _settings, _audit, _loggerFactory.CreateLogger("Server"))
+        {
+            AutoThumbnails = WatchCheck.IsChecked == true ? Thumbs : null,
+        };
+        server.StudentChanged += info => { _roster?.Observe(info); Dispatcher.BeginInvoke(() => Upsert(info)); };
         server.StudentDisconnected += info => Dispatcher.BeginInvoke(() => Upsert(info));
+        server.ThumbnailReceived += OnThumbnail;
         try
         {
             server.Start();
@@ -143,54 +155,123 @@ public partial class MainWindow : Window
         StartButton.Content = "Dừng";
         RoomBox.IsEnabled = false;
         StatusText.Text = $"Đang nghe {_settings.ListenAddress}:{server.TlsPort} (TLS), UDP {server.DiscoveryPort} — phòng {room}";
+        UpdateCommandButtons();
+    }
+
+    // ───────────── Cập nhật lưới ─────────────
+
+    private StudentRow GetOrAddRow(string machine)
+    {
+        if (!_rowsByMachine.TryGetValue(machine, out var row))
+        {
+            row = new StudentRow(machine);
+            _rowsByMachine[machine] = row;
+            // giữ thứ tự theo tên máy
+            int index = 0;
+            while (index < _rows.Count && string.Compare(_rows[index].MachineName, machine, StringComparison.OrdinalIgnoreCase) < 0) index++;
+            _rows.Insert(index, row);
+        }
+        return row;
     }
 
     private void Upsert(StudentInfo info)
     {
-        if (_rowsByMachine.TryGetValue(info.MachineName, out var row))
-        {
-            row.Update(info);
-        }
-        else
-        {
-            row = new StudentRow(info);
-            _rowsByMachine[info.MachineName] = row;
-            _rows.Add(row);
-        }
+        var row = GetOrAddRow(info.MachineName);
+        bool handWasRaised = row.HandRaised;
+        row.Update(info);
+        if (!handWasRaised && row.HandRaised) System.Media.SystemSounds.Asterisk.Play();
         UpdateCommandButtons();
     }
 
-    private void RemoveRow(StudentRow row)
+    /// <summary>Giải mã JPEG trên luồng mạng (đóng băng để dùng chéo luồng), rồi gán vào ô trên luồng UI.</summary>
+    private void OnThumbnail(string machine, ThumbnailMessage message)
     {
-        _rows.Remove(row);
-        _rowsByMachine.Remove(row.MachineName);
+        BitmapImage? image = null;
+        if (message.Jpeg is { Length: > 0 })
+        {
+            try
+            {
+                var bitmap = new BitmapImage();
+                bitmap.BeginInit();
+                bitmap.CacheOption = BitmapCacheOption.OnLoad;
+                bitmap.StreamSource = new MemoryStream(Convert.FromBase64String(message.Jpeg));
+                bitmap.EndInit();
+                bitmap.Freeze();
+                image = bitmap;
+            }
+            catch (Exception ex) when (ex is FormatException or NotSupportedException or IOException)
+            {
+                _logger.LogDebug("Ảnh từ {Machine} hỏng: {Message}", machine, ex.Message);
+                return;
+            }
+        }
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (_rowsByMachine.TryGetValue(machine, out var row)) row.SetThumbnail(image, message.Unavailable);
+        });
     }
 
-    private void StudentGrid_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e) => UpdateCommandButtons();
+    // ───────────── Chọn máy ─────────────
+
+    private IReadOnlyList<StudentRow> SelectedRows()
+    {
+        IList items = Tabs.SelectedIndex == 0 ? TileList.SelectedItems : StudentGrid.SelectedItems;
+        return items.OfType<StudentRow>().ToList();
+    }
+
+    private void Tabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (e.Source == Tabs) UpdateCommandButtons();
+    }
+
+    private void Selection_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        e.Handled = true; // không để sự kiện nổi lên TabControl
+        UpdateCommandButtons();
+    }
 
     private void UpdateCommandButtons()
     {
-        bool enabled = _server is not null && StudentGrid.SelectedItem is StudentRow { Online: true };
-        PingButton.IsEnabled = enabled;
-        HelperButton.IsEnabled = enabled;
+        var selected = SelectedRows();
+        bool running = _server is not null;
+        int online = selected.Count(r => r.Online);
+        PingButton.IsEnabled = running && online > 0;
+        HelperButton.IsEnabled = running && online > 0;
+        LowerHandButton.IsEnabled = running && selected.Any(r => r.HandRaised);
+        MessageButton.IsEnabled = running && _rows.Any(r => r.Online);
+        WakeButton.IsEnabled = running && selected.Any(r => r.CanWake);
+        ForgetButton.IsEnabled = running && selected.Count > 0 && selected.All(r => !r.Online);
+        int hands = _rows.Count(r => r.HandRaised);
+        SelectionText.Text = $"{_rows.Count(r => r.Online)}/{_rows.Count} máy trực tuyến" +
+                             (hands > 0 ? $" · ✋ {hands} giơ tay" : "") +
+                             (selected.Count > 0 ? $" · đang chọn {selected.Count}" : "");
     }
 
-    private async void PingAgent_Click(object sender, RoutedEventArgs e) => await RunCommandAsync(CommandTypes.AgentPing);
-    private async void HelperStatus_Click(object sender, RoutedEventArgs e) => await RunCommandAsync(CommandTypes.HelperStatus);
+    // ───────────── Lệnh ─────────────
 
-    private async Task RunCommandAsync(string type)
+    private async void PingAgent_Click(object sender, RoutedEventArgs e) => await RunOnSelectedAsync(CommandTypes.AgentPing, null);
+    private async void HelperStatus_Click(object sender, RoutedEventArgs e) => await RunOnSelectedAsync(CommandTypes.HelperStatus, null);
+    private async void LowerHand_Click(object sender, RoutedEventArgs e) =>
+        await RunOnRowsAsync(SelectedRows().Where(r => r.HandRaised).ToList(), CommandTypes.HandLower, null);
+
+    private Task RunOnSelectedAsync(string type, JsonElement? args) =>
+        RunOnRowsAsync(SelectedRows().Where(r => r.Online).ToList(), type, args);
+
+    private async Task RunOnRowsAsync(IReadOnlyList<StudentRow> rows, string type, JsonElement? args)
     {
-        if (_server is null || StudentGrid.SelectedItem is not StudentRow row) return;
-        row.LastResult = $"{type}: đang gửi…";
+        if (_server is null || rows.Count == 0) return;
+        foreach (var r in rows) r.LastResult = $"{type}: đang gửi…";
         var sw = Stopwatch.StartNew();
-        var result = await _server.SendCommandAsync(row.MachineName, type);
+        var results = await _server.SendCommandToManyAsync(rows.Select(r => r.MachineName), type, args);
         sw.Stop();
 
-        string detail = result.Ok
-            ? $"OK ({sw.ElapsedMilliseconds} ms) {Summarize(result.Data)}"
-            : $"LỖI: {result.Error}";
-        row.LastResult = $"{type}: {detail}";
-        _logger.LogInformation("{Machine} ← {Type}: {Detail}", row.MachineName, type, detail);
+        foreach (var (machine, result) in results)
+        {
+            string detail = result.Ok ? $"OK ({sw.ElapsedMilliseconds} ms) {Summarize(result.Data)}" : $"LỖI: {result.Error}";
+            if (_rowsByMachine.TryGetValue(machine, out var row)) row.LastResult = $"{type}: {detail}";
+            if (rows.Count <= 3 || !result.Ok) _logger.LogInformation("{Machine} ← {Type}: {Detail}", machine, type, detail);
+        }
+        if (rows.Count > 3) _logger.LogInformation("{Type}: {Ok}/{Total} máy OK.", type, results.Count(r => r.Value.Ok), results.Count);
     }
 
     private static string Summarize(JsonElement? data)
@@ -198,6 +279,70 @@ public partial class MainWindow : Window
         if (data is not { ValueKind: JsonValueKind.Object } obj) return "";
         return string.Join(", ", obj.EnumerateObject().Select(p => $"{p.Name}={p.Value}"));
     }
+
+    private async void WatchCheck_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_server is null) return;
+        bool on = WatchCheck.IsChecked == true;
+        _server.AutoThumbnails = on ? Thumbs : null;
+        if (!on) foreach (var r in _rows) r.ClearThumbnail();
+        var online = _rows.Where(r => r.Online).ToList();
+        await RunOnRowsAsync(online, on ? CommandTypes.ScreenThumbsStart : CommandTypes.ScreenThumbsStop,
+            on ? CommandArgs.ToElement(Thumbs) : null);
+    }
+
+    private async void Message_Click(object sender, RoutedEventArgs e)
+    {
+        if (_server is null) return;
+        var selectedOnline = SelectedRows().Where(r => r.Online).ToList();
+        var dialog = new SendMessageWindow(selectedOnline.Count) { Owner = this };
+        if (dialog.ShowDialog() != true || dialog.Result is null) return;
+
+        var targets = dialog.ToAll ? _rows.Where(r => r.Online).ToList() : selectedOnline;
+        _logger.LogInformation("Gửi tin nhắn tới {Count} máy.", targets.Count);
+        await RunOnRowsAsync(targets, CommandTypes.MessageShow, CommandArgs.ToElement(dialog.Result));
+    }
+
+    private async void Wake_Click(object sender, RoutedEventArgs e)
+    {
+        var targets = SelectedRows().Where(r => r.CanWake).ToList();
+        if (targets.Count == 0) return;
+        WakeButton.IsEnabled = false;
+        try
+        {
+            for (int i = 0; i < targets.Count; i += WakeBatchSize)
+            {
+                if (i > 0) await Task.Delay(WakeBatchDelay);
+                var batch = targets.Skip(i).Take(WakeBatchSize).ToList();
+                int sent = await WakeOnLan.SendAsync(batch.SelectMany(r => r.MacAddresses));
+                foreach (var r in batch) r.LastResult = $"WOL: đã gửi gói đánh thức ({DateTime.Now:HH:mm:ss})";
+                _audit.Append("wol.sent", new { machines = batch.Select(r => r.MachineName), packets = sent });
+                _logger.LogInformation("Bật máy đợt {N}: {Machines} ({Sent} gói).", i / WakeBatchSize + 1,
+                    string.Join(", ", batch.Select(r => r.MachineName)), sent);
+            }
+        }
+        finally
+        {
+            UpdateCommandButtons();
+        }
+    }
+
+    private void Forget_Click(object sender, RoutedEventArgs e)
+    {
+        var rows = SelectedRows().Where(r => !r.Online).ToList();
+        if (rows.Count == 0 || _roster is null) return;
+        if (MessageBox.Show(this, $"Xóa {rows.Count} máy khỏi danh sách phòng? (Máy sẽ hiện lại khi kết nối.)", "QLPM",
+                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        foreach (var r in rows)
+        {
+            _roster.Remove(r.MachineName);
+            _rows.Remove(r);
+            _rowsByMachine.Remove(r.MachineName);
+        }
+        UpdateCommandButtons();
+    }
+
+    // ───────────── Xuất cấu hình ─────────────
 
     private void Export_Click(object sender, RoutedEventArgs e)
     {

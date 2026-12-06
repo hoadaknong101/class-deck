@@ -16,4 +16,7 @@ public sealed class AgentOptions
     /// <summary>Chỉ dùng cho test: đích gửi gói dò thay cho broadcast.</summary>
     public IEnumerable<IPEndPoint>? DiscoveryTargets { get; init; }
     public IPAddress? DiscoveryBindAddress { get; init; }
+    /// <summary>Null = GdiScreenCapturer. Test truyền bộ chụp giả.</summary>
+    public IScreenCapturer? ScreenCapturer { get; init; }
+    public IReadOnlyList<string>? MacAddresses { get; init; }
 }

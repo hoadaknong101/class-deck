@@ -12,4 +12,6 @@ public sealed record StudentInfo(
     DateTimeOffset LastSeen,
     long HeartbeatSeq,
     string? HelperStatus,
-    bool Online);
+    bool Online,
+    bool HandRaised = false,
+    IReadOnlyList<string>? MacAddresses = null);

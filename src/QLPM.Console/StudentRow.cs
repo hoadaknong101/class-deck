@@ -1,42 +1,62 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using System.Windows.Media;
 using QLPM.Core.Protocol;
 using QLPM.Core.Teacher;
 
 namespace QLPM.Console;
 
-/// <summary>Một dòng trong lưới máy HS.</summary>
+/// <summary>Một máy trong phòng: có thể đang kết nối (có StudentInfo) hoặc chỉ biết qua danh sách đã lưu (đang tắt).</summary>
 public sealed class StudentRow : INotifyPropertyChanged
 {
-    private StudentInfo _info;
+    private StudentInfo? _info;
+    private RosterEntry? _roster;
+    private ImageSource? _thumbnail;
+    private string? _unavailable;
     private string _lastResult = "";
 
-    public StudentRow(StudentInfo info) => _info = info;
+    public StudentRow(string machineName) => MachineName = machineName;
 
-    public string MachineName => _info.MachineName;
-    public string UserName => _info.UserName;
-    public string RemoteAddress => _info.RemoteAddress;
-    public string AgentVersion => _info.AgentVersion;
-    public bool Online => _info.Online;
-    public string Status => _info.Online ? "Trực tuyến" : "Mất kết nối";
-    public long HeartbeatSeq => _info.HeartbeatSeq;
+    public string MachineName { get; }
+    public string UserName => _info is { Online: true } ? _info.UserName : "";
+    public string RemoteAddress => _info?.RemoteAddress ?? _roster?.LastAddress ?? "";
+    public string AgentVersion => _info?.AgentVersion ?? "";
+    public bool Online => _info?.Online == true;
+    public string Status => Online ? "Trực tuyến" : "Tắt / mất kết nối";
+    public long HeartbeatSeq => _info?.HeartbeatSeq ?? 0;
+    public bool HandRaised => Online && _info!.HandRaised;
+    public IReadOnlyList<string> MacAddresses => _info?.MacAddresses is { Count: > 0 } m ? m : _roster?.MacAddresses ?? [];
+    public string MacText => string.Join(", ", MacAddresses);
+    public bool CanWake => !Online && MacAddresses.Count > 0;
 
     public string LastSeenText
     {
         get
         {
-            var ago = DateTimeOffset.UtcNow - _info.LastSeen;
-            return $"{_info.LastSeen.ToLocalTime():HH:mm:ss} ({Math.Max(0, (int)ago.TotalSeconds)}s trước)";
+            var last = _info?.LastSeen ?? _roster?.LastSeen;
+            if (last is null) return "";
+            var ago = DateTimeOffset.UtcNow - last.Value;
+            string agoText = ago.TotalSeconds < 120 ? $"{Math.Max(0, (int)ago.TotalSeconds)}s" :
+                             ago.TotalHours < 2 ? $"{(int)ago.TotalMinutes} phút" : $"{(int)ago.TotalHours} giờ";
+            return $"{last.Value.ToLocalTime():HH:mm:ss} ({agoText} trước)";
         }
     }
 
-    public string HelperText => _info.HelperStatus switch
+    public string HelperText => !Online ? "" : _info!.HelperStatus switch
     {
         HelperStatuses.Ok => "Đang chạy",
         HelperStatuses.Unreachable => "Không liên lạc được",
         null => "Chưa rõ",
         var s => s,
     };
+
+    public ImageSource? Thumbnail => Online ? _thumbnail : null;
+
+    /// <summary>Chữ hiện trên ô khi không có ảnh.</summary>
+    public string? TileNote => !Online ? "Đang tắt / mất kết nối"
+        : _unavailable == "locked" ? "Màn hình đang khóa"
+        : _thumbnail is null ? "Chờ ảnh màn hình…"
+        : null;
 
     public string LastResult
     {
@@ -46,8 +66,32 @@ public sealed class StudentRow : INotifyPropertyChanged
 
     public void Update(StudentInfo info)
     {
+        bool wasOnline = Online;
         _info = info;
-        Raise(string.Empty); // làm mới mọi cột
+        if (wasOnline && !info.Online) { _thumbnail = null; _unavailable = null; }
+        Raise(string.Empty);
+    }
+
+    public void UpdateRoster(RosterEntry entry)
+    {
+        _roster = entry;
+        Raise(string.Empty);
+    }
+
+    public void SetThumbnail(ImageSource? image, string? unavailable)
+    {
+        if (image is not null) _thumbnail = image;
+        _unavailable = unavailable;
+        Raise(nameof(Thumbnail));
+        Raise(nameof(TileNote));
+    }
+
+    public void ClearThumbnail()
+    {
+        _thumbnail = null;
+        _unavailable = null;
+        Raise(nameof(Thumbnail));
+        Raise(nameof(TileNote));
     }
 
     public void Tick() => Raise(nameof(LastSeenText));

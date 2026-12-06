@@ -18,7 +18,7 @@ public enum AgentState { Searching, Connecting, Connected, Disconnected }
 /// <summary>
 /// Phía máy HS: tìm GV → TLS với vân tay đã pin → hello → heartbeat hai chiều.
 /// Nhận lệnh ký: tự verify, lệnh "helper.*" chuyển nguyên văn cho Helper (Helper verify lại).
-/// Mất kết nối hoặc mất heartbeat thì gọi failsafe rồi kết nối lại với backoff.
+/// Mất kết nối hoặc mất heartbeat thì dừng gửi màn hình, gọi failsafe rồi kết nối lại với backoff.
 /// </summary>
 public sealed class AgentClient
 {
@@ -27,7 +27,12 @@ public sealed class AgentClient
     private readonly TimeProvider _time;
     private readonly CommandVerifier _verifier;
     private readonly HelperPipeClient _helper;
+    private readonly IScreenCapturer _capturer;
     private readonly Random _jitter = new();
+    private readonly object _thumbLock = new();
+    private FramedConnection? _connection;
+    private CancellationTokenSource? _thumbCts;
+    private volatile bool _handRaised;
 
     public AgentClient(AgentOptions options, ILogger log, TimeProvider? time = null)
     {
@@ -36,15 +41,37 @@ public sealed class AgentClient
         _time = time ?? TimeProvider.System;
         _verifier = new CommandVerifier(options.Config.TeacherFingerprint, options.Config.RoomId, options.MachineName, new ReplayCache(), _time);
         _helper = new HelperPipeClient(options.HelperPipeName);
+        _capturer = options.ScreenCapturer ?? new GdiScreenCapturer();
     }
 
     public AgentState State { get; private set; } = AgentState.Searching;
+    public bool HandRaised => _handRaised;
+    public bool Monitoring { get; private set; }
+
     public event Action<AgentState>? StateChanged;
+    /// <summary>GV gửi tin nhắn/link (đã verify chữ ký và kiểm tra link).</summary>
+    public event Action<MessageArgs>? MessageReceived;
+    /// <summary>GV bắt đầu/dừng xem màn hình. UI phải hiện chỉ báo khi true.</summary>
+    public event Action<bool>? MonitoringChanged;
+    /// <summary>Trạng thái giơ tay đổi (do học sinh hoặc GV hạ tay).</summary>
+    public event Action<bool>? HandChanged;
 
     /// <summary>
-    /// Failsafe khi rớt kết nối với GV. M0 chỉ ghi log; M3 sẽ dùng để gỡ chặn Internet, hủy lệnh dở.
+    /// Failsafe khi rớt kết nối với GV. M0/M1 chỉ ghi log; M3 sẽ dùng để gỡ chặn Internet, hủy lệnh dở.
     /// </summary>
     public Func<string, Task>? OnConnectionLost { get; set; }
+
+    /// <summary>Học sinh giơ/hạ tay. Nếu đang mất kết nối, trạng thái được gửi khi kết nối lại.</summary>
+    public async Task SetHandRaisedAsync(bool raised)
+    {
+        if (_handRaised == raised) return;
+        _handRaised = raised;
+        HandChanged?.Invoke(raised);
+        var conn = _connection;
+        if (conn is null) return;
+        try { await conn.SendAsync(new HandMessage(raised), CancellationToken.None).ConfigureAwait(false); }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException or OperationCanceledException) { }
+    }
 
     public async Task RunAsync(CancellationToken ct)
     {
@@ -57,13 +84,9 @@ public sealed class AgentClient
                 SetState(AgentState.Searching);
                 var endpoint = await ResolveTeacherAsync(ct).ConfigureAwait(false);
                 if (endpoint is null)
-                {
                     _log.LogInformation("Chưa tìm thấy GV phòng {Room}.", _options.Config.RoomId);
-                }
                 else
-                {
                     established = await RunSessionAsync(endpoint, ct).ConfigureAwait(false);
-                }
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -134,7 +157,8 @@ public sealed class AgentClient
 
         var connection = new FramedConnection(ssl);
         await connection.SendAsync(new HelloMessage(ProtocolConstants.Version, _options.Config.RoomId,
-            _options.MachineName, _options.UserName, _options.AgentVersion, _options.OsVersion), handshake.Token).ConfigureAwait(false);
+            _options.MachineName, _options.UserName, _options.AgentVersion, _options.OsVersion,
+            _options.MacAddresses ?? NetworkInfo.GetPhysicalMacAddresses()), handshake.Token).ConfigureAwait(false);
 
         var reply = await connection.ReceiveAsync(handshake.Token).ConfigureAwait(false);
         if (reply is ByeMessage bye)
@@ -146,11 +170,34 @@ public sealed class AgentClient
 
         var interval = TimeSpan.FromSeconds(Math.Clamp(welcome.HeartbeatSeconds, 1, 60));
         _log.LogInformation("Đã kết nối GV {Teacher} tại {Endpoint} (TLS {Protocol}).", welcome.TeacherName, endpoint, ssl.SslProtocol);
+        _connection = connection;
         SetState(AgentState.Connected);
+        if (_handRaised) await connection.SendAsync(new HandMessage(true), handshake.Token).ConfigureAwait(false);
 
         using var session = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var lastFromTeacher = _time.GetUtcNow();
         string reason = "closed";
+
+        // Dò Helper ở vòng riêng để heartbeat không bao giờ bị chậm theo pipe.
+        // Máy HS bận (vừa đăng nhập, Defender quét…) có thể trả lời pipe chậm: chờ tới 3s
+        // và chỉ báo "unreachable" khi hỏng 2 lần liên tiếp, tránh trạng thái nhấp nháy.
+        string helperStatus = HelperStatuses.Unreachable;
+        var helperProbe = Task.Run(async () =>
+        {
+            int failures = 0;
+            try
+            {
+                while (!session.Token.IsCancellationRequested)
+                {
+                    string probe = await _helper.PingAsync(TimeSpan.FromSeconds(3), session.Token).ConfigureAwait(false);
+                    failures = probe == HelperStatuses.Ok ? 0 : failures + 1;
+                    if (failures == 0) helperStatus = HelperStatuses.Ok;
+                    else if (failures >= 2) helperStatus = HelperStatuses.Unreachable;
+                    await Task.Delay(interval, _time, session.Token).ConfigureAwait(false);
+                }
+            }
+            catch (OperationCanceledException) { }
+        }, CancellationToken.None);
 
         var heartbeat = Task.Run(async () =>
         {
@@ -160,8 +207,7 @@ public sealed class AgentClient
             {
                 while (!session.Token.IsCancellationRequested)
                 {
-                    string helper = await _helper.PingAsync(TimeSpan.FromSeconds(1), session.Token).ConfigureAwait(false);
-                    await connection.SendAsync(new HeartbeatMessage(++seq, _time.GetUtcNow(), helper), session.Token).ConfigureAwait(false);
+                    await connection.SendAsync(new HeartbeatMessage(++seq, _time.GetUtcNow(), helperStatus), session.Token).ConfigureAwait(false);
                     await Task.Delay(interval, _time, session.Token).ConfigureAwait(false);
                     if (_time.GetUtcNow() - lastFromTeacher > dropAfter)
                     {
@@ -186,18 +232,17 @@ public sealed class AgentClient
                 if (message is null) { reason = "teacher-closed"; break; }
                 lastFromTeacher = _time.GetUtcNow();
 
-                switch (message)
+                if (message is CommandMessage command)
                 {
-                    case CommandMessage command:
-                        _ = Task.Run(() => HandleCommandAsync(connection, command, session.Token), CancellationToken.None);
-                        break;
-                    case ByeMessage b:
-                        reason = "teacher:" + b.Reason;
-                        _log.LogInformation("GV đóng phiên: {Reason}", b.Reason);
-                        goto done;
+                    _ = Task.Run(() => HandleCommandAsync(connection, command, session.Token), CancellationToken.None);
+                }
+                else if (message is ByeMessage b)
+                {
+                    reason = "teacher:" + b.Reason;
+                    _log.LogInformation("GV đóng phiên: {Reason}", b.Reason);
+                    break;
                 }
             }
-        done:;
         }
         catch (Exception ex) when (ex is IOException or OperationCanceledException or ObjectDisposedException or InvalidDataException or SocketException)
         {
@@ -206,8 +251,10 @@ public sealed class AgentClient
         }
         finally
         {
+            _connection = null;
+            StopThumbnails();
             session.Cancel();
-            try { await heartbeat.ConfigureAwait(false); } catch { }
+            try { await Task.WhenAll(heartbeat, helperProbe).ConfigureAwait(false); } catch { }
             SetState(AgentState.Disconnected);
         }
 
@@ -233,17 +280,24 @@ public sealed class AgentClient
         {
             var body = verified.Body!;
             _log.LogInformation("Nhận lệnh {Type} ({Id}).", body.Type, body.Id);
-            result = body.Type switch
+            try
             {
-                CommandTypes.AgentPing => new CommandResultMessage(body.Id, true, null, JsonSerializer.SerializeToElement(new
+                result = body.Type switch
                 {
-                    machine = _options.MachineName,
-                    user = _options.UserName,
-                    time = _time.GetUtcNow(),
-                }, QlpmJson.Options)),
-                var t when CommandTypes.IsHelperCommand(t) => await ForwardToHelperAsync(body, message.Command, ct).ConfigureAwait(false),
-                _ => new CommandResultMessage(body.Id, false, "unknown-command"),
-            };
+                    CommandTypes.AgentPing => Ok(body, new { machine = _options.MachineName, user = _options.UserName, time = _time.GetUtcNow() }),
+                    CommandTypes.ScreenThumbsStart => StartThumbnails(body, connection, ct),
+                    CommandTypes.ScreenThumbsStop => StopThumbnailsCommand(body),
+                    CommandTypes.MessageShow => ShowMessage(body),
+                    CommandTypes.HandLower => await LowerHandAsync(body).ConfigureAwait(false),
+                    var t when CommandTypes.IsHelperCommand(t) => await ForwardToHelperAsync(body, message.Command, ct).ConfigureAwait(false),
+                    _ => new CommandResultMessage(body.Id, false, "unknown-command"),
+                };
+            }
+            catch (Exception ex)
+            {
+                _log.LogError(ex, "Lệnh {Type} lỗi.", body.Type);
+                result = new CommandResultMessage(body.Id, false, "handler-error");
+            }
         }
 
         try
@@ -256,10 +310,79 @@ public sealed class AgentClient
         }
     }
 
+    private static CommandResultMessage Ok(CommandBody body, object? data = null) =>
+        new(body.Id, true, null, data is null ? null : JsonSerializer.SerializeToElement(data, QlpmJson.Options));
+
+    private CommandResultMessage StartThumbnails(CommandBody body, FramedConnection connection, CancellationToken sessionToken)
+    {
+        var settings = (CommandArgs.Read<ThumbnailSettings>(body.Args) ?? new ThumbnailSettings()).Clamp();
+        CancellationTokenSource cts;
+        lock (_thumbLock)
+        {
+            _thumbCts?.Cancel();
+            cts = _thumbCts = CancellationTokenSource.CreateLinkedTokenSource(sessionToken);
+        }
+        SetMonitoring(true);
+
+        var streamer = new ThumbnailStreamer(_capturer, (m, t) => connection.SendAsync(m, t), _log, _time);
+        _ = Task.Run(async () =>
+        {
+            try { await streamer.RunAsync(settings, cts.Token).ConfigureAwait(false); }
+            catch (Exception ex) when (ex is OperationCanceledException or IOException or ObjectDisposedException) { }
+            catch (Exception ex) { _log.LogError(ex, "Luồng ảnh màn hình lỗi."); }
+            finally
+            {
+                lock (_thumbLock)
+                {
+                    if (ReferenceEquals(_thumbCts, cts)) { _thumbCts = null; SetMonitoring(false); }
+                }
+            }
+        }, CancellationToken.None);
+        return Ok(body, new { settings.MaxWidth, settings.IntervalMs });
+    }
+
+    private CommandResultMessage StopThumbnailsCommand(CommandBody body)
+    {
+        StopThumbnails();
+        return Ok(body);
+    }
+
+    private void StopThumbnails()
+    {
+        lock (_thumbLock)
+        {
+            _thumbCts?.Cancel();
+            _thumbCts = null;
+        }
+        SetMonitoring(false);
+    }
+
+    private CommandResultMessage ShowMessage(CommandBody body)
+    {
+        var args = CommandArgs.Read<MessageArgs>(body.Args);
+        string? error = args is null ? "bad-args" : args.Validate();
+        if (error is not null) return new CommandResultMessage(body.Id, false, error);
+        MessageReceived?.Invoke(args! with { Text = args!.Text ?? "" });
+        return Ok(body);
+    }
+
+    private async Task<CommandResultMessage> LowerHandAsync(CommandBody body)
+    {
+        await SetHandRaisedAsync(false).ConfigureAwait(false);
+        return Ok(body);
+    }
+
     private async Task<CommandResultMessage> ForwardToHelperAsync(CommandBody body, SignedCommand signed, CancellationToken ct)
     {
         var response = await _helper.ExecAsync(signed, TimeSpan.FromSeconds(10), ct).ConfigureAwait(false);
         return new CommandResultMessage(body.Id, response.Ok, response.Error, response.Data);
+    }
+
+    private void SetMonitoring(bool value)
+    {
+        if (Monitoring == value) return;
+        Monitoring = value;
+        MonitoringChanged?.Invoke(value);
     }
 
     private void SetState(AgentState state)
