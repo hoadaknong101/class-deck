@@ -1,13 +1,11 @@
-<ui:FluentWindow x:Class="QLPM.Console.SubmissionsWindow"
+<local:HostedPage x:Class="QLPM.Console.SubmissionsPage"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-        Title="Bài nộp" Width="860" Height="560" WindowStartupLocation="CenterOwner"
-        ExtendsContentIntoTitleBar="True" WindowBackdropType="Mica" WindowCornerPreference="Round">
+        xmlns:local="clr-namespace:QLPM.Console">
     <DockPanel>
-        <ui:TitleBar DockPanel.Dock="Top" Title="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}"/>
 
-    <DockPanel Margin="16,4,16,16">
+    <DockPanel Margin="16,12,16,12">
         <DockPanel DockPanel.Dock="Top">
             <TextBlock Text="Bài:" VerticalAlignment="Center" Margin="0,0,6,0"/>
             <Button DockPanel.Dock="Right" Content="📂 Mở thư mục bài nộp" Click="OpenFolder_Click" Margin="6,0,0,0"/>
@@ -28,4 +26,4 @@
         </DataGrid>
     </DockPanel>
     </DockPanel>
-</ui:FluentWindow>
+</local:HostedPage>

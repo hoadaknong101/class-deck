@@ -20,6 +20,7 @@ internal sealed class AgentTray : ApplicationContext
     private int _framePending; // 1 = đã có khung đang chờ vẽ: bỏ khung mới để không dồn ứ
     private readonly MonitoringBanner _controlBanner = new("🖱  Giáo viên đang điều khiển máy của bạn", Color.FromArgb(200, 110, 0), topCenter: true);
     private readonly Control _ui = new();
+    private readonly StudentHome _home;
 
     public AgentTray(AgentClient client, string room)
     {
@@ -28,9 +29,11 @@ internal sealed class AgentTray : ApplicationContext
         _ui.CreateControl(); // để Invoke về luồng UI
         _blank.KeepAbove = _banner; // chỉ báo "GV đang xem" vẫn hiện trên lớp khóa
 
+        _home = new StudentHome(client, room, OpenSubmit);
         _statusItem = new ToolStripMenuItem("Đang tìm giáo viên…") { Enabled = false };
         _handItem = new ToolStripMenuItem("✋ Giơ tay", null, async (_, _) => await _client.SetHandRaisedAsync(!_client.HandRaised));
         var menu = new ContextMenuStrip();
+        menu.Items.Add(new ToolStripMenuItem("🏠 Mở QLPM", null, (_, _) => _home.ShowHome()) { Font = new Font(menu.Font, FontStyle.Bold) });
         menu.Items.Add(_statusItem);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(_handItem);
@@ -45,13 +48,14 @@ internal sealed class AgentTray : ApplicationContext
             ContextMenuStrip = menu,
             Visible = true,
         };
-        _icon.DoubleClick += async (_, _) => await _client.SetHandRaisedAsync(!_client.HandRaised);
+        _icon.DoubleClick += (_, _) => _home.ShowHome();
 
-        client.StateChanged += s => OnUi(() => UpdateStatus(s));
-        client.HandChanged += raised => OnUi(() => UpdateHand(raised));
-        client.MonitoringChanged += on => OnUi(() => UpdateMonitoring(on));
+        client.StateChanged += s => OnUi(() => { UpdateStatus(s); _home.UpdateState(s); });
+        client.HandChanged += raised => OnUi(() => { UpdateHand(raised); _home.UpdateHand(raised); });
+        client.MonitoringChanged += on => OnUi(() => { UpdateMonitoring(on); _home.UpdateMonitoring(on); });
         client.MessageReceived += m => OnUi(() =>
         {
+            _home.AddMessage(m);
             var form = new MessageForm(m);
             form.Show();
             NativeShow.Force(form, NativeShow.SW_SHOW);
@@ -80,6 +84,7 @@ internal sealed class AgentTray : ApplicationContext
         });
         client.AssignmentReceived += a => OnUi(() =>
         {
+            _home.RefreshAssignments();
             var form = new AssignmentForm(a, OpenSubmit);
             form.Show();
             NativeShow.Force(form, NativeShow.SW_SHOW);
@@ -105,6 +110,7 @@ internal sealed class AgentTray : ApplicationContext
         });
         client.SubmitCompleted += o => OnUi(() =>
         {
+            _home.OnSubmitted(o);
             if (!o.Collected) return; // tự nộp: kết quả đã hiện trong cửa sổ nộp bài
             if (o.Ok) _icon.ShowBalloonTip(10000, "Giáo viên đã thu bài", $"Bài \"{o.Assignment.Args.Title}\" đã được thu. Mã kiểm tra: {o.Receipt}", ToolTipIcon.Info);
             else _icon.ShowBalloonTip(10000, "Thu bài lỗi", SubmitErrors.Text(o.Error, o.Assignment.Args.MaxSubmitMB), ToolTipIcon.Warning);
@@ -184,6 +190,9 @@ internal sealed class AgentTray : ApplicationContext
 
     public void ExitThreadSafe() => OnUi(ExitThread);
 
+    /// <summary>Mở cửa sổ chính của học sinh (tham số --show, hoặc nhấp đúp icon khay).</summary>
+    public void ShowHome() => OnUi(_home.ShowHome);
+
     private static string Truncate(string s, int max) => s.Length <= max ? s : s[..max];
 
     protected override void Dispose(bool disposing)
@@ -196,6 +205,7 @@ internal sealed class AgentTray : ApplicationContext
             _blank.Dispose();
             _presentation.Dispose();
             _controlBanner.Dispose();
+            _home.Dispose();
             _ui.Dispose();
         }
         base.Dispose(disposing);

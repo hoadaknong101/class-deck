@@ -3,9 +3,9 @@ using QLPM.Core.Admin;
 
 namespace QLPM.Console;
 
-public partial class WebPolicyWindow : Wpf.Ui.Controls.FluentWindow
+public partial class WebPolicyPage : HostedPage
 {
-    public WebPolicyWindow(WebPolicyArgs? current)
+    public WebPolicyPage(WebPolicyArgs? current)
     {
         InitializeComponent();
         var mode = current?.Mode ?? WebModes.Off;
@@ -54,6 +54,6 @@ public partial class WebPolicyWindow : Wpf.Ui.Controls.FluentWindow
             return;
         }
         Result = args with { Domains = args.NormalizedDomains };
-        DialogResult = true;
+        Finish(true);
     }
 }

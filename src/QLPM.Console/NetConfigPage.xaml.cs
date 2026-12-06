@@ -3,13 +3,13 @@ using QLPM.Core.Admin;
 
 namespace QLPM.Console;
 
-public partial class NetConfigWindow : Wpf.Ui.Controls.FluentWindow
+public partial class NetConfigPage : HostedPage
 {
     private readonly bool _single;
 
     /// <param name="machines">Các máy sẽ đổi. IP tĩnh chỉ cho phép khi đổi đúng một máy.</param>
     /// <param name="currentAddress">Địa chỉ đang thấy của máy (một máy) để gợi ý.</param>
-    public NetConfigWindow(IReadOnlyList<string> machines, string? currentAddress)
+    public NetConfigPage(IReadOnlyList<string> machines, string? currentAddress)
     {
         InitializeComponent();
         _single = machines.Count == 1;
@@ -59,6 +59,6 @@ public partial class NetConfigWindow : Wpf.Ui.Controls.FluentWindow
         }
         if (ipMode != AddressModes.Static) args = args with { Address = null, Gateway = null };
         Result = args;
-        DialogResult = true;
+        Finish(true);
     }
 }

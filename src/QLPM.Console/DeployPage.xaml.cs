@@ -10,12 +10,12 @@ namespace QLPM.Console;
 
 public sealed record DeployRequest(string Path, DeployArgs Args, bool Canary, string? Signer);
 
-public partial class DeployWindow : Wpf.Ui.Controls.FluentWindow
+public partial class DeployPage : HostedPage
 {
     private string? _path, _hash, _signer, _guessedArgs;
     private long _size;
 
-    public DeployWindow(IReadOnlyList<string> machines)
+    public DeployPage(IReadOnlyList<string> machines)
     {
         InitializeComponent();
         TargetText.Text = machines.Count == 1 ? $"Máy {machines[0]}"
@@ -29,7 +29,7 @@ public partial class DeployWindow : Wpf.Ui.Controls.FluentWindow
     private async void Browse_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog { Filter = "Gói cài đặt (*.msi;*.exe)|*.msi;*.exe" };
-        if (dialog.ShowDialog(this) != true) return;
+        if (dialog.ShowDialog(OwnerWindow) != true) return;
         string path = dialog.FileName;
         _path = _hash = _signer = null;
         InstallButton.IsEnabled = false;
@@ -140,14 +140,14 @@ public partial class DeployWindow : Wpf.Ui.Controls.FluentWindow
             return;
         }
         if (Interactive && LockLocalCheck.IsChecked != true &&
-            MessageBox.Show(this, "Không khóa chuột/bàn phím học sinh: học sinh tự bấm được cửa sổ bộ cài, và có thể dùng hộp thoại của nó để mở chương trình quyền SYSTEM. Vẫn tiếp tục?",
+            MessageBox.Show(OwnerWindow!, "Không khóa chuột/bàn phím học sinh: học sinh tự bấm được cửa sổ bộ cài, và có thể dùng hộp thoại của nó để mở chương trình quyền SYSTEM. Vẫn tiếp tục?",
                 "Cài phần mềm", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
             return;
         if (!Interactive && kind == PackageKinds.Exe && arguments is null &&
-            MessageBox.Show(this, "Chưa có tham số cài im lặng cho .exe.\n\nBộ cài chạy ngầm, không ai thấy để bấm Next. Nếu đây là bộ cài nhiều bước, nó sẽ treo tới khi hết giờ rồi bị dừng. Vẫn tiếp tục?",
+            MessageBox.Show(OwnerWindow!, "Chưa có tham số cài im lặng cho .exe.\n\nBộ cài chạy ngầm, không ai thấy để bấm Next. Nếu đây là bộ cài nhiều bước, nó sẽ treo tới khi hết giờ rồi bị dừng. Vẫn tiếp tục?",
                 "Cài phần mềm", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
             return;
         Result = new DeployRequest(_path, args, CanaryCheck.IsChecked == true, _signer);
-        DialogResult = true;
+        Finish(true);
     }
 }

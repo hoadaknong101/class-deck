@@ -22,7 +22,7 @@ using QLPM.Core.Teacher;
 
 namespace QLPM.Console;
 
-public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizWindow.IHost, LessonWindow.IHost, ControlWindow.IProjectionHost
+public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, LessonPage.IHost, ControlWindow.IProjectionHost
 {
     /// <summary>Bật máy theo đợt để tránh sụt áp khi cả phòng khởi động cùng lúc.</summary>
     private const int WakeBatchSize = 5;
@@ -39,9 +39,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizWindow.IHost
     private readonly AuditLog _audit;
     private readonly QLPM.Core.Classroom.AssignmentBook _assignments;
     private readonly QLPM.Core.Classroom.QuizBook _quizzes;
-    private QuizWindow? _quizWindow;
     private readonly QLPM.Core.Classroom.LessonBoard _lessons = new();
-    private LessonWindow? _lessonWindow;
     private TeacherIdentity? _identity;
     private TeacherServer? _server;
     private MachineRoster? _roster;
@@ -258,6 +256,68 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizWindow.IHost
         if (e.Source == Tabs) UpdateCommandButtons();
     }
 
+    private void MainTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (e.Source != MainTabs) return;
+        // Nhật ký chỉ hiện ở tab Phòng máy để các trang chức năng có đủ chỗ
+        LogExpander.Visibility = MainTabs.SelectedItem == RoomTab ? Visibility.Visible : Visibility.Collapsed;
+        if (IsLoaded) UpdateCommandButtons();
+    }
+
+    private void RoomNav_Click(object sender, RoutedEventArgs e) => MainTabs.SelectedItem = RoomTab;
+
+    // ───────────── Chức năng dạng tab ─────────────
+
+    private readonly Dictionary<string, (TabItem Tab, HostedPage Page)> _pages = new();
+
+    /// <summary>Tab của chức năng đã mở thì chuyển sang nó.</summary>
+    private bool SelectPage(string key)
+    {
+        if (!_pages.TryGetValue(key, out var open)) return false;
+        MainTabs.SelectedItem = open.Tab;
+        return true;
+    }
+
+    private void OpenPage(string key, string title, Wpf.Ui.Controls.SymbolRegular icon, HostedPage page)
+    {
+        var close = new Wpf.Ui.Controls.Button
+        {
+            Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.Dismiss16),
+            Appearance = Wpf.Ui.Controls.ControlAppearance.Transparent,
+            BorderThickness = new Thickness(0),
+            Padding = new Thickness(4),
+            Margin = new Thickness(8, 0, -4, 0),
+            ToolTip = "Đóng",
+        };
+        var header = new StackPanel { Orientation = Orientation.Horizontal };
+        header.Children.Add(new Wpf.Ui.Controls.SymbolIcon(icon) { Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center });
+        header.Children.Add(new TextBlock { Text = title, VerticalAlignment = VerticalAlignment.Center });
+        header.Children.Add(close);
+        var tab = new TabItem { Header = header, Content = page };
+        close.Click += (_, _) => ClosePage(key);
+        _pages[key] = (tab, page);
+        MainTabs.Items.Add(tab);
+        MainTabs.SelectedItem = tab;
+    }
+
+    private void ClosePage(string key)
+    {
+        if (!_pages.Remove(key, out var open)) return;
+        if (MainTabs.SelectedItem == open.Tab) MainTabs.SelectedItem = RoomTab;
+        MainTabs.Items.Remove(open.Tab);
+        open.Page.RaiseClosed();
+    }
+
+    /// <summary>Mở trang kiểu hộp thoại thành tab; true khi người dùng bấm nút chính. Tab tự đóng khi xong.</summary>
+    private Task<bool> ShowPageAsync(string key, string title, Wpf.Ui.Controls.SymbolRegular icon, HostedPage page)
+    {
+        var done = new TaskCompletionSource<bool>();
+        page.Finished += ok => { done.TrySetResult(ok); ClosePage(key); };
+        page.Closed += (_, _) => done.TrySetResult(false);
+        OpenPage(key, title, icon, page);
+        return done.Task;
+    }
+
     private void Selection_Changed(object sender, SelectionChangedEventArgs e)
     {
         e.Handled = true; // không để sự kiện nổi lên TabControl
@@ -268,23 +328,24 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizWindow.IHost
     {
         var selected = SelectedRows();
         bool running = _server is not null;
+        bool room = MainTabs.SelectedItem == RoomTab; // thanh công cụ chỉ thao tác được khi đang xem phòng máy
         int online = selected.Count(r => r.Online);
-        PingButton.IsEnabled = running && online > 0;
-        HelperButton.IsEnabled = running && online > 0;
-        LowerHandButton.IsEnabled = running && selected.Any(r => r.HandRaised);
-        MessageButton.IsEnabled = running && _rows.Any(r => r.Online);
-        BlankButton.IsEnabled = running && _rows.Any(r => r.Online);
+        PingButton.IsEnabled = room && running && online > 0;
+        HelperButton.IsEnabled = room && running && online > 0;
+        LowerHandButton.IsEnabled = room && running && selected.Any(r => r.HandRaised);
+        MessageButton.IsEnabled = room && running && _rows.Any(r => r.Online);
+        BlankButton.IsEnabled = room && running && _rows.Any(r => r.Online);
         WebButton.IsEnabled = running;
-        PowerButton.IsEnabled = running && _rows.Any(r => r.Online);
+        PowerButton.IsEnabled = room && running && _rows.Any(r => r.Online);
         NetButton.IsEnabled = running && online > 0;
         DeployButton.IsEnabled = running && _rows.Any(r => r.Online) && !_deploying;
         GiveButton.IsEnabled = running && _rows.Any(r => r.Online) && !_giving;
-        ControlButton.IsEnabled = running && selected.Count == 1 && selected[0].Online;
-        PresentToggle.IsEnabled = running && (_presentation is not null || _rows.Any(r => r.Online));
-        PresentLockCheck.IsEnabled = _presentation is null;
-        UnblankButton.IsEnabled = running && _rows.Any(r => r.Blanked);
-        WakeButton.IsEnabled = running && selected.Any(r => r.CanWake);
-        ForgetButton.IsEnabled = running && selected.Count > 0 && selected.All(r => !r.Online);
+        ControlButton.IsEnabled = room && running && selected.Count == 1 && selected[0].Online;
+        PresentToggle.IsEnabled = room && running && (_presentation is not null || _rows.Any(r => r.Online));
+        PresentLockCheck.IsEnabled = room && _presentation is null;
+        UnblankButton.IsEnabled = room && running && _rows.Any(r => r.Blanked);
+        WakeButton.IsEnabled = room && running && selected.Any(r => r.CanWake);
+        ForgetButton.IsEnabled = room && running && selected.Count > 0 && selected.All(r => !r.Online);
         int hands = _rows.Count(r => r.HandRaised);
         SelectionText.Text = $"{_rows.Count(r => r.Online)}/{_rows.Count} máy trực tuyến" +
                              (_webPolicy is null ? "" : " · 🌐 " + WebPolicyLabel(_webPolicy)) +
@@ -335,8 +396,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizWindow.IHost
 
     private async void Web_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new WebPolicyWindow(_webPolicy) { Owner = this };
-        if (dialog.ShowDialog() != true || dialog.Result is null) return;
+        if (SelectPage("web")) return;
+        var dialog = new WebPolicyPage(_webPolicy);
+        if (!await ShowPageAsync("web", "Kiểm soát Internet", Wpf.Ui.Controls.SymbolRegular.Globe24, dialog) || dialog.Result is null) return;
         var policy = dialog.Result;
         _webPolicy = policy.Mode == WebModes.Off ? null : policy;
         if (_webPolicy is null) _webRenew.Stop(); else _webRenew.Start();
@@ -366,10 +428,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizWindow.IHost
 
     private void Quiz_Click(object sender, RoutedEventArgs e)
     {
-        if (_quizWindow is { IsLoaded: true }) { _quizWindow.Activate(); return; }
-        _quizWindow = new QuizWindow(_quizzes, this) { Owner = this };
-        _quizWindow.Closed += (_, _) => _quizWindow = null;
-        _quizWindow.Show();
+        if (SelectPage("quiz")) return;
+        OpenPage("quiz", "Thi / Bình chọn", Wpf.Ui.Controls.SymbolRegular.ClipboardTask24, new QuizPage(_quizzes, this));
     }
 
     public IReadOnlyList<string> QuizTargets()
@@ -419,10 +479,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizWindow.IHost
 
     private void Lesson_Click(object sender, RoutedEventArgs e)
     {
-        if (_lessonWindow is { IsLoaded: true }) { _lessonWindow.Activate(); return; }
-        _lessonWindow = new LessonWindow(_lessons, this) { Owner = this };
-        _lessonWindow.Closed += (_, _) => _lessonWindow = null;
-        _lessonWindow.Show();
+        if (SelectPage("lesson")) return;
+        OpenPage("lesson", "Bài giảng / Game", Wpf.Ui.Controls.SymbolRegular.HatGraduation24, new LessonPage(_lessons, this));
     }
 
     public async Task<int> OpenLessonAsync(QLPM.Core.Classroom.LessonArgs args, string path, IReadOnlyList<string> machines)
@@ -471,8 +529,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizWindow.IHost
         var selected = SelectedRows().Where(r => r.Online).ToList();
         var targets = selected.Count > 0 ? selected : _rows.Where(r => r.Online).ToList();
         if (targets.Count == 0) return;
-        var dialog = new GiveAssignmentWindow(targets.Select(r => r.MachineName).ToList()) { Owner = this };
-        if (dialog.ShowDialog() != true || dialog.Result is null) return;
+        if (SelectPage("give")) return;
+        var dialog = new GiveAssignmentPage(targets.Select(r => r.MachineName).ToList());
+        if (!await ShowPageAsync("give", "Giao bài", Wpf.Ui.Controls.SymbolRegular.BookOpen24, dialog) || dialog.Result is null) return;
         var request = dialog.Result;
         _assignments.Add(request.Args, targets.Select(r => r.MachineName));
         _audit.Append("assignment.give", new
@@ -526,8 +585,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizWindow.IHost
 
     private void Submissions_Click(object sender, RoutedEventArgs e)
     {
-        var window = new SubmissionsWindow(_assignments, CollectAsync, _assignments.All.FirstOrDefault()?.Args.Id) { Owner = this };
-        window.Show();
+        if (SelectPage("submissions")) return;
+        OpenPage("submissions", "Bài nộp", Wpf.Ui.Controls.SymbolRegular.ArrowDownload24,
+            new SubmissionsPage(_assignments, CollectAsync, _assignments.All.FirstOrDefault()?.Args.Id));
     }
 
     /// <summary>Thu bài: gửi assignment.collect tới các máy đã nhận bài, đang trực tuyến, chưa nộp lần nào.</summary>
@@ -566,8 +626,10 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizWindow.IHost
         var selected = SelectedRows().Where(r => r.Online).ToList();
         var targets = selected.Count > 0 ? selected : _rows.Where(r => r.Online).ToList();
         if (targets.Count == 0) return;
-        var dialog = new DeployWindow(targets.Select(r => r.MachineName).ToList()) { Owner = this };
-        if (dialog.ShowDialog() != true || dialog.Result is null) return;
+        if (SelectPage("deploy")) return;
+        var dialog = new DeployPage(targets.Select(r => r.MachineName).ToList());
+        if (!await ShowPageAsync("deploy", "Cài phần mềm", Wpf.Ui.Controls.SymbolRegular.AppsAddIn24, dialog) || dialog.Result is null) return;
+        if (_deploying) return;
         var request = dialog.Result;
         _audit.Append("deploy.start", new
         {
@@ -738,8 +800,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizWindow.IHost
         var targets = SelectedRows().Where(r => r.Online).ToList();
         if (targets.Count == 0) return;
         string? current = targets.Count == 1 ? targets[0].RemoteAddress.Split(':')[0] : null;
-        var dialog = new NetConfigWindow(targets.Select(r => r.MachineName).ToList(), current) { Owner = this };
-        if (dialog.ShowDialog() != true || dialog.Result is null) return;
+        if (SelectPage("net")) return;
+        var dialog = new NetConfigPage(targets.Select(r => r.MachineName).ToList(), current);
+        if (!await ShowPageAsync("net", "Đổi IP / DNS", Wpf.Ui.Controls.SymbolRegular.NetworkCheck24, dialog) || dialog.Result is null) return;
         var args = dialog.Result;
         _audit.Append("net.config", new { machines = targets.Select(r => r.MachineName), args });
         await Task.WhenAll(targets.Select(r => ApplyNetConfigAsync(r, args)));

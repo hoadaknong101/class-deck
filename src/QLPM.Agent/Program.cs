@@ -78,6 +78,7 @@ internal static class Program
         var lifetime = host.Services.GetRequiredService<IHostApplicationLifetime>();
         using var tray = new AgentTray(host.Services.GetRequiredService<AgentClient>(), config.RoomId);
         lifetime.ApplicationStopping.Register(() => tray.ExitThreadSafe());
+        if (args.Contains("--show")) tray.ShowHome();
         Application.Run(tray);
 
         host.StopAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();

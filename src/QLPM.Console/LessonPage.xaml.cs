@@ -8,7 +8,7 @@ using QLPM.Core.Protocol;
 
 namespace QLPM.Console;
 
-public partial class LessonWindow : Wpf.Ui.Controls.FluentWindow
+public partial class LessonPage : HostedPage
 {
     public interface IHost
     {
@@ -26,7 +26,7 @@ public partial class LessonWindow : Wpf.Ui.Controls.FluentWindow
 
     public sealed record Row(string Machine, string Student, string At, int Count, string Data);
 
-    public LessonWindow(LessonBoard board, IHost host)
+    public LessonPage(LessonBoard board, IHost host)
     {
         InitializeComponent();
         _board = board;
@@ -43,7 +43,7 @@ public partial class LessonWindow : Wpf.Ui.Controls.FluentWindow
     private async void Browse_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog { Filter = "Bài giảng (*.html;*.htm;*.zip)|*.html;*.htm;*.zip" };
-        if (dialog.ShowDialog(this) != true) return;
+        if (dialog.ShowDialog(OwnerWindow) != true) return;
         string path = dialog.FileName;
         PathInput.Text = path;
         OpenButton.IsEnabled = false;

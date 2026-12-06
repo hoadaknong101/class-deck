@@ -6,14 +6,14 @@ using QLPM.Core.Classroom;
 namespace QLPM.Console;
 
 /// <summary>Danh sách bài nộp theo bài: máy nào đã nộp (lần cuối), máy nào chưa; thu bài; mở thư mục.</summary>
-public partial class SubmissionsWindow : Wpf.Ui.Controls.FluentWindow
+public partial class SubmissionsPage : HostedPage
 {
     private readonly AssignmentBook _book;
     private readonly Func<AssignmentRecord, Task> _collect;
 
     public sealed record Row(string Machine, string Student, string Status, string Files, string Receipt, string? Folder);
 
-    public SubmissionsWindow(AssignmentBook book, Func<AssignmentRecord, Task> collect, string? selectId)
+    public SubmissionsPage(AssignmentBook book, Func<AssignmentRecord, Task> collect, string? selectId)
     {
         InitializeComponent();
         _book = book;

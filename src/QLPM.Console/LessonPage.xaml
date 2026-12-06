@@ -1,13 +1,11 @@
-<ui:FluentWindow x:Class="QLPM.Console.LessonWindow"
+<local:HostedPage x:Class="QLPM.Console.LessonPage"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-        Title="Bài giảng / Game" Width="1000" Height="600" WindowStartupLocation="CenterOwner"
-        ExtendsContentIntoTitleBar="True" WindowBackdropType="Mica" WindowCornerPreference="Round">
+        xmlns:local="clr-namespace:QLPM.Console">
     <DockPanel>
-        <ui:TitleBar DockPanel.Dock="Top" Title="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}"/>
 
-    <DockPanel Margin="16,4,16,16">
+    <DockPanel Margin="16,12,16,12">
         <StackPanel DockPanel.Dock="Top">
             <DockPanel>
                 <TextBlock Text="Gói bài giảng (.html hoặc .zip có index.html)" VerticalAlignment="Center" Margin="0,0,8,0"/>
@@ -42,4 +40,4 @@
         </DataGrid>
     </DockPanel>
     </DockPanel>
-</ui:FluentWindow>
+</local:HostedPage>

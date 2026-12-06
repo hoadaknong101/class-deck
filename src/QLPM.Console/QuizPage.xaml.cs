@@ -9,7 +9,7 @@ using QLPM.Core.Protocol;
 namespace QLPM.Console;
 
 /// <summary>Soạn đề (văn bản), mở bài thi/bình chọn trên các máy, theo dõi kết quả trực tiếp, kết thúc, xuất CSV.</summary>
-public partial class QuizWindow : Wpf.Ui.Controls.FluentWindow
+public partial class QuizPage : HostedPage
 {
     public interface IHost
     {
@@ -26,7 +26,7 @@ public partial class QuizWindow : Wpf.Ui.Controls.FluentWindow
 
     public sealed record Row(string Machine, string Student, string Answered, string Status, string Score);
 
-    public QuizWindow(QuizBook book, IHost host)
+    public QuizPage(QuizBook book, IHost host)
     {
         InitializeComponent();
         _book = book;
@@ -58,7 +58,7 @@ public partial class QuizWindow : Wpf.Ui.Controls.FluentWindow
     private void Open_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog { Filter = "Văn bản (*.txt)|*.txt|Tất cả|*.*" };
-        if (dialog.ShowDialog(this) != true) return;
+        if (dialog.ShowDialog(OwnerWindow) != true) return;
         QuizText.Text = File.ReadAllText(dialog.FileName);
         TitleInput.Text = Path.GetFileNameWithoutExtension(dialog.FileName);
     }
@@ -81,7 +81,7 @@ public partial class QuizWindow : Wpf.Ui.Controls.FluentWindow
         var machines = _host.QuizTargets();
         if (machines.Count == 0) { ErrorText.Text = "Không có máy nào trực tuyến."; return; }
         string what = Poll ? "bình chọn" : $"bài thi {parsed.Questions.Count} câu, {duration} phút";
-        if (MessageBox.Show(this, $"Bắt đầu {what} trên {machines.Count} máy?", Title, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        if (MessageBox.Show(OwnerWindow!, $"Bắt đầu {what} trên {machines.Count} máy?", "Thi trắc nghiệm / Bình chọn", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         StartButton.IsEnabled = false;
         try
         {
@@ -155,7 +155,7 @@ public partial class QuizWindow : Wpf.Ui.Controls.FluentWindow
     private async void Stop_Click(object sender, RoutedEventArgs e)
     {
         if (Current is not { } record || record.StoppedAt is not null) return;
-        if (MessageBox.Show(this, "Kết thúc và thu bài? Máy học sinh sẽ nộp ngay phần đã làm.", Title, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        if (MessageBox.Show(OwnerWindow!, "Kết thúc và thu bài? Máy học sinh sẽ nộp ngay phần đã làm.", "Thi trắc nghiệm / Bình chọn", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         StopButton.IsEnabled = false;
         await _host.StopQuizAsync(record);
         ReloadRecords(record.Args.Id);
@@ -169,7 +169,7 @@ public partial class QuizWindow : Wpf.Ui.Controls.FluentWindow
             Filter = "CSV (Excel)|*.csv",
             FileName = AssignmentLimits.SafeFolderName(record.Args.Title, "ket-qua") + $" {record.StartedAt.ToLocalTime():yyyyMMdd-HHmm}.csv",
         };
-        if (dialog.ShowDialog(this) != true) return;
+        if (dialog.ShowDialog(OwnerWindow) != true) return;
         File.WriteAllText(dialog.FileName, QuizBook.ToCsv(record), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
     }
 }

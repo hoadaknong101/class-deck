@@ -10,9 +10,9 @@ namespace QLPM.Console;
 /// <summary>Bài cần giao: args (TransferId trong Files chỉ là chỗ giữ, mỗi máy sẽ có id riêng) và đường dẫn file trên máy GV.</summary>
 public sealed record GiveRequest(AssignmentArgs Args, IReadOnlyList<string> Paths);
 
-public partial class GiveAssignmentWindow : Wpf.Ui.Controls.FluentWindow
+public partial class GiveAssignmentPage : HostedPage
 {
-    public GiveAssignmentWindow(IReadOnlyList<string> machines)
+    public GiveAssignmentPage(IReadOnlyList<string> machines)
     {
         InitializeComponent();
         TargetText.Text = machines.Count == 1 ? $"Giao cho máy {machines[0]}"
@@ -26,7 +26,7 @@ public partial class GiveAssignmentWindow : Wpf.Ui.Controls.FluentWindow
     private void AddFiles_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog { Multiselect = true, Title = "Chọn file gửi kèm" };
-        if (dialog.ShowDialog(this) != true) return;
+        if (dialog.ShowDialog(OwnerWindow) != true) return;
         foreach (var f in dialog.FileNames)
             if (!FileList.Items.Contains(f)) FileList.Items.Add(f);
         UpdateSize();
@@ -76,7 +76,7 @@ public partial class GiveAssignmentWindow : Wpf.Ui.Controls.FluentWindow
                 return;
             }
             Result = new GiveRequest(args, paths);
-            DialogResult = true;
+            Finish(true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
