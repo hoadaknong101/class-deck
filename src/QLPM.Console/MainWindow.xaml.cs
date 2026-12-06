@@ -37,6 +37,7 @@ public partial class MainWindow : Window, ControlWindow.IProjectionHost
     private readonly ILogger _logger;
     private readonly TeacherSettings _settings;
     private readonly AuditLog _audit;
+    private readonly QLPM.Core.Classroom.AssignmentBook _assignments;
     private TeacherIdentity? _identity;
     private TeacherServer? _server;
     private MachineRoster? _roster;
@@ -63,6 +64,18 @@ public partial class MainWindow : Window, ControlWindow.IProjectionHost
         if (ArgValue("--room") is { } room) _settings.RoomId = room;
         RoomBox.Text = _settings.RoomId;
         _audit = new AuditLog(Path.Combine(QlpmPaths.UserDataDir, "audit", "console-audit.jsonl"));
+        // Bài nộp để ở Documents cho GV dễ tìm (dev: QLPM_DATA_DIR thì để trong thư mục dữ liệu).
+        string submissionsRoot = Environment.GetEnvironmentVariable("QLPM_DATA_DIR") is { Length: > 0 } dev
+            ? Path.Combine(dev, "Bài nộp")
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "QLPM", "Bài nộp");
+        _assignments = new QLPM.Core.Classroom.AssignmentBook(Path.Combine(QlpmPaths.UserDataDir, "assignments"), submissionsRoot);
+        _assignments.SubmissionAdded += (record, s) => Dispatcher.BeginInvoke(() =>
+        {
+            if (_rowsByMachine.TryGetValue(s.Machine, out var row))
+                row.LastResult = $"{(s.Collected ? "Thu bài" : "Nộp bài")} \"{record.Args.Title}\": {s.StudentName}, {s.Files.Count} file, mã {s.Receipt}";
+            _logger.LogInformation("📥 {Machine} ({Student}) {Action} \"{Title}\": {Files}. Mã {Receipt}.",
+                s.Machine, s.StudentName, s.Collected ? "được thu bài" : "nộp bài", record.Args.Title, string.Join(", ", s.Files), s.Receipt);
+        });
 
         _ticker.Tick += (_, _) => { foreach (var r in _rows) r.Tick(); };
         _ticker.Start();
@@ -145,6 +158,11 @@ public partial class MainWindow : Window, ControlWindow.IProjectionHost
         server.StudentChanged += info => { _roster?.Observe(info); Dispatcher.BeginInvoke(() => Upsert(info)); };
         server.StudentDisconnected += info => Dispatcher.BeginInvoke(() => Upsert(info));
         server.ThumbnailReceived += OnThumbnail;
+        server.SubmissionHandler = (machine, message, paths) =>
+        {
+            var (error, record) = _assignments.Accept(machine, message, paths);
+            return (error, record?.Receipt);
+        };
         try
         {
             server.Start();
@@ -244,6 +262,7 @@ public partial class MainWindow : Window, ControlWindow.IProjectionHost
         PowerButton.IsEnabled = running && _rows.Any(r => r.Online);
         NetButton.IsEnabled = running && online > 0;
         DeployButton.IsEnabled = running && _rows.Any(r => r.Online) && !_deploying;
+        GiveButton.IsEnabled = running && _rows.Any(r => r.Online) && !_giving;
         ControlButton.IsEnabled = running && selected.Count == 1 && selected[0].Online;
         PresentToggle.IsEnabled = running && (_presentation is not null || _rows.Any(r => r.Online));
         PresentLockCheck.IsEnabled = _presentation is null;
@@ -325,6 +344,99 @@ public partial class MainWindow : Window, ControlWindow.IProjectionHost
         {
             await RunOnRowsAsync(rows, CommandTypes.HelperWebPolicy, CommandArgs.ToElement(policy));
         }
+    }
+
+    // ───────────── Giao bài / thu bài ─────────────
+
+    private bool _giving;
+
+    private async void Give_Click(object sender, RoutedEventArgs e)
+    {
+        if (_server is null || _giving) return;
+        var selected = SelectedRows().Where(r => r.Online).ToList();
+        var targets = selected.Count > 0 ? selected : _rows.Where(r => r.Online).ToList();
+        if (targets.Count == 0) return;
+        var dialog = new GiveAssignmentWindow(targets.Select(r => r.MachineName).ToList()) { Owner = this };
+        if (dialog.ShowDialog() != true || dialog.Result is null) return;
+        var request = dialog.Result;
+        _assignments.Add(request.Args, targets.Select(r => r.MachineName));
+        _audit.Append("assignment.give", new
+        {
+            id = request.Args.Id, title = request.Args.Title, machines = targets.Select(r => r.MachineName),
+            files = request.Args.Files.Select(f => new { f.Name, f.Size, f.Sha256 }),
+        });
+        _giving = true;
+        UpdateCommandButtons();
+        try
+        {
+            using var gate = new SemaphoreSlim(5);
+            var results = await Task.WhenAll(targets.Select(async row =>
+            {
+                await gate.WaitAsync();
+                try { return await GiveOneAsync(row, request); }
+                finally { gate.Release(); }
+            }));
+            _logger.LogInformation("Giao bài \"{Title}\": {Ok}/{Total} máy nhận được.", request.Args.Title, results.Count(r => r), results.Length);
+        }
+        finally
+        {
+            _giving = false;
+            UpdateCommandButtons();
+        }
+    }
+
+    /// <summary>Mỗi máy nhận các file với mã chuyển riêng, rồi lệnh ký assignment.give liệt kê đúng các mã đó.</summary>
+    private async Task<bool> GiveOneAsync(StudentRow row, GiveRequest request)
+    {
+        var server = _server;
+        if (server is null) return false;
+        string title = request.Args.Title;
+        var files = request.Args.Files.Select(f => f with { TransferId = StreamIds.New() }).ToList();
+        for (int i = 0; i < files.Count; i++)
+        {
+            if (files[i].Size == 0) continue;
+            row.LastResult = $"Giao \"{title}\": gửi {files[i].Name}…";
+            if (!await server.SendFileAsync(row.MachineName, files[i].TransferId, request.Paths[i]))
+            {
+                row.LastResult = $"Giao \"{title}\": LỖI gửi file";
+                return false;
+            }
+        }
+        var result = await server.SendCommandAsync(row.MachineName, CommandTypes.AssignmentGive,
+            CommandArgs.ToElement(request.Args with { Files = files }), TimeSpan.FromSeconds(60));
+        row.LastResult = result.Ok ? $"Đã giao \"{title}\" {DateTime.Now:HH:mm}" : $"Giao \"{title}\": LỖI {result.Error}";
+        if (!result.Ok) _logger.LogWarning("{Machine}: giao bài lỗi: {Error}", row.MachineName, result.Error);
+        return result.Ok;
+    }
+
+    private void Submissions_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new SubmissionsWindow(_assignments, CollectAsync, _assignments.All.FirstOrDefault()?.Args.Id) { Owner = this };
+        window.Show();
+    }
+
+    /// <summary>Thu bài: gửi assignment.collect tới các máy đã nhận bài, đang trực tuyến, chưa nộp lần nào.</summary>
+    private async Task CollectAsync(QLPM.Core.Classroom.AssignmentRecord record)
+    {
+        if (_server is null) return;
+        var submitted = record.Submissions.Select(s => s.Machine).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var targets = record.Machines.Where(m => !submitted.Contains(m) && _rowsByMachine.TryGetValue(m, out var r) && r.Online).ToList();
+        if (targets.Count == 0)
+        {
+            MessageBox.Show(this, "Không còn máy trực tuyến nào chưa nộp bài này.", "Thu bài", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        if (MessageBox.Show(this, $"Thu bài \"{record.Args.Title}\" từ {targets.Count} máy chưa nộp?\n\nMáy học sinh sẽ nén cả thư mục bài và gửi về.",
+                "Thu bài", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        _audit.Append("assignment.collect", new { id = record.Args.Id, machines = targets });
+        var results = await _server.SendCommandToManyAsync(targets, CommandTypes.AssignmentCollect,
+            CommandArgs.ToElement(new QLPM.Core.Classroom.CollectArgs(record.Args.Id)));
+        foreach (var (machine, result) in results)
+        {
+            if (!result.Ok && _rowsByMachine.TryGetValue(machine, out var row)) row.LastResult = "Thu bài: LỖI " + result.Error;
+            if (!result.Ok) _logger.LogWarning("{Machine}: thu bài lỗi: {Error}", machine, result.Error);
+        }
+        _logger.LogInformation("Thu bài \"{Title}\": đã yêu cầu {Count} máy.", record.Args.Title, results.Count(r => r.Value.Ok));
     }
 
     // ───────────── Cài phần mềm ─────────────

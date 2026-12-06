@@ -34,6 +34,9 @@ internal sealed class AgentTray : ApplicationContext
         menu.Items.Add(_statusItem);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(_handItem);
+        menu.Items.Add(new ToolStripMenuItem("📤 Nộp bài…", null, (_, _) => OpenSubmit(null)));
+        menu.Items.Add(new ToolStripMenuItem("📂 Thư mục bài tập", null, (_, _) =>
+            FolderOpener.Open(_client.Assignments.FirstOrDefault()?.Folder ?? "")));
 
         _icon = new NotifyIcon
         {
@@ -75,7 +78,29 @@ internal sealed class AgentTray : ApplicationContext
             _icon.ShowBalloonTip(5000, "QLPM", args.Projected ? "Màn hình của bạn đang được chiếu cho cả lớp xem."
                 : args.ViewOnly ? "Giáo viên đang xem chi tiết màn hình của bạn." : "Giáo viên đang điều khiển chuột và bàn phím máy của bạn.", ToolTipIcon.Info);
         });
+        client.AssignmentReceived += a => OnUi(() =>
+        {
+            var form = new AssignmentForm(a, OpenSubmit);
+            form.Show();
+            NativeShow.Force(form, NativeShow.SW_SHOW);
+        });
+        client.SubmitCompleted += o => OnUi(() =>
+        {
+            if (!o.Collected) return; // tự nộp: kết quả đã hiện trong cửa sổ nộp bài
+            if (o.Ok) _icon.ShowBalloonTip(10000, "Giáo viên đã thu bài", $"Bài \"{o.Assignment.Args.Title}\" đã được thu. Mã kiểm tra: {o.Receipt}", ToolTipIcon.Info);
+            else _icon.ShowBalloonTip(10000, "Thu bài lỗi", SubmitErrors.Text(o.Error, o.Assignment.Args.MaxSubmitMB), ToolTipIcon.Warning);
+        });
         UpdateStatus(client.State);
+    }
+
+    private SubmitForm? _submitForm;
+
+    private void OpenSubmit(ReceivedAssignment? assignment)
+    {
+        if (_submitForm is { IsDisposed: false }) { _submitForm.Activate(); return; }
+        _submitForm = new SubmitForm(_client, assignment);
+        _submitForm.Show();
+        NativeShow.Force(_submitForm, NativeShow.SW_SHOW);
     }
 
     private void OnPresentationFrame(QLPM.Core.Protocol.ThumbnailMessage frame)

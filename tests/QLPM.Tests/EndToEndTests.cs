@@ -70,6 +70,7 @@ public class EndToEndTests : IAsyncLifetime
             DiscoveryTimeout = TimeSpan.FromSeconds(1),
             DiscoveryTargets = [new IPEndPoint(IPAddress.Loopback, _server.DiscoveryPort)],
             DiscoveryBindAddress = IPAddress.Loopback,
+            AssignmentRoot = _dir.File("bai-tap-" + machine),
         }, Log.Null);
         _ = Task.Run(() => agent.RunAsync(ct ?? _cts.Token));
         return agent;
@@ -165,6 +166,67 @@ public class EndToEndTests : IAsyncLifetime
             Assert.Equal("file-incomplete", missing.Error);
         }
         finally { File.Delete(file); }
+    }
+
+    [Fact]
+    public async Task Assignment_Give_Submit_And_Collect()
+    {
+        var book = new QLPM.Core.Classroom.AssignmentBook(_dir.File("gv-state"), _dir.File("gv-bai-nop"));
+        _server.SubmissionHandler = (machine, msg, paths) =>
+        {
+            var (error, record) = book.Accept(machine, msg, paths);
+            return (error, record?.Receipt);
+        };
+        var agent = StartAgent(Config());
+        await Wait.UntilAsync(() => _server.Students.Any(s => s.Online), TimeSpan.FromSeconds(10), "Agent kết nối");
+
+        // GV giao bài kèm một file đề và một file rỗng
+        string de = _dir.File("de-bai.docx");
+        File.WriteAllText(de, "Đề bài: viết đoạn văn");
+        string empty = _dir.File("rong.txt");
+        File.WriteAllText(empty, "");
+        var fileDe = new QLPM.Core.Classroom.AssignmentFile(StreamIds.New(), "de-bai.docx", new FileInfo(de).Length, QLPM.Core.Admin.DeployArgs.HashFile(de));
+        var fileRong = new QLPM.Core.Classroom.AssignmentFile(StreamIds.New(), "rong.txt", 0, QLPM.Core.Admin.DeployArgs.HashFile(empty));
+        var args = new QLPM.Core.Classroom.AssignmentArgs(StreamIds.New(), "Bài 1: Văn bản", "Làm trong 15 phút", [fileDe, fileRong], MaxSubmitMB: 1);
+        book.Add(args, ["PC01"]);
+        Assert.True(await _server.SendFileAsync("PC01", fileDe.TransferId, de));
+        var given = await _server.SendCommandAsync("PC01", CommandTypes.AssignmentGive, CommandArgs.ToElement(args));
+        Assert.True(given.Ok, given.Error);
+        var received = Assert.Single(agent.Assignments);
+        Assert.Equal("Đề bài: viết đoạn văn", File.ReadAllText(Path.Combine(received.Folder, "de-bai.docx")));
+        Assert.True(File.Exists(Path.Combine(received.Folder, "rong.txt")));
+
+        // HS làm bài và tự nộp
+        string work = Path.Combine(received.Folder, "bai-lam.txt");
+        File.WriteAllText(work, "Bài làm của em");
+        var outcome = await agent.SubmitAsync(args.Id, "Nguyễn Văn A", [work], CancellationToken.None);
+        Assert.True(outcome.Ok, outcome.Error);
+        Assert.Matches("^[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$", outcome.Receipt!);
+        var submission = Assert.Single(book.Get(args.Id)!.Submissions);
+        Assert.Equal(outcome.Receipt, submission.Receipt);
+        Assert.Equal("Bài làm của em", File.ReadAllText(Path.Combine(submission.Folder, "bai-lam.txt")));
+        Assert.Contains("PC01 - Nguyễn Văn A", submission.Folder);
+
+        // Quá giới hạn dung lượng của bài → bị từ chối ngay trên máy HS
+        string big = _dir.File("big.bin");
+        File.WriteAllBytes(big, new byte[(1 << 20) + 1]);
+        Assert.Equal("too-large", (await agent.SubmitAsync(args.Id, "Nguyễn Văn A", [big], CancellationToken.None)).Error);
+
+        // GV thu bài: máy HS nén cả thư mục bài và nộp
+        var collected = new TaskCompletionSource<SubmitOutcome>();
+        agent.SubmitCompleted += o => { if (o.Collected) collected.TrySetResult(o); };
+        var collect = await _server.SendCommandAsync("PC01", CommandTypes.AssignmentCollect, CommandArgs.ToElement(new QLPM.Core.Classroom.CollectArgs(args.Id)));
+        Assert.True(collect.Ok, collect.Error);
+        var c = await collected.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.True(c.Ok, c.Error);
+        var last = book.Get(args.Id)!.Submissions.Last();
+        Assert.True(last.Collected);
+        using var zip = System.IO.Compression.ZipFile.OpenRead(Path.Combine(last.Folder, Assert.Single(last.Files)));
+        Assert.Contains(zip.Entries, e => e.FullName == "bai-lam.txt");
+
+        // Bài lạ: Console từ chối
+        Assert.Equal("unknown-assignment", (await _server.SendCommandAsync("PC01", CommandTypes.AssignmentCollect,
+            CommandArgs.ToElement(new QLPM.Core.Classroom.CollectArgs(StreamIds.New())))).Error);
     }
 
     [Fact]

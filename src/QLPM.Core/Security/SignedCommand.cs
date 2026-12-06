@@ -53,6 +53,10 @@ public static class CommandTypes
     public const string HelperNetConfirm = "helper.net.confirm";
     /// <summary>Helper cài gói .msi/.exe đã chuyển qua blob. Args: <see cref="Admin.DeployArgs"/>.</summary>
     public const string HelperDeploy = "helper.deploy";
+    /// <summary>Giao bài (file đã gửi trước qua blob). Args: <see cref="Classroom.AssignmentArgs"/>.</summary>
+    public const string AssignmentGive = "assignment.give";
+    /// <summary>Thu bài: Agent nén thư mục bài làm và nộp. Args: <see cref="Classroom.CollectArgs"/>.</summary>
+    public const string AssignmentCollect = "assignment.collect";
     /// <summary>Dừng bộ cài đang chạy của lần chuyển đó. Args: <see cref="Admin.DeployCancelArgs"/>.</summary>
     public const string HelperDeployCancel = "helper.deploy.cancel";
     /// <summary>Bật/gia hạn/tắt bộ phát input quyền SYSTEM trong phiên HS. Args: <see cref="Admin.ElevatedInputArgs"/>.</summary>

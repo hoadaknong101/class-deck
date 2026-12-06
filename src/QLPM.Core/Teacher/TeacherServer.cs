@@ -51,6 +51,15 @@ public sealed class TeacherServer : IAsyncDisposable
     /// <summary>Khung hình của phiên điều khiển (thumb có Stream).</summary>
     public event Action<string, ThumbnailMessage>? ScreenFrameReceived;
 
+    /// <summary>
+    /// Lưu bài nộp đã kiểm SHA-256: (máy, thông điệp, file tạm theo thứ tự Files) → (lỗi, mã kiểm tra).
+    /// Không gán thì mọi bài nộp bị từ chối.
+    /// </summary>
+    public Func<string, Classroom.SubmitMessage, IReadOnlyList<string>, (string? Error, string? Receipt)>? SubmissionHandler { get; set; }
+
+    /// <summary>Giới hạn một file HS gửi lên (Console còn kiểm theo bài).</summary>
+    public const long MaxInboundFileBytes = (long)Classroom.AssignmentLimits.MaxSubmitMBLimit << 20;
+
     /// <summary>Nếu khác null: tự gửi lệnh bắt đầu xem màn hình cho mỗi máy vừa kết nối.</summary>
     public ThumbnailSettings? AutoThumbnails { get; set; }
 
@@ -289,6 +298,7 @@ public sealed class TeacherServer : IAsyncDisposable
             {
                 session.Online = false;
                 session.FailPending();
+                session.DisposeInbound();
                 _sessions.TryRemove(new KeyValuePair<string, Session>(session.MachineName, session));
                 _log.LogInformation("Máy {Machine} mất kết nối.", session.MachineName);
                 _audit.Append("student.disconnect", new { machine = session.MachineName, reason = session.CloseReason ?? "closed" });
@@ -334,6 +344,12 @@ public sealed class TeacherServer : IAsyncDisposable
                 case ThumbnailMessage thumb:
                     ThumbnailReceived?.Invoke(session.MachineName, thumb);
                     break;
+                case BlobChunkMessage blob:
+                    ReceiveBlob(session, blob);
+                    break;
+                case Classroom.SubmitMessage submit:
+                    _ = Task.Run(() => HandleSubmitAsync(session, submit), CancellationToken.None);
+                    break;
                 case HandMessage hand:
                     if (session.HandRaised != hand.Raised)
                     {
@@ -348,6 +364,57 @@ public sealed class TeacherServer : IAsyncDisposable
                     return;
             }
         }
+    }
+
+    private void ReceiveBlob(Session session, BlobChunkMessage blob)
+    {
+        byte[] data;
+        try { data = Convert.FromBase64String(blob.Data ?? ""); }
+        catch (FormatException) { return; }
+        string? error = session.Inbound.Write(blob.TransferId, blob.Offset, blob.Total, data);
+        if (error is not null && blob.Offset == 0)
+            _log.LogWarning("{Machine}: bỏ file gửi lên {Id}: {Error}", session.MachineName, blob.TransferId, error);
+    }
+
+    private async Task HandleSubmitAsync(Session session, Classroom.SubmitMessage submit)
+    {
+        var paths = new List<string>();
+        string? error = null, receipt = null;
+        try
+        {
+            if (submit.Files is not { Count: > 0 } || submit.Files.Count > Classroom.AssignmentLimits.MaxFiles) error = "bad-files";
+            foreach (var file in submit.Files ?? [])
+            {
+                if (error is not null) break;
+                string? path = file.Size == 0 ? session.Inbound.CompleteEmpty(file.TransferId) : session.Inbound.Complete(file.TransferId, file.Size);
+                if (path is null) { error = "file-incomplete"; break; }
+                paths.Add(path);
+                if (!string.Equals(Admin.DeployArgs.HashFile(path), file.Sha256, StringComparison.OrdinalIgnoreCase)) error = "hash-mismatch";
+            }
+            if (error is null)
+            {
+                var handler = SubmissionHandler;
+                (error, receipt) = handler is null ? ("not-accepting", null) : handler(session.MachineName, submit, paths);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            error = "io-error";
+            _log.LogError("{Machine}: lưu bài nộp lỗi: {Message}", session.MachineName, ex.Message);
+        }
+        finally
+        {
+            foreach (var p in paths) { try { File.Delete(p); } catch (IOException) { } }
+        }
+        _audit.Append("assignment.submit", new
+        {
+            machine = session.MachineName, assignment = submit.AssignmentId, submission = submit.SubmissionId,
+            student = submit.StudentName, files = submit.Files?.Select(f => new { f.Name, f.Size, f.Sha256 }), submit.Collected, ok = error is null, error, receipt,
+        });
+        if (error is null) _log.LogInformation("{Machine}: nhận bài nộp của {Student} ({Count} file), mã {Receipt}.", session.MachineName, submit.StudentName, submit.Files!.Count, receipt);
+        else _log.LogWarning("{Machine}: từ chối bài nộp: {Error}", session.MachineName, error);
+        try { await session.Connection.SendAsync(new Classroom.SubmitAckMessage(submit.SubmissionId, error is null, error, receipt), CancellationToken.None).ConfigureAwait(false); }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException) { }
     }
 
     private async Task HeartbeatLoopAsync(Session session)
@@ -410,6 +477,12 @@ public sealed class TeacherServer : IAsyncDisposable
 
         public string Id { get; }
         public HelloMessage Hello { get; }
+
+        private Admin.TransferStore? _inbound;
+        /// <summary>File HS gửi lên (bài nộp), thư mục tạm riêng của phiên; xóa khi phiên kết thúc.</summary>
+        public Admin.TransferStore Inbound => _inbound ??= new Admin.TransferStore(
+            Path.Combine(Path.GetTempPath(), "QLPM-inbound", Id), MaxInboundFileBytes);
+        public void DisposeInbound() => _inbound?.DeleteDirectory();
         public string MachineName => Hello.MachineName;
         public string Remote { get; }
         public FramedConnection Connection { get; }

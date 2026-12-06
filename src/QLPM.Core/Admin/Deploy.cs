@@ -111,9 +111,11 @@ public sealed class TransferStore : IDisposable
     private readonly string _dir;
     private readonly Dictionary<string, (FileStream Stream, long Total)> _open = new(StringComparer.Ordinal);
     private readonly object _lock = new();
+    private readonly long _maxSize;
 
-    public TransferStore(string? dir = null)
+    public TransferStore(string? dir = null, long maxSize = DeployArgs.MaxSize)
     {
+        _maxSize = maxSize;
         _dir = dir ?? Path.Combine(Path.GetTempPath(), "QLPM-transfers");
         Directory.CreateDirectory(_dir);
     }
@@ -124,7 +126,7 @@ public sealed class TransferStore : IDisposable
     public string? Write(string transferId, long offset, long total, byte[] data)
     {
         if (!Protocol.StreamIds.IsValid(transferId)) return "bad-transfer-id";
-        if (total is <= 0 or > DeployArgs.MaxSize) return "bad-size";
+        if (total is < 0 or > DeployArgs.MaxSize || total > _maxSize) return "bad-size";
         lock (_lock)
         {
             if (!_open.TryGetValue(transferId, out var entry))
@@ -156,6 +158,24 @@ public sealed class TransferStore : IDisposable
     }
 
     public void Delete(string transferId) => TryDelete(PathOf(transferId));
+
+    /// <summary>File rỗng (0 byte) không có gói blob nào: tạo sẵn để Complete trả đường dẫn.</summary>
+    public string? CompleteEmpty(string transferId)
+    {
+        if (!Protocol.StreamIds.IsValid(transferId)) return null;
+        lock (_lock)
+        {
+            if (_open.ContainsKey(transferId)) return null;
+            File.WriteAllBytes(PathOf(transferId), []);
+            return PathOf(transferId);
+        }
+    }
+
+    public void DeleteDirectory()
+    {
+        AbortAll();
+        try { Directory.Delete(_dir, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+    }
 
     /// <summary>Hủy mọi file đang nhận dở (mất kết nối).</summary>
     public void AbortAll()

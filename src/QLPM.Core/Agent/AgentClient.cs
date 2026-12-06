@@ -20,7 +20,7 @@ public enum AgentState { Searching, Connecting, Connected, Disconnected }
 /// Nhận lệnh ký: tự verify, lệnh "helper.*" chuyển nguyên văn cho Helper (Helper verify lại).
 /// Mất kết nối hoặc mất heartbeat thì dừng gửi màn hình, gọi failsafe rồi kết nối lại với backoff.
 /// </summary>
-public sealed class AgentClient
+public sealed partial class AgentClient
 {
     private readonly AgentOptions _options;
     private readonly ILogger _log;
@@ -278,6 +278,10 @@ public sealed class AgentClient
                 {
                     ReceiveBlob(blob); // ghi ngay trên vòng nhận: lệnh dùng file luôn tới sau các gói của nó
                 }
+                else if (message is Classroom.SubmitAckMessage ack)
+                {
+                    ReceiveSubmitAck(ack);
+                }
                 else if (message is InputMessage input)
                 {
                     HandleInput(input); // xử lý ngay trên vòng nhận để giữ đúng thứ tự sự kiện
@@ -349,6 +353,8 @@ public sealed class AgentClient
                     CommandTypes.ControlStop => StopControlCommand(body),
                     CommandTypes.PresentStart => StartPresentation(body),
                     CommandTypes.PresentStop => StopPresentation(body),
+                    CommandTypes.AssignmentGive => GiveAssignment(body),
+                    CommandTypes.AssignmentCollect => Collect(body),
                     CommandTypes.HelperDeploy => await ForwardDeployAsync(body, message.Command, ct).ConfigureAwait(false),
                     var t when CommandTypes.IsHelperCommand(t) => await ForwardToHelperAsync(body, message.Command, ct).ConfigureAwait(false),
                     _ => new CommandResultMessage(body.Id, false, "unknown-command"),
