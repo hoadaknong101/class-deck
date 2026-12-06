@@ -408,6 +408,14 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         if (ViewTiles.IsChecked == true) TileList.SelectAll(); else StudentGrid.SelectAll();
     }
 
+    // Thanh cuộn ngang của WPF-UI nằm đè lên nội dung: khi thanh công cụ dài hơn cửa sổ thì chừa chỗ bên dưới cho thanh cuộn.
+    private void ToolBarScroll_ScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+        if (e.ExtentWidthChange == 0 && e.ViewportWidthChange == 0) return;
+        double bottom = ToolBarScroll.ExtentWidth > ToolBarScroll.ViewportWidth + 0.5 ? 14 : 0;
+        if (ToolBarPanel.Margin.Bottom != bottom) ToolBarPanel.Margin = new Thickness(0, 0, 0, bottom);
+    }
+
     private void ClearSelection()
     {
         if (ViewTiles.IsChecked == true) TileList.UnselectAll(); else StudentGrid.UnselectAll();
@@ -603,6 +611,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         GiveButton.IsEnabled = running && _rows.Any(r => r.Online) && !_giving;
         ControlButton.IsEnabled = room && running && selected.Count == 1 && selected[0].Online;
         PresentToggle.IsEnabled = room && running && (_presentation is not null || _rows.Any(r => r.Online));
+        ProjectStudentToggle.IsEnabled = room && running && (_presentation is { RelaySource: not null } || ProjectionSource() is not null);
         PresentLockCheck.IsEnabled = _presentation is null;
         UpdatePresentLabel();
         UnblankButton.IsEnabled = room && running && _rows.Any(r => r.Blanked);
@@ -625,6 +634,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     // Gắn vào Checked/Unchecked (không phải Click) để bật/tắt qua bàn phím hay UI Automation cũng chạy.
     private bool _syncingPresent;
 
+    // Chiếu màn hình GV: đang chiếu GV thì dừng; đang chiếu một máy HS thì dừng buổi đó rồi chiếu GV.
     private async void Present_Click(object sender, RoutedEventArgs e)
     {
         if (_syncingPresent) return;
@@ -632,22 +642,32 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         PresentToggle.IsEnabled = false;
         try
         {
-            if (_presentation is null && ProjectionSource() is { } source)
-            {
-                // Chọn đúng một máy HS: chiếu màn hình máy đó cho cả lớp (khung hình lấy qua cửa sổ điều khiển của máy đó).
-                await ProjectStudentAsync(source);
-            }
-            else if (_presentation is null)
+            bool wasTeacher = _presentation is { RelaySource: null };
+            await StopPresentationAsync();
+            if (!wasTeacher)
             {
                 var presentation = new PresentationController(_server, _logger, PresentLockCheck.IsChecked == true);
                 _presentation = presentation;
                 await presentation.StartAsync(_rows.Where(r => r.Online).Select(r => r.MachineName));
                 _audit.Append("present.start", new { source = "teacher", viewers = presentation.ViewerCount, lockInput = PresentLockCheck.IsChecked == true });
             }
-            else
-            {
-                await StopPresentationAsync();
-            }
+        }
+        finally
+        {
+            SetPresentToggle();
+        }
+    }
+
+    // Chiếu máy HS đang chọn (đúng một máy): đang chiếu máy HS thì dừng; đang chiếu GV thì buổi chiếu GV được thay.
+    private async void ProjectStudent_Click(object sender, RoutedEventArgs e)
+    {
+        if (_syncingPresent) return;
+        if (_server is null) { SetPresentToggle(); return; }
+        ProjectStudentToggle.IsEnabled = false;
+        try
+        {
+            if (_presentation is { RelaySource: not null }) await StopPresentationAsync();
+            else if (ProjectionSource() is { } source) await ProjectStudentAsync(source); // khung hình lấy qua cửa sổ điều khiển máy đó
         }
         finally
         {
@@ -1169,12 +1189,16 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     private void SetPresentToggle()
     {
         _syncingPresent = true;
-        try { PresentToggle.IsChecked = _presentation is not null; }
+        try
+        {
+            PresentToggle.IsChecked = _presentation is { RelaySource: null };
+            ProjectStudentToggle.IsChecked = _presentation is { RelaySource: not null };
+        }
         finally { _syncingPresent = false; }
         UpdateCommandButtons();
     }
 
-    /// <summary>Máy HS sẽ được chiếu khi bấm "Chiếu màn hình": đúng một máy đang chọn và đang trực tuyến; null = chiếu màn hình GV.</summary>
+    /// <summary>Máy HS sẽ được chiếu khi bấm "Chiếu máy HS": đúng một máy đang chọn và đang trực tuyến.</summary>
     private StudentRow? ProjectionSource()
     {
         var selected = SelectedRows();
@@ -1183,20 +1207,21 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
 
     private void UpdatePresentLabel()
     {
-        if (_presentation is not null)
+        bool teacher = _presentation is { RelaySource: null };
+        PresentToggleText.Text = teacher ? "Dừng chiếu GV" : "Chiếu màn hình GV";
+        PresentToggle.ToolTip = teacher ? "Dừng chiếu màn hình GV"
+            : "Chiếu màn hình máy GV cho mọi máy đang trực tuyến (khóa phím HS: xem Cài đặt)";
+        if (_presentation?.RelaySource is { } src)
         {
-            PresentToggleText.Text = _presentation.RelaySource is null ? "Dừng chiếu GV" : "Dừng chiếu HS";
-            PresentToggle.ToolTip = _presentation.RelaySource is { } src ? $"Dừng chiếu màn hình máy {src}" : "Dừng chiếu màn hình GV";
-        }
-        else if (ProjectionSource() is { } row)
-        {
-            PresentToggleText.Text = "Chiếu máy HS";
-            PresentToggle.ToolTip = $"Chiếu màn hình máy {row.MachineName} cho các máy còn lại (bỏ chọn để chiếu màn hình GV)";
+            ProjectStudentText.Text = "Dừng chiếu HS";
+            ProjectStudentToggle.ToolTip = $"Dừng chiếu màn hình máy {src}";
         }
         else
         {
-            PresentToggleText.Text = "Chiếu màn hình GV";
-            PresentToggle.ToolTip = "Chiếu màn hình máy GV cho mọi máy đang trực tuyến (chọn một máy HS để chiếu màn hình máy đó)";
+            ProjectStudentText.Text = "Chiếu máy HS";
+            ProjectStudentToggle.ToolTip = ProjectionSource() is { } row
+                ? $"Chiếu màn hình máy {row.MachineName} cho các máy còn lại"
+                : "Chọn một máy HS rồi bấm để chiếu màn hình máy đó cho các máy còn lại";
         }
     }
 

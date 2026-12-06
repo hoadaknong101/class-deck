@@ -211,7 +211,8 @@
         <Border Grid.Row="1" Margin="12,0,12,8" Padding="6,4" CornerRadius="8"
                 Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                 BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
-            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+            <ScrollViewer x:Name="ToolBarScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
+                          ScrollChanged="ToolBarScroll_ScrollChanged">
             <StackPanel x:Name="ToolBarPanel" Orientation="Horizontal">
                 <ui:Button x:Name="ControlButton" Style="{StaticResource ToolCommand}" Click="Control_Click" IsEnabled="False"
                            ToolTip="Xem và điều khiển máy đang chọn (nhấp đúp vào ô cũng được)">
@@ -223,12 +224,21 @@
                     </StackPanel>
                 </ui:Button>
                 <ToggleButton x:Name="PresentToggle" Style="{StaticResource ToolToggle}" Checked="Present_Click" Unchecked="Present_Click" IsEnabled="False"
-                              ToolTip="Chiếu màn hình máy này cho mọi máy đang trực tuyến (khóa phím HS: xem Cài đặt)">
+                              ToolTip="Chiếu màn hình máy GV cho mọi máy đang trực tuyến (khóa phím HS: xem Cài đặt)">
                     <StackPanel>
                         <Border Style="{StaticResource ToolIconTile}" Background="#387C3AED">
                             <ui:SymbolIcon Symbol="ShareScreenStart24" Filled="True" FontSize="28" Foreground="#7C3AED"/>
                         </Border>
-                        <TextBlock x:Name="PresentToggleText" Text="Chiếu màn hình" Style="{StaticResource ToolLabel}"/>
+                        <TextBlock x:Name="PresentToggleText" Text="Chiếu màn hình GV" Style="{StaticResource ToolLabel}"/>
+                    </StackPanel>
+                </ToggleButton>
+                <ToggleButton x:Name="ProjectStudentToggle" Style="{StaticResource ToolToggle}" Checked="ProjectStudent_Click" Unchecked="ProjectStudent_Click" IsEnabled="False"
+                              ToolTip="Chọn một máy HS rồi bấm để chiếu màn hình máy đó cho các máy còn lại">
+                    <StackPanel>
+                        <Border Style="{StaticResource ToolIconTile}" Background="#380D9488">
+                            <ui:SymbolIcon Symbol="ShareScreenPerson24" Filled="True" FontSize="28" Foreground="#0D9488"/>
+                        </Border>
+                        <TextBlock x:Name="ProjectStudentText" Text="Chiếu máy HS" Style="{StaticResource ToolLabel}"/>
                     </StackPanel>
                 </ToggleButton>
                 <ui:Button x:Name="BlankButton" Style="{StaticResource ToolCommand}" Click="Blank_Click" IsEnabled="False"
