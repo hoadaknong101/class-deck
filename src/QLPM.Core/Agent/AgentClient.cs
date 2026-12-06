@@ -47,7 +47,7 @@ public sealed class AgentClient
         _verifier = new CommandVerifier(options.Config.TeacherFingerprint, options.Config.RoomId, options.MachineName, new ReplayCache(), _time);
         _helper = new HelperPipeClient(options.HelperPipeName);
         _capturer = options.ScreenCapturer ?? new GdiScreenCapturer();
-        _injector = options.InputInjector ?? new Win32InputInjector();
+        _injector = options.InputInjector ?? new RoutingInputInjector(new Win32InputInjector(), new ProxyInputClient());
     }
 
     public AgentState State { get; private set; } = AgentState.Searching;

@@ -5,6 +5,7 @@ using QLPM.Helper;
 
 // Helper Service: chạy dưới quyền SYSTEM (khi cài bằng tools\install-student.ps1).
 // Dev: chạy thẳng exe (không phải service) với --config <đường dẫn student.json>.
+if (args.Contains("--input-proxy")) return InputProxy.Run(args);
 QlpmRuntime.ConfigureThreadPool();
 var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
 {
@@ -31,6 +32,7 @@ builder.Services.AddSingleton<Win32Power>();
 builder.Services.AddSingleton<QLPM.Core.Admin.INetworkBackend, Win32NetworkBackend>();
 builder.Services.AddSingleton(sp => new QLPM.Core.Admin.NetConfigManager(
     sp.GetRequiredService<QLPM.Core.Admin.INetworkBackend>(), sp.GetRequiredService<ILogger<QLPM.Core.Admin.NetConfigManager>>()));
+builder.Services.AddSingleton<InputProxyManager>();
 builder.Services.AddSingleton<QLPM.Core.Admin.IPackageBackend, Win32PackageBackend>();
 builder.Services.AddSingleton(sp => new QLPM.Core.Admin.PackageInstaller(
     Path.Combine(QlpmPaths.MachineDataDir, "deploy"),
@@ -38,3 +40,4 @@ builder.Services.AddSingleton(sp => new QLPM.Core.Admin.PackageInstaller(
 builder.Services.AddHostedService<HelperWorker>();
 
 builder.Build().Run();
+return 0;

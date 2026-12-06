@@ -16,7 +16,7 @@ public sealed class HelperOptions
     public required string PipeName { get; init; }
 }
 
-public sealed class HelperWorker(HelperOptions options, WebPolicyManager web, Win32Power power, NetConfigManager net, PackageInstaller installer, ILogger<HelperWorker> log) : BackgroundService
+public sealed class HelperWorker(HelperOptions options, WebPolicyManager web, Win32Power power, NetConfigManager net, PackageInstaller installer, InputProxyManager proxies, ILogger<HelperWorker> log) : BackgroundService
 {
     private readonly DateTimeOffset _startedAt = DateTimeOffset.UtcNow;
     private StudentConfig? _cached;
@@ -41,6 +41,8 @@ public sealed class HelperWorker(HelperOptions options, WebPolicyManager web, Wi
             {
                 try { web.CheckExpiry(); }
                 catch (Exception ex) { log.LogError(ex, "Gỡ chính sách web hết hạn lỗi."); }
+                try { proxies.CheckExpiry(); }
+                catch (Exception ex) { log.LogError(ex, "Kiểm tra bộ phát input SYSTEM lỗi."); }
                 try { net.CheckExpiry(); }
                 catch (Exception ex) { log.LogError(ex, "Hoàn tác cấu hình mạng lỗi."); }
             }
@@ -133,6 +135,23 @@ public sealed class HelperWorker(HelperOptions options, WebPolicyManager web, Wi
                 var args = CommandArgs.Read<DeployArgs>(command.Args);
                 if (args is null) return Task.FromResult(PipeResponse.Fail("bad-args"));
                 return installer.InstallAsync(args, filePath, ct);
+            }
+            case CommandTypes.HelperElevatedInput:
+            {
+                var args = CommandArgs.Read<ElevatedInputArgs>(command.Args);
+                string? error = args is null ? "bad-args" : args.Validate();
+                if (error is not null) return Task.FromResult(PipeResponse.Fail(error));
+                if (args!.Stop)
+                {
+                    proxies.Release("teacher");
+                    log.LogWarning("GV tắt quyền SYSTEM khi điều khiển (lệnh {Id}).", command.Id);
+                    return Task.FromResult(PipeResponse.Success(new { active = proxies.Active }));
+                }
+                bool wasActive = proxies.Active;
+                if (!proxies.Hold("teacher", DateTime.UtcNow.AddSeconds(args.LeaseSeconds), args.LockLocalInput))
+                    return Task.FromResult(PipeResponse.Fail("no-user-session"));
+                if (!wasActive) log.LogWarning("GV bật quyền SYSTEM khi điều khiển, khóa input HS: {Lock} (lệnh {Id}).", args.LockLocalInput, command.Id);
+                return Task.FromResult(PipeResponse.Success(new { active = proxies.Active, leaseSeconds = args.LeaseSeconds }));
             }
             case CommandTypes.HelperDeployCancel:
             {

@@ -168,8 +168,17 @@ Tất cả là lệnh ký `helper.*`: Agent kiểm chữ ký rồi chuyển nguy
 6. Bộ cài chạy ngầm trong phiên của dịch vụ (session 0), không hiện lên màn hình nào, nên bộ cài kiểu bấm Next không thể cài: nó treo tới khi hết giờ. Console tự nhận diện NSIS, Inno Setup, WiX Burn, Squirrel, Advanced Installer và điền sẵn tham số im lặng; .exe không có tham số thì giới hạn mặc định rút còn 5 phút. Trong lúc cài, Console hiện thời gian đã chạy và có nút "Dừng cài" (lệnh ký `helper.deploy.cancel { transferId }`, trả `cancelled`).
 7. Console cài thử trên một máy trước (mặc định bật); máy đó lỗi thì dừng, không cài các máy còn lại. Sau đó cài tối đa 5 máy cùng lúc. Audit ghi `deploy.start` (kèm SHA-256 và người ký), `deploy.result` từng máy, `deploy.done`.
 
+**Cài có giao diện** (`DeployArgs.interactive = true`, cho bộ cài kiểu bấm Next): Helper chạy bộ cài quyền SYSTEM trên màn hình của người dùng đang đăng nhập (`CreateProcessAsUser` với token SYSTEM đổi session id, desktop `winsta0\default`). `.msi` chạy không có `/qn`. Không ai đăng nhập thì trả `no-user-session`. Console tự mở cửa sổ Điều khiển máy đó để GV bấm.
+
+**Bộ phát input quyền SYSTEM** (`QLPM.Helper.exe --input-proxy`): Agent chạy quyền thường nên Windows (UIPI) chặn nó gửi chuột/phím vào cửa sổ quyền admin/SYSTEM và hộp UAC. Helper mở một tiến trình quyền SYSTEM trong phiên HS. Agent gửi lô sự kiện qua pipe `QLPM.InputProxy.s<session>`, bộ phát gọi `SendInput` trên desktop đang nhận input (kể cả desktop UAC).
+- Bật khi: đang cài có giao diện (suốt lúc cài), hoặc GV bấm "🛡 Quyền SYSTEM" trong cửa sổ Điều khiển: lệnh ký `helper.input.elevate { leaseSeconds=60, lockLocalInput=true, stop }`, Console gia hạn mỗi 20s. Hết hạn thuê, đóng cửa sổ, cài xong hoặc Helper dừng thì bộ phát bị tắt.
+- Khóa input HS (`lockLocalInput`, mặc định bật): hook `WH_KEYBOARD_LL`/`WH_MOUSE_LL` trong bộ phát bỏ mọi sự kiện thật và sự kiện do tiến trình quyền thấp hơn phát (`LLKHF_LOWER_IL_INJECTED`), chỉ input của chính bộ phát đi qua. Học sinh không bấm được cửa sổ bộ cài để mở hộp thoại Browse/Open (lối lên quyền SYSTEM).
+- Bộ phát chỉ nhận kết nối từ đúng `Program Files\QLPM\Agent\QLPM.Agent.exe` cùng phiên; Agent chỉ gửi vào pipe có chủ sở hữu là SYSTEM (chống giả mạo tên pipe).
+
 **Giới hạn đã biết của M3:**
 - Lọc web dựa vào policy trình duyệt: trình duyệt không hỗ trợ policy (bản portable, trình duyệt lạ) hay VPN/proxy vẫn lọt, trừ chế độ `block-all` (tường lửa chặn theo địa chỉ). Firefox chỉ đọc policy khi khởi động lại.
 - `allowlist` chỉ hiệu lực trên Chrome/Edge/Firefox; muốn chặn cứng phải kết hợp `block-all` với danh sách IP cho phép (chưa làm).
 - Gói `.exe` không có tham số im lặng sẽ treo (chạy trong session 0, không ai bấm được) tới khi hết giờ.
+- Bộ phát input SYSTEM tin Agent: trong lúc bật, một tiến trình chạy dưới tài khoản HS mà chèn được mã vào QLPM.Agent.exe thì cũng gửi được input quyền SYSTEM. Cần khóa riêng theo máy giữa GV và Helper để ký từng gói input (để sau).
+- Khi màn hình UAC/Ctrl+Alt+Del hiện, hook khóa input không áp lên desktop bảo mật đó: HS bấm được hộp UAC trong lúc ấy.
 - Chưa có gỡ cài đặt, chưa có kho gói dùng lại, file gửi riêng tới từng máy (chưa multicast).

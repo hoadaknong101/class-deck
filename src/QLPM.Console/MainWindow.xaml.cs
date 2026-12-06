@@ -399,7 +399,8 @@ public partial class MainWindow : Window, ControlWindow.IProjectionHost
                 return;
             }
         }
-        using var gate = new SemaphoreSlim(5);
+        // Có giao diện: GV phải bấm từng máy, không giới hạn số máy chạy cùng lúc (gửi file vẫn tuần tự theo mạng).
+        using var gate = new SemaphoreSlim(request.Args.Interactive ? Math.Max(1, rest.Count) : 5);
         var results = await Task.WhenAll(rest.Select(async row =>
         {
             try { await gate.WaitAsync(ct); }
@@ -452,12 +453,13 @@ public partial class MainWindow : Window, ControlWindow.IProjectionHost
             _logger.LogWarning("{Machine}: gửi {File} lỗi.", row.MachineName, name);
             return false;
         }
-        row.LastResult = $"Cài {name}: đang cài…";
+        row.LastResult = args.Interactive ? $"Cài {name}: bộ cài đang hiện trên máy, mở Điều khiển để bấm" : $"Cài {name}: đang cài…";
         _installing[row.MachineName] = args.TransferId;
+        if (args.Interactive) OpenControl(row); // bộ phát input SYSTEM đã bật, GV bấm Next được ngay
         var started = Stopwatch.StartNew();
         var ticker = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
-        ticker.Tick += (_, _) => row.LastResult =
-            $"Cài {name}: đang cài… {started.Elapsed:mm\\:ss} (tối đa {args.TimeoutMinutes} phút)";
+        ticker.Tick += (_, _) => row.LastResult = (args.Interactive ? "Cài (có giao diện) " : "Cài ") +
+            $"{name}: đang cài… {started.Elapsed:mm\\:ss} (tối đa {args.TimeoutMinutes} phút)";
         ticker.Start();
         CommandResultMessage result;
         try
@@ -493,6 +495,7 @@ public partial class MainWindow : Window, ControlWindow.IProjectionHost
         "cancelled" => "GV đã dừng bộ cài",
         "untrusted-no-signature" => "gói không có chữ ký số",
         "busy" => "máy đang cài gói khác",
+        "no-user-session" => "chưa có ai đăng nhập máy (cài có giao diện cần người dùng đăng nhập)",
         "exit-code-1618" => "máy đang chạy bộ cài khác (1618)",
         "exit-code-1603" => "bộ cài báo lỗi (1603)",
         "exit-code-1638" => "đã cài phiên bản khác (1638)",

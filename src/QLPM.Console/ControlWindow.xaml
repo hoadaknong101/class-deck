@@ -10,6 +10,9 @@
             <Button x:Name="ProjectToggle" Content="📽 Chiếu máy này cho cả lớp" Margin="0,6" Padding="8,2"
                           Click="Project_Click" Focusable="False"
                           ToolTip="Chuyển tiếp màn hình máy này tới các máy khác. Học sinh này sẽ thấy thông báo đang được chiếu."/>
+            <ToggleButton x:Name="ElevateToggle" Content="🛡 Quyền SYSTEM" Margin="6,6,0,6" Padding="8,2" Focusable="False"
+                          Click="Elevate_Click"
+                          ToolTip="Gửi chuột/phím được vào cửa sổ chạy quyền admin/SYSTEM và hộp UAC. Trong lúc bật, chuột/bàn phím của học sinh bị khóa."/>
             <TextBlock x:Name="StatusText" VerticalAlignment="Center" Margin="8,0" Foreground="#404040"/>
             <Button DockPanel.Dock="Right" Content="Kết thúc" Click="Close_Click" Margin="6" Padding="10,2" Focusable="False"/>
         </DockPanel>

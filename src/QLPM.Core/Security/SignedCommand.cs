@@ -55,6 +55,8 @@ public static class CommandTypes
     public const string HelperDeploy = "helper.deploy";
     /// <summary>Dừng bộ cài đang chạy của lần chuyển đó. Args: <see cref="Admin.DeployCancelArgs"/>.</summary>
     public const string HelperDeployCancel = "helper.deploy.cancel";
+    /// <summary>Bật/gia hạn/tắt bộ phát input quyền SYSTEM trong phiên HS. Args: <see cref="Admin.ElevatedInputArgs"/>.</summary>
+    public const string HelperElevatedInput = "helper.input.elevate";
 
     public const string AllTargets = "*";
 

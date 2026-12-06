@@ -12,7 +12,7 @@ public sealed record DeployRequest(string Path, DeployArgs Args, bool Canary, st
 
 public partial class DeployWindow : Window
 {
-    private string? _path, _hash, _signer;
+    private string? _path, _hash, _signer, _guessedArgs;
     private long _size;
 
     public DeployWindow(IReadOnlyList<string> machines)
@@ -49,7 +49,8 @@ public partial class DeployWindow : Window
             UnsignedCheck.IsChecked = false;
             if (isExe)
             {
-                ArgsInput.Text = guess?.SilentArguments ?? "";
+                _guessedArgs = guess?.SilentArguments;
+                ArgsInput.Text = Interactive ? "" : guess?.SilentArguments ?? "";
                 InfoText.Text += guess is null
                     ? "\nKhông nhận ra loại bộ cài: hãy nhập tham số cài im lặng của nó (xem tài liệu nhà phát hành)."
                     : guess.SilentArguments is null
@@ -88,12 +89,23 @@ public partial class DeployWindow : Window
     /// <summary>.exe chưa có tham số im lặng gần như chắc chắn treo: chờ 5 phút thay vì 30.</summary>
     private void UpdateTimeoutDefault()
     {
-        bool risky = _path?.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) == true && string.IsNullOrWhiteSpace(ArgsInput.Text);
+        bool risky = !Interactive && _path?.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) == true && string.IsNullOrWhiteSpace(ArgsInput.Text);
         if (TimeoutInput.Text is "30" or "5") TimeoutInput.Text = risky ? "5" : "30";
         TimeoutHint.Text = risky ? "(chưa có tham số im lặng: rút còn 5 phút)" : "";
     }
 
     private void Unsigned_Changed(object sender, RoutedEventArgs e) => ErrorText.Text = "";
+
+    private bool Interactive => InteractiveMode.IsChecked == true;
+
+    private void Mode_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded) return;
+        LockLocalCheck.IsEnabled = Interactive;
+        if (Interactive && ArgsInput.Text == _guessedArgs) ArgsInput.Text = ""; // có giao diện: bỏ tham số im lặng đã điền sẵn
+        else if (!Interactive && ArgsInput.Text == "" && _guessedArgs is not null) ArgsInput.Text = _guessedArgs;
+        UpdateTimeoutDefault();
+    }
 
     private void Args_Changed(object sender, System.Windows.Controls.TextChangedEventArgs e)
     {
@@ -108,7 +120,8 @@ public partial class DeployWindow : Window
         string fileName = Path.GetFileName(_path);
         if (fileName.Length > 120) fileName = "package." + kind;
         string? arguments = string.IsNullOrWhiteSpace(ArgsInput.Text) ? null : ArgsInput.Text.Trim();
-        var args = new DeployArgs(StreamIds.New(), fileName, _size, _hash, kind, arguments, UnsignedCheck.IsChecked == true, minutes);
+        var args = new DeployArgs(StreamIds.New(), fileName, _size, _hash, kind, arguments, UnsignedCheck.IsChecked == true, minutes,
+            Interactive, LockLocalCheck.IsChecked == true);
         string? error = args.Validate();
         if (error is not null)
         {
@@ -126,7 +139,11 @@ public partial class DeployWindow : Window
             ErrorText.Text = "Gói không có chữ ký số: máy học sinh sẽ từ chối. Đánh dấu ô cho phép nếu bạn tin nguồn của gói.";
             return;
         }
-        if (kind == PackageKinds.Exe && arguments is null &&
+        if (Interactive && LockLocalCheck.IsChecked != true &&
+            MessageBox.Show(this, "Không khóa chuột/bàn phím học sinh: học sinh tự bấm được cửa sổ bộ cài, và có thể dùng hộp thoại của nó để mở chương trình quyền SYSTEM. Vẫn tiếp tục?",
+                "Cài phần mềm", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            return;
+        if (!Interactive && kind == PackageKinds.Exe && arguments is null &&
             MessageBox.Show(this, "Chưa có tham số cài im lặng cho .exe.\n\nBộ cài chạy ngầm, không ai thấy để bấm Next. Nếu đây là bộ cài nhiều bước, nó sẽ treo tới khi hết giờ rồi bị dừng. Vẫn tiếp tục?",
                 "Cài phần mềm", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
             return;

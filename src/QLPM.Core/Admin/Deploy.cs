@@ -10,6 +10,16 @@ public static class PackageKinds
 public sealed record DeployCancelArgs(string TransferId);
 
 /// <summary>
+/// GV bật bộ phát input quyền SYSTEM trên máy HS (để bấm được cửa sổ admin/SYSTEM/UAC khi điều khiển).
+/// Có hạn thuê: Console gửi lại mỗi 20 giây; không gia hạn thì Helper tắt. <see cref="LockLocalInput"/>: chặn
+/// chuột/phím thật của HS trong lúc bật, chỉ input của GV đi qua.
+/// </summary>
+public sealed record ElevatedInputArgs(int LeaseSeconds = 60, bool LockLocalInput = true, bool Stop = false)
+{
+    public string? Validate() => LeaseSeconds is < 10 or > 300 ? "bad-lease" : null;
+}
+
+/// <summary>
 /// Đoán loại bộ cài .exe từ dấu hiệu trong file để gợi ý tham số cài im lặng. Chỉ là gợi ý cho GV, không ảnh hưởng an toàn.
 /// </summary>
 public static class InstallerDetect
@@ -64,7 +74,9 @@ public sealed record DeployArgs(
     string Kind,
     string? Arguments = null,
     bool AllowUnsigned = false,
-    int TimeoutMinutes = 30)
+    int TimeoutMinutes = 30,
+    bool Interactive = false,
+    bool LockLocalInput = true)
 {
     public const long MaxSize = 1L << 30; // 1 GiB
 

@@ -4,6 +4,7 @@ using System.Windows.Input;
 using System.Windows.Threading;
 using Microsoft.Extensions.Logging;
 using QLPM.Core;
+using QLPM.Core.Admin;
 using QLPM.Core.Protocol;
 using QLPM.Core.Security;
 using QLPM.Core.Teacher;
@@ -92,6 +93,7 @@ public partial class ControlWindow : Window
         _server.StudentDisconnected -= OnDisconnected;
         _host.PresentationEnded -= OnPresentationEnded;
         if (_projection is not null) { _projection = null; await _host.StopPresentationAsync(); }
+        if (_elevateRenew is not null) await SetElevatedAsync(false);
         ReleaseKeys();
         await FlushAsync(force: true);
         var result = await _server.SendCommandAsync(_machine, CommandTypes.ControlStop);
@@ -107,6 +109,53 @@ public partial class ControlWindow : Window
     }
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
+
+    // ───── Quyền SYSTEM: Helper bật bộ phát input quyền SYSTEM trong phiên HS, có hạn thuê 60s, gia hạn mỗi 20s ─────
+
+    private DispatcherTimer? _elevateRenew;
+
+    private async void Elevate_Click(object sender, RoutedEventArgs e)
+    {
+        bool on = ElevateToggle.IsChecked == true;
+        if (on && MessageBox.Show(this,
+                "Bật quyền SYSTEM cho phiên điều khiển?\n\n" +
+                "• Gửi được chuột/phím vào cửa sổ chạy quyền admin/SYSTEM (bộ cài, hộp UAC).\n" +
+                "• Trong lúc bật, chuột và bàn phím của học sinh trên máy này bị khóa.\n" +
+                "• Tự tắt khi đóng cửa sổ này, hoặc sau 60 giây nếu Console mất liên lạc với máy.",
+                "Quyền SYSTEM", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+        {
+            ElevateToggle.IsChecked = false;
+            return;
+        }
+        await SetElevatedAsync(on);
+    }
+
+    private async Task SetElevatedAsync(bool on)
+    {
+        ElevateToggle.IsEnabled = false;
+        var result = await _server.SendCommandAsync(_machine, CommandTypes.HelperElevatedInput,
+            CommandArgs.ToElement(new ElevatedInputArgs(Stop: !on)));
+        ElevateToggle.IsEnabled = true;
+        if (on && result.Ok)
+        {
+            _elevateRenew ??= new DispatcherTimer(TimeSpan.FromSeconds(20), DispatcherPriority.Background, async (_, _) =>
+            {
+                var renew = await _server.SendCommandAsync(_machine, CommandTypes.HelperElevatedInput, CommandArgs.ToElement(new ElevatedInputArgs()));
+                if (!renew.Ok) _logger.LogWarning("{Machine}: gia hạn quyền SYSTEM lỗi: {Error}", _machine, renew.Error);
+            }, Dispatcher);
+            _elevateRenew.Start();
+            StatusText.Text = "🛡 Quyền SYSTEM đang bật: chuột/phím học sinh bị khóa";
+            _logger.LogWarning("{Machine}: bật quyền SYSTEM khi điều khiển.", _machine);
+        }
+        else
+        {
+            _elevateRenew?.Stop();
+            _elevateRenew = null;
+            ElevateToggle.IsChecked = false;
+            StatusText.Text = on ? "Không bật được quyền SYSTEM: " + (result.Error == "no-user-session" ? "chưa có ai đăng nhập máy" : result.Error) : "";
+            if (!on) _logger.LogInformation("{Machine}: tắt quyền SYSTEM.", _machine);
+        }
+    }
 
     private async void Project_Click(object sender, RoutedEventArgs e)
     {

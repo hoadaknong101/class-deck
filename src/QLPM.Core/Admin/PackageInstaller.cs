@@ -15,7 +15,15 @@ public interface IPackageBackend
     string? VerifySignature(string path, out string? signer);
 
     /// <summary>Chạy tiến trình, trả exit code. Hết <paramref name="timeout"/> thì giết cả cây và ném <see cref="TimeoutException"/>.</summary>
-    Task<int> RunAsync(string fileName, string arguments, TimeSpan timeout, CancellationToken ct);
+    /// <param name="interactive">true: chạy (quyền SYSTEM) trên màn hình của người dùng đang ngồi máy để bấm Next được.</param>
+    Task<int> RunAsync(string fileName, string arguments, TimeSpan timeout, bool interactive, CancellationToken ct);
+
+    /// <summary>
+    /// Chuẩn bị cài có giao diện: bật bộ phát input quyền SYSTEM trong phiên HS (GV điều khiển bấm được cửa sổ bộ cài),
+    /// chặn chuột/phím thật của HS nếu <paramref name="lockLocalInput"/>. Trả null nếu không có ai đăng nhập máy.
+    /// Dispose để tắt.
+    /// </summary>
+    IDisposable? BeginInteractive(string holder, bool lockLocalInput);
 }
 
 /// <summary>
@@ -50,7 +58,8 @@ public sealed class PackageInstaller(string workRoot, IPackageBackend backend, I
     {
         string extra = string.IsNullOrWhiteSpace(args.Arguments) ? "" : " " + args.Arguments.Trim();
         return args.Kind == PackageKinds.Msi
-            ? (Path.Combine(Environment.SystemDirectory, "msiexec.exe"), $"/i \"{packagePath}\" /qn /norestart /l*v \"{logPath}\"{extra}")
+            ? (Path.Combine(Environment.SystemDirectory, "msiexec.exe"),
+                $"/i \"{packagePath}\" {(args.Interactive ? "" : "/qn ")}/norestart /l*v \"{logPath}\"{extra}")
             : (packagePath, extra.TrimStart());
     }
 
@@ -83,6 +92,8 @@ public sealed class PackageInstaller(string workRoot, IPackageBackend backend, I
 
             string logPath = Path.Combine(dir, "install.log");
             var (exe, arguments) = CommandLine(args, package, logPath);
+            using var interactive = args.Interactive ? backend.BeginInteractive("deploy:" + args.TransferId, args.LockLocalInput) : null;
+            if (args.Interactive && interactive is null) return PipeResponse.Fail("no-user-session");
             log.LogWarning("Cài gói {File} ({Size} byte, người ký: {Signer}): {Exe} {Args}",
                 args.FileName, args.Size, signer ?? "(không ký)", exe, arguments);
             var watch = Stopwatch.StartNew();
@@ -91,7 +102,7 @@ public sealed class PackageInstaller(string workRoot, IPackageBackend backend, I
             lock (_currentLock) _current = (args.TransferId, cancel);
             try
             {
-                code = await backend.RunAsync(exe, arguments, TimeSpan.FromMinutes(args.TimeoutMinutes), cancel.Token).ConfigureAwait(false);
+                code = await backend.RunAsync(exe, arguments, TimeSpan.FromMinutes(args.TimeoutMinutes), args.Interactive, cancel.Token).ConfigureAwait(false);
             }
             catch (TimeoutException)
             {

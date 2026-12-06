@@ -231,8 +231,10 @@ public sealed class Win32NetworkBackend(ILogger<Win32NetworkBackend> log) : INet
 }
 
 /// <summary>Cài gói thật: thư mục khóa ACL, WinVerifyTrust, chạy tiến trình im lặng dưới SYSTEM.</summary>
-public sealed class Win32PackageBackend(ILogger<Win32PackageBackend> log) : IPackageBackend
+public sealed class Win32PackageBackend(InputProxyManager proxies, ILogger<Win32PackageBackend> log) : IPackageBackend
 {
+    public IDisposable? BeginInteractive(string holder, bool lockLocalInput) => proxies.HoldWhile(holder, lockLocalInput);
+
     public void CreateSecureDirectory(string path)
     {
         var security = new System.Security.AccessControl.DirectorySecurity();
@@ -300,8 +302,22 @@ public sealed class Win32PackageBackend(ILogger<Win32PackageBackend> log) : IPac
         return null;
     }
 
-    public async Task<int> RunAsync(string fileName, string arguments, TimeSpan timeout, CancellationToken ct)
+    public async Task<int> RunAsync(string fileName, string arguments, TimeSpan timeout, bool interactive, CancellationToken ct)
     {
+        if (interactive)
+        {
+            uint session = SessionProcess.ActiveUserSession() ?? throw new InvalidOperationException("no-user-session");
+            using var shown = SessionProcess.Start(session, fileName, arguments, Path.GetDirectoryName(fileName), showWindow: true);
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            limit.CancelAfter(timeout);
+            try { return await shown.WaitForExitAsync(limit.Token).ConfigureAwait(false); }
+            catch (OperationCanceledException)
+            {
+                shown.KillTree();
+                if (ct.IsCancellationRequested) throw;
+                throw new TimeoutException();
+            }
+        }
         var psi = new ProcessStartInfo(fileName, arguments)
         {
             UseShellExecute = false,
