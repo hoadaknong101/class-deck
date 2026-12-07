@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -52,6 +52,22 @@ public sealed class AuditLog
             _prev = entry.Hash;
             return entry;
         }
+    }
+
+    /// <summary>Đọc các dòng nhật ký (bỏ dòng hỏng). Đọc chung được khi Console đang ghi.</summary>
+    public static List<AuditEntry> ReadAll(string path)
+    {
+        var list = new List<AuditEntry>();
+        if (!File.Exists(path)) return list;
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        using var reader = new StreamReader(stream, Encoding.UTF8);
+        while (reader.ReadLine() is { } line)
+        {
+            if (string.IsNullOrWhiteSpace(line)) continue;
+            try { if (JsonSerializer.Deserialize<AuditEntry>(line, QlpmJson.Options) is { } e) list.Add(e); }
+            catch (JsonException) { }
+        }
+        return list;
     }
 
     /// <summary>Kiểm tra toàn bộ chuỗi. Trả về số thứ tự dòng hỏng đầu tiên, hoặc null nếu toàn vẹn.</summary>

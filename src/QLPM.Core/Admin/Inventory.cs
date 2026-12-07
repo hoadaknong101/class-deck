@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using QLPM.Core.Config;
 
 namespace QLPM.Core.Admin;
@@ -11,6 +12,7 @@ public sealed record RoomMoveArgs(string NewRoom)
 /// <summary>Ổ đĩa cố định. Byte.</summary>
 public sealed record DiskInfo(string Name, long Total, long Free, string? Label = null)
 {
+    [JsonIgnore]
     public double FreePercent => Total > 0 ? Free * 100.0 / Total : 0;
 }
 
@@ -20,8 +22,11 @@ public sealed record NicInfo(string Name, string Mac, IReadOnlyList<string> Ipv4
 /// <summary>Kiểm tra mạng từ máy HS: ping cổng mạng, phân giải tên miền, ra Internet (mili giây; null = không được).</summary>
 public sealed record NetCheck(int? GatewayPingMs, int? DnsMs, int? InternetMs, string? DnsName = null)
 {
+    [JsonIgnore]
     public bool GatewayOk => GatewayPingMs is not null;
+    [JsonIgnore]
     public bool DnsOk => DnsMs is not null;
+    [JsonIgnore]
     public bool InternetOk => InternetMs is not null;
 }
 
@@ -43,7 +48,9 @@ public sealed record InventoryReport(
     NetCheck Net,
     DateTimeOffset CheckedAt)
 {
+    [JsonIgnore]
     public DiskInfo? SystemDisk => Disks.FirstOrDefault(d => d.Name.StartsWith("C", StringComparison.OrdinalIgnoreCase)) ?? Disks.FirstOrDefault();
+    [JsonIgnore]
     public NicInfo? MainNic => Nics.FirstOrDefault(n => n.Gateway is not null) ?? Nics.FirstOrDefault();
 }
 

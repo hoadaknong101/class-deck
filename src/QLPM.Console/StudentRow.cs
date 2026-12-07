@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Media;
 using QLPM.Core.Protocol;
@@ -43,6 +43,8 @@ public sealed class StudentRow : INotifyPropertyChanged
         get => Online && _blanked;
         set { _blanked = value; Raise(); }
     }
+
+    public DateTimeOffset? LastSeen => _info?.LastSeen ?? _roster?.LastSeen;
 
     public string LastSeenText
     {
@@ -109,6 +111,30 @@ public sealed class StudentRow : INotifyPropertyChanged
         Raise(nameof(Thumbnail));
         Raise(nameof(TileNote));
     }
+
+    private string? _studentName;
+    private string? _repairNote;
+
+    /// <summary>Học sinh ngồi máy này theo danh sách lớp (lớp đang dạy).</summary>
+    public string? StudentName
+    {
+        get => _studentName;
+        set { if (_studentName == value) return; _studentName = value; Raise(); Raise(nameof(SubLine)); Raise(nameof(HasStudent)); }
+    }
+
+    public bool HasStudent => !string.IsNullOrWhiteSpace(_studentName);
+
+    /// <summary>Dòng phụ trên ô: tên học sinh theo danh sách, không có thì tài khoản đang đăng nhập.</summary>
+    public string SubLine => !string.IsNullOrWhiteSpace(_studentName) ? _studentName! : UserName;
+
+    /// <summary>Lỗi chưa sửa xong trong sổ sửa chữa (null = không có).</summary>
+    public string? RepairNote
+    {
+        get => _repairNote;
+        set { if (_repairNote == value) return; _repairNote = value; Raise(); Raise(nameof(HasRepair)); }
+    }
+
+    public bool HasRepair => _repairNote is not null;
 
     public void Tick() => Raise(nameof(LastSeenText));
 

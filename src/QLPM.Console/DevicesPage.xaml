@@ -1,0 +1,57 @@
+﻿<local:HostedPage x:Class="QLPM.Console.DevicesPage"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        xmlns:local="clr-namespace:QLPM.Console">
+    <!-- Kiểm tra phần cứng / mạng: kết quả gần nhất của từng máy, cảnh báo, chi tiết máy đang chọn -->
+    <DockPanel>
+        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <ui:Button x:Name="CheckAllButton" Appearance="Primary" Icon="{ui:SymbolIcon DesktopPulse24}" Content="Kiểm tra cả phòng"
+                       Click="CheckAll_Click" Margin="0,0,8,0" ToolTip="Mọi máy đang trực tuyến đo cấu hình và mạng (mất khoảng 5 giây)"/>
+            <ui:Button x:Name="CheckSelectedButton" Icon="{ui:SymbolIcon Desktop24}" Content="Kiểm tra máy đang chọn" Click="CheckSelected_Click" Margin="0,0,8,0"
+                       ToolTip="Các máy đang chọn trong danh sách bên dưới"/>
+            <ui:Button x:Name="RepairButton" Icon="{ui:SymbolIcon Wrench24}" Content="Ghi sổ sửa chữa…" Click="Repair_Click" Margin="0,0,8,0" IsEnabled="False"/>
+            <ui:Button Icon="{ui:SymbolIcon DocumentTable24}" Content="Xuất Excel…" Click="Export_Click" Margin="0,0,16,0"/>
+            <CheckBox x:Name="WarnOnly" Content="Chỉ máy có cảnh báo" Checked="Filter_Changed" Unchecked="Filter_Changed" Margin="0,0,12,0"/>
+            <ui:TextBox x:Name="SearchBox" Width="220" PlaceholderText="Tìm máy, CPU, IP…" Icon="{ui:SymbolIcon Search24}" TextChanged="Filter_Changed"/>
+        </WrapPanel>
+        <TextBlock x:Name="SummaryText" DockPanel.Dock="Top" Style="{StaticResource HintText}" Margin="0,0,0,8" TextWrapping="Wrap"/>
+        <Border DockPanel.Dock="Bottom" Style="{StaticResource SettingsCard}" Margin="0,8,0,0" MaxHeight="190">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <TextBlock x:Name="DetailText" TextWrapping="Wrap" FontFamily="Cascadia Mono, Consolas" FontSize="13"
+                           Text="Chọn một máy để xem chi tiết ổ đĩa, card mạng."/>
+            </ScrollViewer>
+        </Border>
+        <DataGrid x:Name="Grid" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False"
+                  SelectionMode="Extended" SelectionChanged="Grid_SelectionChanged">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Máy" Binding="{Binding Machine}" Width="100"/>
+                <DataGridTextColumn Header="Tình trạng" Binding="{Binding State}" Width="230">
+                    <DataGridTextColumn.ElementStyle>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="TextWrapping" Value="Wrap"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasWarning}" Value="True">
+                                    <Setter Property="Foreground" Value="#F59E0B"/>
+                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </DataGridTextColumn.ElementStyle>
+                </DataGridTextColumn>
+                <DataGridTextColumn Header="CPU" Binding="{Binding Cpu}" Width="210"/>
+                <DataGridTextColumn Header="RAM" Binding="{Binding Ram}" Width="70"/>
+                <DataGridTextColumn Header="Ổ hệ thống" Binding="{Binding Disk}" Width="130"/>
+                <DataGridTextColumn Header="Card đồ họa" Binding="{Binding Gpu}" Width="170"/>
+                <DataGridTextColumn Header="Màn hình" Binding="{Binding Screen}" Width="100"/>
+                <DataGridTextColumn Header="IP" Binding="{Binding Ip}" Width="115"/>
+                <DataGridTextColumn Header="Mạng" Binding="{Binding Link}" Width="90"/>
+                <DataGridTextColumn Header="Ping GW" Binding="{Binding Gateway}" Width="75"/>
+                <DataGridTextColumn Header="DNS" Binding="{Binding Dns}" Width="70"/>
+                <DataGridTextColumn Header="Internet" Binding="{Binding Internet}" Width="75"/>
+                <DataGridTextColumn Header="Hệ điều hành" Binding="{Binding Os}" Width="230"/>
+                <DataGridTextColumn Header="Kiểm tra lúc" Binding="{Binding Checked}" Width="120"/>
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</local:HostedPage>

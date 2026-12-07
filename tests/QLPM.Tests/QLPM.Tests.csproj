@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\QLPM.Core\QLPM.Core.csproj" />
+    <ProjectReference Include="..\..\src\QLPM.Reports\QLPM.Reports.csproj" />
   </ItemGroup>
 
 </Project>

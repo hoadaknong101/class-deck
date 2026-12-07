@@ -190,6 +190,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         await _server.DisposeAsync();
         _server = null;
         _roster = null;
+        CloseRoomRecords();
         _rows.Clear();
         _rowsByMachine.Clear();
         RoomMap.Clear();
@@ -221,6 +222,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
 
         _roster = new MachineRoster(MachineRoster.PathForRoom(room));
         foreach (var entry in _roster.Entries) GetOrAddRow(entry.MachineName).UpdateRoster(entry);
+        OpenRoomRecords(room);
         RoomMap.LoadRoom(room, _rows);
         // Phòng mới (chưa có máy nào): lần dựng phòng đầu tiên tự duyệt mọi máy. Từ đó, máy lạ phải chờ GV duyệt.
         _autoApprove = _roster.Entries.Count == 0;
@@ -285,6 +287,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         {
             row = new StudentRow(machine);
             _rowsByMachine[machine] = row;
+            Annotate(row);
             // giữ thứ tự theo tên máy
             int index = 0;
             while (index < _rows.Count && string.Compare(_rows[index].MachineName, machine, StringComparison.OrdinalIgnoreCase) < 0) index++;
@@ -377,6 +380,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         [
             ("room", RoomNav), ("give", GiveButton), ("submissions", SubmissionsButton), ("quiz", QuizButton),
             ("lesson", LessonButton), ("web", WebButton), ("log", LogNav), ("settings", SettingsNav),
+            ("students", StudentsNav), ("devices", DevicesNav), ("repairs", RepairsNav), ("report", ReportNav),
         ];
         foreach (var (k, button) in nav) button.Tag = k == key ? "active" : null;
         if (key == "log")
@@ -542,6 +546,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         if (cls == _settings.ClassName && code == _settings.AssignmentCode) return;
         (_settings.ClassName, _settings.AssignmentCode) = (cls, code);
         _settings.Save(TeacherSettings.DefaultPath);
+        AnnotateAll(); // tên HS trên ô máy theo lớp đang dạy
     }
 
     private void Quality_Changed(object sender, SelectionChangedEventArgs e)
@@ -1480,7 +1485,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         if (_server is null) return;
         if (_spotlightWindow is not null) { _spotlightWindow.Activate(); return; }
         _spotlightWindow = new SpotlightWindow(_spotlightPicker,
-            () => _rows.Where(r => r.Online).Select(r => new SpotlightCandidate(r.MachineName, r.UserName)).ToList(),
+            () => _rows.Where(r => r.Online).Select(r => new SpotlightCandidate(r.MachineName, r.StudentName ?? r.UserName)).ToList(),
             async (machine, args) =>
             {
                 if (_server is null) return "chưa mở phòng";
@@ -1533,6 +1538,126 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         _logger.LogInformation("Đã chuyển {Moved}/{Total} máy sang phòng {Room}.", moved, targets.Count, room);
         UpdateCommandButtons();
     }
+
+    // ───────────── Học sinh, thiết bị, sổ sửa chữa, báo cáo ─────────────
+
+    private InventoryStore? _inventory;
+    private RepairBook? _repairs;
+    private StudentList? _studentList;
+
+    private void OpenRoomRecords(string room)
+    {
+        CloseRoomRecords();
+        _inventory = new InventoryStore(InventoryStore.PathForRoom(room));
+        _repairs = new RepairBook(RepairBook.PathForRoom(room));
+        _studentList = new StudentList(StudentList.PathForRoom(room));
+        _repairs.Changed += OnRecordsChanged;
+        _studentList.Changed += OnRecordsChanged;
+        AnnotateAll();
+    }
+
+    private void CloseRoomRecords()
+    {
+        foreach (var key in new[] { "students", "devices", "repairs", "report" }) ClosePage(key); // trang của phòng cũ
+        if (_repairs is not null) _repairs.Changed -= OnRecordsChanged;
+        if (_studentList is not null) _studentList.Changed -= OnRecordsChanged;
+        _inventory = null;
+        _repairs = null;
+        _studentList = null;
+    }
+
+    private void OnRecordsChanged() => Dispatcher.BeginInvoke(AnnotateAll);
+
+    private void AnnotateAll()
+    {
+        foreach (var row in _rows) Annotate(row);
+    }
+
+    /// <summary>Tên học sinh (theo lớp đang dạy) và lỗi chưa sửa hiện trên ô máy.</summary>
+    private void Annotate(StudentRow row)
+    {
+        row.StudentName = _studentList?.StudentAt(row.MachineName, _settings.ClassName)?.FullName;
+        var open = _repairs?.OpenFor(row.MachineName) ?? [];
+        row.RepairNote = open.Count == 0 ? null : string.Join("; ", open.Select(e => e.Issue));
+    }
+
+    private void StudentsNav_Click(object sender, RoutedEventArgs e)
+    {
+        if (_studentList is null) return;
+        if (SelectPage("students")) return;
+        OpenPage("students", "Học sinh", Wpf.Ui.Controls.SymbolRegular.People24,
+            new StudentsPage(_settings.RoomId, _studentList, () => _rows.Select(r => r.MachineName).ToList(), () => _settings.ClassName));
+    }
+
+    private void DevicesNav_Click(object sender, RoutedEventArgs e) => OpenDevices();
+
+    private void OpenDevices()
+    {
+        if (_inventory is null) return;
+        if (SelectPage("devices")) return;
+        OpenPage("devices", "Thiết bị", Wpf.Ui.Controls.SymbolRegular.DesktopPulse24,
+            new DevicesPage(_settings.RoomId, _inventory, CheckInventoryAsync, OpenRepairs));
+    }
+
+    /// <summary>Chạy agent.inventory trên các máy (null = mọi máy trực tuyến), lưu kết quả.</summary>
+    private async Task<(int Ok, int Total)> CheckInventoryAsync(IReadOnlyList<string>? machines)
+    {
+        if (_server is null || _inventory is null) return (0, 0);
+        var store = _inventory;
+        var targets = (machines is null ? _rows : machines.Select(m => _rowsByMachine.GetValueOrDefault(m)).OfType<StudentRow>())
+            .Where(r => r.Online).Select(r => r.MachineName).ToList();
+        if (targets.Count == 0) return (0, 0);
+        foreach (var m in targets) if (_rowsByMachine.TryGetValue(m, out var row)) row.LastResult = "Kiểm tra phần cứng/mạng…";
+        var results = await _server.SendCommandToManyAsync(targets, CommandTypes.AgentInventory, null, TimeSpan.FromSeconds(30));
+        int ok = 0;
+        foreach (var (machine, result) in results)
+        {
+            var report = result.Ok ? CommandArgs.Read<InventoryReport>(result.Data) : null;
+            if (report is not null)
+            {
+                ok++;
+                // tên máy theo kết nối (không tin tên do máy HS tự báo)
+                report = report with { Machine = machine, CheckedAt = DateTimeOffset.UtcNow };
+                try { store.Put(report); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _logger.LogWarning("Không lưu được kết quả kiểm tra: {Error}", ex.Message); }
+            }
+            if (_rowsByMachine.TryGetValue(machine, out var row))
+            {
+                int warn = report is null ? 0 : InventoryHealth.Warnings(report).Count;
+                row.LastResult = report is null ? $"Kiểm tra máy: LỖI {result.Error}" : warn == 0 ? "Kiểm tra máy: bình thường" : $"Kiểm tra máy: {warn} cảnh báo";
+            }
+        }
+        _logger.LogInformation("Kiểm tra phần cứng/mạng: {Ok}/{Total} máy.", ok, targets.Count);
+        return (ok, targets.Count);
+    }
+
+    private void RepairsNav_Click(object sender, RoutedEventArgs e) => OpenRepairs([]);
+
+    private void OpenRepairs(IReadOnlyList<string> machines)
+    {
+        if (_repairs is null) return;
+        if (!SelectPage("repairs"))
+            OpenPage("repairs", "Sổ sửa chữa", Wpf.Ui.Controls.SymbolRegular.Wrench24, new RepairsPage(_repairs, _rows.Select(r => r.MachineName)));
+        if (machines.Count > 0 && _pages.TryGetValue("repairs", out var open) && open.Page is RepairsPage page) page.StartNew(machines);
+    }
+
+    private void ReportNav_Click(object sender, RoutedEventArgs e)
+    {
+        if (_inventory is null) return;
+        if (SelectPage("report")) return;
+        OpenPage("report", "Báo cáo", Wpf.Ui.Controls.SymbolRegular.DataBarVertical24, new ReportPage(_settings.RoomId, BuildReport));
+    }
+
+    private QLPM.Reports.ReportData BuildReport(ReportOptions o) => new(
+        _settings.RoomId, _settings.TeacherName, DateTimeOffset.Now, o.From, o.To,
+        o.Machines ? _rows.Select(r => new QLPM.Reports.MachineReportRow(r.MachineName, r.Status, r.UserName, r.StudentName, r.RemoteAddress,
+            r.MacText, r.AgentVersion, r.LastSeen)).ToList() : null,
+        o.Inventory ? _inventory?.All : null,
+        o.Repairs ? _repairs?.All : null,
+        o.Students ? _studentList?.All : null,
+        o.Assignments ? _assignments.All : null,
+        o.Quizzes ? _quizzes.All : null,
+        o.Audit ? AuditLog.ReadAll(_audit.FilePath) : null);
 
     private void Forget_Click(object sender, RoutedEventArgs e)
     {
@@ -1721,6 +1846,26 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
             menu.Items.Add(item);
         }
         if (menu.Items.Count > 0 && menu.Items[^1] is Separator) menu.Items.RemoveAt(menu.Items.Count - 1);
+        if (_repairs is not null)
+        {
+            menu.Items.Add(new Separator());
+            var machines = SelectedRows().Select(r => r.MachineName).ToList();
+            var repair = new MenuItem
+            {
+                Header = "Ghi sổ sửa chữa…",
+                Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.Wrench24) { Filled = true, FontSize = 20, Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xEA, 0x58, 0x0C)) },
+            };
+            repair.Click += (_, _) => OpenRepairs(machines);
+            menu.Items.Add(repair);
+            var check = new MenuItem
+            {
+                Header = "Kiểm tra phần cứng / mạng",
+                IsEnabled = _server is not null && SelectedRows().Any(r => r.Online),
+                Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.DesktopPulse24) { Filled = true, FontSize = 20, Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x02, 0x84, 0xC7)) },
+            };
+            check.Click += async (_, _) => { OpenDevices(); await CheckInventoryAsync(machines); };
+            menu.Items.Add(check);
+        }
         if (menu.Items.Count == 0) e.Handled = true;
     }
 

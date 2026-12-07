@@ -484,6 +484,13 @@
                                 <TextBlock Text="Bài giảng / Game"/>
                             </StackPanel>
                         </Button>
+                        <Button x:Name="StudentsNav" Style="{StaticResource NavItem}" Click="StudentsNav_Click" AutomationProperties.Name="Học sinh"
+                                ToolTip="Danh sách học sinh theo lớp, gắn máy; nhập/xuất Excel">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="People24" Style="{StaticResource NavIcon}" Foreground="#0D9488"/>
+                                <TextBlock Text="Học sinh"/>
+                            </StackPanel>
+                        </Button>
 
                         <TextBlock Text="QUẢN TRỊ" Style="{StaticResource SectionHeader}"/>
                         <Button x:Name="WebButton" Style="{StaticResource NavItem}" Click="Web_Click" IsEnabled="False" AutomationProperties.Name="Kiểm soát Internet"
@@ -491,6 +498,27 @@
                             <StackPanel Orientation="Horizontal">
                                 <ui:SymbolIcon Symbol="Globe24" Style="{StaticResource NavIcon}" Foreground="#0891B2"/>
                                 <TextBlock Text="Kiểm soát Internet"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="DevicesNav" Style="{StaticResource NavItem}" Click="DevicesNav_Click" AutomationProperties.Name="Thiết bị"
+                                ToolTip="Kiểm tra cấu hình phần cứng và mạng của các máy">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="DesktopPulse24" Style="{StaticResource NavIcon}" Foreground="#0284C7"/>
+                                <TextBlock Text="Thiết bị"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="RepairsNav" Style="{StaticResource NavItem}" Click="RepairsNav_Click" AutomationProperties.Name="Sổ sửa chữa"
+                                ToolTip="Ghi lỗi máy và theo dõi sửa chữa">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="Wrench24" Style="{StaticResource NavIcon}" Foreground="#EA580C"/>
+                                <TextBlock Text="Sổ sửa chữa"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="ReportNav" Style="{StaticResource NavItem}" Click="ReportNav_Click" AutomationProperties.Name="Báo cáo"
+                                ToolTip="Xuất báo cáo Excel: máy, cấu hình, sửa chữa, học sinh, bài nộp, thi, nhật ký">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="DataBarVertical24" Style="{StaticResource NavIcon}" Foreground="#16A34A"/>
+                                <TextBlock Text="Báo cáo"/>
                             </StackPanel>
                         </Button>
                         <Button x:Name="LogNav" Style="{StaticResource NavItem}" Click="LogNav_Click" AutomationProperties.Name="Nhật ký hoạt động"
@@ -638,11 +666,14 @@
                                                                Visibility="{Binding HandRaised, Converter={StaticResource BoolToVis}}"/>
                                                     <ui:SymbolIcon DockPanel.Dock="Right" Symbol="LockClosed24" Margin="0,0,6,0" ToolTip="Đang khóa màn hình"
                                                                    Visibility="{Binding Blanked, Converter={StaticResource BoolToVis}}"/>
+                                                    <ui:SymbolIcon DockPanel.Dock="Right" Symbol="Wrench24" Filled="True" Margin="0,0,6,0" Foreground="#EA580C"
+                                                                   ToolTip="{Binding RepairNote}"
+                                                                   Visibility="{Binding HasRepair, Converter={StaticResource BoolToVis}}"/>
                                                     <Ellipse x:Name="Dot" DockPanel.Dock="Left" Width="9" Height="9" Margin="0,0,8,0" VerticalAlignment="Center"
                                                              Fill="{DynamicResource SystemFillColorSuccessBrush}"/>
                                                     <StackPanel>
                                                         <TextBlock Text="{Binding MachineName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                                        <TextBlock Text="{Binding UserName}" FontSize="11" TextTrimming="CharacterEllipsis"
+                                                        <TextBlock Text="{Binding SubLine}" FontSize="11" TextTrimming="CharacterEllipsis" ToolTip="{Binding UserName}"
                                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                                                     </StackPanel>
                                                 </DockPanel>
@@ -693,6 +724,7 @@
                                 <DataGrid.ContextMenu><ContextMenu/></DataGrid.ContextMenu>
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="Tên máy" Binding="{Binding MachineName}" Width="130"/>
+                                    <DataGridTextColumn Header="Học sinh" Binding="{Binding StudentName}" Width="170"/>
                                     <DataGridTextColumn Header="Người dùng" Binding="{Binding UserName}" Width="150"/>
                                     <DataGridTextColumn Header="Địa chỉ" Binding="{Binding RemoteAddress}" Width="110"/>
                                     <DataGridTextColumn Header="Trạng thái" Binding="{Binding Status}" Width="130"/>
@@ -702,6 +734,7 @@
                                     <DataGridTextColumn Header="Helper" Binding="{Binding HelperText}" Width="120"/>
                                     <DataGridTextColumn Header="MAC" Binding="{Binding MacText}" Width="130"/>
                                     <DataGridTextColumn Header="Agent" Binding="{Binding AgentVersion}" Width="60"/>
+                                    <DataGridTextColumn Header="Sửa chữa" Binding="{Binding RepairNote}" Width="160"/>
                                     <DataGridTextColumn Header="Kết quả lệnh gần nhất" Binding="{Binding LastResult}" Width="*"/>
                                 </DataGrid.Columns>
                             </DataGrid>
