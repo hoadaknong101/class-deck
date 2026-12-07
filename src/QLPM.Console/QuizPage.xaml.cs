@@ -17,7 +17,14 @@ public partial class QuizPage : HostedPage
         IReadOnlyList<string> QuizTargets();
         Task<int> StartQuizAsync(QuizStartArgs args, List<QuizKeyQuestion> key, IReadOnlyList<string> machines);
         Task StopQuizAsync(QuizRecord record);
+        /// <summary>Hàng máy trên Phòng máy (ảnh màn hình, kết nối, giơ tay); null nếu máy không còn trong phòng.</summary>
+        StudentRow? RowFor(string machine);
+        /// <summary>Mở cửa sổ xem / điều khiển một máy.</summary>
+        void ControlMachine(string machine);
     }
+
+    /// <summary>Cửa sổ theo dõi đang mở, theo mã bài (mỗi bài một cửa sổ).</summary>
+    private static readonly Dictionary<string, QuizMonitorWindow> Monitors = new(StringComparer.Ordinal);
 
     private readonly QuizBook _book;
     private readonly IHost _host;
@@ -88,6 +95,7 @@ public partial class QuizPage : HostedPage
             int ok = await _host.StartQuizAsync(args, parsed.Questions, machines);
             ErrorText.Text = ok < machines.Count ? $"{machines.Count - ok} máy không mở được (xem nhật ký)." : "";
             ReloadRecords(args.Id);
+            if (ok > 0) OpenMonitor(args.Id);
         }
         finally { StartButton.IsEnabled = true; }
     }
@@ -112,7 +120,8 @@ public partial class QuizPage : HostedPage
         _dirty = false;
         var record = Current;
         StopButton.IsEnabled = record is { StoppedAt: null };
-        if (record is null) { Grid.ItemsSource = null; SummaryText.Text = TallyText.Text = ""; return; }
+        MonitorButton.IsEnabled = record is not null;
+        if (record is null) { Grid.ItemsSource = null; SummaryText.Text = ""; return; }
         bool poll = record.Args.Mode == QuizModes.Poll;
         int total = record.Key.Count;
         var machines = record.Machines.Concat(record.Results.Keys).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(m => m, StringComparer.OrdinalIgnoreCase);
@@ -131,23 +140,6 @@ public partial class QuizPage : HostedPage
                            (finals.Count > 0 ? $" · điểm TB {finals.Average(r => r.Score!.Value):0.##}/{finals[0].Max:0.##}" : "") +
                            (record.StoppedAt is null ? (record.Args.Mode == QuizModes.Exam ? $" · hết giờ lúc {record.StartedAt.AddMinutes(record.Args.DurationMinutes).ToLocalTime():HH:mm}" : "") : " · đã kết thúc");
 
-        // Thống kê từng câu: số HS chọn mỗi đáp án (bình chọn: kết quả; bài thi: câu nào sai nhiều)
-        var tally = QuizBook.Tally(record);
-        var sb = new StringBuilder();
-        for (int q = 0; q < record.Key.Count && q < 30; q++)
-        {
-            var key = record.Key[q];
-            int answered = Math.Max(1, tally[q].Sum());
-            sb.Append(poll ? "" : $"Câu {q + 1}: ").Append(Shorten(key.Question.Text, 60)).Append('\n');
-            for (int c = 0; c < key.Question.Choices.Count; c++)
-            {
-                int n = tally[q][c];
-                string bar = new string('█', (int)Math.Round(20.0 * n / answered));
-                string mark = !poll && key.Correct.Contains(c) ? "✔" : " ";
-                sb.Append($"  {mark}{(char)('A' + c)}. {Shorten(key.Question.Choices[c], 24),-24} {bar,-20} {n}\n");
-            }
-        }
-        TallyText.Text = sb.ToString();
     }
 
     private static string Shorten(string s, int max) => (s.Length <= max ? s : s[..(max - 1)] + "…").Replace('\n', ' ');
@@ -159,6 +151,25 @@ public partial class QuizPage : HostedPage
         StopButton.IsEnabled = false;
         await _host.StopQuizAsync(record);
         ReloadRecords(record.Args.Id);
+    }
+
+    private void Monitor_Click(object sender, RoutedEventArgs e)
+    {
+        if (Current is { } record) OpenMonitor(record.Args.Id);
+    }
+
+    private void OpenMonitor(string quizId)
+    {
+        if (Monitors.TryGetValue(quizId, out var existing))
+        {
+            if (existing.WindowState == WindowState.Minimized) existing.WindowState = WindowState.Normal;
+            existing.Activate();
+            return;
+        }
+        var window = new QuizMonitorWindow(_book, _host, quizId) { Owner = OwnerWindow };
+        Monitors[quizId] = window;
+        window.Closed += (_, _) => Monitors.Remove(quizId);
+        window.Show();
     }
 
     private void Export_Click(object sender, RoutedEventArgs e)

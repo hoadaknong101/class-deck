@@ -106,7 +106,21 @@
                 </DockPanel>
 
                 <TextBlock x:Name="SummaryText" DockPanel.Dock="Top" Style="{StaticResource FieldHint}" Margin="0,10,0,12"/>
-                <TextBlock x:Name="TallyText" DockPanel.Dock="Bottom" FontFamily="Consolas" Margin="0,12,0,0" TextWrapping="Wrap"/>
+                <!-- Cửa sổ theo dõi: đồng hồ, màn hình từng HS, thống kê từng câu (tự mở khi bắt đầu) -->
+                <Border DockPanel.Dock="Bottom" Margin="0,14,0,0" CornerRadius="10" Padding="16,12" BorderThickness="1"
+                        Background="{DynamicResource SubtleFillColorSecondaryBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+                    <DockPanel>
+                        <ui:Button x:Name="MonitorButton" DockPanel.Dock="Right" Appearance="Primary" Icon="{ui:SymbolIcon DesktopPulse24}"
+                                   Content="Mở cửa sổ theo dõi" Click="Monitor_Click" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                        <ui:SymbolIcon Symbol="ShieldCheckmark24" Filled="True" FontSize="30" Foreground="{DynamicResource AccentFillColorDefaultBrush}"
+                                       Margin="0,0,12,0" VerticalAlignment="Center"/>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Theo dõi trực tiếp" FontWeight="SemiBold"/>
+                            <TextBlock Style="{StaticResource HintText}" FontSize="13" TextWrapping="Wrap"
+                                       Text="Đồng hồ, màn hình từng học sinh, thống kê từng câu; thu bài ngay trong cửa sổ."/>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
                 <DataGrid x:Name="Grid" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False">
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="Máy" Binding="{Binding Machine}" Width="130"/>

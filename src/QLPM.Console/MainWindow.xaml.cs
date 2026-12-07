@@ -791,6 +791,15 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         if (record.StoppedAt is null) await StopQuizAsync(record);
     }
 
+    public StudentRow? RowFor(string machine) => _rowsByMachine.GetValueOrDefault(machine);
+
+    public void ControlMachine(string machine)
+    {
+        if (!_rowsByMachine.TryGetValue(machine, out var row)) return;
+        if (!row.Online) { _logger.LogWarning("{Machine} đang mất kết nối, chưa điều khiển được.", machine); return; }
+        OpenControl(row);
+    }
+
     public async Task StopQuizAsync(QLPM.Core.Classroom.QuizRecord record)
     {
         if (_server is null || record.StoppedAt is not null) return;
