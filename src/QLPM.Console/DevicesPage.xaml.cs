@@ -59,7 +59,7 @@ public partial class DevicesPage : HostedPage
         details.AppendLine($"{r.Os}  ·  chạy liên tục {Uptime(r.UptimeSeconds)}  ·  người dùng {r.User}");
         details.AppendLine($"CPU {r.Cpu} ({r.Cores} luồng)  ·  RAM {InventoryHealth.Gb(r.RamBytes)}  ·  {r.Gpu}  ·  màn hình {r.Screen}");
         foreach (var d in r.Disks)
-            details.AppendLine($"Ổ {d.Name.TrimEnd('\\')}{(d.Label is null ? "" : $" ({d.Label})")}: trống {InventoryHealth.Gb(d.Free)} / {InventoryHealth.Gb(d.Total)} ({d.FreePercent:0}%)");
+            details.AppendLine($"Ổ {d.Name.TrimEnd('\\', ':')}{(d.Label is null ? "" : $" ({d.Label})")}: trống {InventoryHealth.Gb(d.Free)} / {InventoryHealth.Gb(d.Total)} ({d.FreePercent:0}%)");
         foreach (var n in r.Nics)
             details.AppendLine($"{(n.Wireless ? "Wi-Fi" : "Mạng")} {n.Name}: {string.Join(", ", n.Ipv4)}  MAC {n.Mac}  cổng {n.Gateway ?? "—"}  DNS {string.Join(", ", n.Dns)}  {(n.SpeedMbps > 0 ? n.SpeedMbps + " Mbps" : "")}");
         details.Append($"Ping cổng mạng {Ms(r.Net.GatewayPingMs)}  ·  phân giải {r.Net.DnsName} {Ms(r.Net.DnsMs)}  ·  ra Internet {Ms(r.Net.InternetMs)}");

@@ -89,6 +89,18 @@ internal partial class StudentHomeWindow : Wpf.Ui.Controls.FluentWindow
         AssignmentGrid.SelectedItem = _assignments.FirstOrDefault(r => r.Assignment.Args.Id == selected);
     }
 
+#if DEBUG
+    /// <summary>Chỉ bản Debug (--demo-ui): hiện bài mẫu và trạng thái đã kết nối để chụp màn hình.</summary>
+    internal void ShowDemo(IEnumerable<(ReceivedAssignment Assignment, string? Receipt)> items)
+    {
+        _assignments.Clear();
+        foreach (var (a, receipt) in items)
+            _assignments.Add(new AssignmentRow(a, a.ReceivedAt.ToLocalTime().ToString("HH:mm dd/MM"),
+                a.Args.Due is { } due ? due.ToLocalTime().ToString("HH:mm dd/MM") : "không hạn", receipt is null ? "chưa nộp" : "✔ " + receipt));
+        UpdateState(AgentState.Connected);
+    }
+#endif
+
     internal void OnSubmitted(SubmitOutcome outcome)
     {
         if (outcome.Ok && outcome.Receipt is not null) _receipts[outcome.Assignment.Args.Id] = outcome.Receipt;

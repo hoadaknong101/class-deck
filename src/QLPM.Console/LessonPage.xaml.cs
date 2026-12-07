@@ -107,7 +107,7 @@ public partial class LessonPage : HostedPage
         _dirty = false;
         if (LessonBox.SelectedItem is not Item item) { Grid.ItemsSource = null; return; }
         Grid.ItemsSource = _board.Rows(item.Args.Id)
-            .Select(r => new Row(r.Machine, r.Student, r.At?.ToLocalTime().ToString("HH:mm:ss") ?? "", r.Count, r.Data)).ToList();
+            .Select(r => new Row(r.Machine, r.Student, r.At?.ToLocalTime().ToString("HH:mm:ss") ?? "", r.Count, Readable(r.Data))).ToList();
     }
 
     private async void Close_Click(object sender, RoutedEventArgs e)
@@ -116,5 +116,19 @@ public partial class LessonPage : HostedPage
         CloseButton.IsEnabled = false;
         try { await _host.CloseLessonAsync(item.Args); }
         finally { CloseButton.IsEnabled = true; }
+    }
+
+    /// <summary>Dữ liệu trang gửi về, dạng dễ đọc: {"diem":8,"ten":"An"} thành "diem: 8 · ten: An" (chữ có dấu không còn ở dạng mã \uXXXX).</summary>
+    internal static string Readable(string json)
+    {
+        if (json.Length == 0) return "";
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind != System.Text.Json.JsonValueKind.Object) return json;
+            return string.Join("  ·  ", doc.RootElement.EnumerateObject().Select(p => p.Name + ": " +
+                (p.Value.ValueKind == System.Text.Json.JsonValueKind.String ? p.Value.GetString() : p.Value.GetRawText())));
+        }
+        catch (System.Text.Json.JsonException) { return json; }
     }
 }

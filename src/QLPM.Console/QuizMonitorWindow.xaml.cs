@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
 using System.Text;
@@ -110,7 +110,7 @@ public partial class QuizMonitorWindow : FluentWindow
             else if (r is not null)
             {
                 card.State = MonitorState.Working;
-                card.StatusText = "Đang làm";
+                card.StatusText = poll ? "Đang chọn" : "Đang làm";
                 card.ScoreText = "";
             }
             else
@@ -135,6 +135,7 @@ public partial class QuizMonitorWindow : FluentWindow
         SubmittedValue.Text = $"{submitted}/{count}";
         SubmittedLabel.Text = poll ? "Đã bình chọn" : "Đã nộp bài";
         WorkingValue.Text = working.ToString();
+        WorkingLabel.Text = poll ? "Đã chọn, chưa gửi" : "Đang làm bài";
         AttentionValue.Text = attention.ToString();
         AttentionLabel.Text = stopped ? "Không nộp / cần chú ý" : $"Chưa vào bài {waiting} · mất kết nối {offline}";
 
@@ -160,11 +161,11 @@ public partial class QuizMonitorWindow : FluentWindow
         SubmittedCol.Width = new GridLength(submitted, GridUnitType.Star);
         WorkingCol.Width = new GridLength(working, GridUnitType.Star);
         RestCol.Width = new GridLength(Math.Max(count == 0 ? 1 : 0, count - submitted - working), GridUnitType.Star);
-        PercentText.Text = count == 0 ? "" : $"{(double)submitted / count:0%} đã nộp";
+        PercentText.Text = count == 0 ? "" : $"{(double)submitted / count:0%} " + (poll ? "đã bình chọn" : "đã nộp");
 
         FilterAll.Text = $"Tất cả ({count})";
-        FilterWorking.Text = $"Đang làm ({working})";
-        FilterSubmitted.Text = $"Đã nộp ({submitted})";
+        FilterWorking.Text = (poll ? "Đang chọn" : "Đang làm") + $" ({working})";
+        FilterSubmitted.Text = (poll ? "Đã chọn" : "Đã nộp") + $" ({submitted})";
         FilterAttention.Text = $"Cần chú ý ({attention})";
         EmptyText.Visibility = _view.IsEmpty ? Visibility.Visible : Visibility.Collapsed;
 

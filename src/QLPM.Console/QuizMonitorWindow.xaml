@@ -332,7 +332,7 @@
                     </Border>
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock x:Name="WorkingValue" Style="{StaticResource KpiValue}" Text="0"/>
-                        <TextBlock Style="{StaticResource KpiLabel}" Text="Đang làm bài"/>
+                        <TextBlock x:Name="WorkingLabel" Style="{StaticResource KpiLabel}" Text="Đang làm bài"/>
                     </StackPanel>
                 </DockPanel>
             </Border>
@@ -367,7 +367,7 @@
                 <ColumnDefinition/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
-            <TextBlock Text="Tiến độ cả lớp" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" Margin="0,0,12,0"/>
+            <TextBlock x:Name="ProgressLabel" Text="Tiến độ cả lớp" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" Margin="0,0,12,0"/>
             <Border Grid.Column="1" Height="12" CornerRadius="6" Background="{DynamicResource ControlFillColorSecondaryBrush}" ClipToBounds="True">
                 <Grid x:Name="StackBar">
                     <Grid.ColumnDefinitions>
