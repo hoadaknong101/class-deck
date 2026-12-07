@@ -1,4 +1,5 @@
 using System.Windows;
+using QLPM.Console.Common;
 using QLPM.Console.Shell;
 
 namespace QLPM.Console;
@@ -12,6 +13,7 @@ public partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        FixedSizeWindows.Register();
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
         var main = new MainWindow();
         MainWindow = main;
