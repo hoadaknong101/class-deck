@@ -23,6 +23,12 @@ internal static class Program
         Application.SetCompatibleTextRenderingDefault(false);
 
         using var singleInstance = new Mutex(true, @"Local\QLPM.Agent", out bool first);
+        if (!first && args.Contains("--restart"))
+        {
+            // bản cũ vừa thoát để khởi động lại (đổi phòng): chờ nó nhả mutex
+            try { first = singleInstance.WaitOne(TimeSpan.FromSeconds(15)); }
+            catch (AbandonedMutexException) { first = true; }
+        }
         if (!first) return 0; // mỗi phiên đăng nhập chỉ một Agent
 
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
@@ -86,6 +92,14 @@ internal static class Program
         Application.Run(tray);
 
         host.StopAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
+        if (tray.RestartRequested)
+        {
+            var restartArgs = args.Where(a => a is not ("--restart" or "--show")).Append("--restart");
+            var psi = new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false };
+            foreach (var a in restartArgs) psi.ArgumentList.Add(a);
+            System.Diagnostics.Process.Start(psi);
+            singleInstance.ReleaseMutex();
+        }
         return 0;
     }
 }

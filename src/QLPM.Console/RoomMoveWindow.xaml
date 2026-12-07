@@ -1,0 +1,23 @@
+<ui:FluentWindow x:Class="QLPM.Console.RoomMoveWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        Title="Chuyển máy sang phòng khác" Width="480" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize" ShowInTaskbar="False"
+        FontSize="15" ExtendsContentIntoTitleBar="True" WindowBackdropType="Mica" WindowCornerPreference="Round">
+    <DockPanel>
+        <ui:TitleBar DockPanel.Dock="Top" Title="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}" ShowMaximize="False" ShowMinimize="False"/>
+        <StackPanel Margin="20,8,20,20">
+            <TextBlock x:Name="MachinesText" TextWrapping="Wrap" FontWeight="SemiBold"/>
+            <TextBlock Text="Phòng mới" Margin="0,12,0,0"/>
+            <ComboBox x:Name="RoomBox" IsEditable="True" Margin="0,4,0,0" AutomationProperties.Name="Phòng mới"/>
+            <TextBlock Style="{StaticResource HintText}" Margin="0,6,0,0" TextWrapping="Wrap"
+                       Text="Máy sẽ ghi phòng mới vào student.json rồi tự khởi động lại phần mềm học sinh. Máy rời khỏi danh sách phòng này và chỉ hiện ở Console đang mở phòng mới (cùng khóa giáo viên)."/>
+            <TextBlock x:Name="ErrorText" Style="{StaticResource ErrorText}" Margin="0,8,0,0" TextWrapping="Wrap"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+                <ui:Button Appearance="Primary" MinWidth="96" Content="Chuyển phòng" IsDefault="True" Click="Move_Click"/>
+                <Button Content="Hủy" IsCancel="True" Style="{StaticResource DialogButton}"/>
+            </StackPanel>
+        </StackPanel>
+    </DockPanel>
+</ui:FluentWindow>

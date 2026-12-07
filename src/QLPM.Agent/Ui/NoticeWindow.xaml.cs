@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using QLPM.Core.Agent;
 using QLPM.Core.Protocol;
 using MediaColor = System.Windows.Media.Color;
@@ -83,6 +83,35 @@ internal partial class NoticeWindow : Wpf.Ui.Controls.FluentWindow
         w.AddButton("Nộp bài…", SymbolRegular.ArrowUpload24, primary: true, () => { w.Close(); openSubmit(assignment); });
         w.AddButton("Mở thư mục bài", SymbolRegular.FolderOpen24, primary: false, () => FolderOpener.Open(assignment.Folder));
         w.AddCloseButton();
+        return w;
+    }
+
+    /// <summary>GV vừa gửi tệp ra Desktop: danh sách tệp, nút mở thư mục.</summary>
+    public static NoticeWindow ForFiles(PushedFiles pushed)
+    {
+        var w = new NoticeWindow("Tệp từ giáo viên", SymbolRegular.DocumentArrowRight24, MediaColor.FromRgb(0x16, 0xA3, 0x4A),
+            $"Giáo viên đã gửi {pushed.Paths.Count} tệp ra Desktop");
+        w.SetBody(pushed.Args.Note);
+        foreach (var path in pushed.Paths.Take(8)) w.AddDetail("• " + Path.GetFileName(path));
+        if (pushed.Paths.Count > 8) w.AddDetail($"… và {pushed.Paths.Count - 8} tệp khác");
+        w.AddDetail("Lưu tại: " + pushed.Folder);
+        w.AddButton("Mở thư mục", SymbolRegular.FolderOpen24, primary: true, () => { FolderOpener.Open(pushed.Folder); w.Close(); });
+        w.AddCloseButton();
+        w.ContentRendered += (_, _) => System.Media.SystemSounds.Asterisk.Play();
+        return w;
+    }
+
+    /// <summary>GV gọi ngẫu nhiên trúng máy này: hộp nổi bật, tự đóng sau 30 giây.</summary>
+    public static NoticeWindow ForSpotlight(QLPM.Core.Classroom.SpotlightArgs args)
+    {
+        var w = new NoticeWindow("Giáo viên gọi bạn", SymbolRegular.Star24, MediaColor.FromRgb(0xF5, 0x9E, 0x0B), "Giáo viên gọi bạn!");
+        w.SetBody(string.IsNullOrWhiteSpace(args.Text) ? "Bạn được chọn ngẫu nhiên. Hãy chuẩn bị trả lời câu hỏi của giáo viên." : args.Text);
+        w.Heading.FontSize = 26;
+        w.AddButton("Em sẵn sàng", SymbolRegular.HandWave24, primary: true, w.Close).IsCancel = true;
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+        timer.Tick += (_, _) => { timer.Stop(); w.Close(); };
+        w.ContentRendered += (_, _) => { System.Media.SystemSounds.Exclamation.Play(); timer.Start(); };
+        w.Closed += (_, _) => timer.Stop();
         return w;
     }
 }

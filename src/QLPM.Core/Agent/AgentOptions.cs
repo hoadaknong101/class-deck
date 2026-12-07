@@ -25,4 +25,6 @@ public sealed class AgentOptions
     public string? AssignmentRoot { get; init; }
     /// <summary>Thư mục giải nén bài giảng. Null = %LOCALAPPDATA%\QLPM\lessons.</summary>
     public string? LessonRoot { get; init; }
+    /// <summary>Nơi lưu tệp GV gửi ra Desktop. Null = Desktop của người dùng.</summary>
+    public string? DesktopRoot { get; init; }
 }

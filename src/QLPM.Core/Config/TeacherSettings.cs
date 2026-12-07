@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using QLPM.Core.Protocol;
 
 namespace QLPM.Core.Config;
@@ -17,6 +17,8 @@ public sealed class TeacherSettings
     public string Theme { get; set; } = "system";
     /// <summary>Chất lượng ảnh màn hình: "auto" (theo số máy), "high", "medium", "low".</summary>
     public string ThumbQuality { get; set; } = "auto";
+    /// <summary>Cách xem phòng máy lần trước: "tiles" (màn hình), "list" (danh sách), "map" (sơ đồ).</summary>
+    public string RoomView { get; set; } = "tiles";
     /// <summary>Lớp đang dạy (vd. 10A1): bài nộp xếp theo lớp.</summary>
     public string ClassName { get; set; } = "";
     /// <summary>Mã bài mặc định khi giao bài (vd. BaiTap01).</summary>

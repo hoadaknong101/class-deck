@@ -70,6 +70,17 @@ public static class CommandTypes
     /// <summary>Bật/gia hạn/tắt bộ phát input quyền SYSTEM trong phiên HS. Args: <see cref="Admin.ElevatedInputArgs"/>.</summary>
     public const string HelperElevatedInput = "helper.input.elevate";
 
+    /// <summary>Gửi tệp ra Desktop máy HS (file đã gửi trước qua blob). Args: <see cref="Classroom.FilePushArgs"/>.</summary>
+    public const string FilesPush = "files.push";
+    /// <summary>Đóng mọi trình duyệt trong phiên của HS. Args: <see cref="Classroom.BrowserCloseArgs"/>.</summary>
+    public const string BrowserClose = "app.browser.close";
+    /// <summary>Gọi ngẫu nhiên: máy HS hiện thông báo "Giáo viên gọi bạn". Args: <see cref="Classroom.SpotlightArgs"/>.</summary>
+    public const string Spotlight = "spotlight.show";
+    /// <summary>Đọc cấu hình phần cứng và kiểm tra mạng của máy HS (chỉ đọc). Kết quả: <see cref="Admin.InventoryReport"/>.</summary>
+    public const string AgentInventory = "agent.inventory";
+    /// <summary>Helper đổi phòng trong student.json; máy sẽ vào phòng mới. Args: <see cref="Admin.RoomMoveArgs"/>.</summary>
+    public const string HelperRoomMove = "helper.room.move";
+
     public const string AllTargets = "*";
 
     public static bool IsHelperCommand(string type) => type.StartsWith("helper.", StringComparison.Ordinal);

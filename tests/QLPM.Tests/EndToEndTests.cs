@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using System.Net;
 using QLPM.Core.Agent;
 using QLPM.Core.Audit;
@@ -72,6 +72,7 @@ public class EndToEndTests : IAsyncLifetime
             DiscoveryBindAddress = IPAddress.Loopback,
             AssignmentRoot = _dir.File("bai-tap-" + machine),
             LessonRoot = _dir.File("lessons-" + machine),
+            DesktopRoot = _dir.File("desktop-" + machine),
         }, Log.Null);
         _ = Task.Run(() => agent.RunAsync(ct ?? _cts.Token));
         return agent;
@@ -167,6 +168,63 @@ public class EndToEndTests : IAsyncLifetime
             Assert.Equal("file-incomplete", missing.Error);
         }
         finally { File.Delete(file); }
+    }
+
+    [Fact]
+    public async Task Files_Push_Spotlight_Inventory_And_Room_Move()
+    {
+        StartHelper();
+        var agent = StartAgent(Config());
+        await Wait.UntilAsync(() => _server.Students.Any(s => s.Online), TimeSpan.FromSeconds(10), "Agent kết nối");
+
+        // Gửi tệp ra Desktop, trong thư mục con; gửi lần hai cùng tên thì không ghi đè
+        string src = _dir.File("tai-lieu.txt");
+        File.WriteAllText(src, "Tài liệu buổi học");
+        PushedFiles? pushed = null;
+        agent.FilesReceived += f => pushed = f;
+        for (int i = 0; i < 2; i++)
+        {
+            var file = new QLPM.Core.Classroom.AssignmentFile(StreamIds.New(), "tai-lieu.txt", new FileInfo(src).Length, QLPM.Core.Admin.DeployArgs.HashFile(src));
+            Assert.True(await _server.SendFileAsync("PC01", file.TransferId, src));
+            var push = await _server.SendCommandAsync("PC01", CommandTypes.FilesPush,
+                CommandArgs.ToElement(new QLPM.Core.Classroom.FilePushArgs([file], "Tệp từ GV", "Mở tệp này")));
+            Assert.True(push.Ok, push.Error);
+        }
+        string folder = Path.Combine(_dir.File("desktop-PC01"), "Tệp từ GV");
+        Assert.Equal(2, Directory.GetFiles(folder).Length);
+        Assert.Equal("Tài liệu buổi học", File.ReadAllText(Path.Combine(folder, "tai-lieu.txt")));
+        Assert.Equal(folder, pushed!.Folder);
+
+        // Thư mục lạ (thoát ra ngoài Desktop) bị từ chối
+        var bad = new QLPM.Core.Classroom.AssignmentFile(StreamIds.New(), "x.txt", 1, new string('0', 64));
+        Assert.Equal("bad-folder", (await _server.SendCommandAsync("PC01", CommandTypes.FilesPush,
+            CommandArgs.ToElement(new QLPM.Core.Classroom.FilePushArgs([bad], "..\\..\\Windows")))).Error);
+
+        // Gọi ngẫu nhiên
+        QLPM.Core.Classroom.SpotlightArgs? called = null;
+        agent.SpotlightReceived += a => called = a;
+        var spot = await _server.SendCommandAsync("PC01", CommandTypes.Spotlight, CommandArgs.ToElement(new QLPM.Core.Classroom.SpotlightArgs("Em trả lời câu 2")));
+        Assert.True(spot.Ok, spot.Error);
+        Assert.Equal("Em trả lời câu 2", called?.Text);
+
+        // Kiểm tra phần cứng/mạng
+        var inv = await _server.SendCommandAsync("PC01", CommandTypes.AgentInventory, null, TimeSpan.FromSeconds(30));
+        Assert.True(inv.Ok, inv.Error);
+        var report = CommandArgs.Read<QLPM.Core.Admin.InventoryReport>(inv.Data);
+        Assert.NotNull(report);
+        Assert.Equal("PC01", report!.Machine);
+        Assert.True(report.RamBytes > 0);
+        Assert.True(report.Cores > 0);
+        Assert.NotEmpty(report.Disks);
+
+        // Chuyển phòng: Agent chuyển cho Helper; Helper đồng ý thì Agent báo khởi động lại
+        var moved = new TaskCompletionSource<string>();
+        agent.RoomMoved += r => moved.TrySetResult(r);
+        Assert.Equal("bad-room", (await _server.SendCommandAsync("PC01", CommandTypes.HelperRoomMove,
+            CommandArgs.ToElement(new QLPM.Core.Admin.RoomMoveArgs("phòng 2")))).Error);
+        var move = await _server.SendCommandAsync("PC01", CommandTypes.HelperRoomMove, CommandArgs.ToElement(new QLPM.Core.Admin.RoomMoveArgs("PHONG-2")));
+        Assert.True(move.Ok, move.Error);
+        Assert.Equal("PHONG-2", await moved.Task.WaitAsync(TimeSpan.FromSeconds(5)));
     }
 
     [Fact]

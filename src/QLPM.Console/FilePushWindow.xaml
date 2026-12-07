@@ -1,0 +1,40 @@
+﻿<ui:FluentWindow x:Class="QLPM.Console.FilePushWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        Title="Gửi tệp ra Desktop học sinh" Width="520" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize" ShowInTaskbar="False"
+        FontSize="15" ExtendsContentIntoTitleBar="True" WindowBackdropType="Mica" WindowCornerPreference="Round">
+    <DockPanel>
+        <ui:TitleBar DockPanel.Dock="Top" Title="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}" ShowMaximize="False" ShowMinimize="False"/>
+        <StackPanel Margin="20,8,20,20">
+            <DockPanel>
+                <ui:Button DockPanel.Dock="Right" Icon="{ui:SymbolIcon Add24}" Content="Thêm tệp…" Click="AddFiles_Click"/>
+                <TextBlock x:Name="FilesHeader" Text="Tệp sẽ gửi" VerticalAlignment="Center"/>
+            </DockPanel>
+            <Border Height="140" Margin="0,6,0,0" CornerRadius="6" BorderThickness="1" AllowDrop="True" Drop="Files_Drop" DragOver="Files_DragOver"
+                    BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" Background="{DynamicResource ControlFillColorDefaultBrush}">
+                <Grid>
+                    <TextBlock x:Name="EmptyText" Style="{StaticResource HintText}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               TextAlignment="Center" Text="Chưa có tệp nào.&#x0a;Bấm Thêm tệp… hoặc kéo thả tệp vào đây."/>
+                    <ListBox x:Name="FileList" KeyDown="FileList_KeyDown" Background="Transparent" BorderThickness="0"
+                             AutomationProperties.Name="Danh sách tệp"/>
+                </Grid>
+            </Border>
+            <TextBlock Text="Chọn tệp rồi bấm Delete để bỏ. Tối đa 1 GB mỗi lần gửi." Style="{StaticResource HintText}" Margin="0,2,0,0"/>
+            <CheckBox x:Name="UseFolder" Content="Đặt trong một thư mục trên Desktop" Margin="0,12,0,0" IsChecked="True"
+                      Checked="UseFolder_Changed" Unchecked="UseFolder_Changed"/>
+            <TextBox x:Name="FolderInput" Text="Tệp từ giáo viên" Margin="28,4,0,0" MaxLength="80"/>
+            <TextBlock Text="Lời nhắn kèm theo (không bắt buộc)" Margin="0,12,0,0"/>
+            <TextBox x:Name="NoteInput" Margin="0,4,0,0" MaxLength="300"/>
+            <TextBlock Text="Gửi tới" Margin="0,12,0,0"/>
+            <RadioButton x:Name="SelectedOnly" Margin="0,4,0,0"/>
+            <RadioButton x:Name="AllMachines" Content="Cả phòng (mọi máy đang kết nối)" Margin="0,4,0,0"/>
+            <TextBlock x:Name="ErrorText" Style="{StaticResource ErrorText}" Margin="0,8,0,0" TextWrapping="Wrap"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+                <ui:Button x:Name="SendButton" Appearance="Primary" MinWidth="96" Content="Gửi" IsDefault="True" Click="Send_Click"/>
+                <Button Content="Hủy" IsCancel="True" Style="{StaticResource DialogButton}"/>
+            </StackPanel>
+        </StackPanel>
+    </DockPanel>
+</ui:FluentWindow>

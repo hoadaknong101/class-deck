@@ -278,6 +278,33 @@
                         <TextBlock Text="Hạ tay" Style="{StaticResource ToolLabel}"/>
                     </StackPanel>
                 </ui:Button>
+                <ui:Button x:Name="PushFilesButton" Style="{StaticResource ToolCommand}" Click="PushFiles_Click" IsEnabled="False"
+                           ToolTip="Gửi tệp ra Desktop các máy đang chọn (hoặc cả phòng)">
+                    <StackPanel>
+                        <Border Style="{StaticResource ToolIconTile}" Background="#3816A34A">
+                            <ui:SymbolIcon Symbol="DocumentArrowRight24" Filled="True" FontSize="28" Foreground="#16A34A"/>
+                        </Border>
+                        <TextBlock Text="Gửi tệp" Style="{StaticResource ToolLabel}"/>
+                    </StackPanel>
+                </ui:Button>
+                <ui:Button x:Name="CloseBrowserButton" Style="{StaticResource ToolCommand}" Click="CloseBrowser_Click" IsEnabled="False"
+                           ToolTip="Đóng mọi trình duyệt trên các máy đang chọn (hoặc cả phòng)">
+                    <StackPanel>
+                        <Border Style="{StaticResource ToolIconTile}" Background="#38EA580C">
+                            <ui:SymbolIcon Symbol="DismissCircle24" Filled="True" FontSize="28" Foreground="#EA580C"/>
+                        </Border>
+                        <TextBlock Text="Đóng trình duyệt" Style="{StaticResource ToolLabel}"/>
+                    </StackPanel>
+                </ui:Button>
+                <ui:Button x:Name="SpotlightButton" Style="{StaticResource ToolCommand}" Click="Spotlight_Click" IsEnabled="False"
+                           ToolTip="Gọi ngẫu nhiên một học sinh đang kết nối">
+                    <StackPanel>
+                        <Border Style="{StaticResource ToolIconTile}" Background="#38F59E0B">
+                            <ui:SymbolIcon Symbol="PersonStar24" Filled="True" FontSize="28" Foreground="#D97706"/>
+                        </Border>
+                        <TextBlock Text="Gọi ngẫu nhiên" Style="{StaticResource ToolLabel}"/>
+                    </StackPanel>
+                </ui:Button>
                 <Border Width="1" Margin="6,8" Background="{DynamicResource DividerStrokeColorDefaultBrush}"/>
                 <ui:Button x:Name="PowerButton" Style="{StaticResource ToolCommand}" Click="Power_Click" IsEnabled="False"
                            ToolTip="Tắt máy, khởi động lại, đăng xuất">
@@ -378,6 +405,15 @@
                             <ui:SymbolIcon Symbol="Delete24" Filled="True" FontSize="28" Foreground="#64748B"/>
                         </Border>
                         <TextBlock Text="Xóa khỏi DS" Style="{StaticResource ToolLabel}"/>
+                    </StackPanel>
+                </ui:Button>
+                <ui:Button x:Name="MoveRoomButton" Style="{StaticResource ToolCommand}" Click="MoveRoom_Click" IsEnabled="False"
+                           ToolTip="Chuyển các máy đang chọn sang phòng khác (máy tự khởi động lại phần mềm HS)">
+                    <StackPanel>
+                        <Border Style="{StaticResource ToolIconTile}" Background="#380EA5E9">
+                            <ui:SymbolIcon Symbol="BuildingSwap24" Filled="True" FontSize="28" Foreground="#0284C7"/>
+                        </Border>
+                        <TextBlock Text="Chuyển phòng" Style="{StaticResource ToolLabel}"/>
                     </StackPanel>
                 </ui:Button>
             </StackPanel>

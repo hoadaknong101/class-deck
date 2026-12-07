@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Windows;
 using QLPM.Core;
 
@@ -29,7 +29,8 @@ public partial class StartWindow : Wpf.Ui.Controls.FluentWindow
     internal static IEnumerable<string> SavedRooms(string current)
     {
         string dir = Path.Combine(QlpmPaths.UserDataDir, "rooms");
-        var rooms = Directory.Exists(dir) ? Directory.EnumerateFiles(dir, "*.json").Select(Path.GetFileNameWithoutExtension).OfType<string>() : [];
+        var rooms = Directory.Exists(dir) ? Directory.EnumerateFiles(dir, "*.json").Select(Path.GetFileNameWithoutExtension).OfType<string>()
+            .Where(QLPM.Core.Config.StudentConfig.IsValidRoomId) : []; // bỏ các file phụ như PHONG.layout.json
         return rooms.Append(current).Where(r => r.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase);
     }
 

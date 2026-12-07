@@ -81,6 +81,29 @@ public sealed class HelperWorker(HelperOptions options, WebPolicyManager web, Wi
         }
     }
 
+    /// <summary>Ghi phòng mới vào student.json (ghi file tạm rồi thay, giữ nguyên vân tay GV và cổng).</summary>
+    private PipeResponse MoveRoom(RoomMoveArgs args, string commandId)
+    {
+        try
+        {
+            var config = StudentConfig.Load(options.ConfigPath);
+            string old = config.RoomId;
+            if (string.Equals(old, args.NewRoom, StringComparison.Ordinal)) return PipeResponse.Fail("same-room");
+            config.RoomId = args.NewRoom;
+            if (config.Validate().Count > 0) return PipeResponse.Fail("bad-config");
+            string temp = options.ConfigPath + ".tmp";
+            config.Save(temp);
+            File.Move(temp, options.ConfigPath, overwrite: true);
+            log.LogWarning("GV chuyển máy từ phòng {Old} sang phòng {New} (lệnh {Id}).", old, args.NewRoom, commandId);
+            return PipeResponse.Success(new { from = old, to = args.NewRoom });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
+        {
+            log.LogError("Không ghi được student.json khi chuyển phòng: {Message}", ex.Message);
+            return PipeResponse.Fail("io-error");
+        }
+    }
+
     /// <summary>Lệnh đặc quyền đã qua verify. M0 chỉ có helper.status; M3 thêm deploy, IP/DNS, shutdown…</summary>
     private Task<PipeResponse> HandleAsync(CommandBody command, string? filePath, CancellationToken ct)
     {
@@ -152,6 +175,13 @@ public sealed class HelperWorker(HelperOptions options, WebPolicyManager web, Wi
                     return Task.FromResult(PipeResponse.Fail("no-user-session"));
                 if (!wasActive) log.LogWarning("GV bật quyền SYSTEM khi điều khiển, khóa input HS: {Lock} (lệnh {Id}).", args.LockLocalInput, command.Id);
                 return Task.FromResult(PipeResponse.Success(new { active = proxies.Active, leaseSeconds = args.LeaseSeconds }));
+            }
+            case CommandTypes.HelperRoomMove:
+            {
+                var args = CommandArgs.Read<RoomMoveArgs>(command.Args);
+                string? error = args is null ? "bad-args" : args.Validate();
+                if (error is not null) return Task.FromResult(PipeResponse.Fail(error));
+                return Task.FromResult(MoveRoom(args!, command.Id));
             }
             case CommandTypes.HelperDeployCancel:
             {

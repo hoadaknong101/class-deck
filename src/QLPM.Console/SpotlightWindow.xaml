@@ -1,0 +1,34 @@
+<ui:FluentWindow x:Class="QLPM.Console.SpotlightWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        Title="Gọi ngẫu nhiên" Width="560" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize" ShowInTaskbar="False"
+        FontSize="15" ExtendsContentIntoTitleBar="True" WindowBackdropType="Mica" WindowCornerPreference="Round">
+    <!-- Quay chọn một máy trong số máy đang kết nối (ưu tiên máy chưa được gọi), báo cho HS, chiếu hoặc điều khiển máy đó -->
+    <DockPanel>
+        <ui:TitleBar DockPanel.Dock="Top" Title="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}" ShowMaximize="False" ShowMinimize="False"/>
+        <StackPanel Margin="20,8,20,20">
+            <Border CornerRadius="12" Padding="20,24" Background="#1FF59E0B" BorderBrush="#66F59E0B" BorderThickness="1">
+                <StackPanel HorizontalAlignment="Center">
+                    <ui:SymbolIcon x:Name="StarIcon" Symbol="Star24" Filled="True" FontSize="40" Foreground="#F59E0B" HorizontalAlignment="Center"/>
+                    <TextBlock x:Name="NameText" Text="Bấm Quay để chọn" FontSize="40" FontWeight="Bold" HorizontalAlignment="Center"
+                               Margin="0,8,0,0" TextAlignment="Center" TextWrapping="Wrap" AutomationProperties.Name="Máy được gọi"/>
+                    <TextBlock x:Name="SubText" Style="{StaticResource HintText}" HorizontalAlignment="Center" Margin="0,4,0,0" FontSize="15"/>
+                </StackPanel>
+            </Border>
+            <TextBlock x:Name="RoundText" Style="{StaticResource HintText}" Margin="0,8,0,0"/>
+            <CheckBox x:Name="NotifyCheck" Content="Báo trên màn hình học sinh được gọi" IsChecked="True" Margin="0,12,0,0"/>
+            <ui:TextBox x:Name="NoteInput" Margin="28,4,0,0" MaxLength="200"
+                     PlaceholderText="Câu hỏi / lời nhắn hiện trên máy HS (không bắt buộc)"/>
+            <TextBlock x:Name="ErrorText" Style="{StaticResource ErrorText}" Margin="0,8,0,0" TextWrapping="Wrap"/>
+            <WrapPanel HorizontalAlignment="Right" Margin="0,10,0,0">
+                <ui:Button x:Name="NewRoundButton" Icon="{ui:SymbolIcon ArrowReset24}" Content="Vòng mới" Click="NewRound_Click" Margin="0,0,8,0"
+                           ToolTip="Cho mọi máy vào lại danh sách chưa được gọi"/>
+                <ui:Button x:Name="ProjectButton" Icon="{ui:SymbolIcon ShareScreenPerson24}" Content="Chiếu máy này" Click="Project_Click" Margin="0,0,8,0" IsEnabled="False"/>
+                <ui:Button x:Name="ControlButton" Icon="{ui:SymbolIcon DesktopCursor24}" Content="Điều khiển" Click="Control_Click" Margin="0,0,8,0" IsEnabled="False"/>
+                <ui:Button x:Name="SpinButton" Appearance="Primary" Icon="{ui:SymbolIcon ArrowShuffle24}" Content="Quay" MinWidth="110" IsDefault="True" Click="Spin_Click"/>
+            </WrapPanel>
+        </StackPanel>
+    </DockPanel>
+</ui:FluentWindow>

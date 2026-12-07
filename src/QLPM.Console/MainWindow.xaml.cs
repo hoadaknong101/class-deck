@@ -103,6 +103,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         _view = System.Windows.Data.CollectionViewSource.GetDefaultView(_rows);
         _view.Filter = o => o is StudentRow row && MatchesFilter(row);
         (_settings.Theme switch { "light" => ThemeLight, "dark" => ThemeDark, _ => ThemeSystem }).IsChecked = true;
+        (_settings.RoomView switch { "list" => ViewList, "map" => ViewMap, _ => ViewTiles }).IsChecked = true;
         _themeReady = true;
         PresentLockCheck.IsChecked = _settings.PresentLockInput;
         _audit = new AuditLog(Path.Combine(QlpmPaths.UserDataDir, "audit", "console-audit.jsonl"));
@@ -342,7 +343,17 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         // Cỡ ô chỉ dùng cho lưới màn hình (sơ đồ có thu phóng riêng)
         TileSize.Visibility = TileZoomOutIcon.Visibility = TileZoomInIcon.Visibility = map ? Visibility.Collapsed : Visibility.Visible;
         if (map) RoomMap.Focus();
-        if (IsLoaded) UpdateCommandButtons();
+        if (IsLoaded)
+        {
+            UpdateCommandButtons();
+            string view = tiles ? "tiles" : map ? "map" : "list";
+            if (_settings.RoomView != view)
+            {
+                _settings.RoomView = view; // nhớ cách xem cho lần mở sau
+                try { _settings.Save(TeacherSettings.DefaultPath); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _logger.LogWarning("Không lưu được cài đặt: {Error}", ex.Message); }
+            }
+        }
     }
 
     private void MainTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -634,6 +645,10 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         UnblankButton.IsEnabled = room && running && _rows.Any(r => r.Blanked);
         WakeButton.IsEnabled = room && running && selected.Any(r => r.CanWake);
         ForgetButton.IsEnabled = room && running && selected.Count > 0 && selected.All(r => !r.Online);
+        PushFilesButton.IsEnabled = room && running && _rows.Any(r => r.Online) && !_pushing;
+        CloseBrowserButton.IsEnabled = room && running && _rows.Any(r => r.Online);
+        SpotlightButton.IsEnabled = room && running && _rows.Any(r => r.Online);
+        MoveRoomButton.IsEnabled = room && running && online > 0;
         int hands = _rows.Count(r => r.HandRaised);
         SelectionText.Text = $"{_rows.Count(r => r.Online)}/{_rows.Count} máy trực tuyến" +
                              (_webPolicy is null ? "" : " · 🌐 " + WebPolicyLabel(_webPolicy)) +
@@ -1378,6 +1393,145 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         {
             UpdateCommandButtons();
         }
+    }
+
+    // ───────────── Gửi tệp, đóng trình duyệt, gọi ngẫu nhiên, chuyển phòng ─────────────
+
+    private bool _pushing;
+
+    /// <summary>Máy đang chọn (trực tuyến), không chọn máy nào thì cả phòng.</summary>
+    private List<StudentRow> SelectedOrAllOnline()
+    {
+        var selected = SelectedRows().Where(r => r.Online).ToList();
+        return selected.Count > 0 ? selected : _rows.Where(r => r.Online).ToList();
+    }
+
+    private async void PushFiles_Click(object sender, RoutedEventArgs e)
+    {
+        if (_server is null || _pushing) return;
+        var selectedOnline = SelectedRows().Where(r => r.Online).ToList();
+        var dialog = new FilePushWindow(selectedOnline.Count) { Owner = this };
+        if (dialog.ShowDialog() != true || dialog.Result is null) return;
+        var targets = dialog.ToAll || selectedOnline.Count == 0 ? _rows.Where(r => r.Online).ToList() : selectedOnline;
+        if (targets.Count == 0) return;
+        var args = dialog.Result;
+        var paths = dialog.Paths.ToList();
+        _audit.Append("files.push", new { machines = targets.Select(r => r.MachineName), folder = args.Folder, files = args.Files.Select(f => new { f.Name, f.Size, f.Sha256 }) });
+        _pushing = true;
+        UpdateCommandButtons();
+        try
+        {
+            using var gate = new SemaphoreSlim(5);
+            var results = await Task.WhenAll(targets.Select(async row =>
+            {
+                await gate.WaitAsync();
+                try { return await PushFilesOneAsync(row, args, paths); }
+                finally { gate.Release(); }
+            }));
+            _logger.LogInformation("Gửi {Files} tệp ra Desktop: {Ok}/{Total} máy nhận được.", args.Files.Count, results.Count(r => r), results.Length);
+        }
+        finally
+        {
+            _pushing = false;
+            UpdateCommandButtons();
+        }
+    }
+
+    private async Task<bool> PushFilesOneAsync(StudentRow row, QLPM.Core.Classroom.FilePushArgs args, IReadOnlyList<string> paths)
+    {
+        var server = _server;
+        if (server is null) return false;
+        var files = args.Files.Select(f => f with { TransferId = StreamIds.New() }).ToList();
+        for (int i = 0; i < files.Count; i++)
+        {
+            if (files[i].Size == 0) continue;
+            row.LastResult = $"Gửi tệp: {files[i].Name}…";
+            if (!await server.SendFileAsync(row.MachineName, files[i].TransferId, paths[i]))
+            {
+                row.LastResult = "Gửi tệp: LỖI truyền tệp";
+                return false;
+            }
+        }
+        var result = await server.SendCommandAsync(row.MachineName, CommandTypes.FilesPush,
+            CommandArgs.ToElement(args with { Files = files }), TimeSpan.FromSeconds(60));
+        row.LastResult = result.Ok ? $"Đã gửi {files.Count} tệp ra Desktop {DateTime.Now:HH:mm}" : $"Gửi tệp: LỖI {result.Error}";
+        if (!result.Ok) _logger.LogWarning("{Machine}: gửi tệp lỗi: {Error}", row.MachineName, result.Error);
+        return result.Ok;
+    }
+
+    private async void CloseBrowser_Click(object sender, RoutedEventArgs e)
+    {
+        if (_server is null) return;
+        var targets = SelectedOrAllOnline();
+        if (targets.Count == 0) return;
+        bool all = SelectedRows().All(r => !r.Online);
+        if (MessageBox.Show(this, (all ? $"Đóng trình duyệt trên cả phòng ({targets.Count} máy)?" : $"Đóng trình duyệt trên {targets.Count} máy đang chọn?") +
+                "\n\nTrình duyệt được xin đóng trước (tự lưu các tab), sau 3 giây vẫn mở thì buộc tắt.", "QLPM",
+                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        _audit.Append("browser.close", new { machines = targets.Select(r => r.MachineName) });
+        await RunOnRowsAsync(targets, CommandTypes.BrowserClose, CommandArgs.ToElement(new QLPM.Core.Classroom.BrowserCloseArgs()));
+    }
+
+    private readonly QLPM.Core.Classroom.SpotlightPicker _spotlightPicker = new();
+    private SpotlightWindow? _spotlightWindow;
+
+    private void Spotlight_Click(object sender, RoutedEventArgs e)
+    {
+        if (_server is null) return;
+        if (_spotlightWindow is not null) { _spotlightWindow.Activate(); return; }
+        _spotlightWindow = new SpotlightWindow(_spotlightPicker,
+            () => _rows.Where(r => r.Online).Select(r => new SpotlightCandidate(r.MachineName, r.UserName)).ToList(),
+            async (machine, args) =>
+            {
+                if (_server is null) return "chưa mở phòng";
+                var result = await _server.SendCommandAsync(machine, CommandTypes.Spotlight, CommandArgs.ToElement(args), TimeSpan.FromSeconds(10));
+                if (_rowsByMachine.TryGetValue(machine, out var row)) row.LastResult = result.Ok ? $"⭐ Được gọi {DateTime.Now:HH:mm}" : $"Gọi: LỖI {result.Error}";
+                _audit.Append("spotlight", new { machine, ok = result.Ok });
+                return result.Ok ? null : result.Error;
+            },
+            async machine =>
+            {
+                if (!_rowsByMachine.TryGetValue(machine, out var row) || !row.Online) return;
+                if (_presentation is { RelaySource: not null }) await StopPresentationAsync();
+                await ProjectStudentAsync(row);
+                SetPresentToggle();
+            },
+            machine => { if (_rowsByMachine.TryGetValue(machine, out var row)) OpenControl(row); }) { Owner = this };
+        _spotlightWindow.Closed += (_, _) => _spotlightWindow = null;
+        _spotlightWindow.Show();
+    }
+
+    private async void MoveRoom_Click(object sender, RoutedEventArgs e)
+    {
+        if (_server is null || _roster is null) return;
+        var targets = SelectedRows().Where(r => r.Online).ToList();
+        if (targets.Count == 0) return;
+        var dialog = new RoomMoveWindow(targets.Select(r => r.MachineName).ToList(), _settings.RoomId) { Owner = this };
+        if (dialog.ShowDialog() != true || dialog.Result is not { } room) return;
+        _audit.Append("room.move", new { machines = targets.Select(r => r.MachineName), from = _settings.RoomId, to = room });
+        _logger.LogInformation("Chuyển {Count} máy sang phòng {Room}.", targets.Count, room);
+        var results = await _server.SendCommandToManyAsync(targets.Select(r => r.MachineName), CommandTypes.HelperRoomMove,
+            CommandArgs.ToElement(new RoomMoveArgs(room)));
+        int moved = 0;
+        foreach (var (machine, result) in results)
+        {
+            if (!_rowsByMachine.TryGetValue(machine, out var row)) continue;
+            if (result.Ok)
+            {
+                // máy rời phòng: bỏ khỏi danh sách phòng này (sẽ hiện ở phòng mới)
+                moved++;
+                _roster?.Remove(machine);
+                _rows.Remove(row);
+                _rowsByMachine.Remove(machine);
+            }
+            else
+            {
+                row.LastResult = $"Chuyển phòng: LỖI {result.Error}";
+                _logger.LogWarning("{Machine}: chuyển phòng lỗi: {Error}", machine, result.Error);
+            }
+        }
+        _logger.LogInformation("Đã chuyển {Moved}/{Total} máy sang phòng {Room}.", moved, targets.Count, room);
+        UpdateCommandButtons();
     }
 
     private void Forget_Click(object sender, RoutedEventArgs e)

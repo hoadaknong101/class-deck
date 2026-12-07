@@ -109,8 +109,19 @@ internal sealed class AgentTray : ApplicationContext
             if (o.Ok) _icon.ShowBalloonTip(10000, "Giáo viên đã thu bài", $"Bài \"{o.Assignment.Args.Title}\" đã được thu. Mã kiểm tra: {o.Receipt}", ToolTipIcon.Info);
             else _icon.ShowBalloonTip(10000, "Thu bài lỗi", SubmitErrors.Text(o.Error, o.Assignment.Args.MaxSubmitMB), ToolTipIcon.Warning);
         });
+        client.FilesReceived += f => OnUi(() => WpfHost.Show(NoticeWindow.ForFiles(f)));
+        client.SpotlightReceived += a => OnUi(() => WpfHost.Show(NoticeWindow.ForSpotlight(a)));
+        client.RoomMoved += room => OnUi(() =>
+        {
+            _icon.ShowBalloonTip(3000, "QLPM", $"Máy đã được chuyển sang phòng {room}. Đang khởi động lại…", ToolTipIcon.Info);
+            RestartRequested = true;
+            ExitThread();
+        });
         UpdateStatus(client.State);
     }
+
+    /// <summary>Đổi phòng xong: Program chạy lại Agent sau khi thoát (đọc lại student.json).</summary>
+    public bool RestartRequested { get; private set; }
 
     private SubmitWindow? _submitWindow;
     private readonly List<LessonForm> _lessons = [];
@@ -200,6 +211,10 @@ internal sealed class AgentTray : ApplicationContext
             new("c1", "Thủ đô của Việt Nam là?", ["Huế", "Hà Nội", "Đà Nẵng"]),
             new("c2", "Chọn các số nguyên tố", ["2", "3", "4"], Multiple: true, Points: 2)], QLPM.Core.Classroom.QuizModes.Poll);
         WpfHost.Show(new QuizWindow(_client, new QuizSession(quiz, DateTimeOffset.UtcNow)));
+        var pushArgs = new QLPM.Core.Classroom.FilePushArgs(files, "Tệp từ giáo viên", "Các em mở file mẫu rồi làm theo.");
+        string desk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Tệp từ giáo viên");
+        WpfHost.Show(NoticeWindow.ForFiles(new PushedFiles(pushArgs, desk, [Path.Combine(desk, "de-bai.docx"), Path.Combine(desk, "mau.xlsx")])));
+        WpfHost.Show(NoticeWindow.ForSpotlight(new QLPM.Core.Classroom.SpotlightArgs("Em hãy trả lời câu 2 nhé.")));
     });
 #endif
 
