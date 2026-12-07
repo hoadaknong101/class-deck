@@ -76,3 +76,45 @@ public class ClassroomExtrasTests
         Assert.Equal("1.5 GB", InventoryHealth.Gb(3L << 29).Replace(',', '.'));
     }
 }
+
+public class RolloutPlanTests
+{
+    private static readonly string[] Machines = Enumerable.Range(1, 12).Select(i => $"PC{i:00}").ToArray();
+
+    [Fact]
+    public void Canary_Then_Batches()
+    {
+        var waves = RolloutPlan.Waves(Machines, new RolloutOptions(CanaryCount: 2, BatchSize: 4));
+        Assert.Equal([2, 4, 4, 2], waves.Select(w => w.Targets.Count));
+        Assert.True(waves[0].Canary);
+        Assert.All(waves.Skip(1), w => Assert.False(w.Canary));
+        Assert.Equal(["PC01", "PC02"], waves[0].Targets);
+        Assert.Equal(Machines, waves.SelectMany(w => w.Targets));
+        Assert.Equal([1, 2, 3, 4], waves.Select(w => w.Number));
+    }
+
+    [Fact]
+    public void No_Canary_No_Batches_Is_One_Wave()
+    {
+        var waves = RolloutPlan.Waves(Machines, new RolloutOptions(CanaryCount: 0, BatchSize: 0));
+        Assert.Single(waves);
+        Assert.Equal(12, waves[0].Targets.Count);
+        // một máy: không tách đợt cài thử
+        Assert.Single(RolloutPlan.Waves(["PC01"], new RolloutOptions(CanaryCount: 3)));
+        // cài thử nhiều hơn số máy: vẫn chừa máy cho đợt sau
+        Assert.Equal([2, 1], RolloutPlan.Waves(["A", "B", "C"], new RolloutOptions(CanaryCount: 5)).Select(w => w.Targets.Count));
+        Assert.Empty(RolloutPlan.Waves(Array.Empty<string>(), new RolloutOptions()));
+    }
+
+    [Fact]
+    public void Stop_Rules()
+    {
+        var strict = new RolloutOptions(StopOnFailure: true);
+        var lenient = new RolloutOptions(StopOnFailure: false);
+        Assert.True(RolloutPlan.ShouldContinue(true, 0, strict));
+        Assert.False(RolloutPlan.ShouldContinue(true, 1, lenient)); // cài thử lỗi: luôn dừng
+        Assert.False(RolloutPlan.ShouldContinue(false, 1, strict));
+        Assert.True(RolloutPlan.ShouldContinue(false, 1, lenient));
+        Assert.Contains("Đợt 1 (cài thử): 1 máy", RolloutPlan.Describe(RolloutPlan.Waves(Machines, new RolloutOptions(1, 5))));
+    }
+}

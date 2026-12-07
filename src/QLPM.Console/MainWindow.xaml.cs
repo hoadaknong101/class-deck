@@ -962,6 +962,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         {
             machines = targets.Select(r => r.MachineName), file = request.Args.FileName, size = request.Args.Size,
             sha256 = request.Args.Sha256, signer = request.Signer, request.Args.Arguments, request.Args.AllowUnsigned,
+            canary = request.Rollout.CanaryCount, batch = request.Rollout.BatchSize, stopOnFailure = request.Rollout.StopOnFailure,
         });
         _deploying = true;
         _deployCts = new CancellationTokenSource();
@@ -995,41 +996,60 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         }
     }
 
-    /// <summary>Máy đầu tiên cài thử (nếu chọn), rồi các máy còn lại tối đa 5 máy cùng lúc để không nghẽn mạng.</summary>
+    /// <summary>
+    /// Cài theo đợt: các máy cài thử trước (phải thành công hết), rồi từng đợt; trong một đợt tối đa 5 máy nhận file cùng lúc
+    /// để không nghẽn mạng. Đợt có máy lỗi thì dừng các đợt sau (nếu GV chọn).
+    /// </summary>
     private async Task DeployAsync(IReadOnlyList<StudentRow> targets, DeployRequest request, CancellationToken ct)
     {
         string name = request.Args.FileName;
-        _logger.LogInformation("Cài {File} lên {Count} máy…", name, targets.Count);
-        var rest = targets.ToList();
+        var waves = RolloutPlan.Waves(targets, request.Rollout);
+        _logger.LogInformation("Cài {File} lên {Count} máy: {Plan}", name, targets.Count, RolloutPlan.Describe(waves));
+        foreach (var w in waves.Skip(1))
+            foreach (var r in w.Targets) r.LastResult = $"Cài {name}: chờ đợt {w.Number}/{waves.Count}";
         int ok = 0, failed = 0;
-        if (request.Canary && rest.Count > 1)
+        for (int i = 0; i < waves.Count; i++)
         {
-            var canary = rest[0];
-            rest.RemoveAt(0);
-            if (await DeployOneAsync(canary, request, ct)) ok++;
-            else
+            var wave = waves[i];
+            if (ct.IsCancellationRequested) break;
+            if (i > 0 && request.Rollout.PauseSeconds > 0)
             {
-                failed++;
-                _logger.LogWarning("Cài thử trên {Machine} không thành công: dừng, chưa cài {Count} máy còn lại.", canary.MachineName, rest.Count);
-                foreach (var r in rest) r.LastResult = ct.IsCancellationRequested ? $"Cài {name}: đã bỏ qua (GV dừng)" : $"Cài {name}: bỏ qua (máy cài thử lỗi)";
-                return;
+                foreach (var r in wave.Targets) r.LastResult = $"Cài {name}: đợt {wave.Number} bắt đầu sau {request.Rollout.PauseSeconds} giây";
+                try { await Task.Delay(TimeSpan.FromSeconds(request.Rollout.PauseSeconds), ct); }
+                catch (OperationCanceledException) { break; }
+            }
+            if (waves.Count > 1)
+                _logger.LogInformation("Cài {File}: đợt {N}/{Total}{Canary}: {Machines}", name, wave.Number, waves.Count,
+                    wave.Canary ? " (cài thử)" : "", string.Join(", ", wave.Targets.Select(r => r.MachineName)));
+            // Có giao diện: GV phải bấm từng máy, không giới hạn số máy chạy cùng lúc (gửi file vẫn tuần tự theo mạng).
+            using var gate = new SemaphoreSlim(request.Args.Interactive ? Math.Max(1, wave.Targets.Count) : 5);
+            var results = await Task.WhenAll(wave.Targets.Select(async row =>
+            {
+                try { await gate.WaitAsync(ct); }
+                catch (OperationCanceledException)
+                {
+                    row.LastResult = $"Cài {name}: đã bỏ qua (GV dừng)";
+                    return false;
+                }
+                try { return await DeployOneAsync(row, request, ct); }
+                finally { gate.Release(); }
+            }));
+            int waveFailed = results.Count(r => !r);
+            ok += results.Length - waveFailed;
+            failed += waveFailed;
+            _audit.Append("deploy.wave", new { file = name, wave = wave.Number, canary = wave.Canary, ok = results.Length - waveFailed, failed = waveFailed });
+            if (i < waves.Count - 1 && !RolloutPlan.ShouldContinue(wave.Canary, waveFailed, request.Rollout))
+            {
+                var skipped = waves.Skip(i + 1).SelectMany(w => w.Targets).ToList();
+                _logger.LogWarning("Cài {File}: {What} có {Failed} máy lỗi, dừng: chưa cài {Count} máy còn lại.", name,
+                    wave.Canary ? "đợt cài thử" : $"đợt {wave.Number}", waveFailed, skipped.Count);
+                foreach (var r in skipped) r.LastResult = $"Cài {name}: bỏ qua ({(wave.Canary ? "máy cài thử lỗi" : $"đợt {wave.Number} có máy lỗi")})";
+                break;
             }
         }
-        // Có giao diện: GV phải bấm từng máy, không giới hạn số máy chạy cùng lúc (gửi file vẫn tuần tự theo mạng).
-        using var gate = new SemaphoreSlim(request.Args.Interactive ? Math.Max(1, rest.Count) : 5);
-        var results = await Task.WhenAll(rest.Select(async row =>
-        {
-            try { await gate.WaitAsync(ct); }
-            catch (OperationCanceledException)
-            {
-                row.LastResult = $"Cài {name}: đã bỏ qua (GV dừng)";
-                return false;
-            }
-            try { return await DeployOneAsync(row, request, ct); }
-            finally { gate.Release(); }
-        }));
-        ok += results.Count(r => r);
-        failed += results.Count(r => !r);
+        if (ct.IsCancellationRequested)
+            foreach (var r in targets.Where(r => r.LastResult.Contains("chờ đợt") || r.LastResult.Contains("bắt đầu sau")))
+                r.LastResult = $"Cài {name}: đã bỏ qua (GV dừng)";
         _logger.LogInformation("Cài {File}: {Ok} máy thành công, {Failed} máy lỗi.", name, ok, failed);
         _audit.Append("deploy.done", new { file = name, ok, failed });
     }

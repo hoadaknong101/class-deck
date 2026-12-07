@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Windows;
@@ -8,20 +8,50 @@ using QLPM.Core.Protocol;
 
 namespace QLPM.Console;
 
-public sealed record DeployRequest(string Path, DeployArgs Args, bool Canary, string? Signer);
+public sealed record DeployRequest(string Path, DeployArgs Args, RolloutOptions Rollout, string? Signer);
 
 public partial class DeployPage : HostedPage
 {
     private string? _path, _hash, _signer, _guessedArgs;
     private long _size;
+    private readonly IReadOnlyList<string> _machines;
+
+    private sealed record Choice(int Value, string Text) { public override string ToString() => Text; }
 
     public DeployPage(IReadOnlyList<string> machines)
     {
         InitializeComponent();
+        _machines = machines;
         TargetText.Text = machines.Count == 1 ? $"Máy {machines[0]}"
             : $"{machines.Count} máy: {string.Join(", ", machines.Take(6))}{(machines.Count > 6 ? "…" : "")}";
-        CanaryCheck.IsEnabled = machines.Count > 1;
+        foreach (int n in new[] { 1, 2, 3, 5 }) CanaryBox.Items.Add(new Choice(n, n.ToString()));
+        foreach (var c in new[] { new Choice(0, "cài cùng một đợt"), new Choice(5, "mỗi đợt 5 máy"), new Choice(10, "mỗi đợt 10 máy"),
+                     new Choice(15, "mỗi đợt 15 máy"), new Choice(20, "mỗi đợt 20 máy") }) BatchBox.Items.Add(c);
+        foreach (var c in new[] { new Choice(0, "không nghỉ"), new Choice(30, "30 giây"), new Choice(60, "1 phút"), new Choice(300, "5 phút") })
+            PauseBox.Items.Add(c);
+        CanaryBox.SelectedIndex = 0;
+        // phòng lớn: mặc định chia đợt 10 máy để lỗi gói không lan cả phòng
+        BatchBox.SelectedIndex = machines.Count > 12 ? 2 : 0;
+        PauseBox.SelectedIndex = 0;
         CanaryCheck.IsChecked = machines.Count > 1;
+        RolloutPanel.IsEnabled = machines.Count > 1;
+        UpdateRolloutPreview();
+    }
+
+    private RolloutOptions Rollout => new(
+        CanaryCheck.IsChecked == true ? (CanaryBox.SelectedItem as Choice)?.Value ?? 1 : 0,
+        (BatchBox.SelectedItem as Choice)?.Value ?? 0,
+        StopOnFailureCheck.IsChecked == true,
+        (PauseBox.SelectedItem as Choice)?.Value ?? 0);
+
+    private void Rollout_Changed(object sender, RoutedEventArgs e) => UpdateRolloutPreview();
+
+    private void UpdateRolloutPreview()
+    {
+        if (RolloutPreview is null || PauseBox?.SelectedItem is null || BatchBox.SelectedItem is null || CanaryBox.SelectedItem is null) return;
+        CanaryBox.IsEnabled = CanaryCheck.IsChecked == true;
+        var waves = RolloutPlan.Waves(_machines, Rollout);
+        RolloutPreview.Text = RolloutPlan.Describe(waves) + (waves.Count > 1 && waves[0].Canary ? $"\nMáy cài thử: {string.Join(", ", waves[0].Targets)}" : "");
     }
 
     public DeployRequest? Result { get; private set; }
@@ -147,7 +177,7 @@ public partial class DeployPage : HostedPage
             MessageBox.Show(OwnerWindow!, "Chưa có tham số cài im lặng cho .exe.\n\nBộ cài chạy ngầm, không ai thấy để bấm Next. Nếu đây là bộ cài nhiều bước, nó sẽ treo tới khi hết giờ rồi bị dừng. Vẫn tiếp tục?",
                 "Cài phần mềm", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
             return;
-        Result = new DeployRequest(_path, args, CanaryCheck.IsChecked == true, _signer);
+        Result = new DeployRequest(_path, args, Rollout, _signer);
         Finish(true);
     }
 }

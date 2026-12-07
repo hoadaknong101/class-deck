@@ -83,3 +83,63 @@ public static class InventoryHealth
 
     public static string Gb(long bytes) => bytes >= 1L << 30 ? $"{bytes / (double)(1L << 30):0.#} GB" : $"{bytes / (double)(1L << 20):0} MB";
 }
+
+/// <summary>
+/// Cài phần mềm hàng loạt theo đợt: <see cref="CanaryCount"/> máy cài thử trước (phải thành công hết), sau đó các đợt
+/// <see cref="BatchSize"/> máy (0 = các máy còn lại một đợt). <see cref="StopOnFailure"/>: đợt nào có máy lỗi thì dừng các đợt sau.
+/// </summary>
+public sealed record RolloutOptions(int CanaryCount = 1, int BatchSize = 0, bool StopOnFailure = true, int PauseSeconds = 0)
+{
+    public const int MaxCanary = 10;
+    public const int MaxPauseSeconds = 3600;
+
+    public RolloutOptions Normalize() => this with
+    {
+        CanaryCount = Math.Clamp(CanaryCount, 0, MaxCanary),
+        BatchSize = Math.Max(0, BatchSize),
+        PauseSeconds = Math.Clamp(PauseSeconds, 0, MaxPauseSeconds),
+    };
+}
+
+/// <summary>Một đợt cài: số thứ tự (từ 1), có phải đợt cài thử không, các máy.</summary>
+public sealed record RolloutWave<T>(int Number, bool Canary, IReadOnlyList<T> Targets);
+
+public static class RolloutPlan
+{
+    /// <summary>Chia các máy thành đợt theo thứ tự cho sẵn. Chỉ một máy thì không cần cài thử riêng.</summary>
+    public static List<RolloutWave<T>> Waves<T>(IReadOnlyList<T> targets, RolloutOptions options)
+    {
+        var o = options.Normalize();
+        var waves = new List<RolloutWave<T>>();
+        int index = 0;
+        if (o.CanaryCount > 0 && targets.Count > 1)
+        {
+            int canary = Math.Min(o.CanaryCount, targets.Count - 1); // luôn còn máy cho đợt sau
+            waves.Add(new RolloutWave<T>(1, true, targets.Take(canary).ToList()));
+            index = canary;
+        }
+        int size = o.BatchSize <= 0 ? int.MaxValue : o.BatchSize;
+        while (index < targets.Count)
+        {
+            var batch = targets.Skip(index).Take(size).ToList();
+            waves.Add(new RolloutWave<T>(waves.Count + 1, false, batch));
+            index += batch.Count;
+        }
+        return waves;
+    }
+
+    /// <summary>Có cài tiếp đợt sau không: đợt cài thử phải thành công hết; đợt thường lỗi thì dừng nếu chọn StopOnFailure.</summary>
+    public static bool ShouldContinue(bool canaryWave, int failedInWave, RolloutOptions options) =>
+        failedInWave == 0 || (!canaryWave && !options.StopOnFailure);
+
+    /// <summary>Mô tả ngắn cho GV xem trước: "Đợt 1 (cài thử): 1 máy · Đợt 2–4: 10 máy mỗi đợt".</summary>
+    public static string Describe<T>(IReadOnlyList<RolloutWave<T>> waves)
+    {
+        if (waves.Count == 0) return "Không có máy nào.";
+        if (waves.Count == 1) return $"Cài cùng lúc {waves[0].Targets.Count} máy (tối đa 5 máy nhận file cùng lúc).";
+        var parts = new List<string>();
+        foreach (var w in waves)
+            parts.Add($"Đợt {w.Number}{(w.Canary ? " (cài thử)" : "")}: {w.Targets.Count} máy");
+        return string.Join(" · ", parts.Count > 6 ? parts.Take(5).Append($"… tổng {waves.Count} đợt") : parts);
+    }
+}
