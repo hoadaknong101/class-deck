@@ -22,6 +22,8 @@ internal static class Program
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
 
+        if (args.Contains("--probe")) return Probe.Run(args);
+
         using var singleInstance = new Mutex(true, @"Local\QLPM.Agent", out bool first);
         if (!first && args.Contains("--restart"))
         {
