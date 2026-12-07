@@ -125,7 +125,7 @@ public sealed class AssignmentRecord
 }
 
 /// <summary>
-/// Console: giữ danh sách bài đã giao và nhận bài nộp vào Documents\QLPM\Bài nộp\&lt;bài&gt;\&lt;máy&gt; - &lt;tên HS&gt;\.
+/// Console: giữ danh sách bài đã giao và nhận bài nộp vào C:\QLPM\Bài nộp\&lt;bài&gt;\&lt;máy&gt; - &lt;tên HS&gt;\.
 /// Mỗi lần nộp lại tạo thư mục mới (không ghi đè bài cũ).
 /// </summary>
 public sealed class AssignmentBook

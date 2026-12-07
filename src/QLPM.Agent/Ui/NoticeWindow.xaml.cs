@@ -86,11 +86,11 @@ internal partial class NoticeWindow : Wpf.Ui.Controls.FluentWindow
         return w;
     }
 
-    /// <summary>GV vừa gửi tệp ra Desktop: danh sách tệp, nút mở thư mục.</summary>
+    /// <summary>GV vừa gửi tệp: danh sách tệp, nút mở thư mục.</summary>
     public static NoticeWindow ForFiles(PushedFiles pushed)
     {
         var w = new NoticeWindow("Tệp từ giáo viên", SymbolRegular.DocumentArrowRight24, MediaColor.FromRgb(0x16, 0xA3, 0x4A),
-            $"Giáo viên đã gửi {pushed.Paths.Count} tệp ra Desktop");
+            $"Giáo viên đã gửi {pushed.Paths.Count} tệp cho bạn");
         w.SetBody(pushed.Args.Note);
         foreach (var path in pushed.Paths.Take(8)) w.AddDetail("• " + Path.GetFileName(path));
         if (pushed.Paths.Count > 8) w.AddDetail($"… và {pushed.Paths.Count - 8} tệp khác");

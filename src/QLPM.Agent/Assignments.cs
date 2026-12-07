@@ -6,6 +6,10 @@ internal static class FolderOpener
 {
     public static void Open(string folder)
     {
+        if (folder == QLPM.Core.QlpmPaths.ClassFilesDir)
+        {
+            try { Directory.CreateDirectory(folder); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
         if (Directory.Exists(folder)) Process.Start(new ProcessStartInfo("explorer.exe", $"\"{folder}\"") { UseShellExecute = true });
     }
 }

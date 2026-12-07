@@ -44,7 +44,7 @@ internal partial class StudentHomeWindow : Wpf.Ui.Controls.FluentWindow
     private async void Hand_Click(object sender, System.Windows.RoutedEventArgs e) => await _client.SetHandRaisedAsync(!_client.HandRaised);
     private void Submit_Click(object sender, System.Windows.RoutedEventArgs e) => _openSubmit(SelectedAssignment());
     private void Folder_Click(object sender, System.Windows.RoutedEventArgs e) =>
-        FolderOpener.Open((SelectedAssignment() ?? _client.Assignments.FirstOrDefault())?.Folder ?? "");
+        FolderOpener.Open((SelectedAssignment() ?? _client.Assignments.FirstOrDefault())?.Folder ?? QLPM.Core.QlpmPaths.ClassFilesDir);
 
     private void AssignmentGrid_DoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {

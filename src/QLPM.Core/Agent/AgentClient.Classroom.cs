@@ -30,8 +30,7 @@ public sealed partial class AgentClient
 
     public IReadOnlyList<ReceivedAssignment> Assignments => _assignments.Values.OrderByDescending(a => a.ReceivedAt).ToList();
 
-    private string AssignmentRoot => _options.AssignmentRoot
-        ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "QLPM", "Bài tập");
+    private string AssignmentRoot => _options.AssignmentRoot ?? QlpmPaths.AssignmentsDir;
 
     private CommandResultMessage GiveAssignment(CommandBody body)
     {

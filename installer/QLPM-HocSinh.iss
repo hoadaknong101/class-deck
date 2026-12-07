@@ -19,6 +19,16 @@ Source: "{#PublishDir}\Agent\*"; DestDir: "{app}\Agent"; Flags: ignoreversion re
 Source: "{#PublishDir}\Helper\*"; DestDir: "{app}\Helper"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "scripts\student-setup.ps1"; DestDir: "{app}\uninstall\{#ProductSlug}"; Flags: ignoreversion
 
+; Bài được giao và tệp GV gửi nằm ở C:\QLPM, không ở Documents/Desktop (OneDrive và Controlled Folder Access chặn Agent ghi).
+; Mọi tài khoản HS được ghi. Gỡ cài đặt không xóa: trong đó là bài làm của HS.
+[Dirs]
+Name: "{sd}\QLPM"; Permissions: users-modify; Flags: uninsneveruninstall
+Name: "{sd}\QLPM\Bài tập"; Permissions: users-modify; Flags: uninsneveruninstall
+Name: "{sd}\QLPM\Tệp từ giáo viên"; Permissions: users-modify; Flags: uninsneveruninstall
+
+[Icons]
+Name: "{commondesktop}\QLPM - Bài tập"; Filename: "{sd}\QLPM"; Comment: "Bài giáo viên giao và tệp giáo viên gửi"
+
 [UninstallDelete]
 Type: files; Name: "{app}\uninstall\{#ProductSlug}\cai-dat.log"
 Type: dirifempty; Name: "{app}\uninstall\{#ProductSlug}"

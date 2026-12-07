@@ -70,7 +70,7 @@ public static class CommandTypes
     /// <summary>Bật/gia hạn/tắt bộ phát input quyền SYSTEM trong phiên HS. Args: <see cref="Admin.ElevatedInputArgs"/>.</summary>
     public const string HelperElevatedInput = "helper.input.elevate";
 
-    /// <summary>Gửi tệp ra Desktop máy HS (file đã gửi trước qua blob). Args: <see cref="Classroom.FilePushArgs"/>.</summary>
+    /// <summary>Gửi tệp tới máy HS (C:\QLPM\Tệp từ giáo viên) (file đã gửi trước qua blob). Args: <see cref="Classroom.FilePushArgs"/>.</summary>
     public const string FilesPush = "files.push";
     /// <summary>Đóng mọi trình duyệt trong phiên của HS. Args: <see cref="Classroom.BrowserCloseArgs"/>.</summary>
     public const string BrowserClose = "app.browser.close";

@@ -39,7 +39,7 @@ internal sealed class AgentTray : ApplicationContext
         menu.Items.Add(_handItem);
         menu.Items.Add(new ToolStripMenuItem("📤 Nộp bài…", null, (_, _) => OpenSubmit(null)));
         menu.Items.Add(new ToolStripMenuItem("📂 Thư mục bài tập", null, (_, _) =>
-            FolderOpener.Open(_client.Assignments.FirstOrDefault()?.Folder ?? "")));
+            FolderOpener.Open(_client.Assignments.FirstOrDefault()?.Folder ?? QLPM.Core.QlpmPaths.ClassFilesDir)));
 
         _icon = new NotifyIcon
         {
@@ -203,9 +203,9 @@ internal sealed class AgentTray : ApplicationContext
         var files = new List<QLPM.Core.Classroom.AssignmentFile> { new("t1", "De bai - Tinh tong day so.docx", 1000, ""), new("t2", "Mau trinh bay.pptx", 1000, "") };
         var a = new ReceivedAssignment(new QLPM.Core.Classroom.AssignmentArgs("demo1", "Bài 3 - Lập trình tính tổng dãy số",
             "Viết chương trình nhập n, tính tổng 1 + 2 + ... + n. Lưu bài làm vào thư mục bài tập rồi bấm Nộp bài.", files,
-            DateTimeOffset.Now.AddMinutes(40)), @"C:\Users\HocSinh\Documents\Bài tập\Bài 3",DateTimeOffset.Now.AddMinutes(-5));
+            DateTimeOffset.Now.AddMinutes(40)), @"C:\QLPM\Bài tập\Bài 3",DateTimeOffset.Now.AddMinutes(-5));
         var old = new ReceivedAssignment(new QLPM.Core.Classroom.AssignmentArgs("demo0", "Bài 2 - Trang trình bày nhóm", "Làm slide giới thiệu trường.",
-            [], DateTimeOffset.Now.AddDays(-2)), @"C:\Users\HocSinh\Documents\Bài tập\Bài 2",DateTimeOffset.Now.AddDays(-3));
+            [], DateTimeOffset.Now.AddDays(-2)), @"C:\QLPM\Bài tập\Bài 2",DateTimeOffset.Now.AddDays(-3));
         _home.ShowHome();
         _home.ShowDemo([(a, null), (old, "5CA8-E7FF-ED35")]);
         var msg = new MessageArgs("Các em mở file đề trong thư mục Bài tập, làm xong nhớ bấm Nộp bài nhé.", "https://vi.wikipedia.org/wiki/Thuật_toán");
@@ -218,8 +218,8 @@ internal sealed class AgentTray : ApplicationContext
             new("c2", "Kết quả của 2 + 3 là bao nhiêu?", ["4", "6", "5", "23"]),
             new("c3", "Chọn các hệ điều hành", ["Windows", "Linux", "Excel"], Multiple: true, Points: 2)], QLPM.Core.Classroom.QuizModes.Exam, 15);
         WpfHost.Show(new QuizWindow(_client, new QuizSession(quiz, DateTimeOffset.UtcNow.AddMinutes(-3))));
-        var pushArgs = new QLPM.Core.Classroom.FilePushArgs(files, "Tệp từ giáo viên", "Các em mở file mẫu rồi làm theo.");
-        string desk = @"C:\Users\HocSinh\Desktop\Tệp từ giáo viên";
+        var pushArgs = new QLPM.Core.Classroom.FilePushArgs(files, "Buổi học", "Các em mở file mẫu rồi làm theo.");
+        string desk = @"C:\QLPM\Tệp từ giáo viên\Buổi học";
         WpfHost.Show(NoticeWindow.ForFiles(new PushedFiles(pushArgs, desk, [Path.Combine(desk, files[0].Name), Path.Combine(desk, files[1].Name)])));
         WpfHost.Show(NoticeWindow.ForSpotlight(new QLPM.Core.Classroom.SpotlightArgs("Em hãy trả lời câu 2 nhé.")));
     });

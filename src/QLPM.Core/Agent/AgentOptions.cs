@@ -23,10 +23,10 @@ public sealed class AgentOptions
     /// <summary>Null = màn hình thật (Win32). Test truyền danh sách giả để thử máy nhiều màn hình.</summary>
     public Func<IReadOnlyList<DisplayInfo>>? Displays { get; init; }
     public IReadOnlyList<string>? MacAddresses { get; init; }
-    /// <summary>Thư mục chứa bài được giao. Null = Documents\QLPM\Bài tập.</summary>
+    /// <summary>Thư mục chứa bài được giao. Null = <see cref="QlpmPaths.AssignmentsDir"/> (C:\QLPM\Bài tập).</summary>
     public string? AssignmentRoot { get; init; }
     /// <summary>Thư mục giải nén bài giảng. Null = %LOCALAPPDATA%\QLPM\lessons.</summary>
     public string? LessonRoot { get; init; }
-    /// <summary>Nơi lưu tệp GV gửi ra Desktop. Null = Desktop của người dùng.</summary>
-    public string? DesktopRoot { get; init; }
+    /// <summary>Nơi lưu tệp GV gửi. Null = <see cref="QlpmPaths.TeacherFilesDir"/> (C:\QLPM\Tệp từ giáo viên).</summary>
+    public string? TeacherFilesRoot { get; init; }
 }

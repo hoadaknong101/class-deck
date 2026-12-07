@@ -72,7 +72,7 @@ public class EndToEndTests : IAsyncLifetime
             DiscoveryBindAddress = IPAddress.Loopback,
             AssignmentRoot = _dir.File("bai-tap-" + machine),
             LessonRoot = _dir.File("lessons-" + machine),
-            DesktopRoot = _dir.File("desktop-" + machine),
+            TeacherFilesRoot = _dir.File("tep-gv-" + machine),
         }, Log.Null);
         _ = Task.Run(() => agent.RunAsync(ct ?? _cts.Token));
         return agent;
@@ -177,7 +177,7 @@ public class EndToEndTests : IAsyncLifetime
         var agent = StartAgent(Config());
         await Wait.UntilAsync(() => _server.Students.Any(s => s.Online), TimeSpan.FromSeconds(10), "Agent kết nối");
 
-        // Gửi tệp ra Desktop, trong thư mục con; gửi lần hai cùng tên thì không ghi đè
+        // Gửi tệp, trong thư mục con; gửi lần hai cùng tên thì không ghi đè
         string src = _dir.File("tai-lieu.txt");
         File.WriteAllText(src, "Tài liệu buổi học");
         PushedFiles? pushed = null;
@@ -190,12 +190,12 @@ public class EndToEndTests : IAsyncLifetime
                 CommandArgs.ToElement(new QLPM.Core.Classroom.FilePushArgs([file], "Tệp từ GV", "Mở tệp này")));
             Assert.True(push.Ok, push.Error);
         }
-        string folder = Path.Combine(_dir.File("desktop-PC01"), "Tệp từ GV");
+        string folder = Path.Combine(_dir.File("tep-gv-PC01"), "Tệp từ GV");
         Assert.Equal(2, Directory.GetFiles(folder).Length);
         Assert.Equal("Tài liệu buổi học", File.ReadAllText(Path.Combine(folder, "tai-lieu.txt")));
         Assert.Equal(folder, pushed!.Folder);
 
-        // Thư mục lạ (thoát ra ngoài Desktop) bị từ chối
+        // Thư mục lạ (thoát ra ngoài thư mục tệp GV) bị từ chối
         var bad = new QLPM.Core.Classroom.AssignmentFile(StreamIds.New(), "x.txt", 1, new string('0', 64));
         Assert.Equal("bad-folder", (await _server.SendCommandAsync("PC01", CommandTypes.FilesPush,
             CommandArgs.ToElement(new QLPM.Core.Classroom.FilePushArgs([bad], "..\\..\\Windows")))).Error);

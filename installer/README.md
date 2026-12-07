@@ -4,8 +4,10 @@ Hai trình cài dạng wizard, làm bằng Inno Setup 6:
 
 | File | Cài lên | Gồm |
 |---|---|---|
-| `QLPM-GiaoVien-Setup-<ver>.exe` | Máy giáo viên | Console, lối tắt Start/Desktop, luật firewall |
-| `QLPM-HocSinh-Setup-<ver>.exe` | Máy học sinh | Agent, Helper Service, Scheduled Task, student.json, luật firewall |
+| `QLPM-GiaoVien-Setup-<ver>.exe` | Máy giáo viên | Console, lối tắt Start/Desktop, luật firewall, thư mục `C:\QLPM\Bài nộp` + lối tắt "QLPM - Bài nộp" |
+| `QLPM-HocSinh-Setup-<ver>.exe` | Máy học sinh | Agent, Helper Service, Scheduled Task, student.json, luật firewall, thư mục `C:\QLPM` (Bài tập, Tệp từ giáo viên) + lối tắt "QLPM - Bài tập" trên Desktop chung |
+
+Tệp lớp học để ở `C:\QLPM` chứ không ở Documents/Desktop: hai thư mục đó hay bị OneDrive chuyển hướng và được Controlled Folder Access (Windows Security) bảo vệ, khi đó Windows chặn Agent ghi ("Protected folder access blocked") mà tài khoản học sinh không bấm Cho phép được. Gỡ cài đặt không xóa `C:\QLPM`.
 
 Chương trình được publish self-contained (kèm .NET 10), nên máy đích không cần cài .NET. Cả hai cài vào `%ProgramFiles%\QLPM` (thư mục cố định, vì Helper chỉ tin `..\Agent\QLPM.Agent.exe` và học sinh không được có quyền ghi vào đó). Mỗi sản phẩm có trình gỡ riêng ở `%ProgramFiles%\QLPM\uninstall\{giao-vien|hoc-sinh}\` và trong Settings > Apps.
 

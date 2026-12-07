@@ -16,7 +16,13 @@ Name: "desktopicon"; Description: "Tạo biểu tượng QLPM Console trên màn
 Source: "{#PublishDir}\Console\*"; DestDir: "{app}\Console"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "scripts\teacher-setup.ps1"; DestDir: "{app}\uninstall\{#ProductSlug}"; Flags: ignoreversion
 
+; Bài HS nộp nằm ở C:\QLPM\Bài nộp (Documents hay bị OneDrive/Controlled Folder Access chặn ghi). Gỡ cài đặt không xóa.
+[Dirs]
+Name: "{sd}\QLPM"; Flags: uninsneveruninstall
+Name: "{sd}\QLPM\Bài nộp"; Permissions: users-modify; Flags: uninsneveruninstall
+
 [Icons]
+Name: "{autodesktop}\QLPM - Bài nộp"; Filename: "{sd}\QLPM\Bài nộp"; Comment: "Bài học sinh đã nộp"
 Name: "{autoprograms}\QLPM Console"; Filename: "{app}\Console\QLPM.Console.exe"; Comment: "QLPM - Quản lý phòng máy (máy giáo viên)"
 Name: "{autodesktop}\QLPM Console"; Filename: "{app}\Console\QLPM.Console.exe"; Tasks: desktopicon
 

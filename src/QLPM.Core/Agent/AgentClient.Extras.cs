@@ -7,19 +7,19 @@ using QLPM.Core.Security;
 
 namespace QLPM.Core.Agent;
 
-/// <summary>Tệp GV gửi ra Desktop: thư mục chứa và các đường dẫn đã lưu.</summary>
+/// <summary>Tệp GV gửi tới máy HS: thư mục chứa và các đường dẫn đã lưu.</summary>
 public sealed record PushedFiles(FilePushArgs Args, string Folder, IReadOnlyList<string> Paths);
 
 public sealed partial class AgentClient
 {
-    /// <summary>GV gửi tệp ra Desktop (đã lưu xong).</summary>
+    /// <summary>GV gửi tệp (đã lưu xong vào thư mục Tệp từ giáo viên).</summary>
     public event Action<PushedFiles>? FilesReceived;
     /// <summary>GV gọi ngẫu nhiên trúng máy này.</summary>
     public event Action<SpotlightArgs>? SpotlightReceived;
     /// <summary>Helper đã đổi phòng trong student.json: Agent phải khởi động lại để vào phòng mới.</summary>
     public event Action<string>? RoomMoved;
 
-    private string DesktopRoot => _options.DesktopRoot ?? Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+    private string TeacherFilesRoot => _options.TeacherFilesRoot ?? QlpmPaths.TeacherFilesDir;
 
     private CommandResultMessage PushFiles(CommandBody body)
     {
@@ -27,7 +27,7 @@ public sealed partial class AgentClient
         string? error = args is null ? "bad-args" : args.Validate();
         if (error is not null) return new CommandResultMessage(body.Id, false, error);
 
-        string folder = args!.Folder is null ? DesktopRoot : Path.Combine(DesktopRoot, args.Folder);
+        string folder = args!.Folder is null ? TeacherFilesRoot : Path.Combine(TeacherFilesRoot, args.Folder);
         Directory.CreateDirectory(folder);
         var saved = new List<string>();
         foreach (var file in args.Files)

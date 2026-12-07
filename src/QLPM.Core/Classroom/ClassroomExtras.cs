@@ -1,8 +1,8 @@
 namespace QLPM.Core.Classroom;
 
 /// <summary>
-/// files.push: GV gửi tệp ra Desktop của học sinh (file đã gửi trước qua blob). <see cref="Folder"/>: tên thư mục con
-/// trên Desktop (null = để thẳng ra Desktop).
+/// files.push: GV gửi tệp tới máy học sinh (file đã gửi trước qua blob), lưu vào C:\QLPM\Tệp từ giáo viên.
+/// <see cref="Folder"/>: tên thư mục con trong đó (null = để thẳng vào thư mục đó).
 /// </summary>
 public sealed record FilePushArgs(List<AssignmentFile> Files, string? Folder = null, string? Note = null)
 {

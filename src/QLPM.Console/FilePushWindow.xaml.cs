@@ -7,7 +7,7 @@ using QLPM.Core.Admin;
 
 namespace QLPM.Console;
 
-/// <summary>GV chọn tệp, thư mục đích trên Desktop và lời nhắn; Console tính mã băm rồi gửi từng máy.</summary>
+/// <summary>GV chọn tệp, thư mục con (trong C:\QLPM\Tệp từ giáo viên) và lời nhắn; Console tính mã băm rồi gửi từng máy.</summary>
 public partial class FilePushWindow : Wpf.Ui.Controls.FluentWindow
 {
     private readonly List<string> _paths = [];

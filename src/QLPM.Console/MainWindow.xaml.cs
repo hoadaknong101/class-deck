@@ -108,10 +108,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         PresentLockCheck.IsChecked = _settings.PresentLockInput;
         SyncQualitySettings();
         _audit = new AuditLog(Path.Combine(QlpmPaths.UserDataDir, "audit", "console-audit.jsonl"));
-        // Bài nộp để ở Documents cho GV dễ tìm (dev: QLPM_DATA_DIR thì để trong thư mục dữ liệu).
-        string submissionsRoot = Environment.GetEnvironmentVariable("QLPM_DATA_DIR") is { Length: > 0 } dev
-            ? Path.Combine(dev, "Bài nộp")
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "QLPM", "Bài nộp");
+        // Bài nộp ở C:\QLPM\Bài nộp (không để Documents: OneDrive/Controlled Folder Access chặn ghi). Trình cài tạo lối tắt trên Desktop.
+        string submissionsRoot = QlpmPaths.SubmissionsDir;
         _assignments = new QLPM.Core.Classroom.AssignmentBook(Path.Combine(QlpmPaths.UserDataDir, "assignments"), submissionsRoot);
         _quizzes = new QLPM.Core.Classroom.QuizBook(Path.Combine(QlpmPaths.UserDataDir, "quizzes"));
         _quizzes.ResultChanged += (record, r) =>
@@ -1508,7 +1506,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
                 try { return await PushFilesOneAsync(row, args, paths); }
                 finally { gate.Release(); }
             }));
-            _logger.LogInformation("Gửi {Files} tệp ra Desktop: {Ok}/{Total} máy nhận được.", args.Files.Count, results.Count(r => r), results.Length);
+            _logger.LogInformation("Gửi {Files} tệp tới máy HS: {Ok}/{Total} máy nhận được.", args.Files.Count, results.Count(r => r), results.Length);
         }
         finally
         {
@@ -1534,7 +1532,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         }
         var result = await server.SendCommandAsync(row.MachineName, CommandTypes.FilesPush,
             CommandArgs.ToElement(args with { Files = files }), TimeSpan.FromSeconds(60));
-        row.LastResult = result.Ok ? $"Đã gửi {files.Count} tệp ra Desktop {DateTime.Now:HH:mm}" : $"Gửi tệp: LỖI {result.Error}";
+        row.LastResult = result.Ok ? $"Đã gửi {files.Count} tệp {DateTime.Now:HH:mm}" : $"Gửi tệp: LỖI {result.Error}";
         if (!result.Ok) _logger.LogWarning("{Machine}: gửi tệp lỗi: {Error}", row.MachineName, result.Error);
         return result.Ok;
     }

@@ -198,7 +198,7 @@ Mọi lệnh vẫn là lệnh ký (mục 4). File đi theo gói `blob` như M3, 
 
 | Lệnh | Args | Tác dụng trên máy HS |
 |---|---|---|
-| `assignment.give` | `AssignmentArgs { id, title, instructions?, files[{transferId, name, size, sha256}], due?, maxSubmitMB=50 }` | Kiểm SHA-256, chép file vào `Documents\QLPM\Bài tập\<tên bài>` (không ghi đè file HS đã có), hiện cửa sổ bài mới. |
+| `assignment.give` | `AssignmentArgs { id, title, instructions?, files[{transferId, name, size, sha256}], due?, maxSubmitMB=50 }` | Kiểm SHA-256, chép file vào `C:\QLPM\Bài tập\<tên bài>` (không ghi đè file HS đã có), hiện cửa sổ bài mới. |
 | `assignment.collect` | `CollectArgs { assignmentId }` | Nén cả thư mục bài thành `.zip` và nộp (`collected: true`). |
 | `quiz.start` | `QuizStartArgs { id, title, questions[{id, text, choices, multiple, points}], mode: exam\|poll, durationMinutes, shuffleQuestions, shuffleChoices, showScore }` | Mở cửa sổ làm bài. **Đề không có đáp án**; đáp án chỉ ở máy GV. |
 | `quiz.stop` | `QuizStopArgs { id }` | Nộp ngay phần đã làm và đóng cửa sổ. |
@@ -213,7 +213,7 @@ Mọi lệnh vẫn là lệnh ký (mục 4). File đi theo gói `blob` như M3, 
 **Giao bài, nộp bài:**
 - Mỗi máy nhận file với `transferId` riêng; Console gửi tối đa 5 máy cùng lúc.
 - HS nộp tối đa 20 file, tổng ≤ `maxSubmitMB` (GV chọn, ≤ 200 MB). Tên file phải an toàn (không đường dẫn, không tên thiết bị DOS); máy HS kiểm trước, Console kiểm lại.
-- Console nhận file vào thư mục tạm của phiên (xóa khi máy rớt), kiểm SHA-256 từng file rồi chuyển vào `Documents\QLPM\Bài nộp\<bài>\<máy> - <tên HS> - <yyyyMMdd-HHmmss>\`. Nộp lại tạo thư mục mới, không ghi đè.
+- Console nhận file vào thư mục tạm của phiên (xóa khi máy rớt), kiểm SHA-256 từng file rồi chuyển vào `C:\QLPM\Bài nộp\<bài>\<máy> - <tên HS> - <yyyyMMdd-HHmmss>\`. Nộp lại tạo thư mục mới, không ghi đè.
 - **Mã kiểm tra** = 12 ký tự hex đầu của SHA-256(id bài + tên và SHA-256 từng file, xếp theo tên), dạng `AB12-CD34-EF56`. HS và GV cùng thấy; khi có tranh cãi "em nộp rồi", hai bên so mã. Audit ghi `assignment.submit` kèm SHA-256 từng file.
 - Danh sách bài và bài nộp lưu ở `%LocalAppData%\QLPM\assignments\<id>.json`, mở lại Console vẫn còn.
 

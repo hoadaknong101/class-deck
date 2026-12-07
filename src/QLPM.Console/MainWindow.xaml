@@ -205,7 +205,7 @@
                     </StackPanel>
                 </ui:Button>
                 <ui:Button x:Name="PushFilesButton" Style="{StaticResource ToolCommand}" Click="PushFiles_Click" IsEnabled="False"
-                           ToolTip="Gửi tệp ra Desktop các máy đang chọn (hoặc cả phòng)">
+                           ToolTip="Gửi tệp tới các máy đang chọn (hoặc cả phòng)">
                     <StackPanel>
                         <Border Style="{StaticResource ToolIconTile}" Background="#3816A34A">
                             <ui:SymbolIcon Symbol="DocumentArrowRight24" Filled="True" FontSize="28" Foreground="#16A34A"/>
