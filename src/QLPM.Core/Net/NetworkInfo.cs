@@ -25,7 +25,7 @@ public static class NetworkInfo
         }
     }
 
-    private static bool LooksVirtual(string s) =>
+    internal static bool LooksVirtual(string s) =>
         s.Contains("Virtual", StringComparison.OrdinalIgnoreCase) ||
         s.Contains("VPN", StringComparison.OrdinalIgnoreCase) ||
         s.Contains("TAP", StringComparison.Ordinal) ||

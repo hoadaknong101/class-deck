@@ -46,13 +46,37 @@ public sealed record BlankArgs(string? Text = null)
 /// Tham số control.start. <see cref="Stream"/>: id phiên do Console sinh, gắn vào mọi khung hình và gói input.
 /// <see cref="ViewOnly"/>: chỉ xem độ phân giải cao, không nhận input.
 /// <see cref="Projected"/>: hình của máy này đang được chiếu cho cả lớp; máy HS phải hiện chỉ báo riêng tư.
+/// <see cref="Display"/>: màn hình cần chụp khi máy HS có nhiều màn hình: id thiết bị (vd. \\.\DISPLAY2), "primary" hoặc "all";
+/// null = cả màn hình ảo (như Agent cũ). Tọa độ chuột trong gói input luôn tính trên ảnh đã chụp.
+/// <see cref="MinQuality"/>/<see cref="MaxQuality"/>: khoảng JPEG cho nén thích ứng; 0 = mặc định 25–80.
 /// </summary>
-public sealed record ControlArgs(string Stream, int MaxWidth = 1600, int IntervalMs = 100, bool ViewOnly = false, bool Projected = false)
+public sealed record ControlArgs(string Stream, int MaxWidth = 1600, int IntervalMs = 100, bool ViewOnly = false, bool Projected = false,
+    string? Display = null, int MinQuality = 0, int MaxQuality = 0)
 {
-    public ControlArgs Clamp() => this with { MaxWidth = Math.Clamp(MaxWidth, 320, 3840), IntervalMs = Math.Clamp(IntervalMs, 50, 2000) };
+    public ControlArgs Clamp()
+    {
+        int min = MinQuality <= 0 ? Agent.AdaptiveQuality.Min : Math.Clamp(MinQuality, 10, 95);
+        int max = MaxQuality <= 0 ? Agent.AdaptiveQuality.Max : Math.Clamp(MaxQuality, min, 95);
+        return this with
+        {
+            MaxWidth = Math.Clamp(MaxWidth, 320, 3840), IntervalMs = Math.Clamp(IntervalMs, 50, 2000),
+            MinQuality = min, MaxQuality = Math.Max(min, max),
+            Display = Display is { Length: > 64 } ? null : Display,
+        };
+    }
+
+    /// <summary>Tham số theo mức chất lượng đã chọn.</summary>
+    public static ControlArgs From(string stream, StreamPreset preset, string? display, bool viewOnly = false, bool projected = false) =>
+        new(stream, preset.MaxWidth, preset.IntervalMs, viewOnly, projected, display, preset.MinJpeg, preset.MaxJpeg);
 
     public string? Validate() => StreamIds.IsValid(Stream) ? null : "bad-stream-id";
 }
+
+/// <summary>Một màn hình của máy HS trong kết quả control.start (để Console cho chọn).</summary>
+public sealed record DisplayChoice(string Id, string Label, int Width, int Height, bool Primary);
+
+/// <summary>Phần dữ liệu Console cần từ kết quả control.start. Agent cũ không có <see cref="Displays"/>.</summary>
+public sealed record ControlStartResult(string? Display = null, IReadOnlyList<DisplayChoice>? Displays = null);
 
 /// <summary>
 /// Tham số present.start: máy HS hiện luồng hình <see cref="Stream"/> do Console gửi tới (thumb có Stream).

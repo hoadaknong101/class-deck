@@ -20,6 +20,9 @@ public interface IScreenCapturer
 {
     /// <summary>Chụp toàn màn hình và thu nhỏ về rộng tối đa <paramref name="maxWidth"/>. Null nếu không chụp được (màn hình khóa…).</summary>
     IScreenFrame? Capture(int maxWidth);
+
+    /// <summary>Chụp riêng vùng <paramref name="region"/> (một màn hình); null = toàn màn hình ảo.</summary>
+    IScreenFrame? Capture(int maxWidth, ScreenRect? region) => Capture(maxWidth);
 }
 
 /// <summary>
@@ -29,15 +32,18 @@ public interface IScreenCapturer
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public sealed class GdiScreenCapturer : IScreenCapturer
 {
-    public IScreenFrame? Capture(int maxWidth)
+    public IScreenFrame? Capture(int maxWidth) => Capture(maxWidth, null);
+
+    public IScreenFrame? Capture(int maxWidth, ScreenRect? region)
     {
-        int left = GetSystemMetrics(SM_XVIRTUALSCREEN), top = GetSystemMetrics(SM_YVIRTUALSCREEN);
-        int width = GetSystemMetrics(SM_CXVIRTUALSCREEN), height = GetSystemMetrics(SM_CYVIRTUALSCREEN);
+        var r = region ?? VirtualScreen();
+        int left = r.X, top = r.Y, width = r.Width, height = r.Height;
         if (width <= 0 || height <= 0) return null;
 
+        Bitmap? full = null;
         try
         {
-            using var full = new Bitmap(width, height, PixelFormat.Format24bppRgb);
+            full = new Bitmap(width, height, PixelFormat.Format24bppRgb);
             using (var g = Graphics.FromImage(full))
             {
                 g.CopyFromScreen(left, top, 0, 0, new Size(width, height), CopyPixelOperation.SourceCopy);
@@ -46,6 +52,12 @@ public sealed class GdiScreenCapturer : IScreenCapturer
 
             double scale = Math.Min(1.0, (double)maxWidth / width);
             int w = Math.Max(1, (int)(width * scale)), h = Math.Max(1, (int)(height * scale));
+            if (w == width && h == height)
+            {
+                var frame = new GdiFrame(full); // đúng kích thước: khỏi thu nhỏ (nhanh hơn ở mức chất lượng cao)
+                full = null;
+                return frame;
+            }
             var small = new Bitmap(w, h, PixelFormat.Format24bppRgb);
             using (var g = Graphics.FromImage(small))
             {
@@ -59,7 +71,16 @@ public sealed class GdiScreenCapturer : IScreenCapturer
         {
             return null; // desktop không truy cập được (khóa máy, chuyển phiên, UAC)
         }
+        finally
+        {
+            full?.Dispose();
+        }
     }
+
+    /// <summary>Toàn màn hình ảo (mọi màn hình ghép lại).</summary>
+    public static ScreenRect VirtualScreen() => new(
+        GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN),
+        GetSystemMetrics(SM_CXVIRTUALSCREEN), GetSystemMetrics(SM_CYVIRTUALSCREEN));
 
     private sealed class GdiFrame : IScreenFrame
     {

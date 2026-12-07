@@ -17,6 +17,12 @@
             <ToggleButton x:Name="ElevateToggle" Content="🛡 Quyền SYSTEM" Margin="6,6,0,6" Padding="8,2" Focusable="False"
                           Click="Elevate_Click"
                           ToolTip="Gửi chuột/phím được vào cửa sổ chạy quyền admin/SYSTEM và hộp UAC. Trong lúc bật, chuột/bàn phím của học sinh bị khóa."/>
+            <ComboBox x:Name="DisplayBox" Margin="6,6,0,6" MinWidth="200" Visibility="Collapsed" Focusable="False"
+                      SelectionChanged="Display_Changed" ToolTip="Máy học sinh có nhiều màn hình: chọn màn hình cần xem/điều khiển"
+                      AutomationProperties.Name="Màn hình máy học sinh"/>
+            <ComboBox x:Name="QualityBox" Margin="6,6,0,6" MinWidth="150" Focusable="False" SelectionChanged="Quality_Changed"
+                      ToolTip="Chất lượng hình: cao hơn thì nét và mượt hơn nhưng tốn băng thông hơn (nhớ cho lần sau)"
+                      AutomationProperties.Name="Chất lượng hình"/>
             <TextBlock x:Name="StatusText" VerticalAlignment="Center" Margin="8,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
             <Button DockPanel.Dock="Right" Content="Kết thúc" Click="Close_Click" Margin="6" Padding="10,2" Focusable="False"/>
         </DockPanel>

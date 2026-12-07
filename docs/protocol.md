@@ -122,7 +122,7 @@ Lệnh mới, đều là lệnh ký như mục 4:
 | Lệnh | Args | Tác dụng trên máy HS |
 |---|---|---|
 | `screen.blank` / `screen.unblank` | `BlankArgs { text? }` (≤200 ký tự) | Phủ đen mọi màn hình, nuốt chuột/bàn phím bằng hook `WH_KEYBOARD_LL`/`WH_MOUSE_LL`, đẩy lại lên trên cùng mỗi 0,5s. |
-| `control.start` / `control.stop` | `ControlArgs { stream, maxWidth=1600, intervalMs=100, viewOnly }` | Gửi luồng hình độ phân giải cao gắn `stream`; nếu không `viewOnly` thì nhận gói `input` của đúng `stream` đó. HS thấy dải cam ở cạnh trên: "Giáo viên đang điều khiển máy của bạn" (hoặc "đang xem chi tiết"). |
+| `control.start` / `control.stop` | `ControlArgs { stream, maxWidth=1600, intervalMs=100, viewOnly, projected, display?, minQuality?, maxQuality? }` | Gửi luồng hình độ phân giải cao gắn `stream`; nếu không `viewOnly` thì nhận gói `input` của đúng `stream` đó. HS thấy dải cam ở cạnh trên: "Giáo viên đang điều khiển máy của bạn" (hoặc "đang xem chi tiết"). `display`: màn hình cần chụp (id thiết bị như `\\.\DISPLAY2`, `primary` hoặc `all`); không có = cả màn hình ảo như Agent cũ. Khi chụp một màn hình, tọa độ chuột trong gói `input` vẫn tính 0..65535 trên ảnh đã chụp; Agent đổi sang màn hình ảo trước khi `SendInput`. `minQuality`/`maxQuality`: khoảng JPEG cho nén thích ứng (0 = 25–80). Kết quả `control.start` có `display` (màn hình đang chụp) và `displays` (danh sách `{id, label, width, height, primary}`) để Console cho chọn khi máy có từ 2 màn hình. |
 | `present.start` / `present.stop` | `PresentArgs { stream, lockInput=true }` | Hiện luồng hình GV gửi tới. `lockInput`: phủ toàn màn hình và chặn input; không thì là cửa sổ toàn màn hình HS vẫn Alt+Tab đi được. |
 
 **Gói mới:**
@@ -133,9 +133,17 @@ Lệnh mới, đều là lệnh ký như mục 4:
 
 **Failsafe khi mất kết nối GV:** Agent tự mở khóa màn hình, dừng chiếu, kết thúc phiên điều khiển và nhả mọi phím/nút chuột đang giữ. Học sinh không bao giờ bị kẹt ở màn hình khóa vì GV tắt máy hay rớt mạng. Console cũng nhả phím khi cửa sổ điều khiển mất focus (Alt+Tab).
 
-**Chiếu màn hình 1 HS cho cả lớp:** trong cửa sổ điều khiển, GV bấm "Chiếu máy này cho cả lớp". Console gửi lại `control.start` cùng id phiên với `projected: true`, và giảm luồng hình về 1280 px, 5 khung/s. Máy HS đó hiện dải "Màn hình của bạn đang được chiếu cho cả lớp", không tắt được. Console chuyển tiếp từng khung của phiên tới các máy khác qua `present.start` / `thumb`, đổi `stream` sang id buổi chiếu. Máy nguồn không bị khóa input. Mỗi lúc chỉ có một buổi chiếu: bắt đầu chiếu HS sẽ dừng buổi chiếu màn hình GV và ngược lại. Audit ghi `present.start` kèm `source`.
+**Chiếu màn hình 1 HS cho cả lớp:** trong cửa sổ điều khiển, GV bấm "Chiếu máy này cho cả lớp". Console gửi lại `control.start` cùng id phiên với `projected: true`, theo mức chất lượng chiếu (không phải mức điều khiển). Máy HS đó hiện dải "Màn hình của bạn đang được chiếu cho cả lớp", không tắt được. Console chuyển tiếp từng khung của phiên tới các máy khác qua `present.start` / `thumb`, đổi `stream` sang id buổi chiếu. Máy nguồn không bị khóa input. Mỗi lúc chỉ có một buổi chiếu: bắt đầu chiếu HS sẽ dừng buổi chiếu màn hình GV và ngược lại. Audit ghi `present.start` kèm `source`.
 
-**Băng thông chiếu:** Console chụp màn hình GV rộng tối đa 1280 px, 5 khung/s, JPEG chất lượng thích ứng. Khung không đổi thì không gửi; máy mới vào giữa buổi được gửi ngay một khung đầy đủ. Hình gửi unicast qua TLS tới từng máy. Slide tĩnh gần như không tốn gì; video hay cuộn trang liên tục tới 40 máy cần mạng 1 Gbps. Multicast/H.264 để sau.
+**Màn hình và chất lượng (2026-12-08):** máy GV có từ 2 màn hình thì khi bấm "Chiếu màn hình GV" Console hỏi chiếu màn hình nào (có ảnh xem trước) và mức chất lượng; lựa chọn lưu ở `teacher.json` (`presentDisplay`, `presentQuality`). Cửa sổ điều khiển có ô chọn màn hình máy HS (khi máy HS có từ 2 màn hình) và mức chất lượng (`controlQuality`). Ba mức (`StreamPresets`):
+
+| Mức | Chiếu cả lớp | Điều khiển 1 máy |
+|---|---|---|
+| Tiết kiệm (`low`) | 1280 px, 5 khung/s, JPEG 25–55 | 1280 px, 5 khung/s, JPEG 25–60 |
+| Cân bằng (`medium`, mặc định) | 1600 px, 10 khung/s, JPEG 30–65 | 1600 px, 10 khung/s, JPEG 30–75 |
+| Mượt, nét (`high`) | 1920 px, 15 khung/s, JPEG 35–75 | 1920 px, 20 khung/s, JPEG 40–85 |
+
+**Băng thông chiếu:** hình gửi unicast qua TLS tới từng máy, nên khi hình thay đổi liên tục (video, cuộn trang, rê chuột) băng thông = cỡ khung × số máy × khung/giây. Đo trên máy GV (2026-12-08): khung 1280 px ≈ 50–105 KB, 1600 px ≈ 90–150 KB, 1920 px ≈ 170–250 KB, cộng 1/3 vì base64. 40 máy ở mức Cân bằng cần khoảng 400–700 Mbps, mức Mượt trên 1,5 Gbps. Vì vậy Console giới hạn tổng băng thông chiếu ở **một nửa tốc độ card mạng máy GV** (tối đa 1 Gbps; không đọc được thì coi như 100 Mbps → 50 Mbps): sau mỗi khung, bộ chụp chờ đủ `cỡ khung × số máy / ngân sách` rồi mới chụp tiếp, nên khi nghẽn thì giảm khung/giây chứ không làm nghẽn cả mạng; chiếu máy HS thì Console giữ khung mới nhất và gửi khi tới lượt. Mỗi máy có hàng đợi một chỗ (`FrameFanout`): máy chậm chỉ nhận khung mới nhất, bộ chụp chỉ chờ 80% số máy. Khung được mã hóa một lần cho mọi máy. Khung không đổi thì không gửi; máy mới vào giữa buổi được gửi ngay khung gần nhất. Slide tĩnh gần như không tốn gì. Muốn mượt với 40 máy trên mạng 100 Mbps thì cần multicast/H.264 (chưa làm).
 
 **Giới hạn đã biết của M2:**
 - Ctrl+Alt+Del không chặn được từ chế độ người dùng. Khi bị khóa, HS vẫn mở được màn hình bảo mật, rồi khóa máy, đăng xuất hoặc mở Task Manager để tắt Agent (Agent chạy dưới tài khoản HS). Cần Helper (SYSTEM) giám sát và chạy lại Agent, ghi audit khi Agent bị tắt (M5).

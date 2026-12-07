@@ -1,0 +1,30 @@
+<ui:FluentWindow x:Class="QLPM.Console.PresentPickWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        Title="Chiếu màn hình GV" Width="760" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize" ShowInTaskbar="False"
+        FontSize="15" ExtendsContentIntoTitleBar="True" WindowBackdropType="Mica" WindowCornerPreference="Round">
+    <!-- Máy GV có nhiều màn hình: chọn đúng một màn hình để chiếu, và mức chất lượng (nhớ cho lần sau) -->
+    <DockPanel>
+        <ui:TitleBar DockPanel.Dock="Top" Title="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}" ShowMaximize="False" ShowMinimize="False"/>
+        <StackPanel Margin="20,8,20,20">
+            <TextBlock Text="Chọn màn hình để chiếu" FontWeight="SemiBold" FontSize="16"/>
+            <ItemsControl x:Name="DisplayList" Margin="0,8,0,0" AutomationProperties.Name="Danh sách màn hình">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+            </ItemsControl>
+
+            <TextBlock Text="Chất lượng" FontWeight="SemiBold" FontSize="16" Margin="0,16,0,0"/>
+            <UniformGrid x:Name="QualityGrid" Columns="3" Margin="0,8,0,0"/>
+            <TextBlock x:Name="EstimateText" Style="{StaticResource HintText}" Margin="0,10,0,0" TextWrapping="Wrap"/>
+
+            <WrapPanel HorizontalAlignment="Right" Margin="0,16,0,0">
+                <Button Content="Hủy" IsCancel="True" Style="{StaticResource DialogButton}"/>
+                <ui:Button x:Name="StartButton" Appearance="Primary" Icon="{ui:SymbolIcon ShareScreenStart24}" Content="Chiếu" IsDefault="True"
+                           Click="Start_Click" MinWidth="110" Margin="8,0,0,0"/>
+            </WrapPanel>
+        </StackPanel>
+    </DockPanel>
+</ui:FluentWindow>

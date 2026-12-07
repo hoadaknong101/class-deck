@@ -126,15 +126,31 @@ public sealed class TeacherServer : IAsyncDisposable
     /// <summary>Gửi cùng một gói tới nhiều máy song song (khung chiếu màn hình). Trả số máy gửi được.</summary>
     public async Task<int> SendToManyAsync(IEnumerable<string> machineNames, Message message, CancellationToken ct = default)
     {
+        byte[] bytes = FramedConnection.Serialize(message); // mã hóa một lần cho mọi máy
         var tasks = machineNames.Distinct(StringComparer.OrdinalIgnoreCase)
             .Select(m => _sessions.TryGetValue(m, out var s) ? s : null)
             .Where(s => s is not null)
             .Select(async s =>
             {
-                try { await s!.Connection.SendAsync(message, ct).ConfigureAwait(false); return 1; }
+                try { await s!.Connection.SendSerializedAsync(bytes, ct).ConfigureAwait(false); return 1; }
                 catch (Exception ex) when (ex is IOException or ObjectDisposedException or OperationCanceledException) { return 0; }
             });
         return (await Task.WhenAll(tasks).ConfigureAwait(false)).Sum();
+    }
+
+    /// <summary>Gửi thông điệp đã mã hóa sẵn (<see cref="FramedConnection.Serialize"/>) tới một máy. False nếu máy không còn kết nối.</summary>
+    public async Task<bool> SendSerializedAsync(string machineName, byte[] payload, CancellationToken ct = default)
+    {
+        if (!_sessions.TryGetValue(machineName, out var session)) return false;
+        try
+        {
+            await session.Connection.SendSerializedAsync(payload, ct).ConfigureAwait(false);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException or OperationCanceledException)
+        {
+            return false;
+        }
     }
 
     /// <summary>Gửi gói chuột/bàn phím của phiên điều khiển. False nếu máy không còn kết nối.</summary>

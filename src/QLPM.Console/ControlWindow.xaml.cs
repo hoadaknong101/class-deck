@@ -1,5 +1,6 @@
 ﻿using System.Diagnostics;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
 using Microsoft.Extensions.Logging;
@@ -39,6 +40,10 @@ public partial class ControlWindow : Wpf.Ui.Controls.FluentWindow
         Task<PresentationController?> StartStudentProjectionAsync(string machine);
         Task StopPresentationAsync();
         event Action? PresentationEnded;
+        /// <summary>Mức chất lượng chiếu cho cả lớp (dùng khi chiếu máy này).</summary>
+        StreamPreset PresentPreset { get; }
+        /// <summary>Mức chất lượng xem/điều khiển; gán thì lưu cho lần sau.</summary>
+        string ControlQuality { get; set; }
     }
 
     private readonly IProjectionHost _host;
@@ -60,6 +65,7 @@ public partial class ControlWindow : Wpf.Ui.Controls.FluentWindow
         PreviewKeyDown += OnKey;
         PreviewKeyUp += OnKey;
         Deactivated += (_, _) => ReleaseKeys();
+        FillQualityBox();
         Loaded += async (_, _) =>
         {
             Surface.Focus();
@@ -73,12 +79,11 @@ public partial class ControlWindow : Wpf.Ui.Controls.FluentWindow
 
     private async Task StartAsync()
     {
-        // Khi chiếu cho cả lớp: giảm về 1280 px, 5 khung/s để cả phòng chịu được băng thông.
-        var args = _projection is null
-            ? new ControlArgs(_stream, ViewOnly: !ControlMode)
-            : new ControlArgs(_stream, MaxWidth: PresentationController.MaxWidth, IntervalMs: (int)PresentationController.Interval.TotalMilliseconds,
-                ViewOnly: !ControlMode, Projected: true);
+        // Khi chiếu cho cả lớp: dùng mức chất lượng chiếu (nhân theo số máy), không dùng mức điều khiển.
+        var preset = _projection is null ? StreamPresets.Control(_host.ControlQuality) : _host.PresentPreset;
+        var args = ControlArgs.From(_stream, preset, _display, viewOnly: !ControlMode, projected: _projection is not null);
         var result = await _server.SendCommandAsync(_machine, CommandTypes.ControlStart, CommandArgs.ToElement(args));
+        if (result.Ok) ShowDisplays(CommandArgs.Read<ControlStartResult>(result.Data));
         if (!result.Ok)
         {
             NoteText.Text = "Không mở được phiên: " + result.Error;
@@ -114,6 +119,55 @@ public partial class ControlWindow : Wpf.Ui.Controls.FluentWindow
     }
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
+
+    // ───── Màn hình (máy HS nhiều màn hình) và chất lượng ─────
+
+    /// <summary>Màn hình máy HS đang xem: mặc định màn hình chính; "all" = mọi màn hình ghép lại.</summary>
+    private string _display = QLPM.Core.Agent.Displays.Primary;
+    private bool _syncingChoices;
+
+    private void FillQualityBox()
+    {
+        _syncingChoices = true;
+        QualityBox.Items.Clear();
+        foreach (string key in StreamPresets.Keys)
+        {
+            var p = StreamPresets.Control(key);
+            QualityBox.Items.Add(new ComboBoxItem { Content = $"{p.Name} · {p.MaxWidth}px {p.Fps:0}fps", Tag = key });
+        }
+        QualityBox.SelectedItem = QualityBox.Items.Cast<ComboBoxItem>().First(i => (string)i.Tag == _host.ControlQuality);
+        _syncingChoices = false;
+    }
+
+    /// <summary>Danh sách màn hình từ kết quả control.start; chỉ hiện ô chọn khi máy HS có từ 2 màn hình (Agent cũ: không có danh sách).</summary>
+    private void ShowDisplays(ControlStartResult? info)
+    {
+        if (info?.Displays is not { Count: > 1 } displays) { DisplayBox.Visibility = Visibility.Collapsed; return; }
+        _syncingChoices = true;
+        DisplayBox.Items.Clear();
+        foreach (var d in displays) DisplayBox.Items.Add(new ComboBoxItem { Content = d.Label, Tag = d.Id });
+        DisplayBox.Items.Add(new ComboBoxItem { Content = $"Tất cả {displays.Count} màn hình", Tag = QLPM.Core.Agent.Displays.All });
+        string current = info.Display ?? QLPM.Core.Agent.Displays.All;
+        DisplayBox.SelectedItem = DisplayBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => string.Equals((string)i.Tag, current, StringComparison.OrdinalIgnoreCase))
+                                  ?? DisplayBox.Items[0];
+        DisplayBox.Visibility = Visibility.Visible;
+        _syncingChoices = false;
+    }
+
+    private async void Display_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_syncingChoices || !IsLoaded || DisplayBox.SelectedItem is not ComboBoxItem { Tag: string id } || id == _display) return;
+        _display = id;
+        ReleaseKeys();
+        await StartAsync(); // cùng id phiên, chụp màn hình khác
+    }
+
+    private async void Quality_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_syncingChoices || !IsLoaded || QualityBox.SelectedItem is not ComboBoxItem { Tag: string key }) return;
+        _host.ControlQuality = key;
+        if (_projection is null) await StartAsync(); // đang chiếu cho cả lớp thì giữ mức chiếu
+    }
 
     // ───── Quyền SYSTEM: Helper bật bộ phát input quyền SYSTEM trong phiên HS, có hạn thuê 60s, gia hạn mỗi 20s ─────
 

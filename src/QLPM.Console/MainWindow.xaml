@@ -507,6 +507,8 @@
                                 <TextBlock x:Name="RoomTitle" Text="Phòng máy" Style="{StaticResource PageTitle}"/>
                                 <TextBlock x:Name="SelectionText" Margin="16,0,0,10" VerticalAlignment="Bottom" FontSize="14"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                <TextBlock x:Name="PresentStatsText" Margin="16,0,0,10" VerticalAlignment="Bottom" FontSize="14"
+                                           Foreground="#7C3AED" AutomationProperties.Name="Số liệu buổi chiếu"/>
                             </StackPanel>
                         </DockPanel>
 
@@ -822,6 +824,31 @@
                                                    Text="Trong lúc chiếu màn hình (của GV hoặc của một học sinh), khóa chuột và bàn phím các máy đang xem. Đổi thiết lập này khi chưa chiếu."/>
                                     </StackPanel>
                                 </DockPanel>
+                            </Border>
+
+                            <!-- Chất lượng chiếu màn hình / điều khiển -->
+                            <Border Style="{StaticResource SettingsCard}">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <ui:SymbolIcon Symbol="Video24" Filled="True" FontSize="22" Foreground="#7C3AED" Margin="0,0,10,0"/>
+                                        <TextBlock Text="Chất lượng chiếu màn hình cho cả lớp" Style="{StaticResource CardTitle}"/>
+                                    </StackPanel>
+                                    <UniformGrid x:Name="PresentQualityGrid" Columns="3" Margin="30,10,0,0" HorizontalAlignment="Left" Width="540"/>
+                                    <TextBlock x:Name="PresentQualityHint" Margin="32,8,12,0" Style="{StaticResource HintText}"/>
+                                    <TextBlock Margin="32,4,12,0" Style="{StaticResource HintText}"
+                                               Text="Mỗi máy nhận một bản riêng, nên băng thông nhân theo số máy. Phần mềm tự giảm khung/giây để không vượt nửa tốc độ card mạng máy GV; máy nào chậm thì chỉ máy đó bị bỏ khung. Máy GV có nhiều màn hình sẽ được hỏi chiếu màn hình nào. Áp dụng cho lần chiếu sau."/>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource SettingsCard}">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <ui:SymbolIcon Symbol="DesktopCursor24" Filled="True" FontSize="22" Foreground="#2563EB" Margin="0,0,10,0"/>
+                                        <TextBlock Text="Chất lượng khi điều khiển máy học sinh" Style="{StaticResource CardTitle}"/>
+                                    </StackPanel>
+                                    <UniformGrid x:Name="ControlQualityGrid" Columns="3" Margin="30,10,0,0" HorizontalAlignment="Left" Width="540"/>
+                                    <TextBlock Margin="32,8,12,0" Style="{StaticResource HintText}"
+                                               Text="Chỉ một luồng hình tới máy GV nên dùng mức cao được (Mượt, nét ≈ 40–50 Mbps khi hình đổi liên tục). Đổi được ngay trong cửa sổ điều khiển; lựa chọn được nhớ cho lần sau."/>
+                                </StackPanel>
                             </Border>
 
                             <!-- Giao diện -->

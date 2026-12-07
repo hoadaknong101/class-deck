@@ -20,6 +20,8 @@ public sealed class AgentOptions
     public IScreenCapturer? ScreenCapturer { get; init; }
     /// <summary>Null = Win32InputInjector (SendInput). Test truyền bộ giả.</summary>
     public IInputInjector? InputInjector { get; init; }
+    /// <summary>Null = màn hình thật (Win32). Test truyền danh sách giả để thử máy nhiều màn hình.</summary>
+    public Func<IReadOnlyList<DisplayInfo>>? Displays { get; init; }
     public IReadOnlyList<string>? MacAddresses { get; init; }
     /// <summary>Thư mục chứa bài được giao. Null = Documents\QLPM\Bài tập.</summary>
     public string? AssignmentRoot { get; init; }

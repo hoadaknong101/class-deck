@@ -18,6 +18,14 @@ internal sealed class FakeCapturer : IScreenCapturer
     public volatile bool Locked;
     public int Captures;
 
+    public ScreenRect? LastRegion;
+
+    public IScreenFrame? Capture(int maxWidth, ScreenRect? region)
+    {
+        LastRegion = region;
+        return Capture(maxWidth);
+    }
+
     public IScreenFrame? Capture(int maxWidth)
     {
         Interlocked.Increment(ref Captures);

@@ -1,6 +1,6 @@
-using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using QLPM.Core.Agent;
+using QLPM.Core.Net;
 using QLPM.Core.Protocol;
 using QLPM.Core.Security;
 using QLPM.Core.Teacher;
@@ -8,116 +8,177 @@ using QLPM.Core.Teacher;
 namespace QLPM.Console;
 
 /// <summary>
-/// Chiếu màn hình GV cho cả lớp: chụp màn hình máy GV, nén JPEG thích ứng, gửi cùng một khung tới mọi máy
-/// đã nhận lệnh present.start. Khung không đổi thì không gửi (slide tĩnh gần như không tốn băng thông).
-/// Gửi unicast từng máy qua TLS: phòng 40 máy cần mạng 1 Gbps nếu màn hình thay đổi liên tục; multicast để sau.
+/// Chiếu màn hình GV cho cả lớp: chụp MỘT màn hình của máy GV, nén JPEG thích ứng trong khoảng của mức chất lượng,
+/// mã hóa một lần rồi gửi bản sao tới từng máy (unicast TLS) qua <see cref="FrameFanout"/>.
+/// Khung không đổi thì không gửi (slide tĩnh gần như không tốn băng thông).
+/// <para>Băng thông: khi hình đổi liên tục, mỗi khung nhân theo số máy. Bộ chụp tự giãn nhịp để tổng không vượt
+/// <see cref="PresentOptions.BudgetBps"/> (mặc định nửa tốc độ card mạng máy GV); máy chậm chỉ bị bỏ khung, không kéo cả lớp.</para>
 /// Chế độ chuyển tiếp (<see cref="RelaySource"/> khác null): không tự chụp, mà chuyển tiếp khung hình của một máy HS
-/// (đẩy vào bằng <see cref="PushFrame"/>) tới các máy còn lại.
+/// (đẩy vào bằng <see cref="PushFrame"/>) tới các máy còn lại, cũng trong ngân sách đó.
 /// </summary>
 public sealed class PresentationController : IAsyncDisposable
 {
-    public const int MaxWidth = 1280;
-    public static readonly TimeSpan Interval = TimeSpan.FromMilliseconds(200);
+    /// <summary>Mức chất lượng, màn hình GV cần chiếu (id; null/"" = màn hình chính), ngân sách băng thông (bit/giây).</summary>
+    public sealed record PresentOptions(StreamPreset Preset, string? Display, long BudgetBps);
 
     private readonly TeacherServer _server;
     private readonly ILogger _log;
     private readonly IScreenCapturer _capturer;
-    private readonly ConcurrentDictionary<string, byte> _viewers = new(StringComparer.OrdinalIgnoreCase);
+    private readonly FrameFanout _fanout;
     private readonly string _stream = StreamIds.New();
     private readonly bool _lockInput;
     private CancellationTokenSource? _cts;
     private ThumbnailStreamer? _streamer;
     private Task? _loop;
-    private ThumbnailMessage? _lastRelayed;
-    private int _relaySending;
 
-    public PresentationController(TeacherServer server, ILogger log, bool lockInput, IScreenCapturer? capturer = null, string? relaySource = null)
+    // Chuyển tiếp: khung đến sớm hơn ngân sách cho phép thì giữ lại (khung mới nhất), gửi khi tới lượt.
+    private readonly object _relayLock = new();
+    private DateTime _relayNextAllowed;
+    private byte[]? _relayHeld;
+    private bool _relayTimerArmed;
+    private long _relayFrames;
+
+    public PresentationController(TeacherServer server, ILogger log, bool lockInput, PresentOptions options,
+        IScreenCapturer? capturer = null, string? relaySource = null)
     {
         _server = server;
         _log = log;
         _lockInput = lockInput;
+        Options = options;
         _capturer = capturer ?? new GdiScreenCapturer();
         RelaySource = relaySource;
+        _fanout = new FrameFanout((machine, payload, ct) => _server.SendSerializedAsync(machine, payload, ct));
+        _fanout.ViewerDropped += m => _log.LogInformation("{Machine}: rời buổi chiếu (mất kết nối).", m);
     }
 
     /// <summary>Máy HS đang được chiếu cho cả lớp; null = chiếu màn hình GV.</summary>
     public string? RelaySource { get; }
+    public PresentOptions Options { get; }
 
-    public int ViewerCount => _viewers.Count;
+    public int ViewerCount => _fanout.Count;
+
+    /// <summary>Số liệu để hiện trên giao diện: khung/giây gửi đi và Mbps (đo trong khoảng giữa hai lần gọi).</summary>
+    public (double Fps, double Mbps) SampleStats()
+    {
+        var now = DateTime.UtcNow;
+        long bytes = _fanout.BytesSent, frames = RelaySource is null ? 0 : Interlocked.Read(ref _relayFrames);
+        double seconds = (now - _statsAt).TotalSeconds;
+        double mbps = seconds > 0 ? (bytes - _statsBytes) * 8 / seconds / 1e6 : 0;
+        double fps = RelaySource is null ? _streamer?.SentFps ?? 0 : seconds > 0 ? (frames - _statsFrames) / seconds : 0;
+        (_statsAt, _statsBytes, _statsFrames) = (now, bytes, frames);
+        return (fps, mbps);
+    }
+    private DateTime _statsAt = DateTime.UtcNow;
+    private long _statsBytes, _statsFrames;
 
     public async Task StartAsync(IEnumerable<string> machines)
     {
         _cts = new CancellationTokenSource();
         await AddViewersAsync(machines);
+        var preset = Options.Preset;
         if (RelaySource is not null)
         {
-            _log.LogInformation("Bắt đầu chiếu màn hình {Source} tới {Count} máy.", RelaySource, _viewers.Count);
+            _log.LogInformation("Bắt đầu chiếu màn hình {Source} tới {Count} máy (mức {Preset}).", RelaySource, ViewerCount, preset.Name);
             return;
         }
-        _streamer = new ThumbnailStreamer(_capturer, SendFrameAsync, _log);
+        string? display = Options.Display;
+        _streamer = new ThumbnailStreamer(_capturer, SendFrameAsync, _log)
+        {
+            QualityRange = (preset.MinJpeg, preset.MaxJpeg),
+            Region = () => TeacherRegion(display),
+            PaceAfterSend = jpegBytes => Bandwidth.MinInterval(Bandwidth.WireBytes(jpegBytes), ViewerCount, Options.BudgetBps),
+        };
         var token = _cts.Token;
         _loop = Task.Run(async () =>
         {
-            try { await _streamer.RunAsync(MaxWidth, Interval, _stream, token).ConfigureAwait(false); }
+            try { await _streamer.RunAsync(preset.MaxWidth, TimeSpan.FromMilliseconds(preset.IntervalMs), _stream, token).ConfigureAwait(false); }
             catch (OperationCanceledException) { }
             catch (Exception ex) { _log.LogError(ex, "Luồng chiếu màn hình lỗi."); }
         }, CancellationToken.None);
-        _log.LogInformation("Bắt đầu chiếu màn hình GV tới {Count} máy{Lock}.", _viewers.Count, _lockInput ? " (khóa chuột/phím HS)" : "");
+        var chosen = Displays.Resolve(Displays.Enumerate(), display);
+        _log.LogInformation("Bắt đầu chiếu màn hình GV ({Display}) tới {Count} máy, mức {Preset}: tối đa {Width}px, {Fps:0} khung/s, giới hạn {Budget}{Lock}.",
+            chosen is null ? "toàn màn hình" : $"{chosen.Width}×{chosen.Height}", ViewerCount, preset.Name, preset.MaxWidth, preset.Fps,
+            Bandwidth.FormatBps(Options.BudgetBps), _lockInput ? ", khóa chuột/phím HS" : "");
+    }
+
+    /// <summary>Vùng màn hình GV cần chụp; máy chỉ một màn hình thì chụp cả màn hình ảo như trước.</summary>
+    private static ScreenRect? TeacherRegion(string? display)
+    {
+        var list = Displays.Enumerate();
+        return list.Count <= 1 ? null : Displays.Resolve(list, string.IsNullOrEmpty(display) ? Displays.Primary : display)?.Bounds;
     }
 
     /// <summary>Thêm máy (vd. máy vừa kết nối giữa chừng) vào buổi chiếu.</summary>
     public async Task AddViewersAsync(IEnumerable<string> machines)
     {
-        var targets = machines.Where(m => !_viewers.ContainsKey(m) &&
+        var targets = machines.Where(m => !_fanout.Contains(m) &&
                                           !string.Equals(m, RelaySource, StringComparison.OrdinalIgnoreCase)).ToList();
         if (targets.Count == 0) return;
         var results = await _server.SendCommandToManyAsync(targets, CommandTypes.PresentStart,
             CommandArgs.ToElement(new PresentArgs(_stream, _lockInput)));
         foreach (var (machine, result) in results)
         {
-            if (result.Ok) _viewers[machine] = 0;
+            if (result.Ok) _fanout.Add(machine); // máy mới nhận ngay khung gần nhất
             else _log.LogWarning("{Machine}: không nhận chiếu màn hình: {Error}", machine, result.Error);
-        }
-        _streamer?.ForceRefresh(); // máy mới cần khung đầy đủ ngay
-        if (_lastRelayed is { } last)
-        {
-            var fresh = results.Where(r => r.Value.Ok).Select(r => r.Key).ToList();
-            if (fresh.Count > 0) await _server.SendToManyAsync(fresh, last);
         }
     }
 
     /// <summary>
-    /// Chế độ chuyển tiếp: gửi khung của máy nguồn tới cả lớp. Nếu lần gửi trước chưa xong thì bỏ khung này
-    /// (khung sau sẽ thay), để máy chậm không làm dồn ứ bộ nhớ.
+    /// Chế độ chuyển tiếp: gửi khung của máy nguồn tới cả lớp. Khung tới nhanh hơn ngân sách băng thông thì giữ khung
+    /// mới nhất và gửi khi tới lượt (khung cuối luôn tới nơi, hình tĩnh không bị kẹt ở khung cũ).
     /// </summary>
     public void PushFrame(ThumbnailMessage frame)
     {
-        if (RelaySource is null || _cts is null || _cts.IsCancellationRequested) return;
-        var relayed = frame with { Stream = _stream };
-        if (relayed.Jpeg is not null) _lastRelayed = relayed;
-        if (Interlocked.Exchange(ref _relaySending, 1) == 1) return;
+        if (RelaySource is null || _cts is null || _cts.IsCancellationRequested || frame.Jpeg is null) return;
+        byte[] payload = FramedConnection.Serialize(frame with { Stream = _stream });
+        TimeSpan delay;
+        lock (_relayLock)
+        {
+            var now = DateTime.UtcNow;
+            if (now >= _relayNextAllowed && !_relayTimerArmed)
+            {
+                PublishRelayLocked(payload, now);
+                return;
+            }
+            _relayHeld = payload;
+            if (_relayTimerArmed) return;
+            _relayTimerArmed = true;
+            delay = _relayNextAllowed - now;
+        }
         var token = _cts.Token;
         _ = Task.Run(async () =>
         {
-            try { if (!_viewers.IsEmpty) await _server.SendToManyAsync(_viewers.Keys, relayed, token).ConfigureAwait(false); }
-            catch (OperationCanceledException) { }
-            finally { Volatile.Write(ref _relaySending, 0); }
+            try { if (delay > TimeSpan.Zero) await Task.Delay(delay, token).ConfigureAwait(false); }
+            catch (OperationCanceledException) { return; }
+            lock (_relayLock)
+            {
+                _relayTimerArmed = false;
+                if (_relayHeld is { } held) { _relayHeld = null; PublishRelayLocked(held, DateTime.UtcNow); }
+            }
         }, CancellationToken.None);
     }
 
-    public void RemoveViewer(string machine) => _viewers.TryRemove(machine, out _);
+    private void PublishRelayLocked(byte[] payload, DateTime now)
+    {
+        Interlocked.Increment(ref _relayFrames);
+        _relayNextAllowed = now + Bandwidth.MinInterval(payload.Length, ViewerCount, Options.BudgetBps);
+        _ = _fanout.PublishAsync(payload); // không chờ: máy chậm tự bỏ khung giữa
+    }
+
+    public void RemoveViewer(string machine) => _fanout.Remove(machine);
 
     private Task SendFrameAsync(ThumbnailMessage frame, CancellationToken ct) =>
-        _viewers.IsEmpty ? Task.CompletedTask : _server.SendToManyAsync(_viewers.Keys, frame, ct);
+        _fanout.Count == 0 ? Task.CompletedTask : _fanout.PublishAsync(FramedConnection.Serialize(frame), ct);
 
     public async ValueTask DisposeAsync()
     {
         _cts?.Cancel();
         if (_loop is not null) { try { await _loop; } catch { } }
-        var viewers = _viewers.Keys.ToList();
-        _viewers.Clear();
+        var viewers = _fanout.Viewers;
+        _fanout.Dispose();
         if (viewers.Count > 0) await _server.SendCommandToManyAsync(viewers, CommandTypes.PresentStop);
-        _log.LogInformation("Dừng chiếu màn hình {Source} ({Count} máy).", RelaySource ?? "GV", viewers.Count);
+        _log.LogInformation("Dừng chiếu màn hình {Source} ({Count} máy, đã gửi {MB:0} MB, {Skipped} lần máy chậm bỏ khung).",
+            RelaySource ?? "GV", viewers.Count, _fanout.BytesSent / 1e6, _fanout.FramesSkipped);
         _cts?.Dispose();
     }
 }

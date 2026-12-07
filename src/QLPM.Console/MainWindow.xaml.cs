@@ -106,6 +106,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         (_settings.RoomView switch { "list" => ViewList, "map" => ViewMap, _ => ViewTiles }).IsChecked = true;
         _themeReady = true;
         PresentLockCheck.IsChecked = _settings.PresentLockInput;
+        SyncQualitySettings();
         _audit = new AuditLog(Path.Combine(QlpmPaths.UserDataDir, "audit", "console-audit.jsonl"));
         // Bài nộp để ở Documents cho GV dễ tìm (dev: QLPM_DATA_DIR thì để trong thư mục dữ liệu).
         string submissionsRoot = Environment.GetEnvironmentVariable("QLPM_DATA_DIR") is { Length: > 0 } dev
@@ -134,6 +135,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         {
             foreach (var r in _rows) r.Tick();
             ApplyThumbQualityAsync(quiet: true).Forget();
+            UpdatePresentStats();
         };
         _ticker.Start();
         _webRenew.Tick += async (_, _) => await PushWebPolicyAsync(_rows.Where(r => r.Online).ToList(), quiet: true);
@@ -390,6 +392,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
             ApplyLogFilter(); // "15 phút gần đây"… tính lại theo giờ hiện tại
             if (_logView.Cast<object>().LastOrDefault() is { } last) LogGrid.ScrollIntoView(last);
         }
+        if (key == "settings") // ước tính băng thông theo số máy đang trực tuyến lúc này
+            PresentQualityHint.Text = QualityChoices.PresentEstimate(PresentPreset, _rows.Count(r => r.Online), Bandwidth.DetectLinkSpeedBps());
     }
 
     // ───────────── Lọc máy, chọn nhanh, duyệt máy ─────────────
@@ -680,14 +684,16 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         try
         {
             bool wasTeacher = _presentation is { RelaySource: null };
+            if (wasTeacher) { await StopPresentationAsync(); return; }
+            // Chọn màn hình/chất lượng trước khi dừng buổi chiếu đang có: GV bấm Hủy thì không mất gì.
+            var options = PickPresentOptions();
+            if (options is null) return;
             await StopPresentationAsync();
-            if (!wasTeacher)
-            {
-                var presentation = new PresentationController(_server, _logger, PresentLockCheck.IsChecked == true);
-                _presentation = presentation;
-                await presentation.StartAsync(_rows.Where(r => r.Online).Select(r => r.MachineName));
-                _audit.Append("present.start", new { source = "teacher", viewers = presentation.ViewerCount, lockInput = PresentLockCheck.IsChecked == true });
-            }
+            var presentation = new PresentationController(_server, _logger, PresentLockCheck.IsChecked == true, options);
+            _presentation = presentation;
+            await presentation.StartAsync(_rows.Where(r => r.Online).Select(r => r.MachineName));
+            _audit.Append("present.start", new { source = "teacher", viewers = presentation.ViewerCount, lockInput = PresentLockCheck.IsChecked == true,
+                quality = options.Preset.Key, display = options.Display });
         }
         finally
         {
@@ -1244,12 +1250,52 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     {
         if (_server is null) return null;
         await StopPresentationAsync();
-        var presentation = new PresentationController(_server, _logger, PresentLockCheck.IsChecked == true, relaySource: machine);
+        var options = new PresentationController.PresentOptions(PresentPreset, null, Bandwidth.DefaultBudgetBps(Bandwidth.DetectLinkSpeedBps()));
+        var presentation = new PresentationController(_server, _logger, PresentLockCheck.IsChecked == true, options, relaySource: machine);
         _presentation = presentation;
         await presentation.StartAsync(_rows.Where(r => r.Online).Select(r => r.MachineName));
         _audit.Append("present.start", new { source = machine, viewers = presentation.ViewerCount, lockInput = PresentLockCheck.IsChecked == true });
         SetPresentToggle();
         return presentation;
+    }
+
+    /// <summary>Mức chất lượng chiếu đang chọn (cũng dùng khi chiếu máy HS cho cả lớp).</summary>
+    public StreamPreset PresentPreset => StreamPresets.Present(_settings.PresentQuality);
+
+    /// <summary>Mức chất lượng xem/điều khiển máy HS; đổi trong cửa sổ điều khiển thì nhớ cho lần sau.</summary>
+    public string ControlQuality
+    {
+        get => StreamPresets.Normalize(_settings.ControlQuality);
+        set
+        {
+            value = StreamPresets.Normalize(value);
+            if (value == _settings.ControlQuality) return;
+            _settings.ControlQuality = value;
+            _settings.Save(TeacherSettings.DefaultPath);
+            SyncQualitySettings();
+        }
+    }
+
+    /// <summary>
+    /// Màn hình + chất lượng cho buổi chiếu GV. Máy có từ 2 màn hình thì hỏi (chọn sẵn lần trước), một màn hình thì
+    /// dùng luôn mức trong Cài đặt. Null = GV bấm Hủy.
+    /// </summary>
+    private PresentationController.PresentOptions? PickPresentOptions()
+    {
+        var displays = QLPM.Core.Agent.Displays.Enumerate();
+        long? link = Bandwidth.DetectLinkSpeedBps();
+        if (displays.Count > 1)
+        {
+            var pick = new PresentPickWindow(displays, _settings.PresentDisplay, _settings.PresentQuality, _rows.Count(r => r.Online), link) { Owner = this };
+            if (pick.ShowDialog() != true) return null;
+            if (pick.DisplayId != _settings.PresentDisplay || pick.Quality != _settings.PresentQuality)
+            {
+                (_settings.PresentDisplay, _settings.PresentQuality) = (pick.DisplayId, pick.Quality);
+                _settings.Save(TeacherSettings.DefaultPath);
+                SyncQualitySettings();
+            }
+        }
+        return new PresentationController.PresentOptions(PresentPreset, _settings.PresentDisplay, Bandwidth.DefaultBudgetBps(link));
     }
 
     private void SetPresentToggle()
@@ -1798,6 +1844,29 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         if (!_themeReady) return;
         _settings.Theme = theme;
         _settings.Save(TeacherSettings.DefaultPath);
+    }
+
+    /// <summary>Số liệu buổi chiếu (khung/s, Mbps) ở dòng trạng thái dưới lưới máy, cập nhật mỗi giây.</summary>
+    private void UpdatePresentStats()
+    {
+        if (_presentation is not { } p) { PresentStatsText.Text = ""; return; }
+        var (fps, mbps) = p.SampleStats();
+        PresentStatsText.Text = $"📽 Đang chiếu {p.RelaySource ?? "màn hình GV"} · {p.ViewerCount} máy · {p.Options.Preset.Name} · {fps:0.#} khung/s · {mbps:0} Mbps" +
+                                $" (giới hạn {Bandwidth.FormatBps(p.Options.BudgetBps)})";
+    }
+
+    /// <summary>Đưa lựa chọn chất lượng đang lưu lên trang Cài đặt.</summary>
+    private void SyncQualitySettings()
+    {
+        QualityChoices.Build(PresentQualityGrid, "PresentQuality", StreamPresets.Present, _settings.PresentQuality, key =>
+        {
+            if (key == _settings.PresentQuality) return;
+            _settings.PresentQuality = key;
+            _settings.Save(TeacherSettings.DefaultPath);
+            PresentQualityHint.Text = QualityChoices.PresentEstimate(PresentPreset, _rows.Count(r => r.Online), Bandwidth.DetectLinkSpeedBps());
+        });
+        PresentQualityHint.Text = QualityChoices.PresentEstimate(PresentPreset, _rows.Count(r => r.Online), Bandwidth.DetectLinkSpeedBps());
+        QualityChoices.Build(ControlQualityGrid, "ControlQuality", StreamPresets.Control, _settings.ControlQuality, key => ControlQuality = key);
     }
 
     private void PresentLock_Changed(object sender, RoutedEventArgs e)

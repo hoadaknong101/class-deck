@@ -25,6 +25,12 @@ public sealed class TeacherSettings
     public string AssignmentCode { get; set; } = "";
     /// <summary>Khóa chuột/bàn phím học sinh trong lúc GV chiếu màn hình.</summary>
     public bool PresentLockInput { get; set; } = true;
+    /// <summary>Mức chất lượng khi chiếu màn hình cho cả lớp: "low", "medium", "high" (xem StreamPresets).</summary>
+    public string PresentQuality { get; set; } = StreamPresets.Medium;
+    /// <summary>Mức chất lượng khi xem/điều khiển một máy HS.</summary>
+    public string ControlQuality { get; set; } = StreamPresets.Medium;
+    /// <summary>Màn hình máy GV chiếu lần trước (id thiết bị, vd. \\.\DISPLAY2); rỗng = màn hình chính.</summary>
+    public string PresentDisplay { get; set; } = "";
 
     public static string DefaultPath => Path.Combine(QlpmPaths.UserDataDir, "teacher.json");
 

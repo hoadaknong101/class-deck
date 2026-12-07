@@ -48,6 +48,18 @@ public sealed partial class AgentClient
         _helper = new HelperPipeClient(options.HelperPipeName);
         _capturer = options.ScreenCapturer ?? new GdiScreenCapturer();
         _injector = options.InputInjector ?? new RoutingInputInjector(new Win32InputInjector(), new ProxyInputClient());
+        _displays = options.Displays ?? Agent.Displays.Enumerate;
+    }
+
+    private readonly Func<IReadOnlyList<DisplayInfo>> _displays;
+
+    /// <summary>Vùng chụp của phiên điều khiển theo lựa chọn màn hình; null = toàn màn hình ảo.</summary>
+    private ScreenRect? ControlRegion(string? display)
+    {
+        if (display is null) return null; // Console cũ: giữ cách cũ (cả màn hình ảo)
+        var list = _displays();
+        if (list.Count <= 1) return null;
+        return Agent.Displays.Resolve(list, display)?.Bounds;
     }
 
     public AgentState State { get; private set; } = AgentState.Searching;
@@ -478,14 +490,28 @@ public sealed partial class AgentClient
             args.ViewOnly ? "xem" : "điều khiển", args.Stream, args.MaxWidth, args.IntervalMs);
         ControlChanged?.Invoke(args);
 
-        var streamer = new ThumbnailStreamer(_capturer, (m, t) => connection.SendAsync(m, t), _log, _time);
+        string? display = args.Display;
+        var streamer = new ThumbnailStreamer(_capturer, (m, t) => connection.SendAsync(m, t), _log, _time)
+        {
+            QualityRange = (args.MinQuality, args.MaxQuality),
+            Region = () => ControlRegion(display),
+        };
         _ = Task.Run(async () =>
         {
             try { await streamer.RunAsync(args.MaxWidth, TimeSpan.FromMilliseconds(args.IntervalMs), args.Stream, cts.Token).ConfigureAwait(false); }
             catch (Exception ex) when (ex is OperationCanceledException or IOException or ObjectDisposedException) { }
             catch (Exception ex) { _log.LogError(ex, "Luồng hình điều khiển lỗi."); }
         }, CancellationToken.None);
-        return Ok(body, new { args.Stream, args.MaxWidth, args.IntervalMs, args.ViewOnly, args.Projected });
+
+        // Báo danh sách màn hình để Console cho chọn (chỉ hiện khi có từ 2 màn hình).
+        var displays = _displays();
+        var chosen = display is null || displays.Count <= 1 ? null : Agent.Displays.Resolve(displays, display);
+        return Ok(body, new
+        {
+            args.Stream, args.MaxWidth, args.IntervalMs, args.ViewOnly, args.Projected,
+            display = chosen?.Id ?? Agent.Displays.All,
+            displays = displays.Select((d, i) => new DisplayChoice(d.Id, Agent.Displays.Label(d, i), d.Width, d.Height, d.Primary)).ToList(),
+        });
     }
 
     private CommandResultMessage StopControlCommand(CommandBody body)
@@ -527,10 +553,24 @@ public sealed partial class AgentClient
         }
         var stats = session!.Stats;
         if (++stats.Packets == 1) _log.LogInformation("Nhận gói input đầu tiên của phiên {Stream}.", args.Stream);
-        foreach (var e in input.Events.Take(InputMessage.MaxEvents))
+        // Chụp riêng một màn hình: tọa độ trên ảnh → tọa độ trên toàn màn hình ảo.
+        ScreenRect? region = null;
+        ScreenRect desk = default;
+        if (args.Display is not null && input.Events.Any(e => e?.Kind == InputKinds.Move))
         {
+            var list = _displays();
+            if (list.Count > 1 && Agent.Displays.Resolve(list, args.Display) is { } d) { region = d.Bounds; desk = Agent.Displays.VirtualBounds(list); }
+        }
+        foreach (var raw in input.Events.Take(InputMessage.MaxEvents))
+        {
+            var e = raw;
             stats.Events++;
             if (e is null || !InputValidation.IsValid(e)) { stats.Invalid++; continue; }
+            if (region is { } r && e.Kind == InputKinds.Move)
+            {
+                var (x, y) = Agent.Displays.MapToVirtualDesk(e.X, e.Y, r, desk);
+                e = e with { X = x, Y = y };
+            }
             if (_injector.Inject(e)) stats.Injected++;
             else if (++stats.Failed <= 3) _log.LogWarning("SendInput thất bại cho {Kind} (lỗi Win32 {Error}).", e.Kind, System.Runtime.InteropServices.Marshal.GetLastPInvokeError());
         }

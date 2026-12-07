@@ -11,9 +11,14 @@ public sealed class FramedConnection
 
     public FramedConnection(Stream stream) => _stream = stream;
 
-    public async Task SendAsync(Message message, CancellationToken ct)
+    public Task SendAsync(Message message, CancellationToken ct) => SendSerializedAsync(Serialize(message), ct);
+
+    /// <summary>Mã hóa một lần để gửi cùng thông điệp cho nhiều máy (chiếu màn hình) mà không tuần tự hóa lại từng máy.</summary>
+    public static byte[] Serialize(Message message) => JsonSerializer.SerializeToUtf8Bytes(message, QlpmJson.Options);
+
+    /// <summary>Gửi thông điệp đã mã hóa bằng <see cref="Serialize"/>.</summary>
+    public async Task SendSerializedAsync(byte[] bytes, CancellationToken ct)
     {
-        byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(message, QlpmJson.Options);
         await _writeLock.WaitAsync(ct).ConfigureAwait(false);
         try
         {
