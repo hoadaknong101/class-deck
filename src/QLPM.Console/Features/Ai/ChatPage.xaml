@@ -20,7 +20,9 @@
             <DockPanel>
                 <ItemsControl x:Name="AttachmentList" DockPanel.Dock="Top">
                     <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                        <ItemsPanelTemplate>
+                            <WrapPanel/>
+                        </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
@@ -34,13 +36,13 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <ui:Button x:Name="AttachButton" DockPanel.Dock="Left" Icon="{ui:SymbolIcon Attach24}" VerticalAlignment="Bottom" Click="Attach_Click"
+                <ui:Button x:Name="AttachButton" MinHeight="35" DockPanel.Dock="Left" Icon="{ui:SymbolIcon Attach24}" VerticalAlignment="Bottom" Click="Attach_Click"
                            ToolTip="Đính kèm tài liệu hoặc ảnh (PDF, Word, PowerPoint, Excel, văn bản, ảnh)" Margin="0,0,8,0"/>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom" Margin="8,0,0,0">
-                    <ui:Button x:Name="StopButton" Icon="{ui:SymbolIcon Stop24}" Content="Dừng" Click="Stop_Click" Visibility="Collapsed"/>
-                    <ui:Button x:Name="SendButton" Appearance="Primary" Icon="{ui:SymbolIcon Send24}" Content="Gửi" Click="Send_Click"/>
+                    <ui:Button x:Name="StopButton" MinHeight="35" Icon="{ui:SymbolIcon Stop24}" Content="Dừng" Click="Stop_Click" Visibility="Collapsed"/>
+                    <ui:Button x:Name="SendButton" MinHeight="35" Appearance="Primary" Icon="{ui:SymbolIcon Send24}" Content="Gửi" Click="Send_Click"/>
                 </StackPanel>
-                <TextBox x:Name="Input" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="180" MinHeight="40" VerticalScrollBarVisibility="Auto"
+                <TextBox x:Name="Input" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="180" MinHeight="30" VerticalScrollBarVisibility="Auto"
                          PreviewKeyDown="Input_PreviewKeyDown" BorderThickness="0" Background="Transparent"
                          ToolTip="Enter để gửi, Shift+Enter để xuống dòng"/>
             </DockPanel>
