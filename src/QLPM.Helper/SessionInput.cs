@@ -68,6 +68,8 @@ public sealed class SessionProcess : IDisposable
 
     public bool HasExited => WaitForSingleObject(_handle, 0) == 0;
 
+    public int ExitCode => GetExitCodeProcess(_handle, out uint code) ? unchecked((int)code) : -1;
+
     public async Task<int> WaitForExitAsync(CancellationToken ct)
     {
         using var wait = new ManualResetEvent(false) { SafeWaitHandle = new SafeWaitHandle(_handle.DangerousGetHandle(), ownsHandle: false) };
@@ -130,17 +132,34 @@ public sealed class InputProxyManager(ILogger<InputProxyManager> log) : IDisposa
     private SessionProcess? _proxy;
     private uint _session;
     private bool _locked;
+    private string? _startError;
 
-    /// <summary>Giữ bộ phát tới <paramref name="until"/>. false nếu không có người dùng đăng nhập.</summary>
-    public bool Hold(string holder, DateTime until, bool lockLocalInput)
+    /// <summary>Giữ bộ phát tới <paramref name="until"/>.</summary>
+    /// <returns>null nếu đang chạy; "no-user-session" (chưa ai đăng nhập) hoặc "proxy-start-failed: …" (kèm lý do Windows).</returns>
+    public string? Hold(string holder, DateTime until, bool lockLocalInput)
     {
         lock (_lock)
         {
             uint? session = SessionProcess.ActiveUserSession();
-            if (session is null) return false;
+            if (session is null) return "no-user-session";
             _holders[holder] = (until, lockLocalInput);
             EnsureRunning(session.Value);
-            return _proxy is not null;
+            if (_proxy is not null) return null;
+            _holders.Remove(holder);
+            return "proxy-start-failed: " + (_startError ?? "?");
+        }
+    }
+
+    /// <summary>Bộ phát vừa bật đã thoát ngay (vd. thiếu quyền trong phiên HS): mã thoát, để báo GV thay vì im lặng.</summary>
+    public int? ExitedCode
+    {
+        get
+        {
+            lock (_lock)
+            {
+                if (_proxy is not { HasExited: true } proxy) return null;
+                return proxy.ExitCode;
+            }
         }
     }
 
@@ -153,7 +172,7 @@ public sealed class InputProxyManager(ILogger<InputProxyManager> log) : IDisposa
     }
 
     public IDisposable? HoldWhile(string holder, bool lockLocalInput) =>
-        Hold(holder, DateTime.MaxValue, lockLocalInput) ? new Releaser(() => Release(holder)) : null;
+        Hold(holder, DateTime.MaxValue, lockLocalInput) is null ? new Releaser(() => Release(holder)) : null;
 
     /// <summary>Gọi định kỳ: bỏ người giữ hết hạn, chạy lại bộ phát nếu nó chết hoặc người dùng đổi phiên.</summary>
     public void CheckExpiry()
@@ -189,13 +208,14 @@ public sealed class InputProxyManager(ILogger<InputProxyManager> log) : IDisposa
         {
             string exe = Environment.ProcessPath ?? throw new InvalidOperationException("Không biết đường dẫn Helper.");
             _proxy = SessionProcess.Start(session, exe, $"--input-proxy --session {session} --parent {Environment.ProcessId} --lock {(wantLock ? 1 : 0)}", null, showWindow: false);
-            (_session, _locked) = (session, wantLock);
+            (_session, _locked, _startError) = (session, wantLock, null);
             log.LogWarning("Bật bộ phát input quyền SYSTEM trong phiên {Session} (PID {Pid}), khóa input HS: {Lock}. Người giữ: {Holders}",
                 session, _proxy.Id, wantLock, string.Join(", ", _holders.Keys));
         }
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
         {
             log.LogError("Không bật được bộ phát input SYSTEM: {Message}", ex.Message);
+            _startError = ex is Win32Exception w ? $"{w.Message} ({w.NativeErrorCode})" : ex.Message;
             _proxy = null;
         }
     }
