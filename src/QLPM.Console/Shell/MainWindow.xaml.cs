@@ -59,7 +59,6 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     private readonly ILogger _logger;
     private readonly TeacherSettings _settings;
     private readonly QLPM.Console.Features.Ai.AiService _ai;
-    private QLPM.Console.Features.Ai.ChatWindow? _chat;
     private readonly AuditLog _audit;
     private readonly QLPM.Core.Classroom.AssignmentBook _assignments;
     private readonly QLPM.Core.Classroom.QuizBook _quizzes;
@@ -426,30 +425,17 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     private void LogNav_Click(object sender, RoutedEventArgs e) => MainTabs.SelectedItem = LogTab;
     private void SettingsNav_Click(object sender, RoutedEventArgs e) => MainTabs.SelectedItem = SettingsTab;
 
-    /// <summary>Cửa sổ trò chuyện với AI (một cửa sổ; đóng là mất cuộc trò chuyện).</summary>
+    /// <summary>Trang trò chuyện với AI: mở một lần rồi giữ tới khi tắt Console (cuộc trò chuyện nằm trong trang).</summary>
     private void ChatNav_Click(object sender, RoutedEventArgs e)
     {
-        if (_chat is { IsLoaded: true })
-        {
-            if (_chat.WindowState == WindowState.Minimized) _chat.WindowState = WindowState.Normal;
-            _chat.Activate();
-            return;
-        }
-        QLPM.Core.Ai.IAiClient client;
-        string model;
-        try { (client, model) = _ai.CreateReady(); }
-        catch (QLPM.Core.Ai.AiException ex)
-        {
-            if (MessageBox.Show(this, ex.Message + "\n\nMở Cài đặt bây giờ?", "Trợ lý AI", MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
-            {
-                MainTabs.SelectedItem = SettingsTab;
-                AiSettings.BringIntoView();
-            }
-            return;
-        }
-        _chat = new QLPM.Console.Features.Ai.ChatWindow(client, model, _ai.Describe()) { Owner = this };
-        _chat.Closed += (_, _) => _chat = null;
-        _chat.Show();
+        if (SelectPage("chat")) return;
+        OpenPage("chat", "Trò chuyện với AI", Wpf.Ui.Controls.SymbolRegular.Sparkle24, new QLPM.Console.Features.Ai.ChatPage(_ai, OpenAiSettings));
+    }
+
+    private void OpenAiSettings()
+    {
+        MainTabs.SelectedItem = SettingsTab;
+        AiSettings.BringIntoView();
     }
 
     /// <summary>Tô sáng mục menu của trang đang hiển thị.</summary>
@@ -461,7 +447,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         (string Key, Button Button)[] nav =
         [
             ("room", RoomNav), ("give", GiveButton), ("submissions", SubmissionsButton), ("quiz", QuizButton),
-            ("lesson", LessonButton), ("web", WebButton), ("log", LogNav), ("settings", SettingsNav),
+            ("lesson", LessonButton), ("chat", ChatNav), ("web", WebButton), ("log", LogNav), ("settings", SettingsNav),
             ("students", StudentsNav), ("devices", DevicesNav), ("repairs", RepairsNav), ("report", ReportNav),
         ];
         foreach (var (k, button) in nav) button.Tag = k == key ? "active" : null;

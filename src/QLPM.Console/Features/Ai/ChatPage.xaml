@@ -1,15 +1,13 @@
-﻿<ui:FluentWindow x:Class="QLPM.Console.Features.Ai.ChatWindow"
+﻿<local:HostedPage x:Class="QLPM.Console.Features.Ai.ChatPage"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-        Title="Trò chuyện với AI" Width="860" Height="760" MinWidth="520" MinHeight="420" WindowStartupLocation="CenterOwner"
-        FontSize="15" ExtendsContentIntoTitleBar="True" WindowBackdropType="Mica" WindowCornerPreference="Round">
-    <!-- Cuộc trò chuyện chỉ nằm trong bộ nhớ: đóng cửa sổ là mất. -->
+        xmlns:local="clr-namespace:QLPM.Console.Shell">
+    <!-- Cuộc trò chuyện chỉ nằm trong bộ nhớ: giữ khi chuyển trang, mất khi tắt Console hoặc bấm "Cuộc trò chuyện mới". -->
     <DockPanel>
-        <ui:TitleBar DockPanel.Dock="Top" Title="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}"/>
-
-        <DockPanel DockPanel.Dock="Top" Margin="16,4,16,8">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
             <ui:Button DockPanel.Dock="Right" Icon="{ui:SymbolIcon Add24}" Content="Cuộc trò chuyện mới" Click="New_Click"/>
+            <ui:Button x:Name="SettingsButton" DockPanel.Dock="Right" Icon="{ui:SymbolIcon Settings24}" Content="Cài đặt AI" Click="Settings_Click" Margin="0,0,8,0"/>
             <StackPanel VerticalAlignment="Center">
                 <TextBlock x:Name="ModelText" FontWeight="SemiBold"/>
                 <TextBlock x:Name="PrivacyText" Style="{StaticResource HintText}" TextWrapping="Wrap"/>
@@ -17,7 +15,7 @@
         </DockPanel>
 
         <!-- Ô nhập -->
-        <Border DockPanel.Dock="Bottom" Margin="16,8,16,16" Padding="10" CornerRadius="10" BorderThickness="1"
+        <Border DockPanel.Dock="Bottom" Margin="0,8,0,0" Padding="10" CornerRadius="10" BorderThickness="1"
                 BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
             <DockPanel>
                 <ItemsControl x:Name="AttachmentList" DockPanel.Dock="Top">
@@ -49,13 +47,13 @@
         </Border>
 
         <!-- Hội thoại -->
-        <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Margin="16,0,8,0">
+        <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto">
             <StackPanel>
                 <TextBlock x:Name="EmptyText" Margin="0,40,0,0" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
                            Style="{StaticResource HintText}" MaxWidth="520"
-                           Text="Hỏi bất cứ điều gì: soạn câu hỏi ôn tập, giải thích bài, viết thông báo cho phụ huynh, sửa lỗi Excel… Có thể đính kèm tài liệu. Đóng cửa sổ là cuộc trò chuyện mất, không lưu lại."/>
+                           Text="Hỏi bất cứ điều gì: soạn câu hỏi ôn tập, giải thích bài, viết thông báo cho phụ huynh, sửa lỗi Excel… Có thể đính kèm tài liệu. Cuộc trò chuyện được giữ khi chuyển sang trang khác, và mất khi tắt Console; không lưu ra đĩa."/>
                 <StackPanel x:Name="MessagesPanel" Margin="0,0,8,8"/>
             </StackPanel>
         </ScrollViewer>
     </DockPanel>
-</ui:FluentWindow>
+</local:HostedPage>

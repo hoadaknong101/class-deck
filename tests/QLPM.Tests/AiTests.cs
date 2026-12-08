@@ -13,7 +13,6 @@ internal sealed class FakeAiClient(params string[] replies) : IAiClient
 {
     private int _next;
     public List<AiRequest> Requests { get; } = [];
-    public bool Truncate;
     public Exception? Fail;
     public string Provider => "fake";
     public bool SendsDataOffMachine => false;
@@ -23,7 +22,7 @@ internal sealed class FakeAiClient(params string[] replies) : IAiClient
     {
         Requests.Add(request);
         if (Fail is not null) throw Fail;
-        return Task.FromResult(new AiReply(replies[Math.Min(_next++, replies.Length - 1)], Truncate));
+        return Task.FromResult(new AiReply(replies[Math.Min(_next++, replies.Length - 1)], Truncated: false));
     }
 }
 
@@ -305,9 +304,9 @@ public sealed class AiTests : IDisposable
     public async Task Chat_Keeps_History_Only_In_Memory_And_Drops_Failed_Turns()
     {
         var ai = new FakeAiClient("Đáp 1", "Đáp 2");
-        var chat = new ChatSession(ai, "m");
-        await chat.SendAsync("Hỏi 1", [new AiAttachment("a.txt", "abc"u8.ToArray())], CancellationToken.None);
-        await chat.SendAsync("Hỏi 2", null, CancellationToken.None);
+        var chat = new ChatSession();
+        await chat.SendAsync(ai, "m", "Hỏi 1", [new AiAttachment("a.txt", "abc"u8.ToArray())], CancellationToken.None);
+        await chat.SendAsync(ai, "m", "Hỏi 2", null, CancellationToken.None);
         Assert.Equal(4, chat.Messages.Count);
         var second = ai.Requests[1];
         Assert.Equal(ChatSession.SystemPrompt, second.System);
@@ -315,9 +314,15 @@ public sealed class AiTests : IDisposable
         Assert.Single(second.Messages[0].Attachments!); // tài liệu vừa gửi vẫn được hỏi tiếp
 
         ai.Fail = new AiException("mạng lỗi");
-        await Assert.ThrowsAsync<AiException>(() => chat.SendAsync("Hỏi 3", null, CancellationToken.None));
+        await Assert.ThrowsAsync<AiException>(() => chat.SendAsync(ai, "m", "Hỏi 3", null, CancellationToken.None));
         Assert.Equal(4, chat.Messages.Count);
-        await Assert.ThrowsAsync<AiException>(() => chat.SendAsync(" ", null, CancellationToken.None));
+        await Assert.ThrowsAsync<AiException>(() => chat.SendAsync(ai, "m", " ", null, CancellationToken.None));
+
+        // Đổi AI trong Cài đặt giữa chừng: lượt sau gửi bằng AI mới, vẫn kèm lịch sử cũ.
+        var other = new FakeAiClient("Đáp 3");
+        await chat.SendAsync(other, "m2", "Hỏi 4", null, CancellationToken.None);
+        Assert.Equal("m2", other.Requests[0].Model);
+        Assert.Equal(5, other.Requests[0].Messages.Count);
 
         chat.Clear();
         Assert.Empty(chat.Messages);

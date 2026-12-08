@@ -1,10 +1,11 @@
 namespace QLPM.Core.Ai;
 
 /// <summary>
-/// Một cuộc trò chuyện chỉ nằm trong bộ nhớ: đóng cửa sổ là mất, không ghi ra đĩa. Giữ lịch sử để gửi kèm mỗi lượt (mô hình
-/// không tự nhớ), cắt bớt lượt cũ khi quá dài.
+/// Một cuộc trò chuyện chỉ nằm trong bộ nhớ (mất khi tắt Console hoặc bấm "Cuộc trò chuyện mới"), không ghi ra đĩa. Giữ lịch
+/// sử để gửi kèm mỗi lượt (mô hình không tự nhớ), cắt bớt lượt cũ khi quá dài. Không gắn với một AI cố định: mỗi lượt gửi bằng
+/// AI đang cài đặt, nên đổi mô hình giữa chừng vẫn giữ được cuộc trò chuyện.
 /// </summary>
-public sealed class ChatSession(IAiClient client, string model, TimeProvider? time = null)
+public sealed class ChatSession
 {
     public const int MaxHistoryChars = 120_000;
     public const int MaxAttachmentsPerTurn = 5;
@@ -14,13 +15,10 @@ public sealed class ChatSession(IAiClient client, string model, TimeProvider? ti
 
     private readonly List<ChatMessage> _messages = [];
 
-    public IAiClient Client => client;
-    public string Model => model;
     public IReadOnlyList<ChatMessage> Messages => _messages;
-    public DateTimeOffset Started { get; } = (time ?? TimeProvider.System).GetUtcNow();
 
     /// <summary>Gửi một lượt. Lỗi thì lượt hỏi không được giữ lại (gửi lại được).</summary>
-    public async Task<AiReply> SendAsync(string text, IReadOnlyList<AiAttachment>? attachments, CancellationToken ct)
+    public async Task<AiReply> SendAsync(IAiClient client, string model, string text, IReadOnlyList<AiAttachment>? attachments, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(text) && attachments is not { Count: > 0 }) throw new AiException("Hãy nhập câu hỏi.");
         if (attachments is { Count: > MaxAttachmentsPerTurn }) throw new AiException($"Mỗi lượt đính kèm tối đa {MaxAttachmentsPerTurn} tệp.");

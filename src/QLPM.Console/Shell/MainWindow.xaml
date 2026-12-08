@@ -407,7 +407,7 @@
                             </StackPanel>
                         </Button>
                         <Button x:Name="ChatNav" Style="{StaticResource NavItem}" Click="ChatNav_Click" AutomationProperties.Name="Trò chuyện với AI"
-                                ToolTip="Hỏi trợ lý AI (soạn câu hỏi, giải thích, viết thông báo…); đóng cửa sổ là mất cuộc trò chuyện">
+                                ToolTip="Hỏi trợ lý AI (soạn câu hỏi, giải thích, viết thông báo…); cuộc trò chuyện giữ tới khi tắt Console">
                             <StackPanel Orientation="Horizontal">
                                 <ui:SymbolIcon Symbol="Sparkle24" Style="{StaticResource NavIcon}" Foreground="#9333EA"/>
                                 <TextBlock Text="Trò chuyện với AI"/>

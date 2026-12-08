@@ -7,25 +7,53 @@ using QLPM.Core.Ai;
 
 namespace QLPM.Console.Features.Ai;
 
-/// <summary>Cửa sổ trò chuyện với AI. Một <see cref="ChatSession"/> trong bộ nhớ; "Cuộc trò chuyện mới" hoặc đóng cửa sổ là bỏ.</summary>
-public partial class ChatWindow : Wpf.Ui.Controls.FluentWindow
+/// <summary>
+/// Trang "Trò chuyện với AI" trong cửa sổ chính. Một <see cref="ChatSession"/> trong bộ nhớ, sống cùng trang: chuyển sang
+/// trang khác vẫn giữ, tắt Console hoặc bấm "Cuộc trò chuyện mới" là mất. Mỗi lượt gửi bằng AI đang cài đặt.
+/// </summary>
+public partial class ChatPage : QLPM.Console.Shell.HostedPage
 {
-    private readonly ChatSession _session;
+    private readonly AiService _ai;
+    private readonly Action _openSettings;
+    private readonly ChatSession _session = new();
     private readonly ObservableCollection<AiAttachment> _attachments = [];
     private CancellationTokenSource? _busy;
 
-    public ChatWindow(IAiClient client, string model, string description)
+    public ChatPage(AiService ai, Action openSettings)
     {
         InitializeComponent();
-        _session = new ChatSession(client, model);
-        ModelText.Text = description;
-        PrivacyText.Text = client.SendsDataOffMachine
-            ? "Nội dung và tệp đính kèm được gửi lên máy chủ AI bên ngoài. Không nhập thông tin cá nhân của học sinh."
-            : "AI chạy trên máy này: nội dung không rời máy.";
+        _ai = ai;
+        _openSettings = openSettings;
         AttachmentList.ItemsSource = _attachments;
+        _ai.Changed += RefreshHeader;
+        RefreshHeader();
         Loaded += (_, _) => Input.Focus();
-        Closed += (_, _) => _busy?.Cancel();
+        Closed += (_, _) =>
+        {
+            _ai.Changed -= RefreshHeader;
+            _busy?.Cancel();
+        };
     }
+
+    /// <summary>Dòng đầu trang: AI đang dùng và nội dung có rời máy hay không. Gọi lại khi đổi Cài đặt.</summary>
+    private void RefreshHeader()
+    {
+        var settings = _ai.Current;
+        if (!_ai.Enabled)
+        {
+            ModelText.Text = "Chưa bật Trợ lý AI";
+            PrivacyText.Text = "Chọn Ollama (chạy trên máy này) hoặc Amazon Bedrock trong Cài đặt, rồi chọn mô hình.";
+            SettingsButton.Appearance = Wpf.Ui.Controls.ControlAppearance.Primary;
+            return;
+        }
+        ModelText.Text = _ai.Describe();
+        PrivacyText.Text = settings.Provider == AiProviders.Bedrock
+            ? "Nội dung và tệp đính kèm được gửi lên máy chủ AI bên ngoài (AWS). Không nhập thông tin cá nhân của học sinh."
+            : "AI chạy trên máy này: nội dung không rời máy.";
+        SettingsButton.Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary;
+    }
+
+    private void Settings_Click(object sender, RoutedEventArgs e) => _openSettings();
 
     private void Input_PreviewKeyDown(object sender, KeyEventArgs e)
     {
@@ -49,7 +77,8 @@ public partial class ChatWindow : Wpf.Ui.Controls.FluentWindow
         SetBusy(true);
         try
         {
-            var reply = await _session.SendAsync(text, files, _busy!.Token);
+            var (client, model) = _ai.CreateReady();
+            var reply = await _session.SendAsync(client, model, text, files, _busy!.Token);
             MessagesPanel.Children.Remove(thinking);
             AddBubble(ChatRole.Assistant, reply.Text, []);
             if (reply.Truncated) AddNote("Câu trả lời bị cắt vì quá dài. Gõ \"viết tiếp\" để AI viết phần còn lại.");
@@ -93,7 +122,7 @@ public partial class ChatWindow : Wpf.Ui.Controls.FluentWindow
 
     private void Attach_Click(object sender, RoutedEventArgs e)
     {
-        var picked = AttachmentPicker.Pick(this, out var errors);
+        var picked = AttachmentPicker.Pick(OwnerWindow, out var errors);
         foreach (var a in picked)
         {
             if (_attachments.Count >= ChatSession.MaxAttachmentsPerTurn) { errors.Add($"Mỗi lượt tối đa {ChatSession.MaxAttachmentsPerTurn} tệp."); break; }
