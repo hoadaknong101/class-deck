@@ -399,3 +399,45 @@ Agent chụp như sau:
 - Ở màn hình đăng nhập khi chưa ai đăng nhập, không có phiên HS nên bộ phát không chạy. GV chỉ thấy máy offline.
 - Chụp desktop bảo mật dùng GDI nên chậm hơn chụp thường. H.264 vẫn nén từ khung này.
 - Chưa thử trên máy thật hay máy ảo. Test tự động chỉ phủ phần logic (registry giả, nền tảng giả). Bộ phát SYSTEM, `SendSAS` và registry thật cần thử trên một máy HS.
+
+## 17. Bật máy qua VLAN, nhiệt độ, gợi ý bảo trì (2026-12-08)
+
+### Bật máy qua VLAN (wake-proxy)
+
+Gói đánh thức (WOL) là broadcast tầng 2, nên không qua router. Trước đây Console chỉ bật được máy cùng mạng với máy GV.
+
+**`agent.wake`** `{ macs: [..] }`, tối đa 64 MAC mỗi lệnh. Một máy HS đang bật phát gói đánh thức trong mạng của nó: broadcast toàn mạng và broadcast có hướng của từng card, 2 lượt cách nhau 1 giây. Lệnh có ký như mọi lệnh khác và không cần quyền quản trị. Lỗi: `no-macs`, `too-many-macs`, `bad-mac`.
+
+**Console chia việc** (`WakePlanner`) cho từng máy cần bật, theo địa chỉ lần cuối thấy máy đó:
+- Cùng mạng với máy GV (theo mặt nạ thật của card mạng GV), hoặc chưa từng thấy địa chỉ: Console tự phát như cũ.
+- Mạng khác, và có máy HS đang bật ở mạng đó: Console gửi `agent.wake` cho máy đó. Nếu mạng có nhiều máy đang bật thì việc được chia đều giữa chúng.
+- Mạng khác, không có máy nào đang bật: Console thử broadcast có hướng (vd. `10.0.3.255`).
+
+Console không biết mặt nạ mạng của VLAN khác, nên coi `/24` là cùng mạng. Đổi bằng `WakeSubnetPrefix` trong `teacher.json`. Vẫn bật theo đợt 5 máy, cách nhau 3 giây. Nhật ký GV `wol.sent` ghi máy nào được nhờ phát hộ.
+
+**Hạn chế:**
+- Cần ít nhất một máy đang bật trong VLAN đó. Bật máy đầu tiên của một VLAN đang tắt hết chỉ dựa được vào broadcast có hướng. Đa số router và switch tầng 3 chặn broadcast có hướng theo mặc định (Cisco: `no ip directed-broadcast`). Cách chắc chắn là để một máy luôn bật trong mỗi VLAN, hoặc nhờ quản trị mạng bật `ip directed-broadcast` (hay `ip helper-address` cho UDP 9) trên cổng VLAN đó.
+- Địa chỉ lần cuối thấy là địa chỉ của kết nối. Nếu có NAT giữa máy HS và máy GV, địa chỉ này là của NAT và kế hoạch sẽ sai.
+- WOL vẫn cần BIOS và card mạng bật Wake on LAN, và máy tắt kiểu Shut down (S5) phải có nguồn chờ. Code không sửa được những điều này.
+
+### Nhiệt độ
+
+`agent.inventory` thêm `temperatures: [{ zone, celsius }]`. Giá trị đọc từ bộ đếm hiệu năng `\Thermal Zone Information(*)\High Precision Temperature` (máy cũ thì dùng `Temperature`) qua PDH. Không cần WMI, quyền quản trị hay driver. Giá trị ngoài khoảng 1–130 °C bị bỏ. Cảnh báo "Nóng" từ 80 °C. Trang Thiết bị có thêm cột Nhiệt độ; Excel có thêm cột "Nhiệt độ (°C)". Báo cáo cũ không có trường này vẫn đọc được.
+
+**Hạn chế:** đây là vùng nhiệt ACPI do BIOS khai báo, thường là bo mạch hoặc vùng quanh CPU, không phải nhiệt độ từng nhân CPU. Nhiều máy bàn không có vùng nào, và nhiều máy để giá trị cố định (vd. 27,9 °C mãi). Đọc nhiệt độ nhân thật cần driver đọc MSR (kiểu WinRing0). Windows đã đưa loại driver này vào danh sách chặn, nên QLPM không cài. Nhiệt độ ổ cứng (SMART) cũng chưa đọc.
+
+### Gợi ý bảo trì
+
+`RoomAdvisor` chạy trên máy GV, đọc kết quả kiểm tra trong 30 ngày gần nhất và Sổ sửa chữa. Gợi ý xếp theo mức Khẩn / Nên làm / Tham khảo, mỗi mục kèm danh sách máy:
+- Ổ hệ thống sắp đầy; mức Khẩn khi dưới 2 GB trống.
+- Máy nóng; cả phòng nóng (hơn nửa số máy đo được trên 60 °C).
+- Mạng: tách lỗi chung một cổng mạng (hơn nửa số máy, ít nhất 3 máy, cùng ping chậm hoặc không ping được: lỗi ở switch hoặc router) khỏi lỗi riêng từng máy (dây, cổng switch).
+- Card mạng chỉ chạy 10 Mbps.
+- DNS lỗi ở mọi máy; không máy nào ra được Internet.
+- RAM dưới 4 GB; lâu chưa khởi động lại; Windows cũ hơn số đông trong phòng.
+- Máy sửa từ 3 lần trong 90 ngày; lỗi báo hơn 14 ngày chưa xử lý.
+- Kết quả kiểm tra đã cũ.
+
+Đây là luật cố định, không phải mô hình học máy. Nó không đoán được lỗi mà số liệu không cho thấy (ổ cứng sắp hỏng, RAM lỗi…).
+
+**Mô hình cục bộ (tùy chọn).** Đặt `AdviceModelUrl` (vd. `http://127.0.0.1:11434`) và `AdviceModel` (mặc định `qwen2.5:3b`) trong `teacher.json`. Nút "Viết thành kế hoạch" gửi các gợi ý tới `/api/generate` (API kiểu Ollama) để viết lại thành kế hoạch dễ đọc. Chỉ chấp nhận địa chỉ loopback, để số liệu phòng máy không rời máy GV. QLPM không kèm mô hình: người dùng tự cài Ollama và tải mô hình (khoảng 2 GB). Máy không có GPU có thể mất vài phút cho mỗi lần viết. Mô hình có thể diễn đạt sai, nên Console luôn hiện kèm danh sách gợi ý gốc.

@@ -23,7 +23,13 @@ public static class InventoryCollector
             Environment.TickCount64 / 1000,
             Reg(@"HARDWARE\DESCRIPTION\System\BIOS", "SystemManufacturer"),
             Reg(@"HARDWARE\DESCRIPTION\System\BIOS", "SystemProductName"),
-            net, DateTimeOffset.UtcNow);
+            net, DateTimeOffset.UtcNow, ReadTemperatures());
+    }
+
+    private static IReadOnlyList<ThermalReading>? ReadTemperatures()
+    {
+        var t = ThermalReader.Read();
+        return t.Count == 0 ? null : t;
     }
 
     private static string? Reg(string key, string name)

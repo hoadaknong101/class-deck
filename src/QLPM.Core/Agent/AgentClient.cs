@@ -462,6 +462,7 @@ public sealed partial class AgentClient
                     CommandTypes.BrowserClose => await CloseBrowsersAsync(body).ConfigureAwait(false),
                     CommandTypes.Spotlight => Spotlight(body),
                     CommandTypes.AgentInventory => await InventoryAsync(body, ct).ConfigureAwait(false),
+                    CommandTypes.AgentWake => await WakeOthersAsync(body, ct).ConfigureAwait(false),
                     CommandTypes.HelperRoomMove => await MoveRoomAsync(body, message.Command, ct).ConfigureAwait(false),
                     CommandTypes.HelperTrustRotate => await RotateTrustAsync(body, message.Command, ct).ConfigureAwait(false),
                     CommandTypes.HelperDeploy => await ForwardDeployAsync(body, message.Command, ct).ConfigureAwait(false),

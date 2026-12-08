@@ -1589,17 +1589,51 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
             {
                 if (i > 0) await Task.Delay(WakeBatchDelay);
                 var batch = targets.Skip(i).Take(WakeBatchSize).ToList();
-                int sent = await WakeOnLan.SendAsync(batch.SelectMany(r => r.MacAddresses));
-                foreach (var r in batch) r.LastResult = $"WOL: đã gửi gói đánh thức ({DateTime.Now:HH:mm:ss})";
-                _audit.Append("wol.sent", new { machines = batch.Select(r => r.MachineName), packets = sent });
-                _logger.LogInformation("Bật máy đợt {N}: {Machines} ({Sent} gói).", i / WakeBatchSize + 1,
-                    string.Join(", ", batch.Select(r => r.MachineName)), sent);
+                await WakeBatchAsync(batch, i / WakeBatchSize + 1);
             }
         }
         finally
         {
             UpdateCommandButtons();
         }
+    }
+
+    /// <summary>
+    /// Bật một đợt máy. Cùng mạng với máy GV: phát tại chỗ. Mạng/VLAN khác: nhờ một máy HS đang bật ở mạng đó phát hộ
+    /// (agent.wake, lệnh có ký); không có máy nào đang bật ở đó thì thử broadcast có hướng (router thường chặn).
+    /// </summary>
+    private async Task WakeBatchAsync(List<StudentRow> batch, int round)
+    {
+        var plan = WakePlanner.Plan(
+            batch.Select(r => new WakeTarget(r.MachineName, r.MacAddresses, r.RemoteAddress)),
+            _rows.Where(r => r.Online).Select(r => new WakeRelayCandidate(r.MachineName, r.RemoteAddress)),
+            Ipv4Subnet.Local(), _settings.WakeSubnetPrefix);
+        string now = DateTime.Now.ToString("HH:mm:ss");
+        int sent = plan.Local.Count == 0 ? 0 : await WakeOnLan.SendAsync(plan.Local.SelectMany(t => t.Macs));
+        foreach (var t in plan.Local) SetWakeResult(t.Machine, $"WOL: đã gửi gói đánh thức ({now})");
+        foreach (var (target, broadcast) in plan.Directed)
+        {
+            sent += await WakeOnLan.SendAsync(target.Macs, [new System.Net.IPEndPoint(broadcast, WakeOnLan.DefaultPort)]);
+            SetWakeResult(target.Machine, $"WOL: khác mạng, không có máy nào ở {broadcast} đang bật để phát hộ; đã thử broadcast có hướng ({now})");
+        }
+        var relayed = new List<object>();
+        foreach (var (relay, list) in plan.ByRelay)
+        {
+            var args = CommandArgs.ToElement(new AgentWakeArgs(list.SelectMany(t => t.Macs).ToList()));
+            var result = _server is null ? null : await _server.SendCommandAsync(relay, CommandTypes.AgentWake, args, TimeSpan.FromSeconds(15));
+            foreach (var t in list)
+                SetWakeResult(t.Machine, result is { Ok: true } ? $"WOL: nhờ {relay} phát hộ ({now})" : $"WOL: nhờ {relay} phát hộ LỖI {result?.Error}");
+            relayed.Add(new { relay, machines = list.Select(t => t.Machine), ok = result?.Ok == true });
+        }
+        _audit.Append("wol.sent", new { machines = batch.Select(r => r.MachineName), packets = sent, relayed,
+            directed = plan.Directed.Select(d => d.Target.Machine) });
+        _logger.LogInformation("Bật máy đợt {N}: {Local} máy tại chỗ, {Relayed} máy nhờ phát hộ, {Directed} máy broadcast có hướng.", round,
+            plan.Local.Count, plan.ByRelay.Sum(p => p.Value.Count), plan.Directed.Count);
+    }
+
+    private void SetWakeResult(string machine, string text)
+    {
+        if (_rowsByMachine.TryGetValue(machine, out var row)) row.LastResult = text;
     }
 
     // ───────────── Gửi tệp, đóng trình duyệt, gọi ngẫu nhiên, chuyển phòng ─────────────
@@ -1798,7 +1832,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         if (_inventory is null) return;
         if (SelectPage("devices")) return;
         OpenPage("devices", "Thiết bị", Wpf.Ui.Controls.SymbolRegular.DesktopPulse24,
-            new DevicesPage(_settings.RoomId, _inventory, CheckInventoryAsync, OpenRepairs));
+            new DevicesPage(_settings.RoomId, _inventory, CheckInventoryAsync, OpenRepairs,
+                () => _repairs?.All ?? [], _settings));
     }
 
     /// <summary>Chạy agent.inventory trên các máy (null = mọi máy trực tuyến), lưu kết quả.</summary>

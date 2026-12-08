@@ -45,6 +45,14 @@ public sealed class TeacherSettings
     public int MulticastPort { get; set; } = 7445;
     /// <summary>TTL gói multicast: 1 = chỉ trong mạng LAN của phòng (không qua router).</summary>
     public int MulticastTtl { get; set; } = 1;
+    /// <summary>
+    /// Bật máy qua VLAN: độ dài tiền tố coi là "cùng mạng" cho máy HS ở mạng khác (Console không biết mặt nạ của mạng đó).
+    /// 24 = 255.255.255.0.
+    /// </summary>
+    public int WakeSubnetPrefix { get; set; } = 24;
+    /// <summary>Máy chủ mô hình ngôn ngữ chạy trên chính máy GV (kiểu Ollama), vd. http://127.0.0.1:11434; rỗng = tắt.</summary>
+    public string AdviceModelUrl { get; set; } = "";
+    public string AdviceModel { get; set; } = "qwen2.5:3b";
 
     /// <summary>Địa chỉ nhóm multicast hợp lệ (239.x/224.x…) hoặc null nếu tắt/sai.</summary>
     public System.Net.IPEndPoint? MulticastEndPoint() =>

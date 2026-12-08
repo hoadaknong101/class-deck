@@ -103,6 +103,22 @@ public sealed partial class AgentClient
     }
 
     /// <summary>
+    /// Wake-proxy: phát gói đánh thức cho các máy cùng mạng (gói broadcast không qua router). Không cần quyền quản trị.
+    /// </summary>
+    private async Task<CommandResultMessage> WakeOthersAsync(CommandBody body, CancellationToken ct)
+    {
+        var args = CommandArgs.Read<QLPM.Core.Net.AgentWakeArgs>(body.Args);
+        string? error = args is null ? "bad-args" : args.Validate();
+        if (error is not null) return new CommandResultMessage(body.Id, false, error);
+        // Gửi 2 lượt cách nhau 1 giây: card mạng vừa vào chế độ chờ đôi khi bỏ sót gói đầu.
+        int sent = await QLPM.Core.Net.WakeOnLan.SendAsync(args!.Macs, ct: ct).ConfigureAwait(false);
+        await Task.Delay(1000, ct).ConfigureAwait(false);
+        sent += await QLPM.Core.Net.WakeOnLan.SendAsync(args.Macs, ct: ct).ConfigureAwait(false);
+        _log.LogInformation("Phát hộ gói đánh thức cho {Count} MAC ({Sent} gói).", args.Macs.Count, sent);
+        return Ok(body, new { sent });
+    }
+
+    /// <summary>
     /// GV (ký bằng khóa hiện tại) giới thiệu khóa mới. Helper ghi vào student.json trước; Agent chỉ tin thêm khóa mới
     /// khi Helper đã nhận, để hai bên luôn tin cùng một bộ khóa.
     /// </summary>

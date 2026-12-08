@@ -81,6 +81,8 @@ public static class CommandTypes
     public const string Spotlight = "spotlight.show";
     /// <summary>Đọc cấu hình phần cứng và kiểm tra mạng của máy HS (chỉ đọc). Kết quả: <see cref="Admin.InventoryReport"/>.</summary>
     public const string AgentInventory = "agent.inventory";
+    /// <summary>Wake-proxy: máy HS đang bật phát gói đánh thức trong mạng của nó. Args: <see cref="Net.AgentWakeArgs"/>.</summary>
+    public const string AgentWake = "agent.wake";
     /// <summary>Helper đổi phòng trong student.json; máy sẽ vào phòng mới. Args: <see cref="Admin.RoomMoveArgs"/>.</summary>
     public const string HelperRoomMove = "helper.room.move";
     /// <summary>

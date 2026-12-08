@@ -220,6 +220,13 @@ public class EndToEndTests : IAsyncLifetime
         Assert.True(report.Cores > 0);
         Assert.NotEmpty(report.Disks);
 
+        // Wake-proxy: máy HS phát gói đánh thức trong mạng của nó (MAC quản trị cục bộ, không trùng máy thật nào)
+        var wake = await _server.SendCommandAsync("PC01", CommandTypes.AgentWake,
+            CommandArgs.ToElement(new QLPM.Core.Net.AgentWakeArgs(["02-51-50-4D-00-01"])), TimeSpan.FromSeconds(15));
+        Assert.True(wake.Ok, wake.Error);
+        Assert.Equal("bad-mac", (await _server.SendCommandAsync("PC01", CommandTypes.AgentWake,
+            CommandArgs.ToElement(new QLPM.Core.Net.AgentWakeArgs(["không phải MAC"])))).Error);
+
         // Chuyển phòng: Agent chuyển cho Helper; Helper đồng ý thì Agent báo khởi động lại
         var moved = new TaskCompletionSource<string>();
         agent.RoomMoved += r => moved.TrySetResult(r);
