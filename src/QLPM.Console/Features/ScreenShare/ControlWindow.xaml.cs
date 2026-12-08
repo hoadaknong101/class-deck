@@ -212,7 +212,8 @@ public partial class ControlWindow : Wpf.Ui.Controls.FluentWindow
             _elevateRenew?.Stop();
             _elevateRenew = null;
             ElevateToggle.IsChecked = false;
-            StatusText.Text = on ? "Không bật được quyền SYSTEM: " + (result.Error == "no-user-session" ? "chưa có ai đăng nhập máy" : result.Error) : "";
+            StatusText.Text = on ? "Không bật được quyền SYSTEM: " + DescribeHelperError(result.Error) : "";
+            if (on) _logger.LogWarning("{Machine}: không bật được quyền SYSTEM: {Error}", _machine, result.Error);
             if (!on) _logger.LogInformation("{Machine}: tắt quyền SYSTEM.", _machine);
         }
     }
@@ -225,16 +226,28 @@ public partial class ControlWindow : Wpf.Ui.Controls.FluentWindow
             var result = await _server.SendCommandAsync(_machine, CommandTypes.HelperSas);
             StatusText.Text = result.Ok
                 ? (ElevateToggle.IsChecked == true ? "Đã gửi Ctrl+Alt+Del" : "Đã gửi Ctrl+Alt+Del. Bật Quyền SYSTEM để thấy và bấm màn hình bảo mật.")
-                : "Không gửi được Ctrl+Alt+Del: " + result.Error switch
-                {
-                    "sas-disabled-by-policy" => "máy chưa cho phép dịch vụ gửi Ctrl+Alt+Del (cài lại QLPM Học sinh bản mới, hoặc chính sách nhóm đang tắt SoftwareSASGeneration)",
-                    "helper-unreachable" => "dịch vụ QLPM Helper không chạy",
-                    var other => other,
-                };
+                : "Không gửi được Ctrl+Alt+Del: " + DescribeHelperError(result.Error);
             _logger.LogInformation("{Machine}: gửi Ctrl+Alt+Del: {Result}", _machine, result.Ok ? "OK" : result.Error);
         }
         finally { SasButton.IsEnabled = true; }
     }
+
+    /// <summary>Mã lỗi từ máy HS (Helper/Agent) thành câu GV đọc hiểu được.</summary>
+    internal static string DescribeHelperError(string? error) => error switch
+    {
+        "no-user-session" => "chưa có ai đăng nhập máy",
+        "helper-unreachable" => "dịch vụ QLPM Helper trên máy HS không chạy",
+        "unknown-command" => "máy HS đang chạy QLPM Học sinh bản cũ, chưa có chức năng này: cập nhật QLPM Học sinh",
+        "sas-disabled-by-policy" => "máy chưa cho phép dịch vụ gửi Ctrl+Alt+Del (cài lại QLPM Học sinh bản mới, hoặc chính sách nhóm đang tắt SoftwareSASGeneration)",
+        "sas-not-available" => "Windows trên máy HS không có sas.dll (bản Windows rút gọn)",
+        "no-console-session" => "máy HS không có phiên màn hình",
+        "timeout" => "máy HS không trả lời kịp",
+        { } e when e.StartsWith("proxy-start-failed", StringComparison.Ordinal) => "Helper không mở được bộ phát quyền SYSTEM trong phiên HS (" + e + ")",
+        { } e when e.StartsWith("proxy-exited-", StringComparison.Ordinal) => "bộ phát quyền SYSTEM thoát ngay sau khi mở (" + e + "), xem helper.log trên máy HS",
+        { } e when e.StartsWith("sas-error-", StringComparison.Ordinal) => "Windows từ chối (" + e + ")",
+        null or "" => "lỗi không rõ",
+        var other => other,
+    };
 
     private async void Project_Click(object sender, RoutedEventArgs e)
     {
@@ -255,9 +268,15 @@ public partial class ControlWindow : Wpf.Ui.Controls.FluentWindow
         }
         finally
         {
-            ProjectToggle.Content = _projection is null ? "📽 Chiếu máy này cho cả lớp" : "⏹ Dừng chiếu";
+            ShowProjection();
             ProjectToggle.IsEnabled = true;
         }
+    }
+
+    private void ShowProjection()
+    {
+        ProjectToggle.IsChecked = _projection is not null;
+        ProjectText.Text = _projection is null ? "Chiếu cho cả lớp" : "Dừng chiếu";
     }
 
     /// <summary>Mở cửa sổ là chiếu luôn máy này cho cả lớp (nút "Chiếu màn hình" ở cửa sổ chính khi đang chọn một máy).</summary>
@@ -277,7 +296,7 @@ public partial class ControlWindow : Wpf.Ui.Controls.FluentWindow
             }
             finally
             {
-                ProjectToggle.Content = _projection is null ? "📽 Chiếu máy này cho cả lớp" : "⏹ Dừng chiếu";
+                ShowProjection();
                 ProjectToggle.IsEnabled = true;
             }
         }
@@ -288,7 +307,7 @@ public partial class ControlWindow : Wpf.Ui.Controls.FluentWindow
     {
         if (_projection is null || _closingSent) return;
         _projection = null;
-        ProjectToggle.Content = "📽 Chiếu máy này cho cả lớp";
+        ShowProjection();
         StartAsync().Forget(); // gỡ chỉ báo "đang được chiếu" trên máy HS
     }
 

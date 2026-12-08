@@ -268,11 +268,7 @@ public sealed class HelperWorker(HelperOptions options, WebPolicyManager web, Wi
                     log.LogWarning("GV tắt quyền SYSTEM khi điều khiển (lệnh {Id}).", command.Id);
                     return Task.FromResult(PipeResponse.Success(new { active = proxies.Active }));
                 }
-                bool wasActive = proxies.Active;
-                if (!proxies.Hold("teacher", DateTime.UtcNow.AddSeconds(args.LeaseSeconds), args.LockLocalInput))
-                    return Task.FromResult(PipeResponse.Fail("no-user-session"));
-                if (!wasActive) log.LogWarning("GV bật quyền SYSTEM khi điều khiển, khóa input HS: {Lock} (lệnh {Id}).", args.LockLocalInput, command.Id);
-                return Task.FromResult(PipeResponse.Success(new { active = proxies.Active, leaseSeconds = args.LeaseSeconds }));
+                return ElevateAsync(args, command.Id, ct);
             }
             case CommandTypes.HelperRoomMove:
             {
@@ -321,5 +317,32 @@ public sealed class HelperWorker(HelperOptions options, WebPolicyManager web, Wi
             default:
                 return Task.FromResult(PipeResponse.Fail("unknown-command"));
         }
+    }
+
+    /// <summary>
+    /// Bật/gia hạn bộ phát input SYSTEM cho GV. Lần bật đầu chờ một chút để chắc bộ phát không thoát ngay (sai phiên,
+    /// thiếu quyền…): khi đó báo lỗi kèm mã thoát cho GV thay vì báo đã bật mà không có tác dụng.
+    /// </summary>
+    private async Task<PipeResponse> ElevateAsync(ElevatedInputArgs args, string commandId, CancellationToken ct)
+    {
+        bool wasActive = proxies.Active;
+        string? error = proxies.Hold("teacher", DateTime.UtcNow.AddSeconds(args.LeaseSeconds), args.LockLocalInput);
+        if (error is not null)
+        {
+            log.LogWarning("Không bật được quyền SYSTEM (lệnh {Id}): {Error}", commandId, error);
+            return PipeResponse.Fail(error);
+        }
+        if (!wasActive)
+        {
+            await Task.Delay(1500, ct).ConfigureAwait(false);
+            if (proxies.ExitedCode is { } code)
+            {
+                proxies.Release("teacher");
+                log.LogError("Bộ phát input SYSTEM thoát ngay, mã {Code} (lệnh {Id}).", code, commandId);
+                return PipeResponse.Fail("proxy-exited-" + code);
+            }
+            log.LogWarning("GV bật quyền SYSTEM khi điều khiển, khóa input HS: {Lock} (lệnh {Id}).", args.LockLocalInput, commandId);
+        }
+        return PipeResponse.Success(new { active = proxies.Active, leaseSeconds = args.LeaseSeconds });
     }
 }

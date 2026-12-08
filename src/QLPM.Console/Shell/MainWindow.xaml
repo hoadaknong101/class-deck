@@ -1,4 +1,4 @@
-<ui:FluentWindow x:Class="QLPM.Console.Shell.MainWindow"
+﻿<ui:FluentWindow x:Class="QLPM.Console.Shell.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
@@ -10,99 +10,6 @@
         ExtendsContentIntoTitleBar="True" WindowBackdropType="Mica" WindowCornerPreference="Round"
         Closing="Window_Closing">
     <ui:FluentWindow.Resources>
-        <!-- Nút trên thanh công cụ: ô icon màu phía trên, chữ phía dưới; rê chuột thì nền sáng lên và ô icon phóng nhẹ -->
-        <Style x:Key="ToolCommand" TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
-            <Style.Resources>
-                <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="Transparent"/>
-                <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="Transparent"/>
-            </Style.Resources>
-            <Setter Property="Appearance" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Width" Value="84"/>
-            <Setter Property="Padding" Value="2,6,2,4"/>
-            <Setter Property="Margin" Value="1,0"/>
-            <Setter Property="VerticalAlignment" Value="Stretch"/>
-            <Setter Property="VerticalContentAlignment" Value="Top"/>
-            <Setter Property="MouseOverBackground" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
-            <Setter Property="PressedBackground" Value="{DynamicResource SubtleFillColorTertiaryBrush}"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Style.Triggers>
-                <Trigger Property="IsEnabled" Value="False">
-                    <Setter Property="Opacity" Value="0.4"/>
-                </Trigger>
-            </Style.Triggers>
-        </Style>
-        <!-- Nút bật/tắt (Chiếu màn hình): khuôn riêng để có hiệu ứng rê chuột và trạng thái đang bật -->
-        <Style x:Key="ToolToggle" TargetType="ToggleButton">
-            <Setter Property="Width" Value="96"/>
-            <Setter Property="Margin" Value="1,0"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ToggleButton">
-                        <Border x:Name="Bd" Background="Transparent" CornerRadius="4" Padding="2,6,2,4" BorderThickness="0,0,0,3" BorderBrush="Transparent">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Top"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}"/>
-                            </Trigger>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="#7C3AED"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-            <Style.Triggers>
-                <Trigger Property="IsEnabled" Value="False">
-                    <Setter Property="Opacity" Value="0.4"/>
-                    <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}"/>
-                </Trigger>
-            </Style.Triggers>
-        </Style>
-        <Style x:Key="ToolIconTile" TargetType="Border">
-            <Setter Property="Width" Value="48"/>
-            <Setter Property="Height" Value="48"/>
-            <Setter Property="CornerRadius" Value="10"/>
-            <Setter Property="HorizontalAlignment" Value="Center"/>
-            <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
-            <Setter Property="RenderTransform">
-                <Setter.Value><ScaleTransform/></Setter.Value>
-            </Setter>
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ButtonBase}}" Value="True">
-                    <DataTrigger.EnterActions>
-                        <BeginStoryboard>
-                            <Storyboard>
-                                <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleX" To="1.1" Duration="0:0:0.12"/>
-                                <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleY" To="1.1" Duration="0:0:0.12"/>
-                            </Storyboard>
-                        </BeginStoryboard>
-                    </DataTrigger.EnterActions>
-                    <DataTrigger.ExitActions>
-                        <BeginStoryboard>
-                            <Storyboard>
-                                <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleX" To="1" Duration="0:0:0.12"/>
-                                <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleY" To="1" Duration="0:0:0.12"/>
-                            </Storyboard>
-                        </BeginStoryboard>
-                    </DataTrigger.ExitActions>
-                </DataTrigger>
-            </Style.Triggers>
-        </Style>
-        <Style x:Key="ToolLabel" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="Margin" Value="0,5,0,0"/>
-            <Setter Property="TextAlignment" Value="Center"/>
-            <Setter Property="HorizontalAlignment" Value="Center"/>
-            <Setter Property="TextWrapping" Value="Wrap"/>
-        </Style>
         <!-- Icon có màu riêng trong nút chọn (Tag = màu); khi nút đang chọn thì dùng màu chữ trên nền nhấn -->
         <Style x:Key="ChoiceColorIcon" TargetType="ui:SymbolIcon">
             <Setter Property="Foreground" Value="{Binding Tag, RelativeSource={RelativeSource Self}}"/>

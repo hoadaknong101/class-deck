@@ -24,17 +24,27 @@ public static class SecureAttention
     public static string? Send()
     {
         if (!PolicyAllows()) return "sas-disabled-by-policy";
-        uint? session = SessionProcess.ActiveUserSession() ?? ConsoleSession();
-        if (session is null) return "no-console-session";
-        // SendSAS từ dịch vụ gửi tới phiên của token đang mạo danh: mạo danh chính SYSTEM nhưng gắn phiên console.
+        // Dịch vụ gọi SendSAS khi đang mạo danh một token thì SAS đi tới phiên của token đó (tài liệu SendSAS).
+        // Ưu tiên token của chính người dùng đang ngồi máy (cách Microsoft mô tả); chưa ai đăng nhập (màn hình đăng nhập)
+        // thì mạo danh SYSTEM đã gắn phiên console.
         IntPtr token = IntPtr.Zero, impersonation = IntPtr.Zero;
         try
         {
-            if (!OpenProcessToken(Process.GetCurrentProcess().Handle, 0xF01FF, out token)) throw new Win32Exception();
-            if (!DuplicateTokenEx(token, 0x02000000, IntPtr.Zero, 2 /*SecurityImpersonation*/, 2 /*TokenImpersonation*/, out impersonation))
-                throw new Win32Exception();
-            uint s = session.Value;
-            if (!SetTokenInformation(impersonation, 12 /*TokenSessionId*/, ref s, sizeof(uint))) throw new Win32Exception();
+            uint? user = SessionProcess.ActiveUserSession();
+            if (user is not null && WTSQueryUserToken(user.Value, out token))
+            {
+                if (!DuplicateTokenEx(token, 0x02000000, IntPtr.Zero, 2 /*SecurityImpersonation*/, 2 /*TokenImpersonation*/, out impersonation))
+                    throw new Win32Exception();
+            }
+            else
+            {
+                uint? session = ConsoleSession();
+                if (session is null) return "no-console-session";
+                if (!OpenProcessToken(Process.GetCurrentProcess().Handle, 0xF01FF, out token)) throw new Win32Exception();
+                if (!DuplicateTokenEx(token, 0x02000000, IntPtr.Zero, 2, 2, out impersonation)) throw new Win32Exception();
+                uint s = session.Value;
+                if (!SetTokenInformation(impersonation, 12 /*TokenSessionId*/, ref s, sizeof(uint))) throw new Win32Exception();
+            }
             if (!SetThreadToken(IntPtr.Zero, impersonation)) throw new Win32Exception();
             try { SendSAS(false); }
             finally { RevertToSelf(); }
@@ -44,7 +54,7 @@ public static class SecureAttention
         {
             return "sas-error-" + ex.NativeErrorCode;
         }
-        catch (DllNotFoundException)
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
         {
             return "sas-not-available";
         }
@@ -62,6 +72,7 @@ public static class SecureAttention
     }
 
     [DllImport("sas.dll")] private static extern void SendSAS(bool asUser);
+    [DllImport("wtsapi32.dll", SetLastError = true)] private static extern bool WTSQueryUserToken(uint session, out IntPtr token);
     [DllImport("kernel32.dll")] private static extern uint WTSGetActiveConsoleSessionId();
     [DllImport("advapi32.dll", SetLastError = true)] private static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
     [DllImport("advapi32.dll", SetLastError = true)]
