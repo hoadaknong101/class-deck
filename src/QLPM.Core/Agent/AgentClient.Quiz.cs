@@ -51,7 +51,7 @@ public sealed partial class AgentClient
     /// <summary>Đã nộp (HS bấm nộp, hết giờ, hoặc GV kết thúc): UI đóng cửa sổ, hiện điểm nếu có.</summary>
     public event Action<QuizOutcome>? QuizFinished;
 
-    private CommandResultMessage StartQuiz(CommandBody body)
+    private CommandResultMessage StartQuiz(CommandBody body, SignedCommand signed)
     {
         var args = CommandArgs.Read<QuizStartArgs>(body.Args);
         string? error = args is null ? "bad-args" : args.Validate();
@@ -61,6 +61,7 @@ public sealed partial class AgentClient
         _quizzes[args.Id] = session;
         _log.LogInformation("Mở {Mode} \"{Title}\" ({Count} câu).", args.Mode, args.Title, args.Questions.Count);
         QuizStarted?.Invoke(session);
+        if (args.Lockdown is { LockSecureOptions: true }) _ = LockSecureOptionsAsync(args.Id, body, signed);
         if (session.EndsAt is { } ends)
             _ = Task.Run(async () =>
             {
@@ -71,10 +72,24 @@ public sealed partial class AgentClient
         return Ok(body, new { started = args.Id });
     }
 
-    private CommandResultMessage StopQuiz(CommandBody body)
+    /// <summary>
+    /// Thi nghiêm ngặt: chuyển chính lệnh quiz.start đã ký cho Helper để bỏ các lựa chọn trên màn hình Ctrl+Alt+Del
+    /// (Helper tự kiểm chữ ký GV, không tin Agent). Không được thì báo GV.
+    /// </summary>
+    private async Task LockSecureOptionsAsync(string quizId, CommandBody body, SignedCommand signed)
+    {
+        var result = await ForwardToHelperAsync(body, signed, CancellationToken.None).ConfigureAwait(false);
+        if (result.Ok) return;
+        _log.LogWarning("Không bỏ được các lựa chọn Ctrl+Alt+Del cho bài thi {Id}: {Error}", quizId, result.Error);
+        ReportExamEvent(new ExamEventMessage(quizId, ExamEventKinds.LockdownFailed, "màn hình Ctrl+Alt+Del: " + result.Error, 1, _time.GetUtcNow()));
+    }
+
+    private CommandResultMessage StopQuiz(CommandBody body, SignedCommand signed)
     {
         var args = CommandArgs.Read<QuizStopArgs>(body.Args);
         if (args is null || !_quizzes.TryGetValue(args.Id, out var session)) return new CommandResultMessage(body.Id, false, "unknown-quiz");
+        if (session.Args.Lockdown is { LockSecureOptions: true })
+            _ = ForwardToHelperAsync(body, signed, CancellationToken.None); // Helper trả lại màn hình Ctrl+Alt+Del
         if (!session.Submitted) _ = SubmitQuizAsync(args.Id, StudentName, null, CancellationToken.None);
         return Ok(body, new { stopped = args.Id, wasSubmitted = session.Submitted });
     }

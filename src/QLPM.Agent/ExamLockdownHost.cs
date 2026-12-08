@@ -220,6 +220,8 @@ internal sealed class ExamLockdownHost : IDisposable
             }
         }
 
+        public bool OnSecureDesktop() => InputDesktop.IsSecure(InputDesktop.CurrentName());
+
         public string? ForegroundOutsider()
         {
             var hwnd = GetForegroundWindow();

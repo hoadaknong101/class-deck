@@ -217,6 +217,25 @@ public partial class ControlWindow : Wpf.Ui.Controls.FluentWindow
         }
     }
 
+    private async void Sas_Click(object sender, RoutedEventArgs e)
+    {
+        SasButton.IsEnabled = false;
+        try
+        {
+            var result = await _server.SendCommandAsync(_machine, CommandTypes.HelperSas);
+            StatusText.Text = result.Ok
+                ? (ElevateToggle.IsChecked == true ? "Đã gửi Ctrl+Alt+Del" : "Đã gửi Ctrl+Alt+Del. Bật Quyền SYSTEM để thấy và bấm màn hình bảo mật.")
+                : "Không gửi được Ctrl+Alt+Del: " + result.Error switch
+                {
+                    "sas-disabled-by-policy" => "máy chưa cho phép dịch vụ gửi Ctrl+Alt+Del (cài lại QLPM Học sinh bản mới, hoặc chính sách nhóm đang tắt SoftwareSASGeneration)",
+                    "helper-unreachable" => "dịch vụ QLPM Helper không chạy",
+                    var other => other,
+                };
+            _logger.LogInformation("{Machine}: gửi Ctrl+Alt+Del: {Result}", _machine, result.Ok ? "OK" : result.Error);
+        }
+        finally { SasButton.IsEnabled = true; }
+    }
+
     private async void Project_Click(object sender, RoutedEventArgs e)
     {
         ProjectToggle.IsEnabled = false;

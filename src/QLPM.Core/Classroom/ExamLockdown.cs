@@ -18,7 +18,8 @@ public sealed record ExamLockdown(
     bool ClearClipboard = true,
     bool CoverOtherScreens = true,
     IReadOnlyList<string>? ExtraBlockedApps = null,
-    IReadOnlyList<string>? AllowedApps = null)
+    IReadOnlyList<string>? AllowedApps = null,
+    bool LockSecureOptions = true)
 {
     public const int MaxApps = 50;
     private static readonly Regex AppName = new("^[A-Za-z0-9][A-Za-z0-9._ -]{0,63}$", RegexOptions.CultureInvariant);
@@ -105,12 +106,14 @@ public static class ExamEventKinds
     public const string VirtualMachine = "virtual-machine";
     public const string RemoteSession = "remote-session";
     public const string HelperMissing = "helper-missing";
+    /// <summary>Máy chuyển sang màn hình bảo mật của Windows (Ctrl+Alt+Del, khóa máy, UAC): cửa sổ thi bị che.</summary>
+    public const string SecureDesktop = "secure-desktop";
     /// <summary>Console ghi: máy mất kết nối giữa giờ thi.</summary>
     public const string Disconnected = "disconnected";
 
     /// <summary>Có tính là vi phạm (đếm, tô đỏ) hay chỉ là thông tin.</summary>
     public static bool IsViolation(string kind) => kind is FocusLost or AppClosed or AppNotClosed or VirtualMachine or RemoteSession
-        or HelperMissing or Disconnected or LockdownFailed;
+        or HelperMissing or Disconnected or LockdownFailed or SecureDesktop;
 
     public static string Describe(string kind, string? detail)
     {
@@ -127,6 +130,7 @@ public static class ExamEventKinds
             VirtualMachine => "Chạy trong máy ảo" + d,
             RemoteSession => "Đang dùng qua Remote Desktop",
             HelperMissing => "Helper không chạy (không kiểm soát đủ)",
+            SecureDesktop => "Mở màn hình bảo mật của Windows (Ctrl+Alt+Del, khóa máy hoặc UAC)",
             Disconnected => "Mất kết nối giữa giờ thi",
             _ => kind + d,
         };

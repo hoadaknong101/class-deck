@@ -17,7 +17,7 @@ public sealed class HelperOptions
 }
 
 public sealed class HelperWorker(HelperOptions options, WebPolicyManager web, Win32Power power, NetConfigManager net, PackageInstaller installer,
-    IPackageBackend packages, InputProxyManager proxies, ILogger<HelperWorker> log) : BackgroundService
+    IPackageBackend packages, InputProxyManager proxies, ExamSessionPolicy examPolicy, ILogger<HelperWorker> log) : BackgroundService
 {
     private readonly DateTimeOffset _startedAt = DateTimeOffset.UtcNow;
     private StudentConfig? _cached;
@@ -35,6 +35,8 @@ public sealed class HelperWorker(HelperOptions options, WebPolicyManager web, Wi
         // Lọc web: áp lại nếu còn hạn thuê, gỡ nếu đã hết (vd. máy tắt giữa giờ). Sau đó kiểm tra hạn mỗi 5s.
         try { web.Restore(); }
         catch (Exception ex) { log.LogError(ex, "Khôi phục chính sách web lỗi."); }
+        try { examPolicy.Restore(); }
+        catch (Exception ex) { log.LogError(ex, "Khôi phục chính sách thi lỗi."); }
         _ = Task.Run(async () =>
         {
             using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
@@ -46,6 +48,8 @@ public sealed class HelperWorker(HelperOptions options, WebPolicyManager web, Wi
                 catch (Exception ex) { log.LogError(ex, "Kiểm tra bộ phát input SYSTEM lỗi."); }
                 try { net.CheckExpiry(); }
                 catch (Exception ex) { log.LogError(ex, "Hoàn tác cấu hình mạng lỗi."); }
+                try { examPolicy.CheckExpiry(); }
+                catch (Exception ex) { log.LogError(ex, "Trả lại màn hình Ctrl+Alt+Del lỗi."); }
             }
         }, CancellationToken.None);
 
@@ -276,6 +280,30 @@ public sealed class HelperWorker(HelperOptions options, WebPolicyManager web, Wi
                 string? error = args is null ? "bad-args" : args.Validate();
                 if (error is not null) return Task.FromResult(PipeResponse.Fail(error));
                 return Task.FromResult(MoveRoom(args!, command.Id));
+            }
+            case CommandTypes.HelperSas:
+            {
+                string? error = SecureAttention.Send();
+                log.LogWarning("GV gửi Ctrl+Alt+Del (lệnh {Id}): {Result}.", command.Id, error ?? "đã gửi");
+                return Task.FromResult(error is null ? PipeResponse.Success(new { sent = true }) : PipeResponse.Fail(error));
+            }
+            case CommandTypes.QuizStart:
+            {
+                // Agent chuyển lệnh thi nghiêm ngặt đã ký sang: bỏ các lựa chọn của màn hình Ctrl+Alt+Del trong giờ thi.
+                var args = CommandArgs.Read<QLPM.Core.Classroom.QuizStartArgs>(command.Args);
+                if (args is null || args.Validate() is not null) return Task.FromResult(PipeResponse.Fail("bad-args"));
+                if (args.Lockdown is not { LockSecureOptions: true }) return Task.FromResult(PipeResponse.Fail("not-strict"));
+                // Hạn: thời gian làm bài + 10 phút (máy chậm, GV thu muộn); GV thu bài thì trả lại ngay.
+                var lease = TimeSpan.FromMinutes(Math.Max(1, args.DurationMinutes) + 10);
+                string? error = examPolicy.Apply(args.Id, lease);
+                return Task.FromResult(error is null ? PipeResponse.Success(new { locked = true }) : PipeResponse.Fail(error));
+            }
+            case CommandTypes.QuizStop:
+            {
+                var args = CommandArgs.Read<QLPM.Core.Classroom.QuizStopArgs>(command.Args);
+                if (args is null) return Task.FromResult(PipeResponse.Fail("bad-args"));
+                examPolicy.Release(args.Id);
+                return Task.FromResult(PipeResponse.Success(new { released = args.Id }));
             }
             case CommandTypes.HelperTrustRotate:
             {

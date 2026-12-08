@@ -323,7 +323,7 @@ Cửa sổ thi luôn trên cùng, phủ toàn màn hình, không thu nhỏ hay �
 
 **Không chống được (nói thẳng):**
 - Điện thoại, máy thứ hai, tài liệu giấy, nhìn bài bạn. Giám thị vẫn cần thiết.
-- Ctrl+Alt+Del và Win+L do Windows xử lý trước mọi hook. HS vẫn vào được màn hình bảo mật hoặc khóa máy. Khi đó cửa sổ thi mất focus và GV được báo, nhưng không ngăn được (mục 5 xử lý thêm phần này).
+- Ctrl+Alt+Del và Win+L do Windows xử lý trước mọi hook. HS vẫn vào được màn hình bảo mật hoặc khóa máy. Từ §16: các lựa chọn trên màn hình Ctrl+Alt+Del và Win+L bị bỏ trong giờ thi, và GV được báo `secure-desktop`.
 - Ứng dụng chạy quyền admin không đóng được từ phiên HS: chỉ báo `app-not-closed`. HS có quyền admin trên máy có thể tắt Agent; GV sẽ thấy `disconnected`.
 - Danh sách cấm dựa trên tên tiến trình: đổi tên file `.exe` là lọt. Trình duyệt lạ (portable) cũng lọt, nhưng Internet đã bị chặn ở tầng tường lửa (`blockWeb`), nên lọt tên cũng không vào mạng được, trừ trang trong mạng nội bộ.
 - Máy ảo và Remote Desktop chỉ được phát hiện rồi báo, không bị chặn.
@@ -365,3 +365,37 @@ Console lưu lần đổi khóa dở trong `key-rotation.json` (khóa mới ch�
 - Một khóa GV dùng cho mọi phòng. Đổi khóa là đổi cho tất cả: mở lần lượt từng phòng trước khi Hoàn tất.
 - Đến khi Helper thấy lệnh ký bằng khóa mới, khóa cũ vẫn ra lệnh được. Nếu đổi khóa vì khóa cũ bị lộ, hãy Hoàn tất sớm và cho mọi máy vào phòng ngay.
 - File `.pfx` và mật khẩu là toàn quyền với mọi máy tin khóa đó. Không có thu hồi từ xa ngoài cách đổi khóa.
+
+## 16. Màn hình bảo mật: UAC, màn hình khóa, Ctrl+Alt+Del (2026-12-08)
+
+UAC, màn hình khóa và màn hình Ctrl+Alt+Del chạy trên desktop `Winlogon`. Chỉ SYSTEM mở được desktop này. Agent chạy quyền HS nên không chụp được và không gửi input vào được.
+
+**Xem và điều khiển.** Bộ phát quyền SYSTEM (`QLPM.Helper.exe --input-proxy`, đã có từ §10) chạy trong phiên HS khi GV bật "Quyền SYSTEM". Bộ phát thêm pipe `QLPM.ScreenProxy.s<phiên>`. Agent gửi `{ maxWidth, region }`. Bộ phát chuyển luồng sang desktop đang nhận input (`OpenInputDesktop` + `SetThreadDesktop`), chụp bằng GDI, rồi trả `{ ok, width, height, desktop }` kèm một khung điểm ảnh BGRA.
+
+Pipe này có các ràng buộc sau:
+- Chủ sở hữu là SYSTEM. Agent kiểm tra điều này trước khi dùng.
+- Chỉ nhận đúng `QLPM.Agent.exe` cài trong Program Files, chạy cùng phiên.
+- Tồn tại khi GV bật "Quyền SYSTEM" (có hạn thuê, ghi nhật ký GV, HS thấy trong nhật ký giám sát) và mất khi GV tắt.
+
+Agent chụp như sau:
+- Desktop đang nhận input là `Default`: chụp như cũ.
+- Desktop khác, hoặc Agent không mở được nó: dùng bộ phát nếu có. Nếu không có bộ phát, gửi một khung xám có dòng chữ hướng dẫn GV bật Quyền SYSTEM, thay cho hình đứng yên hoặc màn đen.
+
+**Ctrl+Alt+Del: `helper.sas`** (không có args). Helper là dịch vụ nên gọi được `SendSAS`. Helper mạo danh token SYSTEM gắn với phiên console để SAS tới đúng phiên. Windows chỉ cho phép khi `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\SoftwareSASGeneration` có bit 1 (dịch vụ). Bộ cài QLPM Học sinh chỉ đặt giá trị `1` khi máy chưa có giá trị này, rồi ghi dấu ở `HKLM\SOFTWARE\QLPM\SasPolicySet` để khi gỡ cài đặt thì xóa đúng giá trị nó đã đặt. Chính sách nhóm của trường đã đặt thì giữ nguyên. Không được phép thì lệnh trả `sas-disabled-by-policy`. Nút "Ctrl+Alt+Del" nằm trong cửa sổ điều khiển.
+
+**Trong giờ thi nghiêm ngặt.** `ExamLockdown.lockSecureOptions` (mặc định bật).
+- Agent chuyển chính lệnh `quiz.start` đã ký cho Helper. Helper tự kiểm chữ ký, rồi đặt các giá trị DWORD sau = 1:
+  - `DisableLockWorkstation`, `DisableTaskMgr`, `DisableChangePassword` trong `HKU\<SID HS>\…\Policies\System`;
+  - `NoLogoff` trong `HKU\<SID HS>\…\Policies\Explorer`;
+  - `HideFastUserSwitching` trong `HKLM\…\Policies\System`.
+- Màn hình Ctrl+Alt+Del khi đó chỉ còn Hủy (và nút nguồn). Win+L không khóa máy được.
+- Giá trị cũ được ghi vào `state\exam-policy.json` trước khi đổi. `quiz.stop` (cũng được chuyển cho Helper) trả lại đúng giá trị cũ. Hạn thuê là thời gian làm bài + 10 phút; hết hạn, hoặc Helper khởi động lại sau khi đã hết hạn, cũng trả lại.
+- Không bật được thì GV nhận `lockdown-failed`.
+- ExamGuard báo `secure-desktop` (vi phạm) mỗi lần máy chuyển sang desktop bảo mật.
+
+**Hạn chế:**
+- Màn hình Ctrl+Alt+Del vẫn hiện, vì Windows không cho chặn nó. Trong giờ thi chỉ bỏ được các lựa chọn trên đó.
+- Nút nguồn trên màn hình Ctrl+Alt+Del vẫn tắt được máy. GV sẽ thấy `disconnected`.
+- Ở màn hình đăng nhập khi chưa ai đăng nhập, không có phiên HS nên bộ phát không chạy. GV chỉ thấy máy offline.
+- Chụp desktop bảo mật dùng GDI nên chậm hơn chụp thường. H.264 vẫn nén từ khung này.
+- Chưa thử trên máy thật hay máy ảo. Test tự động chỉ phủ phần logic (registry giả, nền tảng giả). Bộ phát SYSTEM, `SendSAS` và registry thật cần thử trên một máy HS.

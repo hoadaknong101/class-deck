@@ -84,7 +84,8 @@ public sealed class GdiScreenCapturer : IScreenCapturer
         GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN),
         GetSystemMetrics(SM_CXVIRTUALSCREEN), GetSystemMetrics(SM_CYVIRTUALSCREEN));
 
-    private sealed class GdiFrame : IScreenFrame
+    /// <summary>Khung từ một Bitmap 24 bit (giữ quyền sở hữu Bitmap).</summary>
+    public sealed class GdiFrame : IScreenFrame
     {
         private static readonly ImageCodecInfo JpegCodec = ImageCodecInfo.GetImageEncoders().First(c => c.FormatID == ImageFormat.Jpeg.Guid);
         private readonly Bitmap _bitmap;

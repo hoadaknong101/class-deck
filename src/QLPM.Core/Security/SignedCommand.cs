@@ -88,6 +88,8 @@ public static class CommandTypes
     /// ký bằng khóa mới. Args: <see cref="Admin.TrustRotateArgs"/>.
     /// </summary>
     public const string HelperTrustRotate = "helper.trust.rotate";
+    /// <summary>Gửi Ctrl+Alt+Del tới máy HS (như bấm trên bàn phím thật). Không có args.</summary>
+    public const string HelperSas = "helper.sas";
 
     public const string AllTargets = "*";
 

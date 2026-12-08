@@ -23,6 +23,8 @@ public interface IExamPlatform
     void Refocus();
     void ClearClipboard();
     ExamEnvironment Environment();
+    /// <summary>Desktop đang nhận input không phải desktop thường của HS (đang ở Ctrl+Alt+Del, màn hình khóa, UAC).</summary>
+    bool OnSecureDesktop() => false;
 }
 
 /// <summary>
@@ -95,6 +97,12 @@ public sealed class ExamGuard
     {
         lock (_lock) if (!_running) return;
         if (_lockdown.CloseApps) CloseBlockedApps();
+        bool secure = false;
+        try { secure = _platform.OnSecureDesktop(); }
+        catch (Exception ex) { _log.LogDebug(ex, "Không đọc được desktop đang nhận input."); }
+        if (secure && !_onSecureDesktop) Send(ExamEventKinds.SecureDesktop, null); // báo khi vừa vào, không báo mỗi giây
+        _onSecureDesktop = secure;
+        if (secure) { FlushDue(); return; } // cửa sổ thi không kéo lên được trên desktop bảo mật
         string? outsider = null;
         try { outsider = _platform.ForegroundOutsider(); }
         catch (Exception ex) { _log.LogDebug(ex, "Không đọc được cửa sổ trên cùng."); }
@@ -111,6 +119,8 @@ public sealed class ExamGuard
         }
         FlushDue();
     }
+
+    private bool _onSecureDesktop;
 
     /// <summary>Hook bàn phím chặn một tổ hợp (vd. "Win", "Alt+Tab").</summary>
     public void KeyBlocked(string combo) => Send(ExamEventKinds.KeyBlocked, combo);

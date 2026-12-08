@@ -29,6 +29,8 @@ internal sealed class FakeExamPlatform : IExamPlatform
     public void Refocus() { Refocused++; Foreground = null; }
     public void ClearClipboard() => ClipboardCleared++;
     public ExamEnvironment Environment() => Env;
+    public bool Secure { get; set; }
+    public bool OnSecureDesktop() => Secure;
 }
 
 public class ExamLockdownTests

@@ -49,7 +49,7 @@ public sealed partial class AgentClient
         _time = time ?? TimeProvider.System;
         _verifier = BuildVerifier();
         _helper = new HelperPipeClient(options.HelperPipeName);
-        _capturer = options.ScreenCapturer ?? new GdiScreenCapturer();
+        _capturer = options.ScreenCapturer ?? SecureDesktopCapturer.Create();
         _injector = options.InputInjector ?? new RoutingInputInjector(new Win32InputInjector(), new ProxyInputClient());
         _displays = options.Displays ?? Agent.Displays.Enumerate;
         Journal = new MonitoringJournal(options.JournalPath, _time);
@@ -454,8 +454,8 @@ public sealed partial class AgentClient
                     CommandTypes.PresentStop => StopPresentation(body),
                     CommandTypes.AssignmentGive => GiveAssignment(body),
                     CommandTypes.AssignmentCollect => Collect(body),
-                    CommandTypes.QuizStart => StartQuiz(body),
-                    CommandTypes.QuizStop => StopQuiz(body),
+                    CommandTypes.QuizStart => StartQuiz(body, message.Command),
+                    CommandTypes.QuizStop => StopQuiz(body, message.Command),
                     CommandTypes.LessonOpen => OpenLesson(body),
                     CommandTypes.LessonClose => CloseLesson(body),
                     CommandTypes.FilesPush => PushFiles(body),

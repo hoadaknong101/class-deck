@@ -78,11 +78,11 @@ public class EndToEndTests : IAsyncLifetime
         return agent;
     }
 
-    private void StartHelper(string? fp = null)
+    private void StartHelper(string? fp = null, ConcurrentQueue<string>? seen = null)
     {
         var cfg = Config(fp);
         var helper = new HelperPipeServer(_pipe, () => cfg,
-            (body, file, _) => Task.FromResult(PipeResponse.Success(new { handled = body.Type, account = Environment.UserName, fileHash = file is null ? null : QLPM.Core.Admin.DeployArgs.HashFile(file) })),
+            (body, file, _) => { seen?.Enqueue(body.Type); return Task.FromResult(PipeResponse.Success(new { handled = body.Type, account = Environment.UserName, fileHash = file is null ? null : QLPM.Core.Admin.DeployArgs.HashFile(file) })); },
             Log.Null, machineName: "PC01");
         _ = Task.Run(() => helper.RunAsync(_cts.Token));
         // Đợi pipe mở: Agent kết nối trước khi Helper sẵn sàng sẽ (đúng) báo helper-unreachable.
@@ -325,6 +325,27 @@ public class EndToEndTests : IAsyncLifetime
         Assert.Contains(QLPM.Core.Classroom.ExamEventKinds.FocusLost, kinds);
         // Vi phạm vào nhật ký GV (chuỗi băm), sự kiện thông tin thì không
         await Wait.UntilAsync(() => SharedFile.ReadAllText(_dir.File("audit.jsonl")).Contains("exam.violation"), TimeSpan.FromSeconds(5), "audit");
+    }
+
+    [Fact]
+    public async Task Strict_Exam_Start_And_Stop_Are_Forwarded_Signed_To_Helper()
+    {
+        var seen = new ConcurrentQueue<string>();
+        StartHelper(seen: seen);
+        var agent = StartAgent(Config());
+        await Wait.UntilAsync(() => _server.Students.FirstOrDefault()?.HelperStatus == HelperStatuses.Ok, TimeSpan.FromSeconds(10), "Agent thấy Helper");
+        var q1 = new QLPM.Core.Classroom.QuizQuestion("q1", "?", ["a", "b"]);
+        var strict = new QLPM.Core.Classroom.QuizStartArgs(StreamIds.New(), "Thi", [q1], Lockdown: new QLPM.Core.Classroom.ExamLockdown());
+        Assert.True((await _server.SendCommandAsync("PC01", CommandTypes.QuizStart, CommandArgs.ToElement(strict))).Ok);
+        await Wait.UntilAsync(() => seen.Contains(CommandTypes.QuizStart), TimeSpan.FromSeconds(5), "Helper nhận quiz.start");
+        Assert.True((await _server.SendCommandAsync("PC01", CommandTypes.QuizStop, CommandArgs.ToElement(new QLPM.Core.Classroom.QuizStopArgs(strict.Id)))).Ok);
+        await Wait.UntilAsync(() => seen.Contains(CommandTypes.QuizStop), TimeSpan.FromSeconds(5), "Helper nhận quiz.stop");
+
+        // Thi thường hoặc GV tắt tùy chọn: Helper không bị làm phiền
+        var plain = new QLPM.Core.Classroom.QuizStartArgs(StreamIds.New(), "Thi", [q1], Lockdown: new QLPM.Core.Classroom.ExamLockdown(LockSecureOptions: false));
+        Assert.True((await _server.SendCommandAsync("PC01", CommandTypes.QuizStart, CommandArgs.ToElement(plain))).Ok);
+        await Task.Delay(300);
+        Assert.Single(seen, t => t == CommandTypes.QuizStart);
     }
 
     [Fact]
