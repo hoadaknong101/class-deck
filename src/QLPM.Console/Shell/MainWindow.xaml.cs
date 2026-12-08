@@ -58,6 +58,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     private readonly ILoggerFactory _loggerFactory;
     private readonly ILogger _logger;
     private readonly TeacherSettings _settings;
+    private readonly QLPM.Console.Features.Ai.AiService _ai;
+    private QLPM.Console.Features.Ai.ChatWindow? _chat;
     private readonly AuditLog _audit;
     private readonly QLPM.Core.Classroom.AssignmentBook _assignments;
     private readonly QLPM.Core.Classroom.QuizBook _quizzes;
@@ -116,6 +118,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         _themeReady = true;
         PresentLockCheck.IsChecked = _settings.PresentLockInput;
         RequireAuthCheck.IsChecked = _settings.RequireMachineAuth;
+        _ai = new QLPM.Console.Features.Ai.AiService(_settings, () => _settings.Save(TeacherSettings.DefaultPath),
+            new QLPM.Core.Ai.AiKeyStore(QLPM.Core.Ai.AiKeyStore.DefaultPath));
+        AiSettings.Attach(_ai);
         SyncQualitySettings();
         _audit = new AuditLog(Path.Combine(QlpmPaths.UserDataDir, "audit", "console-audit.jsonl"));
         if (AuditLog.Verify(_audit.FilePath) is { } broken)
@@ -420,6 +425,32 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     private void RoomNav_Click(object sender, RoutedEventArgs e) => MainTabs.SelectedItem = RoomTab;
     private void LogNav_Click(object sender, RoutedEventArgs e) => MainTabs.SelectedItem = LogTab;
     private void SettingsNav_Click(object sender, RoutedEventArgs e) => MainTabs.SelectedItem = SettingsTab;
+
+    /// <summary>Cửa sổ trò chuyện với AI (một cửa sổ; đóng là mất cuộc trò chuyện).</summary>
+    private void ChatNav_Click(object sender, RoutedEventArgs e)
+    {
+        if (_chat is { IsLoaded: true })
+        {
+            if (_chat.WindowState == WindowState.Minimized) _chat.WindowState = WindowState.Normal;
+            _chat.Activate();
+            return;
+        }
+        QLPM.Core.Ai.IAiClient client;
+        string model;
+        try { (client, model) = _ai.CreateReady(); }
+        catch (QLPM.Core.Ai.AiException ex)
+        {
+            if (MessageBox.Show(this, ex.Message + "\n\nMở Cài đặt bây giờ?", "Trợ lý AI", MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
+            {
+                MainTabs.SelectedItem = SettingsTab;
+                AiSettings.BringIntoView();
+            }
+            return;
+        }
+        _chat = new QLPM.Console.Features.Ai.ChatWindow(client, model, _ai.Describe()) { Owner = this };
+        _chat.Closed += (_, _) => _chat = null;
+        _chat.Show();
+    }
 
     /// <summary>Tô sáng mục menu của trang đang hiển thị.</summary>
     private void SyncNav()
@@ -938,7 +969,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     private void Lesson_Click(object sender, RoutedEventArgs e)
     {
         if (SelectPage("lesson")) return;
-        OpenPage("lesson", "Bài giảng / Game", Wpf.Ui.Controls.SymbolRegular.HatGraduation24, new LessonPage(_lessons, this));
+        OpenPage("lesson", "Bài giảng / Game", Wpf.Ui.Controls.SymbolRegular.HatGraduation24, new LessonPage(_lessons, this, _ai));
     }
 
     public async Task<int> OpenLessonAsync(QLPM.Core.Classroom.LessonArgs args, string path, IReadOnlyList<string> machines)
@@ -1833,7 +1864,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         if (SelectPage("devices")) return;
         OpenPage("devices", "Thiết bị", Wpf.Ui.Controls.SymbolRegular.DesktopPulse24,
             new DevicesPage(_settings.RoomId, _inventory, CheckInventoryAsync, OpenRepairs,
-                () => _repairs?.All ?? [], _settings));
+                () => _repairs?.All ?? [], _ai));
     }
 
     /// <summary>Chạy agent.inventory trên các máy (null = mọi máy trực tuyến), lưu kết quả.</summary>

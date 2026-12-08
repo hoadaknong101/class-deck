@@ -112,6 +112,7 @@ public sealed class AuditLog
     /// <summary>Kiểm tra toàn bộ chuỗi. Trả về số thứ tự dòng hỏng đầu tiên, hoặc null nếu toàn vẹn.</summary>
     public static long? Verify(string path)
     {
+        if (!File.Exists(path)) return null; // máy GV mới: chưa có dòng nào
         string prev = GenesisHash;
         long expectedSeq = 1, lineNo = 0;
         foreach (string line in File.ReadLines(path))

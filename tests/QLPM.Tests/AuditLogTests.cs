@@ -5,6 +5,16 @@ namespace QLPM.Tests;
 public class AuditLogTests
 {
     [Fact]
+    public void Fresh_Machine_Without_A_Log_Verifies()
+    {
+        // Máy GV mới cài: chưa có tệp nhật ký, Console không được sập khi kiểm tra lúc khởi động.
+        using var dir = new TempDir();
+        string path = dir.File("audit\\console-audit.jsonl");
+        _ = new AuditLog(path);
+        Assert.Null(AuditLog.Verify(path));
+    }
+
+    [Fact]
     public void Chain_Verifies_And_Survives_Reopen()
     {
         using var dir = new TempDir();

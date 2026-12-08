@@ -50,9 +50,8 @@ public sealed class TeacherSettings
     /// 24 = 255.255.255.0.
     /// </summary>
     public int WakeSubnetPrefix { get; set; } = 24;
-    /// <summary>Máy chủ mô hình ngôn ngữ chạy trên chính máy GV (kiểu Ollama), vd. http://127.0.0.1:11434; rỗng = tắt.</summary>
-    public string AdviceModelUrl { get; set; } = "";
-    public string AdviceModel { get; set; } = "qwen2.5:3b";
+    /// <summary>Trợ lý AI: Ollama trên máy này hoặc Amazon Bedrock (API key cất riêng, mã hóa: xem AiKeyStore).</summary>
+    public QLPM.Core.Ai.AiSettings Ai { get; set; } = new();
 
     /// <summary>Địa chỉ nhóm multicast hợp lệ (239.x/224.x…) hoặc null nếu tắt/sai.</summary>
     public System.Net.IPEndPoint? MulticastEndPoint() =>

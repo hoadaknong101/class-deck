@@ -19,13 +19,13 @@
         <Expander x:Name="AdviceExpander" DockPanel.Dock="Top" Margin="0,0,0,8" Header="Gợi ý xử lý">
             <StackPanel Margin="0,6,0,0">
                 <TextBlock Style="{StaticResource HintText}" TextWrapping="Wrap" Margin="0,0,0,6"
-                           Text="Tính bằng luật cố định trên máy này từ kết quả kiểm tra (30 ngày gần nhất) và Sổ sửa chữa; không gửi dữ liệu đi đâu. Không đoán được lỗi mà số liệu không cho thấy."/>
+                           Text="Tính bằng luật cố định trên máy này từ kết quả kiểm tra (30 ngày gần nhất) và Sổ sửa chữa. Không đoán được lỗi mà số liệu không cho thấy. Nút Viết thành kế hoạch gửi các gợi ý này cho trợ lý AI trong Cài đặt."/>
                 <ScrollViewer MaxHeight="220" VerticalScrollBarVisibility="Auto">
                     <TextBlock x:Name="AdviceText" TextWrapping="Wrap" FontSize="13"/>
                 </ScrollViewer>
                 <WrapPanel Margin="0,8,0,0">
                     <ui:Button Icon="{ui:SymbolIcon Copy24}" Content="Sao chép" Click="CopyAdvice_Click" Margin="0,0,8,0"/>
-                    <ui:Button x:Name="ModelButton" Icon="{ui:SymbolIcon Sparkle24}" Content="Viết thành kế hoạch (mô hình cục bộ)"
+                    <ui:Button x:Name="ModelButton" Icon="{ui:SymbolIcon Sparkle24}" Content="Viết thành kế hoạch bằng AI"
                                Click="AskModel_Click" Margin="0,0,8,0"/>
                     <TextBlock x:Name="ModelHint" Style="{StaticResource HintText}" VerticalAlignment="Center" TextWrapping="Wrap"/>
                 </WrapPanel>

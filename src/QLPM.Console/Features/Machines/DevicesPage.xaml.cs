@@ -1,10 +1,10 @@
 using System.Diagnostics;
 using System.IO;
 using System.Text;
-using System.Net.Http;
 using System.Windows;
 using QLPM.Core.Admin;
-using QLPM.Core.Config;
+using QLPM.Core.Ai;
+using QLPM.Console.Features.Ai;
 using QLPM.Reports;
 using QLPM.Console.Shell;
 
@@ -18,10 +18,9 @@ public partial class DevicesPage : HostedPage
     private readonly Action<IReadOnlyList<string>> _openRepair;
     private readonly string _room;
     private readonly Func<IReadOnlyList<RepairEntry>> _repairs;
-    private readonly TeacherSettings _settings;
+    private readonly AiService _ai;
     private List<DeviceRow> _rows = [];
     private IReadOnlyList<Advice> _advice = [];
-    private static readonly HttpClient ModelHttp = new() { Timeout = TimeSpan.FromMinutes(3) };
 
     public sealed record DeviceRow(string Machine, string State, bool HasWarning, string Cpu, string Ram, string Disk, string Gpu, string Screen,
         string Ip, string Link, string Gateway, string Dns, string Internet, string Os, string Checked, string Details, string Search,
@@ -29,12 +28,14 @@ public partial class DevicesPage : HostedPage
 
     /// <param name="check">Kiểm tra các máy (null = cả phòng); trả về số máy trả lời được / số máy đã gửi.</param>
     public DevicesPage(string room, InventoryStore store, Func<IReadOnlyList<string>?, Task<(int Ok, int Total)>> check,
-        Action<IReadOnlyList<string>> openRepair, Func<IReadOnlyList<RepairEntry>> repairs, TeacherSettings settings)
+        Action<IReadOnlyList<string>> openRepair, Func<IReadOnlyList<RepairEntry>> repairs, AiService ai)
     {
         InitializeComponent();
         _room = room;
         _repairs = repairs;
-        _settings = settings;
+        _ai = ai;
+        ai.Changed += RefreshAdvice;
+        Closed += (_, _) => ai.Changed -= RefreshAdvice;
         _store = store;
         _check = check;
         _openRepair = openRepair;
@@ -93,10 +94,8 @@ public partial class DevicesPage : HostedPage
         int important = _advice.Count(a => a.Level >= AdviceLevel.Warning);
         AdviceExpander.Header = _advice.Count == 0 ? "Gợi ý xử lý: không có" : $"Gợi ý xử lý: {_advice.Count} mục" + (important > 0 ? $" ({important} nên làm sớm)" : "");
         if (important > 0 && _store.All.Count > 0 && !_adviceShown) { AdviceExpander.IsExpanded = true; _adviceShown = true; }
-        bool configured = !string.IsNullOrWhiteSpace(_settings.AdviceModelUrl);
-        ModelButton.IsEnabled = configured && _advice.Count > 0;
-        ModelHint.Text = configured ? $"{_settings.AdviceModel} tại {_settings.AdviceModelUrl}"
-            : "Muốn dùng: cài một máy chủ mô hình chạy trên máy này (vd. Ollama) rồi đặt AdviceModelUrl trong teacher.json.";
+        ModelButton.IsEnabled = _ai.Enabled && _advice.Count > 0;
+        ModelHint.Text = _ai.Enabled ? "AI: " + _ai.Describe() : "Muốn dùng: bật Trợ lý AI trong Cài đặt.";
     }
 
     private bool _adviceShown;
@@ -105,30 +104,18 @@ public partial class DevicesPage : HostedPage
 
     private async void AskModel_Click(object sender, RoutedEventArgs e)
     {
-        var advisor = LocalModelAdvisor.Create(_settings.AdviceModelUrl, _settings.AdviceModel, ModelHttp, out string? error);
         ModelText.Visibility = Visibility.Visible;
-        if (advisor is null)
-        {
-            ModelText.Text = error == "not-local"
-                ? "Chỉ dùng mô hình chạy trên chính máy này (127.0.0.1/localhost) để số liệu phòng máy không ra ngoài."
-                : $"Thiết lập mô hình chưa đúng ({error}).";
-            return;
-        }
         ModelButton.IsEnabled = false;
-        ModelText.Text = "Mô hình đang viết… (máy không có GPU có thể mất một vài phút)";
+        ModelText.Text = "AI đang viết… (Ollama trên máy không có GPU có thể mất vài phút)";
         try
         {
-            string text = await advisor.ExplainAsync(LocalModelAdvisor.BuildPrompt(_room, _store.All.Count, _advice), CancellationToken.None);
-            ModelText.Text = text + "\n\n(Do mô hình viết lại từ các gợi ý ở trên, có thể diễn đạt sai: đối chiếu với danh sách gốc.)";
+            var (client, model) = _ai.CreateReady();
+            string text = await RoomAdvisor.ExplainAsync(client, model, _room, _store.All.Count, _advice, CancellationToken.None);
+            ModelText.Text = text + "\n\n(AI viết lại từ các gợi ý ở trên, có thể diễn đạt sai: đối chiếu với danh sách gốc.)";
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidDataException or System.Text.Json.JsonException)
-        {
-            ModelText.Text = "Không gọi được mô hình cục bộ: " + ex.Message;
-        }
-        finally
-        {
-            ModelButton.IsEnabled = true;
-        }
+        catch (AiException ex) { ModelText.Text = ex.Message; }
+        catch (Exception ex) { ModelText.Text = "Lỗi: " + ex.Message; }
+        finally { ModelButton.IsEnabled = true; }
     }
 
     private void Filter_Changed(object sender, RoutedEventArgs e) => ApplyFilter();

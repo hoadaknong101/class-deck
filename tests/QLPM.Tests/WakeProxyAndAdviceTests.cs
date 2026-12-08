@@ -1,7 +1,7 @@
 using System.Net;
-using System.Text;
 using System.Text.Json;
 using QLPM.Core.Admin;
+using QLPM.Core.Ai;
 using QLPM.Core.Agent;
 using QLPM.Core.Net;
 using QLPM.Core.Protocol;
@@ -194,47 +194,16 @@ public sealed class WakeProxyAndAdviceTests
         Assert.Equal("Không có gợi ý: các máy đã kiểm tra đều bình thường.", RoomAdvisor.ToText(RoomAdvisor.Analyze([Report("OK", temp: 40)], [], Now)));
     }
 
-    private sealed class FakeModelHandler : HttpMessageHandler
-    {
-        public HttpRequestMessage? Request;
-        public string? Body;
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
-        {
-            Request = request;
-            Body = await request.Content!.ReadAsStringAsync(ct);
-            return new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent("""{"model":"m","response":"  1. Dọn ổ C máy PC01.\n","done":true}""", Encoding.UTF8, "application/json"),
-            };
-        }
-    }
-
     [Fact]
-    public async Task Local_Model_Only_Accepts_Loopback_And_Uses_Generate_Api()
+    public async Task Advice_Is_Explained_By_The_Configured_Ai()
     {
-        var handler = new FakeModelHandler();
-        using var http = new HttpClient(handler);
-        Assert.Null(LocalModelAdvisor.Create("http://192.168.1.10:11434", "qwen2.5:3b", http, out string? error));
-        Assert.Equal("not-local", error);
-        Assert.Null(LocalModelAdvisor.Create("https://api.example.com", "m", http, out error));
-        Assert.Equal("not-local", error);
-        Assert.Null(LocalModelAdvisor.Create("", "m", http, out error));
-        Assert.Equal("not-configured", error);
-        Assert.Null(LocalModelAdvisor.Create("file:///c:/x", "m", http, out error));
-        Assert.Equal("bad-url", error);
-        Assert.Null(LocalModelAdvisor.Create("http://localhost:11434", " ", http, out error));
-        Assert.Equal("bad-model", error);
-
-        var advisor = LocalModelAdvisor.Create("http://localhost:11434", "qwen2.5:3b", http, out error)!;
-        Assert.Null(error);
+        var ai = new FakeAiClient("  1. Dọn ổ C máy PC01.\n");
         var advice = RoomAdvisor.Analyze([Report("PC01", freeGb: 1)], [], Now);
-        string prompt = LocalModelAdvisor.BuildPrompt("PHONG-1", 1, advice);
-        Assert.Contains("PC01", prompt);
-        Assert.Equal("1. Dọn ổ C máy PC01.", await advisor.ExplainAsync(prompt, CancellationToken.None));
-        Assert.Equal("http://localhost:11434/api/generate", handler.Request!.RequestUri!.ToString());
-        using var doc = JsonDocument.Parse(handler.Body!);
-        Assert.Equal("qwen2.5:3b", doc.RootElement.GetProperty("model").GetString());
-        Assert.False(doc.RootElement.GetProperty("stream").GetBoolean());
-        Assert.Contains("Ổ hệ thống sắp đầy", doc.RootElement.GetProperty("prompt").GetString());
+        Assert.Equal("1. Dọn ổ C máy PC01.", await RoomAdvisor.ExplainAsync(ai, "m", "PHONG-1", 1, advice, CancellationToken.None));
+        var request = Assert.Single(ai.Requests);
+        Assert.Equal("m", request.Model);
+        string prompt = request.Messages.Single().Text;
+        Assert.Contains("PHONG-1", prompt);
+        Assert.Contains("[KHẨN] Ổ hệ thống sắp đầy", prompt);
     }
 }

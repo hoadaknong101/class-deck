@@ -1,6 +1,5 @@
-using System.Net.Http.Json;
 using System.Text;
-using System.Text.Json.Serialization;
+using QLPM.Core.Ai;
 
 namespace QLPM.Core.Admin;
 
@@ -143,7 +142,30 @@ public static class RoomAdvisor
 
     private static string Pad(string build) => string.Join('.', build.Split('.').Select(p => p.PadLeft(8, '0')));
 
-    /// <summary>Văn bản ngắn (để in, sao chép hoặc đưa cho mô hình cục bộ diễn giải).</summary>
+    /// <summary>
+    /// Nhờ trợ lý AI (theo Cài đặt) viết lại các gợi ý thành kế hoạch dễ đọc. Mô hình có thể diễn đạt sai: Console luôn hiện
+    /// kèm danh sách gốc từ luật.
+    /// </summary>
+    public static async Task<string> ExplainAsync(IAiClient client, string model, string room, int machines, IReadOnlyList<Advice> advice,
+        CancellationToken ct)
+    {
+        var reply = await client.CompleteAsync(new AiRequest(model, null, [ChatMessage.User(BuildPrompt(room, machines, advice))], 1500, 0.3), ct)
+            .ConfigureAwait(false);
+        return reply.Text.Trim();
+    }
+
+    public static string BuildPrompt(string room, int machines, IReadOnlyList<Advice> advice) =>
+        $"""
+        Bạn là kỹ thuật viên phòng máy trường học. Phòng {room} có {machines} máy đã kiểm tra.
+        Dưới đây là các phát hiện từ công cụ kiểm tra (chính xác, không được thêm số liệu hay tên máy khác):
+
+        {ToText(advice)}
+
+        Viết kế hoạch xử lý bằng tiếng Việt cho giáo viên phụ trách phòng: xếp theo việc nên làm trước, mỗi việc một dòng,
+        nói rõ ai làm được (giáo viên tự làm hay cần kỹ thuật viên), tối đa 200 từ. Không dùng thuật ngữ khó.
+        """;
+
+    /// <summary>Văn bản ngắn (để in, sao chép hoặc đưa cho trợ lý AI diễn giải).</summary>
     public static string ToText(IReadOnlyList<Advice> advice)
     {
         if (advice.Count == 0) return "Không có gợi ý: các máy đã kiểm tra đều bình thường.";
@@ -157,60 +179,4 @@ public static class RoomAdvisor
         }
         return sb.ToString().TrimEnd();
     }
-}
-
-/// <summary>
-/// Tùy chọn: nhờ một mô hình ngôn ngữ chạy NGAY TRÊN MÁY GV (máy chủ kiểu Ollama, API /api/generate) viết lại các gợi ý
-/// thành kế hoạch xử lý dễ đọc. Chỉ chấp nhận địa chỉ loopback để số liệu phòng máy không rời máy GV. Mô hình có thể diễn
-/// đạt sai: Console luôn hiện kèm các gợi ý gốc từ luật.
-/// </summary>
-public sealed class LocalModelAdvisor
-{
-    private readonly HttpClient _http;
-    private readonly Uri _endpoint;
-    private readonly string _model;
-
-    private LocalModelAdvisor(HttpClient http, Uri endpoint, string model)
-    {
-        _http = http;
-        _endpoint = endpoint;
-        _model = model;
-    }
-
-    /// <summary>null + lỗi nếu địa chỉ không phải http(s) loopback hoặc tên mô hình sai.</summary>
-    public static LocalModelAdvisor? Create(string? url, string? model, HttpClient http, out string? error)
-    {
-        error = null;
-        if (string.IsNullOrWhiteSpace(url)) { error = "not-configured"; return null; }
-        if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")) { error = "bad-url"; return null; }
-        if (!uri.IsLoopback) { error = "not-local"; return null; }
-        if (string.IsNullOrWhiteSpace(model) || model.Length > 100 || model.Any(char.IsControl)) { error = "bad-model"; return null; }
-        return new LocalModelAdvisor(http, new Uri(uri, "/api/generate"), model.Trim());
-    }
-
-    public static string BuildPrompt(string room, int machines, IReadOnlyList<Advice> advice) =>
-        $"""
-        Bạn là kỹ thuật viên phòng máy trường học. Phòng {room} có {machines} máy đã kiểm tra.
-        Dưới đây là các phát hiện từ công cụ kiểm tra (chính xác, không được thêm số liệu hay tên máy khác):
-
-        {RoomAdvisor.ToText(advice)}
-
-        Viết kế hoạch xử lý bằng tiếng Việt cho giáo viên phụ trách phòng: xếp theo việc nên làm trước, mỗi việc một dòng,
-        nói rõ ai làm được (giáo viên tự làm hay cần kỹ thuật viên), tối đa 200 từ. Không dùng thuật ngữ khó.
-        """;
-
-    public async Task<string> ExplainAsync(string prompt, CancellationToken ct)
-    {
-        using var response = await _http.PostAsJsonAsync(_endpoint, new GenerateRequest(_model, prompt, false), ct).ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
-        var body = await response.Content.ReadFromJsonAsync<GenerateResponse>(ct).ConfigureAwait(false);
-        return body?.Response?.Trim() is { Length: > 0 } text ? text : throw new InvalidDataException("Mô hình không trả lời.");
-    }
-
-    private sealed record GenerateRequest(
-        [property: JsonPropertyName("model")] string Model,
-        [property: JsonPropertyName("prompt")] string Prompt,
-        [property: JsonPropertyName("stream")] bool Stream);
-
-    private sealed record GenerateResponse([property: JsonPropertyName("response")] string? Response);
 }

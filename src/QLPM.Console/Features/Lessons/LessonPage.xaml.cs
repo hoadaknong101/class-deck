@@ -5,7 +5,9 @@ using Microsoft.Win32;
 using QLPM.Core.Admin;
 using QLPM.Core.Classroom;
 using QLPM.Core.Protocol;
+using QLPM.Console.Features.Ai;
 using QLPM.Console.Shell;
+using QLPM.Core.Ai;
 
 namespace QLPM.Console.Features.Lessons;
 
@@ -20,6 +22,7 @@ public partial class LessonPage : HostedPage
 
     private readonly LessonBoard _board;
     private readonly IHost _host;
+    private readonly AiService _ai;
     private readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromSeconds(1) };
     private string? _path, _hash;
     private long _size;
@@ -27,11 +30,12 @@ public partial class LessonPage : HostedPage
 
     public sealed record Row(string Machine, string Student, string At, int Count, string Data);
 
-    public LessonPage(LessonBoard board, IHost host)
+    public LessonPage(LessonBoard board, IHost host, AiService ai)
     {
         InitializeComponent();
         _board = board;
         _host = host;
+        _ai = ai;
         Reload(null);
         _board.ReportReceived += OnReport;
         _refresh.Tick += (_, _) => { if (_dirty) Refresh(); };
@@ -45,8 +49,28 @@ public partial class LessonPage : HostedPage
     {
         var dialog = new OpenFileDialog { Filter = "Bài giảng (*.html;*.htm;*.zip)|*.html;*.htm;*.zip" };
         if (dialog.ShowDialog(OwnerWindow) != true) return;
-        string path = dialog.FileName;
+        await LoadFileAsync(dialog.FileName, null);
+    }
+
+    /// <summary>AI soạn bài giảng HTML từ tài liệu; bấm "Dùng bài này" thì nạp như chọn file.</summary>
+    private async void GenerateAi_Click(object sender, RoutedEventArgs e)
+    {
+        IAiClient client;
+        string model;
+        try { (client, model) = _ai.CreateReady(); }
+        catch (AiException ex)
+        {
+            MessageBox.Show(OwnerWindow!, ex.Message, "Trợ lý AI", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        var window = new LessonAiWindow(client, model, _ai.Describe()) { Owner = OwnerWindow };
+        if (window.ShowDialog() == true && window.ResultPath is { } path) await LoadFileAsync(path, window.LessonTitle);
+    }
+
+    private async Task LoadFileAsync(string path, string? title)
+    {
         PathInput.Text = path;
+        if (title is not null) TitleInput.Text = title;
         OpenButton.IsEnabled = false;
         ErrorText.Text = "";
         try

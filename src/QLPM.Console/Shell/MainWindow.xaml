@@ -4,6 +4,7 @@
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         xmlns:local="clr-namespace:QLPM.Console.Common"
         xmlns:map="clr-namespace:QLPM.Console.Features.Classroom.Map"
+        xmlns:ai="clr-namespace:QLPM.Console.Features.Ai"
         Title="QLPM — Quản lý phòng máy" Height="880" Width="1440" MinWidth="1100" MinHeight="660" FontSize="15"
         WindowStartupLocation="CenterScreen" Icon="pack://application:,,,/Assets/qlpm.ico"
         ExtendsContentIntoTitleBar="True" WindowBackdropType="Mica" WindowCornerPreference="Round"
@@ -115,11 +116,6 @@
             <Setter Property="Filled" Value="True"/>
             <Setter Property="FontSize" Value="20"/>
             <Setter Property="Margin" Value="0,0,12,0"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-        </Style>
-        <Style x:Key="CardTitle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="16"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
     </ui:FluentWindow.Resources>
@@ -408,6 +404,13 @@
                             <StackPanel Orientation="Horizontal">
                                 <ui:SymbolIcon Symbol="HatGraduation24" Style="{StaticResource NavIcon}" Foreground="#D97706"/>
                                 <TextBlock Text="Bài giảng / Game"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="ChatNav" Style="{StaticResource NavItem}" Click="ChatNav_Click" AutomationProperties.Name="Trò chuyện với AI"
+                                ToolTip="Hỏi trợ lý AI (soạn câu hỏi, giải thích, viết thông báo…); đóng cửa sổ là mất cuộc trò chuyện">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="Sparkle24" Style="{StaticResource NavIcon}" Foreground="#9333EA"/>
+                                <TextBlock Text="Trò chuyện với AI"/>
                             </StackPanel>
                         </Button>
                         <Button x:Name="StudentsNav" Style="{StaticResource NavItem}" Click="StudentsNav_Click" AutomationProperties.Name="Học sinh"
@@ -887,6 +890,9 @@
                                                Text="Chỉ một luồng hình tới máy GV nên dùng mức cao được (Mượt, nét ≈ 40–50 Mbps khi hình đổi liên tục). Đổi được ngay trong cửa sổ điều khiển; lựa chọn được nhớ cho lần sau."/>
                                 </StackPanel>
                             </Border>
+
+                            <!-- Trợ lý AI -->
+                            <ai:AiSettingsCard x:Name="AiSettings"/>
 
                             <!-- Giao diện -->
                             <Border Style="{StaticResource SettingsCard}">
