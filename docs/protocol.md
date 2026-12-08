@@ -258,7 +258,7 @@ Mọi lệnh vẫn là lệnh ký (mục 4). File đi theo gói `blob` như M3, 
 ### Nhật ký GV không xóa âm thầm được (nhân chứng trên máy HS)
 
 - Console ghi dòng `command.issued` **trước** khi ký, rồi gắn `auditSeq`, `auditHash` của chính dòng đó vào `CommandBody`. Chữ ký phủ cả hai trường.
-- Mỗi lệnh đã verify, Agent chuyển cho Helper `{op:"witness", command}`. Helper verify chữ ký lần nữa, ghi một dòng vào `%ProgramData%\QLPM\logs	eacher-commands.jsonl` (thời điểm, id, loại lệnh, mốc) và giữ mốc lớn nhất theo từng vân tay GV ở `stateudit-witness.json`. Mốc chỉ tăng. HS đọc được file nhưng không sửa/xóa được; GV không có lệnh nào xóa file này.
+- Mỗi lệnh đã verify, Agent chuyển cho Helper `{op:"witness", command}`. Helper verify chữ ký lần nữa, ghi một dòng vào `%ProgramData%\QLPM\logs\teacher-commands.jsonl` (thời điểm, id, loại lệnh, mốc) và giữ mốc lớn nhất theo từng vân tay GV ở `state\audit-witness.json`. Mốc chỉ tăng. HS đọc được file nhưng không sửa/xóa được; GV không có lệnh nào xóa file này.
 - `hello` có thêm `auditWitness {seq, hash}` (Agent hỏi Helper bằng `witness-get`). Console đối chiếu với nhật ký trên đĩa: mốc vượt quá dòng cuối → **Truncated** (đuôi hoặc cả file đã bị xóa); cùng seq mà khác hash → **Rewritten** (đã sửa rồi tính lại chuỗi). Console ghi `audit.tamper`, ghi log lỗi và hiện cảnh báo. Lúc mở, Console cũng chạy `AuditLog.Verify` và ghi `audit.broken` nếu chuỗi gãy.
 - Đổi khóa GV (mục cập nhật sau) sẽ chuyển mốc của khóa cũ sang khóa mới (`AuditWitnessStore.Carry`), để không "làm mới" nhật ký bằng cách đổi khóa.
 
