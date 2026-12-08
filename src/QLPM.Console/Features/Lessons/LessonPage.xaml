@@ -9,6 +9,8 @@
         <StackPanel DockPanel.Dock="Top">
             <DockPanel>
                 <TextBlock Text="Gói bài giảng (.html hoặc .zip có index.html)" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <ui:Button DockPanel.Dock="Right" Icon="{ui:SymbolIcon Sparkle24}" Content="Tạo bằng AI…" Click="GenerateAi_Click" Margin="6,0,0,0"
+                           ToolTip="Tải tài liệu (PDF, Word, PowerPoint…) lên, AI soạn thành bài giảng HTML"/>
                 <Button DockPanel.Dock="Right" Content="Chọn file…" Click="Browse_Click" Margin="6,0,0,0"/>
                 <TextBox x:Name="PathInput" IsReadOnly="True"/>
             </DockPanel>

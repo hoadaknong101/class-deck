@@ -14,6 +14,8 @@ public interface IScreenFrame : IDisposable
     /// <summary>Hash nội dung điểm ảnh, để bỏ qua khung không đổi.</summary>
     ulong ContentHash { get; }
     byte[] EncodeJpeg(int quality);
+    /// <summary>Điểm ảnh BGRA 32 bit, dòng liền nhau (stride = Width × 4), để nén video. Null nếu không hỗ trợ.</summary>
+    byte[]? GetBgra() => null;
 }
 
 public interface IScreenCapturer
@@ -82,7 +84,8 @@ public sealed class GdiScreenCapturer : IScreenCapturer
         GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN),
         GetSystemMetrics(SM_CXVIRTUALSCREEN), GetSystemMetrics(SM_CYVIRTUALSCREEN));
 
-    private sealed class GdiFrame : IScreenFrame
+    /// <summary>Khung từ một Bitmap 24 bit (giữ quyền sở hữu Bitmap).</summary>
+    public sealed class GdiFrame : IScreenFrame
     {
         private static readonly ImageCodecInfo JpegCodec = ImageCodecInfo.GetImageEncoders().First(c => c.FormatID == ImageFormat.Jpeg.Guid);
         private readonly Bitmap _bitmap;
@@ -114,6 +117,23 @@ public sealed class GdiScreenCapturer : IScreenCapturer
             parameters.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, (long)Math.Clamp(quality, 1, 100));
             _bitmap.Save(ms, JpegCodec, parameters);
             return ms.ToArray();
+        }
+
+        public byte[]? GetBgra()
+        {
+            var data = _bitmap.LockBits(new Rectangle(0, 0, _bitmap.Width, _bitmap.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+            try
+            {
+                int row = _bitmap.Width * 4;
+                var bytes = new byte[row * _bitmap.Height];
+                for (int y = 0; y < _bitmap.Height; y++)
+                    Marshal.Copy(data.Scan0 + y * data.Stride, bytes, y * row, row);
+                return bytes;
+            }
+            finally
+            {
+                _bitmap.UnlockBits(data);
+            }
         }
 
         public void Dispose() => _bitmap.Dispose();

@@ -30,6 +30,9 @@ public sealed record NetCheck(int? GatewayPingMs, int? DnsMs, int? InternetMs, s
     public bool InternetOk => InternetMs is not null;
 }
 
+/// <summary>Nhiệt độ một vùng ACPI (°C). Không phải nhiệt độ nhân CPU.</summary>
+public sealed record ThermalReading(string Zone, double Celsius);
+
 /// <summary>Kết quả agent.inventory: cấu hình phần cứng, hệ điều hành và kiểm tra mạng của một máy.</summary>
 public sealed record InventoryReport(
     string Machine,
@@ -46,8 +49,13 @@ public sealed record InventoryReport(
     string? Manufacturer,
     string? Model,
     NetCheck Net,
-    DateTimeOffset CheckedAt)
+    DateTimeOffset CheckedAt,
+    IReadOnlyList<ThermalReading>? Temperatures = null)
 {
+    /// <summary>Nhiệt độ cao nhất trong các vùng đo được; null = máy không báo (thường gặp, xem ThermalReader).</summary>
+    [JsonIgnore]
+    public double? MaxCelsius => Temperatures is { Count: > 0 } t ? t.Max(x => x.Celsius) : null;
+
     [JsonIgnore]
     public DiskInfo? SystemDisk => Disks.FirstOrDefault(d => d.Name.StartsWith("C", StringComparison.OrdinalIgnoreCase)) ?? Disks.FirstOrDefault();
     [JsonIgnore]
@@ -63,6 +71,8 @@ public static class InventoryHealth
     public const int SlowGatewayMs = 50;
     public const long MinLinkMbps = 100;
     public const long LongUptimeSeconds = 7 * 24 * 3600;
+    /// <summary>Vùng ACPI thường thấp hơn nhân CPU 10–20 °C: 80 °C ở vùng này đã là nóng thật.</summary>
+    public const double HotCelsius = 80;
 
     /// <summary>Danh sách cảnh báo (tiếng Việt, ngắn) cho một máy; trống = máy bình thường.</summary>
     public static IReadOnlyList<string> Warnings(InventoryReport r)
@@ -77,6 +87,7 @@ public static class InventoryHealth
         else if (r.Net.GatewayPingMs > SlowGatewayMs) list.Add($"Ping cổng mạng cao ({r.Net.GatewayPingMs} ms)");
         if (!r.Net.DnsOk) list.Add("Lỗi phân giải tên miền (DNS)");
         if (!r.Net.InternetOk) list.Add("Không ra được Internet");
+        if (r.MaxCelsius is >= HotCelsius and var hot) list.Add($"Nóng ({hot:0} °C)");
         if (r.UptimeSeconds > LongUptimeSeconds) list.Add($"Chưa khởi động lại {r.UptimeSeconds / 86400} ngày");
         return list;
     }

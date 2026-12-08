@@ -11,7 +11,10 @@ public sealed record CommandBody(
     string Target,
     DateTimeOffset IssuedAt,
     DateTimeOffset ExpiresAt,
-    JsonElement? Args = null);
+    JsonElement? Args = null,
+    /// <summary>Mốc nhật ký GV lúc ký (dòng "command.issued" của chính lệnh này). Máy HS lưu làm nhân chứng.</summary>
+    long? AuditSeq = null,
+    string? AuditHash = null);
 
 /// <summary>
 /// Lệnh đã ký. <see cref="Body"/> = base64 của JSON CommandBody; <see cref="SignerKey"/> = base64 SPKI của GV;
@@ -78,8 +81,17 @@ public static class CommandTypes
     public const string Spotlight = "spotlight.show";
     /// <summary>Đọc cấu hình phần cứng và kiểm tra mạng của máy HS (chỉ đọc). Kết quả: <see cref="Admin.InventoryReport"/>.</summary>
     public const string AgentInventory = "agent.inventory";
+    /// <summary>Wake-proxy: máy HS đang bật phát gói đánh thức trong mạng của nó. Args: <see cref="Net.AgentWakeArgs"/>.</summary>
+    public const string AgentWake = "agent.wake";
     /// <summary>Helper đổi phòng trong student.json; máy sẽ vào phòng mới. Args: <see cref="Admin.RoomMoveArgs"/>.</summary>
     public const string HelperRoomMove = "helper.room.move";
+    /// <summary>
+    /// Đổi khóa GV, bước 1: ký bằng khóa hiện tại, giới thiệu khóa mới. Máy HS tin cả hai tới khi nhận lệnh đầu tiên
+    /// ký bằng khóa mới. Args: <see cref="Admin.TrustRotateArgs"/>.
+    /// </summary>
+    public const string HelperTrustRotate = "helper.trust.rotate";
+    /// <summary>Gửi Ctrl+Alt+Del tới máy HS (như bấm trên bàn phím thật). Không có args.</summary>
+    public const string HelperSas = "helper.sas";
 
     public const string AllTargets = "*";
 

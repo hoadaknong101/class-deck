@@ -16,7 +16,9 @@
                           ToolTip="Chuyển tiếp màn hình máy này tới các máy khác. Học sinh này sẽ thấy thông báo đang được chiếu."/>
             <ToggleButton x:Name="ElevateToggle" Content="🛡 Quyền SYSTEM" Margin="6,6,0,6" Padding="8,2" Focusable="False"
                           Click="Elevate_Click"
-                          ToolTip="Gửi chuột/phím được vào cửa sổ chạy quyền admin/SYSTEM và hộp UAC. Trong lúc bật, chuột/bàn phím của học sinh bị khóa."/>
+                          ToolTip="Xem và gửi chuột/phím vào cửa sổ chạy quyền admin/SYSTEM, hộp UAC, màn hình khóa và Ctrl+Alt+Del. Trong lúc bật, chuột/bàn phím của học sinh bị khóa."/>
+            <Button x:Name="SasButton" Content="Ctrl+Alt+Del" Margin="6,6,0,6" Padding="8,2" Focusable="False" Click="Sas_Click"
+                    ToolTip="Gửi Ctrl+Alt+Del tới máy học sinh. Muốn thấy và bấm màn hình hiện ra thì bật Quyền SYSTEM."/>
             <ComboBox x:Name="DisplayBox" Margin="6,6,0,6" MinWidth="200" Visibility="Collapsed" Focusable="False"
                       SelectionChanged="Display_Changed" ToolTip="Máy học sinh có nhiều màn hình: chọn màn hình cần xem/điều khiển"
                       AutomationProperties.Name="Màn hình máy học sinh"/>

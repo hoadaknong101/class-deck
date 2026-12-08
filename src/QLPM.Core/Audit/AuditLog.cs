@@ -1,8 +1,9 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using QLPM.Core.Protocol;
+using QLPM.Core.Security;
 
 namespace QLPM.Core.Audit;
 
@@ -10,8 +11,9 @@ public sealed record AuditEntry(long Seq, DateTimeOffset Ts, string Action, Json
 
 /// <summary>
 /// Nhật ký append-only dạng JSON Lines, mỗi dòng móc nối hash với dòng trước (hash chain).
-/// Sửa hay xóa một dòng ở giữa sẽ bị <see cref="Verify"/> phát hiện. Chưa chống được việc xóa đuôi file
-/// (cần gửi hash cuối ra ngoài máy, để cho M3).
+/// Sửa hay xóa một dòng ở giữa sẽ bị <see cref="Verify"/> phát hiện. Cắt đuôi hay xóa cả file thì phát hiện nhờ
+/// "nhân chứng": mỗi lệnh ký mang mốc (seq, hash) hiện tại, Helper máy HS lưu mốc lớn nhất (GV không xóa được) và
+/// báo lại khi kết nối (<see cref="CheckAnchor"/>).
 /// </summary>
 public sealed class AuditLog
 {
@@ -39,6 +41,43 @@ public sealed class AuditLog
     }
 
     public string FilePath => _path;
+
+    /// <summary>Dòng cuối của chuỗi (seq, hash). Seq 0 = nhật ký trống.</summary>
+    public AuditAnchor Head { get { lock (_lock) return new AuditAnchor(_seq, _prev); } }
+
+    private readonly Dictionary<long, string> _checked = [];
+
+    /// <summary>
+    /// Đối chiếu một mốc (seq, hash) mà máy HS từng nhận kèm lệnh ký với nhật ký trên đĩa.
+    /// Mốc vượt quá dòng cuối = nhật ký đã bị cắt đuôi hoặc xóa; hash khác = dòng đó đã bị sửa hoặc chuỗi bị viết lại.
+    /// </summary>
+    public AnchorCheck CheckAnchor(AuditAnchor? anchor)
+    {
+        if (anchor is null || anchor.Seq <= 0 || !Fingerprint.IsValid(anchor.Hash)) return AnchorCheck.Ok;
+        lock (_lock)
+        {
+            if (anchor.Seq > _seq) return AnchorCheck.Truncated;
+            if (anchor.Seq == _seq) return string.Equals(anchor.Hash, _prev, StringComparison.OrdinalIgnoreCase) ? AnchorCheck.Ok : AnchorCheck.Rewritten;
+            if (_checked.TryGetValue(anchor.Seq, out var known))
+                return string.Equals(known, anchor.Hash, StringComparison.OrdinalIgnoreCase) ? AnchorCheck.Ok : AnchorCheck.Rewritten;
+            string? hash = null;
+            using (var stream = new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            using (var reader = new StreamReader(stream, Encoding.UTF8))
+            {
+                while (reader.ReadLine() is { } line)
+                {
+                    if (string.IsNullOrWhiteSpace(line)) continue;
+                    AuditEntry? e = null;
+                    try { e = JsonSerializer.Deserialize<AuditEntry>(line, QlpmJson.Options); } catch (JsonException) { }
+                    if (e?.Seq == anchor.Seq) { hash = e.Hash; break; }
+                }
+            }
+            if (hash is null) return AnchorCheck.Truncated;
+            if (_checked.Count > 4096) _checked.Clear();
+            _checked[anchor.Seq] = hash;
+            return string.Equals(hash, anchor.Hash, StringComparison.OrdinalIgnoreCase) ? AnchorCheck.Ok : AnchorCheck.Rewritten;
+        }
+    }
 
     public AuditEntry Append(string action, object? data = null)
     {
@@ -73,6 +112,7 @@ public sealed class AuditLog
     /// <summary>Kiểm tra toàn bộ chuỗi. Trả về số thứ tự dòng hỏng đầu tiên, hoặc null nếu toàn vẹn.</summary>
     public static long? Verify(string path)
     {
+        if (!File.Exists(path)) return null; // máy GV mới: chưa có dòng nào
         string prev = GenesisHash;
         long expectedSeq = 1, lineNo = 0;
         foreach (string line in File.ReadLines(path))

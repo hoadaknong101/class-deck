@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using QLPM.Core.Protocol;
 
 namespace QLPM.Core.Config;
@@ -31,6 +31,33 @@ public sealed class TeacherSettings
     public string ControlQuality { get; set; } = StreamPresets.Medium;
     /// <summary>Màn hình máy GV chiếu lần trước (id thiết bị, vd. \\.\DISPLAY2); rỗng = màn hình chính.</summary>
     public string PresentDisplay { get; set; } = "";
+    /// <summary>
+    /// Bắt buộc máy HS chứng minh khóa máy (do Helper giữ). Tắt chỉ khi thử nghiệm với Agent không có Helper:
+    /// khi đó máy đã duyệt nhưng chưa pin khóa được tin theo tên máy như trước.
+    /// </summary>
+    public bool RequireMachineAuth { get; set; } = true;
+    /// <summary>
+    /// Cách chiếu màn hình GV: "auto" = H.264 cho máy hỗ trợ (máy cũ vẫn JPEG), "jpeg" = luôn JPEG như trước.
+    /// </summary>
+    public string PresentCodec { get; set; } = "auto";
+    /// <summary>Nhóm multicast cho H.264; rỗng = gửi từng máy qua TLS (khi switch không hỗ trợ IGMP).</summary>
+    public string MulticastGroup { get; set; } = "239.255.77.77";
+    public int MulticastPort { get; set; } = 7445;
+    /// <summary>TTL gói multicast: 1 = chỉ trong mạng LAN của phòng (không qua router).</summary>
+    public int MulticastTtl { get; set; } = 1;
+    /// <summary>
+    /// Bật máy qua VLAN: độ dài tiền tố coi là "cùng mạng" cho máy HS ở mạng khác (Console không biết mặt nạ của mạng đó).
+    /// 24 = 255.255.255.0.
+    /// </summary>
+    public int WakeSubnetPrefix { get; set; } = 24;
+    /// <summary>Trợ lý AI: Ollama trên máy này hoặc Amazon Bedrock (API key cất riêng, mã hóa: xem AiKeyStore).</summary>
+    public QLPM.Core.Ai.AiSettings Ai { get; set; } = new();
+
+    /// <summary>Địa chỉ nhóm multicast hợp lệ (239.x/224.x…) hoặc null nếu tắt/sai.</summary>
+    public System.Net.IPEndPoint? MulticastEndPoint() =>
+        System.Net.IPAddress.TryParse(MulticastGroup, out var ip) && ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork &&
+        (ip.GetAddressBytes()[0] & 0xF0) == 0xE0 && MulticastPort is > 0 and < 65536
+            ? new System.Net.IPEndPoint(ip, MulticastPort) : null;
 
     public static string DefaultPath => Path.Combine(QlpmPaths.UserDataDir, "teacher.json");
 

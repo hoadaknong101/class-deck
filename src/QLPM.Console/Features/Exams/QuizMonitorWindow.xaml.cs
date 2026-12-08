@@ -53,7 +53,7 @@ public partial class QuizMonitorWindow : FluentWindow
     {
         "working" => c.State == MonitorState.Working,
         "submitted" => c.State == MonitorState.Submitted,
-        "attention" => c.State is MonitorState.Waiting or MonitorState.Offline or MonitorState.Missed || c.HandRaised,
+        "attention" => c.State is MonitorState.Waiting or MonitorState.Offline or MonitorState.Missed || c.HandRaised || c.HasViolations,
         _ => true,
     };
 
@@ -81,8 +81,13 @@ public partial class QuizMonitorWindow : FluentWindow
             var row = card.Row;
             bool online = row?.Online == true;
             record.Results.TryGetValue(m, out var r);
-            var old = (card.State, card.HandRaised);
+            var old = (card.State, card.HandRaised, card.Violations);
             card.HandRaised = row?.HandRaised == true;
+            card.Violations = record.Violations(m);
+            if (card.HasViolations)
+                card.ViolationText = string.Join("\n", record.Events
+                    .Where(e => string.Equals(e.Machine, m, StringComparison.OrdinalIgnoreCase) && ExamEventKinds.IsViolation(e.Kind))
+                    .TakeLast(8).Select(e => $"{e.At.ToLocalTime():HH:mm:ss}  {e.Text}"));
             card.Student = r is { StudentName.Length: > 0 } ? r.StudentName : row?.StudentName ?? (row?.UserName is { Length: > 0 } u ? u : "—");
             int answered = r?.Answers.Count ?? 0;
             card.Progress = total == 0 ? 0 : (double)answered / total;
@@ -119,7 +124,7 @@ public partial class QuizMonitorWindow : FluentWindow
                 card.StatusText = "Chưa vào bài";
                 card.ScoreText = "";
             }
-            if (old != (card.State, card.HandRaised)) regroup = true;
+            if (old != (card.State, card.HandRaised, card.Violations)) regroup = true;
         }
         if (regroup) _view.Refresh();
 
@@ -130,7 +135,7 @@ public partial class QuizMonitorWindow : FluentWindow
         int waiting = _cards.Count(c => c.State == MonitorState.Waiting);
         int offline = _cards.Count(c => c.State is MonitorState.Offline or MonitorState.Missed);
         var hands = _cards.Where(c => c.HandRaised).ToList();
-        int attention = _cards.Count(c => c.State is MonitorState.Waiting or MonitorState.Offline or MonitorState.Missed || c.HandRaised);
+        int attention = _cards.Count(c => c.State is MonitorState.Waiting or MonitorState.Offline or MonitorState.Missed || c.HandRaised || c.HasViolations);
 
         SubmittedValue.Text = $"{submitted}/{count}";
         SubmittedLabel.Text = poll ? "Đã bình chọn" : "Đã nộp bài";
@@ -173,6 +178,8 @@ public partial class QuizMonitorWindow : FluentWindow
         var alerts = new List<string>();
         var lost = _cards.Where(c => c.State == MonitorState.Offline).Select(c => c.Machine).ToList();
         if (lost.Count > 0) alerts.Add($"{lost.Count} máy mất kết nối khi đang làm bài: {Names(lost)}");
+        var cheats = _cards.Where(c => c.HasViolations).ToList();
+        if (cheats.Count > 0) alerts.Add($"{cheats.Count} máy có vi phạm: {Names(cheats.Select(c => $"{c.Machine} ({c.Violations})").ToList())}");
         if (hands.Count > 0) alerts.Add($"{hands.Count} học sinh giơ tay: {Names(hands.Select(h => h.Student is "—" ? h.Machine : $"{h.Student} ({h.Machine})").ToList())}");
         AlertText.Text = string.Join("   ·   ", alerts);
         AlertBar.Visibility = alerts.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -183,7 +190,7 @@ public partial class QuizMonitorWindow : FluentWindow
         ModeIcon.Symbol = poll ? SymbolRegular.PersonFeedback24 : SymbolRegular.ShieldCheckmark24;
         SubtitleText.Text = (poll ? "Bình chọn nhanh" : $"Bài thi · {total} câu · {record.Args.DurationMinutes} phút") +
                             $" · {count} máy · mở lúc {record.StartedAt.ToLocalTime():HH:mm}" +
-                            (poll ? "" : (record.Args.ShuffleQuestions ? " · xáo câu" : "") + (record.Args.ShowScore ? " · HS xem điểm" : " · HS không xem điểm"));
+                            (poll ? "" : (record.Args.Lockdown is not null ? " · 🔒 nghiêm ngặt" : "") + (record.Args.ShuffleQuestions ? " · xáo câu" : "") + (record.Args.ShowScore ? " · HS xem điểm" : " · HS không xem điểm"));
         UpdateClock(record, poll, now);
 
         LiveText.Text = stopped ? (poll ? "ĐÃ ĐÓNG" : "ĐÃ THU BÀI") : poll ? "ĐANG BÌNH CHỌN" : "ĐANG THI";

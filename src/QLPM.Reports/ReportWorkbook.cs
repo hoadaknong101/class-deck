@@ -100,7 +100,7 @@ public static class ReportWorkbook
             var ws = wb.AddWorksheet("Cấu hình");
             ExcelTables.Write(ws, 1,
                 ["Máy", "Cảnh báo", "Hệ điều hành", "CPU", "Nhân", "RAM (GB)", "Ổ hệ thống", "Trống (GB)", "Tổng (GB)", "Card đồ họa", "Màn hình",
-                 "Hãng / Model", "IP", "MAC", "Tốc độ mạng (Mbps)", "Ping cổng mạng (ms)", "DNS (ms)", "Internet (ms)", "Chạy liên tục (giờ)", "Kiểm tra lúc"],
+                 "Hãng / Model", "IP", "MAC", "Tốc độ mạng (Mbps)", "Ping cổng mạng (ms)", "DNS (ms)", "Internet (ms)", "Nhiệt độ (°C)", "Chạy liên tục (giờ)", "Kiểm tra lúc"],
                 inventory.Select(r =>
                 {
                     var disk = r.SystemDisk;
@@ -112,7 +112,7 @@ public static class ReportWorkbook
                         disk is null ? null : Math.Round(disk.Total / (double)(1L << 30), 1), r.Gpu, r.Screen,
                         string.Join(" ", new[] { r.Manufacturer, r.Model }.Where(x => !string.IsNullOrWhiteSpace(x))),
                         nic is null ? null : string.Join(", ", nic.Ipv4), nic?.Mac, nic?.SpeedMbps,
-                        r.Net.GatewayPingMs, r.Net.DnsMs, r.Net.InternetMs, Math.Round(r.UptimeSeconds / 3600.0, 1), r.CheckedAt,
+                        r.Net.GatewayPingMs, r.Net.DnsMs, r.Net.InternetMs, r.MaxCelsius, Math.Round(r.UptimeSeconds / 3600.0, 1), r.CheckedAt,
                     };
                 }).ToList(), "CauHinh");
         }

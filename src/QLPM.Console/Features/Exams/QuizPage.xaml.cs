@@ -80,7 +80,8 @@ public partial class QuizPage : HostedPage
         if (Poll && parsed.Questions.Count != 1) { ErrorText.Text = "Bình chọn chỉ có một câu."; return; }
         int duration = int.TryParse(DurationInput.Text.Trim(), out int d) ? d : -1;
         var args = new QuizStartArgs(StreamIds.New(), TitleInput.Text.Trim(), parsed.Questions.Select(q => q.Question).ToList(),
-            Poll ? QuizModes.Poll : QuizModes.Exam, Poll ? 0 : duration, ShuffleQ.IsChecked == true, ShuffleC.IsChecked == true, ShowScore.IsChecked == true);
+            Poll ? QuizModes.Poll : QuizModes.Exam, Poll ? 0 : duration, ShuffleQ.IsChecked == true, ShuffleC.IsChecked == true, ShowScore.IsChecked == true,
+            !Poll && StrictCheck.IsChecked == true ? new ExamLockdown(BlockWeb: BlockWebCheck.IsChecked == true) : null);
         string? error = args.Validate();
         if (error is not null)
         {
@@ -90,6 +91,8 @@ public partial class QuizPage : HostedPage
         var machines = _host.QuizTargets();
         if (machines.Count == 0) { ErrorText.Text = "Không có máy nào trực tuyến."; return; }
         string what = Poll ? "bình chọn" : $"bài thi {parsed.Questions.Count} câu, {duration} phút";
+        if (args.Lockdown is { } lockdown)
+            what += " ở chế độ NGHIÊM NGẶT (máy HS sẽ đóng trình duyệt, chat, Task Manager…" + (lockdown.BlockWeb ? "; chặn Internet cả phòng đến khi thu bài" : "") + ")";
         if (MessageBox.Show(OwnerWindow!, $"Bắt đầu {what} trên {machines.Count} máy?", "Thi trắc nghiệm / Bình chọn", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         StartButton.IsEnabled = false;
         try

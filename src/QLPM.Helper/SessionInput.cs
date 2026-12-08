@@ -246,6 +246,9 @@ public static class InputProxy
 
         var thread = new Thread(() => Serve(session, agentPath, exit.Token)) { IsBackground = true, Name = "input-proxy" };
         thread.Start();
+        // Luồng riêng: SetThreadDesktop chỉ đổi được desktop của luồng chưa có cửa sổ/hook.
+        var screen = new Thread(() => ServeScreen(session, agentPath, exit.Token)) { IsBackground = true, Name = "screen-proxy" };
+        screen.Start();
         exit.Token.WaitHandle.WaitOne();
         return 0;
     }
@@ -284,13 +287,63 @@ public static class InputProxy
         }
     }
 
-    private static NamedPipeServerStream CreatePipe(int session)
+    /// <summary>
+    /// Chụp desktop đang nhận input (kể cả UAC, màn hình khóa, Ctrl+Alt+Del) cho Agent. Chỉ chạy khi GV đã bật
+    /// "Quyền SYSTEM" (bộ phát này chỉ tồn tại lúc đó), và chỉ trả cho đúng QLPM.Agent.exe cùng phiên.
+    /// </summary>
+    private static void ServeScreen(int session, string agentPath, CancellationToken ct)
+    {
+        var capturer = new GdiScreenCapturer();
+        IntPtr currentDesktop = IntPtr.Zero;
+        while (!ct.IsCancellationRequested)
+        {
+            NamedPipeServerStream pipe;
+            try { pipe = CreatePipe(session, ScreenProxyNames.Pipe(session), PipeDirection.InOut); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Thread.Sleep(1000);
+                continue;
+            }
+            using var _ = pipe;
+            try
+            {
+                pipe.WaitForConnection();
+                if (!IsTrustedClient(pipe, session, agentPath)) continue;
+                while (!ct.IsCancellationRequested)
+                {
+                    byte[]? frame = FrameIO.ReadAsync(pipe, ct, 4096).GetAwaiter().GetResult();
+                    if (frame is null) break;
+                    var request = JsonSerializer.Deserialize<ScreenProxyRequest>(frame, QlpmJson.Options);
+                    currentDesktop = FollowInputDesktop(currentDesktop);
+                    using var shot = request is null ? null : capturer.Capture(Math.Clamp(request.MaxWidth, 64, 7680), request.Region);
+                    byte[]? pixels = shot?.GetBgra();
+                    var reply = shot is null || pixels is null
+                        ? new ScreenProxyReply(false, 0, 0, null)
+                        : new ScreenProxyReply(true, shot.Width, shot.Height, DesktopName(currentDesktop));
+                    FrameIO.WriteAsync(pipe, JsonSerializer.SerializeToUtf8Bytes(reply, QlpmJson.Options), ct).GetAwaiter().GetResult();
+                    if (reply.Ok) FrameIO.WriteAsync(pipe, pixels, ct).GetAwaiter().GetResult();
+                }
+            }
+            catch (Exception ex) when (ex is IOException or JsonException or InvalidDataException or OperationCanceledException) { }
+        }
+    }
+
+    private static string? DesktopName(IntPtr desktop)
+    {
+        if (desktop == IntPtr.Zero) return null;
+        var buffer = new char[256];
+        return GetUserObjectInformation(desktop, 2, buffer, buffer.Length * 2, out int needed) ? new string(buffer, 0, Math.Max(0, needed / 2 - 1)) : null;
+    }
+
+    private static NamedPipeServerStream CreatePipe(int session) => CreatePipe(session, InputProxyNames.Pipe(session), PipeDirection.In);
+
+    private static NamedPipeServerStream CreatePipe(int session, string name, PipeDirection direction)
     {
         var security = new PipeSecurity();
         security.SetOwner(new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null));
         security.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null), PipeAccessRights.FullControl, AccessControlType.Allow));
         security.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.InteractiveSid, null), PipeAccessRights.ReadWrite, AccessControlType.Allow));
-        return NamedPipeServerStreamAcl.Create(InputProxyNames.Pipe(session), PipeDirection.In, 1,
+        return NamedPipeServerStreamAcl.Create(name, direction, 1,
             PipeTransmissionMode.Byte, PipeOptions.None, 0, 0, security);
     }
 
@@ -378,5 +431,7 @@ public static class InputProxy
     [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr OpenInputDesktop(uint flags, bool inherit, uint access);
     [DllImport("user32.dll", SetLastError = true)] private static extern bool SetThreadDesktop(IntPtr desktop);
     [DllImport("user32.dll")] private static extern bool CloseDesktop(IntPtr desktop);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool GetUserObjectInformation(IntPtr obj, int index, [Out] char[] info, int length, out int needed);
     [DllImport("kernel32.dll", SetLastError = true)] private static extern bool GetNamedPipeClientProcessId(SafePipeHandle pipe, out uint pid);
 }

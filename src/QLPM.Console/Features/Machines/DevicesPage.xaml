@@ -16,6 +16,23 @@
             <ui:TextBox x:Name="SearchBox" Width="220" PlaceholderText="Tìm máy, CPU, IP…" Icon="{ui:SymbolIcon Search24}" TextChanged="Filter_Changed"/>
         </WrapPanel>
         <TextBlock x:Name="SummaryText" DockPanel.Dock="Top" Style="{StaticResource HintText}" Margin="0,0,0,8" TextWrapping="Wrap"/>
+        <Expander x:Name="AdviceExpander" DockPanel.Dock="Top" Margin="0,0,0,8" Header="Gợi ý xử lý">
+            <StackPanel Margin="0,6,0,0">
+                <TextBlock Style="{StaticResource HintText}" TextWrapping="Wrap" Margin="0,0,0,6"
+                           Text="Tính bằng luật cố định trên máy này từ kết quả kiểm tra (30 ngày gần nhất) và Sổ sửa chữa. Không đoán được lỗi mà số liệu không cho thấy. Nút Viết thành kế hoạch gửi các gợi ý này cho trợ lý AI trong Cài đặt."/>
+                <ScrollViewer MaxHeight="220" VerticalScrollBarVisibility="Auto">
+                    <TextBlock x:Name="AdviceText" TextWrapping="Wrap" FontSize="13"/>
+                </ScrollViewer>
+                <WrapPanel Margin="0,8,0,0">
+                    <ui:Button Icon="{ui:SymbolIcon Copy24}" Content="Sao chép" Click="CopyAdvice_Click" Margin="0,0,8,0"/>
+                    <ui:Button x:Name="ModelButton" Icon="{ui:SymbolIcon Sparkle24}" Content="Viết thành kế hoạch bằng AI"
+                               Click="AskModel_Click" Margin="0,0,8,0"/>
+                    <TextBlock x:Name="ModelHint" Style="{StaticResource HintText}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                </WrapPanel>
+                <TextBox x:Name="ModelText" Visibility="Collapsed" IsReadOnly="True" TextWrapping="Wrap" Margin="0,8,0,0" MaxHeight="220"
+                         VerticalScrollBarVisibility="Auto"/>
+            </StackPanel>
+        </Expander>
         <Border DockPanel.Dock="Bottom" Style="{StaticResource SettingsCard}" Margin="0,8,0,0" MaxHeight="190">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <TextBlock x:Name="DetailText" TextWrapping="Wrap" FontFamily="Cascadia Mono, Consolas" FontSize="13"
@@ -44,6 +61,7 @@
                 <DataGridTextColumn Header="Ổ hệ thống" Binding="{Binding Disk}" Width="130"/>
                 <DataGridTextColumn Header="Card đồ họa" Binding="{Binding Gpu}" Width="170"/>
                 <DataGridTextColumn Header="Màn hình" Binding="{Binding Screen}" Width="100"/>
+                <DataGridTextColumn Header="Nhiệt độ" Binding="{Binding Temp}" Width="75"/>
                 <DataGridTextColumn Header="IP" Binding="{Binding Ip}" Width="115"/>
                 <DataGridTextColumn Header="Mạng" Binding="{Binding Link}" Width="90"/>
                 <DataGridTextColumn Header="Ping GW" Binding="{Binding Gateway}" Width="75"/>

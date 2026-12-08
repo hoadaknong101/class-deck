@@ -6,7 +6,10 @@ namespace QLPM.Core.Security;
 
 public sealed record VerifyResult(bool Ok, CommandBody? Body, string? Error, string? CommandId)
 {
-    public static VerifyResult Success(CommandBody body) => new(true, body, null, body.Id);
+    /// <summary>Vân tay khóa đã ký lệnh (một trong các vân tay được pin). Chỉ có khi Ok.</summary>
+    public string? SignerFingerprint { get; init; }
+
+    public static VerifyResult Success(CommandBody body, string? signer = null) => new(true, body, null, body.Id) { SignerFingerprint = signer };
     public static VerifyResult Fail(string error, string? commandId = null) => new(false, null, error, commandId);
 }
 
@@ -20,15 +23,19 @@ public sealed class CommandVerifier
     public static readonly TimeSpan MaxLifetime = TimeSpan.FromMinutes(10);
     private const int MaxBodyBytes = 256 * 1024;
 
-    private readonly string _pinnedFingerprint;
+    private readonly string[] _pinned;
     private readonly string _roomId;
     private readonly string _machineName;
     private readonly ReplayCache _replay;
     private readonly TimeProvider _time;
 
     public CommandVerifier(string pinnedFingerprint, string roomId, string machineName, ReplayCache replay, TimeProvider? time = null)
+        : this([pinnedFingerprint], roomId, machineName, replay, time) { }
+
+    /// <summary>Nhiều vân tay: lúc đang đổi khóa GV, máy HS tin cả khóa hiện tại lẫn khóa mới đã được khóa cũ giới thiệu.</summary>
+    public CommandVerifier(IEnumerable<string> pinnedFingerprints, string roomId, string machineName, ReplayCache replay, TimeProvider? time = null)
     {
-        _pinnedFingerprint = pinnedFingerprint;
+        _pinned = pinnedFingerprints.Where(Fingerprint.IsValid).ToArray();
         _roomId = roomId;
         _machineName = machineName;
         _replay = replay;
@@ -38,7 +45,7 @@ public sealed class CommandVerifier
     public VerifyResult Verify(SignedCommand? command)
     {
         if (command is null) return VerifyResult.Fail("malformed");
-        if (!Fingerprint.IsValid(_pinnedFingerprint)) return VerifyResult.Fail("not-configured");
+        if (_pinned.Length == 0) return VerifyResult.Fail("not-configured");
 
         byte[] bodyBytes, spki, signature;
         try
@@ -55,7 +62,8 @@ public sealed class CommandVerifier
         if (bodyBytes.Length is 0 or > MaxBodyBytes) return VerifyResult.Fail("malformed");
         string? unverifiedId = TryReadId(bodyBytes); // chỉ để đối chiếu phản hồi, KHÔNG tin
 
-        if (!Fingerprint.Matches(Fingerprint.Of(spki), _pinnedFingerprint))
+        string signer = Fingerprint.Of(spki);
+        if (!_pinned.Any(p => Fingerprint.Matches(signer, p)))
             return VerifyResult.Fail("untrusted-signer", unverifiedId);
 
         try
@@ -99,7 +107,7 @@ public sealed class CommandVerifier
         if (!_replay.TryRegister(body.Id, body.ExpiresAt + MaxClockSkew, now))
             return VerifyResult.Fail("replay", body.Id);
 
-        return VerifyResult.Success(body);
+        return VerifyResult.Success(body, signer);
     }
 
     private static string? TryReadId(byte[] bodyBytes)

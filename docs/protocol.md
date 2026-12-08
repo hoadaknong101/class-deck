@@ -98,9 +98,9 @@ Các sự kiện được ghi: `console.start/stop`, `identity.created`, `config
 
 ## 7. Giới hạn đã biết của M0 (làm ở các mốc sau)
 
-- **Chưa xác thực máy HS.** Máy nào biết tên phòng và kết nối được tới Console đều xuất hiện trong danh sách. Máy đó không ra lệnh được, nhưng có thể làm nhiễu danh sách. Kế hoạch: mỗi máy có một cặp khóa riêng, GV duyệt vân tay máy HS một lần. Khóa máy HS nên do Helper (SYSTEM) giữ, vì học sinh đọc được mọi file mà Agent đọc được.
+- ~~Chưa xác thực máy HS.~~ Đã làm: xem mục 12.
 - **Pipe squatting.** Khi Helper không chạy, tiến trình của học sinh có thể tạo pipe trùng tên. Nó không lấy được quyền gì (lệnh đều có chữ ký), nhưng có thể trả trạng thái giả cho Agent. Kế hoạch: Agent kiểm tra tiến trình server của pipe chạy dưới tài khoản SYSTEM.
-- **Audit chưa chống được việc cắt đuôi file.** Cần gửi hash cuối ra một nơi khác máy GV (M3).
+- ~~Audit chưa chống được việc cắt đuôi file.~~ Đã làm bằng nhân chứng trên máy HS: xem mục 12.
 - **Chưa có quy trình xoay khóa GV.** Đổi khóa thì phải cài lại `student.json` trên mọi máy. Cần thiết kế lệnh "pin vân tay mới" được ký bằng khóa cũ.
 - **Phụ thuộc đồng hồ.** Máy HS lệch giờ quá 5 phút sẽ từ chối lệnh. Phòng máy cần đồng bộ giờ (NTP/w32time).
 - **Agent chưa có giao diện.** Chưa có banner minh bạch kiểu "GV có thể xem màn hình", sẽ thêm ở M1.
@@ -236,3 +236,222 @@ Mọi lệnh vẫn là lệnh ký (mục 4). File đi theo gói `blob` như M3, 
 - Đồng hồ thi chạy trên máy HS. Console chặn bằng `quiz.stop` khi hết giờ nhưng không từ chối bài nộp cuối đến trễ.
 - Bài giảng cần Microsoft Edge WebView2 Runtime (có sẵn trên Windows 11; Windows 10 cần cài). Thiếu thì máy HS báo `{"error":"no-webview2"}` về GV.
 - Chưa có ngân hàng câu hỏi, câu hỏi tự luận, hình ảnh trong câu hỏi.
+
+
+## 12. Xác thực máy HS, nhật ký không xóa được, minh bạch (2026-12-08)
+
+### Khóa máy và duyệt một lần
+
+- Helper (SYSTEM) tạo một cặp khóa ECDSA P-256 cho máy ở lần chạy đầu: `%ProgramData%\QLPM\machine-key.bin`, mã hóa DPAPI cấp máy, ACL chỉ SYSTEM và Administrators (bỏ thừa kế). Agent chạy dưới tài khoản HS **không đọc được** khóa này.
+- `welcome` có thêm `authNonce` (32 byte ngẫu nhiên, base64). Agent mới trả ngay `machine-auth { publicKey, signature }`, hoặc `{ error }` khi không ký được. Agent cũ bỏ qua `authNonce` và gửi heartbeat như trước.
+- Agent nhờ Helper ký qua pipe: `{op:"auth", auth:{nonce, roomId, teacherFingerprint, machineName}}`. Helper chỉ ký khi vân tay GV, phòng và tên máy **khớp `student.json` và tên máy thật**. Chữ ký phủ `"QLPM-MACHINE-v1
+" + nonce + "
+" + vân tay GV + "
+" + phòng + "
+" + tên máy` (chữ hoa). Nonce chỉ đi trong kênh TLS mà Agent đã pin vân tay GV, nên không ai lấy được chữ ký cho phiên của mình trừ khi ngồi tại chính máy đó.
+- `StudentInfo.authStatus`: `verified`, `failed` (chữ ký sai), `unsupported` (Agent cũ), `unavailable:<lý do>` (Helper không chạy, chưa có khóa…). `ping` của Helper trả thêm `machineKey` (vân tay) để cửa sổ HS hiện cho GV so.
+- Danh sách phòng (`rooms\{phòng}.json`) lưu thêm `machineKey` = vân tay đã duyệt. Mức tin cậy (`MachineTrust`): **Trusted** (đã duyệt, đúng khóa), **NewMachine** (chưa duyệt), **KeyMismatch** (tên máy đã duyệt nhưng khóa khác hoặc chữ ký sai: có thể máy giả mạo tên, hoặc máy vừa cài lại), **Unverified** (không chứng minh được khóa mà phòng bắt buộc xác thực).
+- Duyệt máy pin khóa của phiên đang kết nối. Máy đã duyệt từ trước khi có tính năng này được pin tự động ở lần xác thực đầu. Máy chưa xác thực được chỉ được duyệt **tạm** cho lần kết nối đó. Máy KeyMismatch không ghi đè IP/MAC của máy thật trong danh sách; duyệt lại (sau khi GV xác nhận máy đã cài lại) sẽ pin khóa mới.
+- Cài đặt Console "Bắt buộc xác thực khóa máy" (`teacher.json: requireMachineAuth`, mặc định bật). Tắt thì máy đã duyệt nhưng chưa pin khóa được tin theo tên máy như cũ (chỉ dùng khi thử với máy không có Helper).
+- **Kiểm ở cả lõi:** `TeacherServer.Authorize` chặn lệnh tới máy không tin (`not-approved`) và bỏ mọi dữ liệu máy đó gửi lên (bài nộp, bài thi, bài giảng, blob). Ảnh màn hình chỉ bắt đầu sau khi duyệt.
+
+### Nhật ký GV không xóa âm thầm được (nhân chứng trên máy HS)
+
+- Console ghi dòng `command.issued` **trước** khi ký, rồi gắn `auditSeq`, `auditHash` của chính dòng đó vào `CommandBody`. Chữ ký phủ cả hai trường.
+- Mỗi lệnh đã verify, Agent chuyển cho Helper `{op:"witness", command}`. Helper verify chữ ký lần nữa, ghi một dòng vào `%ProgramData%\QLPM\logs\teacher-commands.jsonl` (thời điểm, id, loại lệnh, mốc) và giữ mốc lớn nhất theo từng vân tay GV ở `state\audit-witness.json`. Mốc chỉ tăng. HS đọc được file nhưng không sửa/xóa được; GV không có lệnh nào xóa file này.
+- `hello` có thêm `auditWitness {seq, hash}` (Agent hỏi Helper bằng `witness-get`). Console đối chiếu với nhật ký trên đĩa: mốc vượt quá dòng cuối → **Truncated** (đuôi hoặc cả file đã bị xóa); cùng seq mà khác hash → **Rewritten** (đã sửa rồi tính lại chuỗi). Console ghi `audit.tamper`, ghi log lỗi và hiện cảnh báo. Lúc mở, Console cũng chạy `AuditLog.Verify` và ghi `audit.broken` nếu chuỗi gãy.
+- Đổi khóa GV (mục cập nhật sau) sẽ chuyển mốc của khóa cũ sang khóa mới (`AuditWitnessStore.Carry`), để không "làm mới" nhật ký bằng cách đổi khóa.
+
+### Minh bạch cho học sinh
+
+- Agent giữ lịch sử mọi lần GV xem ảnh thu nhỏ, xem chi tiết, điều khiển, hay chiếu màn hình HS cho cả lớp (giờ bắt đầu–kết thúc), ghi thêm ra `%LocalAppData%\QLPM\monitoring.jsonl`. Cửa sổ QLPM của HS có thẻ "Giáo viên đã xem / điều khiển máy này" và hiện vân tay khóa máy.
+- Các dải chỉ báo cũ (đỏ: đang xem; cam: đang điều khiển; chiếu cho lớp) giữ nguyên.
+
+### Giới hạn còn lại
+
+- Ai có quyền Administrator trên máy HS thì đọc được khóa máy. Tiền đề vẫn là HS dùng tài khoản thường.
+- Helper ký thách thức cho mọi tiến trình trong máy gọi đúng pipe (không kiểm tiến trình gọi là QLPM.Agent.exe). Hệ quả chỉ là "giả làm chính máy này" khi đang ngồi tại máy này, nên chấp nhận.
+- Nhân chứng chỉ có ở máy đã nhận ít nhất một lệnh có mốc và còn kết nối lại về sau. GV xóa nhật ký rồi không bao giờ bật lại Console thì không ai báo; nhưng bản ghi trên các máy HS vẫn còn để đối chiếu.
+- GV là admin máy mình nên vẫn sửa được nhật ký; điều làm được là **không sửa/xóa âm thầm**: lần kết nối sau sẽ lộ.
+
+## 13. Chiếu màn hình GV bằng H.264 + multicast (2026-12-08)
+
+**Bắt tay:** `hello.caps` liệt kê khả năng của Agent: `h264` (máy có bộ giải nén H.264 của Media Foundation), `mcast` (nhận được multicast). Agent cũ không gửi `caps` nên vẫn nhận JPEG như §9. Console chỉ dùng H.264 khi máy GV có bộ nén (`teacher.json` → `presentCodec`: `auto` mặc định, `jpeg` để tắt).
+
+**Lệnh:** `present.start` thêm hai trường:
+
+| Trường | Ý nghĩa |
+|---|---|
+| `codec` | `"h264"`; bỏ trống = JPEG như cũ. Giá trị khác bị Agent từ chối (`bad-codec`). |
+| `multicast` | `{ group, port, key, salt }` (base64): nhóm IPv4 224.0.0.0/4, khóa AES-256-GCM và salt 4 byte **mới cho mỗi buổi chiếu**. Bỏ trống = chỉ nhận qua TLS. Nhóm ngoài dải multicast bị từ chối (`bad-group`). |
+
+Khóa đi trong lệnh đã ký, qua kênh TLS, nên chỉ máy đã xác thực mới giải mã được luồng. Lưu ý: args của lệnh nằm trong nhật ký GV (§6, §12), nên khóa của buổi chiếu đã kết thúc cũng nằm ở đó. Khóa chỉ dùng cho một buổi nên lộ khóa cũ không giải mã được buổi mới.
+
+**Nén:** Console nén **một lần** (Media Foundation, Baseline, độ trễ thấp, khung khóa mỗi 3 giây và khi có máy xin) rồi gửi một lần cho cả lớp. Bitrate theo mức chất lượng: thấp 1,5 Mbit/s, vừa 3 Mbit/s, cao 6 Mbit/s. Khung khóa mang kèm SPS/PPS. Màn hình đứng yên vẫn gửi khung nhịp mỗi 500 ms để máy mới vào có hình.
+
+**Gói multicast (UDP, mặc định `239.255.77.77:7445`, TTL 1):** mỗi khung cắt thành các gói ≤ 1200 byte. Phần đầu 24 byte (magic `QV`, phiên bản, cờ khung khóa, thẻ luồng 4 byte, số khung, chỉ số/tổng số mảnh, rộng/cao) không mã hóa nhưng là AAD của AES-GCM. Phần thân là mảnh khung đã mã hóa kèm tag 16 byte. Nonce = salt ‖ số khung ‖ chỉ số mảnh, không lặp trong một buổi. Gói sai khóa, bị sửa hay thuộc luồng khác đều bị bỏ.
+
+**Dự phòng unicast:** Agent không nhận được khung multicast nào trong 3 giây (switch chặn, khác VLAN, IGMP snooping không có querier, tường lửa) thì gửi `present-fb { stream, unicast: true }`. Console chuyển máy đó sang nhận `vframe { stream, seq, key, w, h, data }` qua TLS: cùng khung đã nén, không nén lại. Máy chậm bị bỏ khung như §9.
+
+**Mất gói:** Agent bỏ khung trùng (nhận cả multicast lẫn TLS) theo `seq`. Thấy hụt `seq` thì đợi khung khóa tiếp theo và gửi `present-fb { keyRequest: true }`. Console phục vụ tối đa 1 yêu cầu khung khóa mỗi giây.
+
+**Giới hạn (nói thẳng):**
+- Multicast chỉ chạy trong cùng VLAN/LAN, và switch phải chuyển multicast. Switch có IGMP snooping nhưng không có querier có thể chặn sau vài phút. Khi đó máy tự rơi về TLS: vẫn có hình nhưng băng thông lại nhân theo số máy.
+- Không có FEC. Mất gói làm hỏng khung tới khung khóa kế tiếp (tối đa khoảng 1 giây sau khi xin).
+- Windows bản N/KN thiếu Media Feature Pack thì không có H.264. Máy GV như vậy tự chiếu JPEG, máy HS như vậy không báo `h264` nên nhận JPEG.
+- Nén bằng phần mềm (MFT đồng bộ) và chuyển màu NV12 trên CPU: màn hình 1080p ở mức cao tốn CPU máy GV đáng kể. Chưa dùng bộ nén phần cứng (NVENC/QuickSync).
+- Chiếu màn hình một HS cho cả lớp và phiên xem/điều khiển vẫn dùng JPEG.
+
+## 14. Thi nghiêm ngặt (2026-12-08)
+
+**Lệnh:** `quiz.start` (§11) thêm `lockdown` (chỉ với `mode: "exam"`, bình chọn mà có `lockdown` thì Agent trả `bad-lockdown`):
+
+| Trường | Mặc định | Ý nghĩa |
+|---|---|---|
+| `blockKeys` | true | Hook bàn phím mức thấp nuốt Win, Menu, PrintScreen, Alt+Tab, Alt+Esc, Alt+F4, Ctrl+Esc, Ctrl+Shift+Esc. |
+| `closeApps` | true | Mỗi giây đóng các tiến trình trong phiên HS có tên trong danh sách cấm: trình duyệt (có Cốc Cốc), chat (Zalo, Telegram, Discord, Teams…), điều khiển từ xa (TeamViewer, AnyDesk, UltraViewer…), ứng dụng AI, Task Manager, công cụ chụp màn hình. |
+| `blockWeb` | true | Console đặt `helper.web.policy` `block-all` cho cả phòng đến khi thu bài, rồi trả lại chính sách GV đặt trước đó. |
+| `clearClipboard` | true | Xóa clipboard khi vào thi và mỗi lần HS bị kéo về cửa sổ thi. |
+| `coverOtherScreens` | true | Che màn hình phụ bằng cửa sổ tối luôn trên cùng. |
+| `extraBlockedApps` / `allowedApps` | — | GV thêm / bỏ tên tiến trình (≤ 50, không có `.exe`). Không thể thêm tiến trình Windows hay QLPM (`protected-app`). |
+
+Cửa sổ thi luôn trên cùng, phủ toàn màn hình, không thu nhỏ hay đóng được (đến khi nộp bài). Mỗi giây Agent kiểm tra cửa sổ đang ở trên cùng. Nếu thuộc tiến trình khác, Agent kéo cửa sổ thi lên lại và báo GV.
+
+**Agent → Console:** `exam-event { quizId, kind, detail, count, at }`. Các `kind`: `lockdown-on`, `lockdown-failed`, `lockdown-off`, `focus-lost`, `app-closed`, `app-not-closed`, `key-blocked`, `virtual-machine`, `remote-session`, `helper-missing`. Console tự ghi thêm `disconnected` khi máy mất kết nối giữa giờ thi. Sự kiện lặp (cùng loại và chi tiết) trong 15 giây được gộp thành một tin có `count`. Mất mạng thì Agent giữ tối đa 500 tin và gửi khi kết nối lại.
+
+**Console:** chỉ nhận sự kiện của máy đã duyệt và có trong danh sách dự thi, tối đa 500 sự kiện mỗi máy cho mỗi bài. Lệch giờ quá ±5 phút thì lấy giờ máy GV. Sự kiện được lưu trong bài thi. Mỗi vi phạm còn được ghi `exam.violation` vào nhật ký GV có chuỗi băm (§6, §12). Cửa sổ theo dõi hiện huy hiệu đỏ "N vi phạm" trên từng máy. File CSV có thêm cột "Vi phạm" và "Chi tiết vi phạm".
+
+**Không chống được (nói thẳng):**
+- Điện thoại, máy thứ hai, tài liệu giấy, nhìn bài bạn. Giám thị vẫn cần thiết.
+- Ctrl+Alt+Del và Win+L do Windows xử lý trước mọi hook. HS vẫn vào được màn hình bảo mật hoặc khóa máy. Từ §16: các lựa chọn trên màn hình Ctrl+Alt+Del và Win+L bị bỏ trong giờ thi, và GV được báo `secure-desktop`.
+- Ứng dụng chạy quyền admin không đóng được từ phiên HS: chỉ báo `app-not-closed`. HS có quyền admin trên máy có thể tắt Agent; GV sẽ thấy `disconnected`.
+- Danh sách cấm dựa trên tên tiến trình: đổi tên file `.exe` là lọt. Trình duyệt lạ (portable) cũng lọt, nhưng Internet đã bị chặn ở tầng tường lửa (`blockWeb`), nên lọt tên cũng không vào mạng được, trừ trang trong mạng nội bộ.
+- Máy ảo và Remote Desktop chỉ được phát hiện rồi báo, không bị chặn.
+
+## 15. Cập nhật QLPM có kiểm chữ ký; đổi, xuất, nhập khóa GV (2026-12-08)
+
+### Cập nhật QLPM Học sinh
+
+**Lệnh:** `helper.deploy` (§10) với `agentUpdate: true` (và tùy chọn `allowDowngrade`). File gửi trước qua `blob` như gói thường. Điều kiện của lệnh: chỉ `.exe`, không `allowUnsigned`, không `interactive`, không `arguments` (sai thì `unsigned-update` / `bad-arguments`).
+
+**Helper kiểm, theo thứ tự:**
+1. Chép vào thư mục chỉ SYSTEM/Admin ghi được (`%ProgramData%\QLPM\deploy\update-<id>`), băm lại, so SHA-256 trong lệnh ký.
+2. WinVerifyTrust: chữ ký phải nguyên vẹn. Chấp nhận chuỗi chứng chỉ chưa được Windows tin (`untrusted-root`, tức chứng chỉ tự ký), vì điều kiện thật là bước 3. Không có chữ ký, chữ ký hỏng (`bad-digest`), hết hạn, bị cấm thì từ chối.
+3. Vân tay khóa công khai (SHA-256 SPKI) của người ký phải là một **người ký đã pin**: người ký của chính `QLPM.Helper.exe` đang chạy, hoặc một vân tay trong `updatePublishers` của `student.json`. Chứng chỉ của một CA thương mại hợp lệ nhưng không phải của QLPM cũng bị từ chối (`untrusted-publisher`). Helper chưa ký và không có `updatePublishers` thì không nhận cập nhật nào (`no-publisher`).
+4. Tên sản phẩm trong thông tin phiên bản phải là `QLPM Học sinh` (`not-qlpm-student`), phiên bản phải mới hơn bản đang cài (`same-version`, `downgrade`), trừ khi GV bật `allowDowngrade`.
+5. Trả kết quả `{ scheduled, from, to, signer, selfSigned }`, sau 3 giây chạy bộ cài tách rời với tham số cố định `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /LOG=…`. Bộ cài dừng Agent và Helper, chép file, giữ `student.json` (cả các trường dưới đây), chạy lại dịch vụ và Agent. Thư mục `update-*` được dọn ở lần Helper khởi động sau.
+
+**`student.json` thêm (đều không bắt buộc):** `updatePublishers` (≤ 8 vân tay), `nextTeacherFingerprint`, `previousTeacherFingerprint`. Bộ cài (`student-setup.ps1`) giữ các trường này khi cài lại hoặc nâng cấp.
+
+**Ký bản phát hành:** `installer\build-installers.ps1 -CertThumbprint <sha1> [-TimestampUrl …]` ký mọi `QLPM.*.exe` và cả file cài bằng signtool. Thử nghiệm: `tools\new-dev-codesign-cert.ps1` tạo chứng chỉ tự ký trong `CurrentUser\My`. Máy HS cài bản ký bằng chứng chỉ đó sẽ nhận bản cập nhật ký cùng chứng chỉ.
+
+**Không bảo vệ được (nói thẳng):**
+- Gốc tin cậy vẫn là khóa GV: `helper.deploy` thường với `allowUnsigned` đã cho GV chạy bất kỳ gói nào quyền SYSTEM. Pin người ký chặn gói QLPM giả hoặc bị sửa, chặn hạ phiên bản, chặn nhầm file; nó không chặn được người có khóa GV.
+- Mất khóa riêng của chứng chỉ ký mã thì phải đổi người ký: cài bản mới ký bằng chứng chỉ mới cần `updatePublishers` có vân tay mới (thêm vào `student.json` rồi cài lại), vì chưa có lệnh đổi người ký qua mạng.
+- Chứng chỉ tự ký làm Windows SmartScreen cảnh báo khi chạy file cài bằng tay. Hết cảnh báo cần chứng chỉ ký mã mua từ CA (OV/EV).
+- Bản QLPM cài trước mục này không hiểu `agentUpdate`: lần đầu lên bản có mục này phải cài tay (hoặc `helper.deploy` thường).
+
+### Đổi khóa GV qua mạng (hai bước)
+
+1. **`helper.trust.rotate { newFingerprint }`**, ký bằng khóa hiện tại. Helper ghi `nextTeacherFingerprint` vào `student.json`. Agent chỉ tin thêm khóa mới khi Helper trả OK. Từ đây máy tin **cả hai** khóa: lệnh, TLS máy chủ, gói dò phòng, ký thách thức xác thực máy.
+2. GV bấm **Hoàn tất**: Console lưu khóa mới làm khóa chính (khóa cũ cất vào `teacher-identity.<vân tay>.<giờ>.bak`, vẫn mã hóa DPAPI) và mở lại phòng. Agent kết nối được máy chủ có vân tay = khóa mới thì thôi tin khóa cũ (trong bộ nhớ). Helper thôi tin khóa cũ ở lệnh đầu tiên ký hợp lệ bằng khóa mới (`teacherFingerprint` ← khóa mới, `previousTeacherFingerprint` ← khóa cũ). Console gửi `helper.status` cho mỗi máy vào phòng để việc này xảy ra ngay.
+
+Console lưu lần đổi khóa dở trong `key-rotation.json` (khóa mới chờ ở `teacher-identity.next.bin`). Máy bật lên giữa chừng tự nhận khóa mới khi vào phòng. Giao diện đếm số máy đã nhận theo từng phòng.
+
+**Xuất/nhập khóa:** `.pfx` mật khẩu ≥ 10 ký tự, PBES2 AES-256 + SHA-256. Nhập khóa dùng khi chuyển sang máy GV khác: máy HS không cần cài lại vì vân tay không đổi.
+
+**Hạn chế:**
+- Máy tắt suốt quá trình, hoặc thuộc phòng không được mở trong lúc đổi, không nhận được khóa mới. Sau Hoàn tất, các máy đó phải cài lại `student.json` mới.
+- Một khóa GV dùng cho mọi phòng. Đổi khóa là đổi cho tất cả: mở lần lượt từng phòng trước khi Hoàn tất.
+- Đến khi Helper thấy lệnh ký bằng khóa mới, khóa cũ vẫn ra lệnh được. Nếu đổi khóa vì khóa cũ bị lộ, hãy Hoàn tất sớm và cho mọi máy vào phòng ngay.
+- File `.pfx` và mật khẩu là toàn quyền với mọi máy tin khóa đó. Không có thu hồi từ xa ngoài cách đổi khóa.
+
+## 16. Màn hình bảo mật: UAC, màn hình khóa, Ctrl+Alt+Del (2026-12-08)
+
+UAC, màn hình khóa và màn hình Ctrl+Alt+Del chạy trên desktop `Winlogon`. Chỉ SYSTEM mở được desktop này. Agent chạy quyền HS nên không chụp được và không gửi input vào được.
+
+**Xem và điều khiển.** Bộ phát quyền SYSTEM (`QLPM.Helper.exe --input-proxy`, đã có từ §10) chạy trong phiên HS khi GV bật "Quyền SYSTEM". Bộ phát thêm pipe `QLPM.ScreenProxy.s<phiên>`. Agent gửi `{ maxWidth, region }`. Bộ phát chuyển luồng sang desktop đang nhận input (`OpenInputDesktop` + `SetThreadDesktop`), chụp bằng GDI, rồi trả `{ ok, width, height, desktop }` kèm một khung điểm ảnh BGRA.
+
+Pipe này có các ràng buộc sau:
+- Chủ sở hữu là SYSTEM. Agent kiểm tra điều này trước khi dùng.
+- Chỉ nhận đúng `QLPM.Agent.exe` cài trong Program Files, chạy cùng phiên.
+- Tồn tại khi GV bật "Quyền SYSTEM" (có hạn thuê, ghi nhật ký GV, HS thấy trong nhật ký giám sát) và mất khi GV tắt.
+
+Agent chụp như sau:
+- Desktop đang nhận input là `Default`: chụp như cũ.
+- Desktop khác, hoặc Agent không mở được nó: dùng bộ phát nếu có. Nếu không có bộ phát, gửi một khung xám có dòng chữ hướng dẫn GV bật Quyền SYSTEM, thay cho hình đứng yên hoặc màn đen.
+
+**Ctrl+Alt+Del: `helper.sas`** (không có args). Helper là dịch vụ nên gọi được `SendSAS`. Helper mạo danh token SYSTEM gắn với phiên console để SAS tới đúng phiên. Windows chỉ cho phép khi `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\SoftwareSASGeneration` có bit 1 (dịch vụ). Bộ cài QLPM Học sinh chỉ đặt giá trị `1` khi máy chưa có giá trị này, rồi ghi dấu ở `HKLM\SOFTWARE\QLPM\SasPolicySet` để khi gỡ cài đặt thì xóa đúng giá trị nó đã đặt. Chính sách nhóm của trường đã đặt thì giữ nguyên. Không được phép thì lệnh trả `sas-disabled-by-policy`. Nút "Ctrl+Alt+Del" nằm trong cửa sổ điều khiển.
+
+**Trong giờ thi nghiêm ngặt.** `ExamLockdown.lockSecureOptions` (mặc định bật).
+- Agent chuyển chính lệnh `quiz.start` đã ký cho Helper. Helper tự kiểm chữ ký, rồi đặt các giá trị DWORD sau = 1:
+  - `DisableLockWorkstation`, `DisableTaskMgr`, `DisableChangePassword` trong `HKU\<SID HS>\…\Policies\System`;
+  - `NoLogoff` trong `HKU\<SID HS>\…\Policies\Explorer`;
+  - `HideFastUserSwitching` trong `HKLM\…\Policies\System`.
+- Màn hình Ctrl+Alt+Del khi đó chỉ còn Hủy (và nút nguồn). Win+L không khóa máy được.
+- Giá trị cũ được ghi vào `state\exam-policy.json` trước khi đổi. `quiz.stop` (cũng được chuyển cho Helper) trả lại đúng giá trị cũ. Hạn thuê là thời gian làm bài + 10 phút; hết hạn, hoặc Helper khởi động lại sau khi đã hết hạn, cũng trả lại.
+- Không bật được thì GV nhận `lockdown-failed`.
+- ExamGuard báo `secure-desktop` (vi phạm) mỗi lần máy chuyển sang desktop bảo mật.
+
+**Hạn chế:**
+- Màn hình Ctrl+Alt+Del vẫn hiện, vì Windows không cho chặn nó. Trong giờ thi chỉ bỏ được các lựa chọn trên đó.
+- Nút nguồn trên màn hình Ctrl+Alt+Del vẫn tắt được máy. GV sẽ thấy `disconnected`.
+- Ở màn hình đăng nhập khi chưa ai đăng nhập, không có phiên HS nên bộ phát không chạy. GV chỉ thấy máy offline.
+- Chụp desktop bảo mật dùng GDI nên chậm hơn chụp thường. H.264 vẫn nén từ khung này.
+- Chưa thử trên máy thật hay máy ảo. Test tự động chỉ phủ phần logic (registry giả, nền tảng giả). Bộ phát SYSTEM, `SendSAS` và registry thật cần thử trên một máy HS.
+
+## 17. Bật máy qua VLAN, nhiệt độ, gợi ý bảo trì (2026-12-08)
+
+### Bật máy qua VLAN (wake-proxy)
+
+Gói đánh thức (WOL) là broadcast tầng 2, nên không qua router. Trước đây Console chỉ bật được máy cùng mạng với máy GV.
+
+**`agent.wake`** `{ macs: [..] }`, tối đa 64 MAC mỗi lệnh. Một máy HS đang bật phát gói đánh thức trong mạng của nó: broadcast toàn mạng và broadcast có hướng của từng card, 2 lượt cách nhau 1 giây. Lệnh có ký như mọi lệnh khác và không cần quyền quản trị. Lỗi: `no-macs`, `too-many-macs`, `bad-mac`.
+
+**Console chia việc** (`WakePlanner`) cho từng máy cần bật, theo địa chỉ lần cuối thấy máy đó:
+- Cùng mạng với máy GV (theo mặt nạ thật của card mạng GV), hoặc chưa từng thấy địa chỉ: Console tự phát như cũ.
+- Mạng khác, và có máy HS đang bật ở mạng đó: Console gửi `agent.wake` cho máy đó. Nếu mạng có nhiều máy đang bật thì việc được chia đều giữa chúng.
+- Mạng khác, không có máy nào đang bật: Console thử broadcast có hướng (vd. `10.0.3.255`).
+
+Console không biết mặt nạ mạng của VLAN khác, nên coi `/24` là cùng mạng. Đổi bằng `WakeSubnetPrefix` trong `teacher.json`. Vẫn bật theo đợt 5 máy, cách nhau 3 giây. Nhật ký GV `wol.sent` ghi máy nào được nhờ phát hộ.
+
+**Hạn chế:**
+- Cần ít nhất một máy đang bật trong VLAN đó. Bật máy đầu tiên của một VLAN đang tắt hết chỉ dựa được vào broadcast có hướng. Đa số router và switch tầng 3 chặn broadcast có hướng theo mặc định (Cisco: `no ip directed-broadcast`). Cách chắc chắn là để một máy luôn bật trong mỗi VLAN, hoặc nhờ quản trị mạng bật `ip directed-broadcast` (hay `ip helper-address` cho UDP 9) trên cổng VLAN đó.
+- Địa chỉ lần cuối thấy là địa chỉ của kết nối. Nếu có NAT giữa máy HS và máy GV, địa chỉ này là của NAT và kế hoạch sẽ sai.
+- WOL vẫn cần BIOS và card mạng bật Wake on LAN, và máy tắt kiểu Shut down (S5) phải có nguồn chờ. Code không sửa được những điều này.
+
+### Nhiệt độ
+
+`agent.inventory` thêm `temperatures: [{ zone, celsius }]`. Giá trị đọc từ bộ đếm hiệu năng `\Thermal Zone Information(*)\High Precision Temperature` (máy cũ thì dùng `Temperature`) qua PDH. Không cần WMI, quyền quản trị hay driver. Giá trị ngoài khoảng 1–130 °C bị bỏ. Cảnh báo "Nóng" từ 80 °C. Trang Thiết bị có thêm cột Nhiệt độ; Excel có thêm cột "Nhiệt độ (°C)". Báo cáo cũ không có trường này vẫn đọc được.
+
+**Hạn chế:** đây là vùng nhiệt ACPI do BIOS khai báo, thường là bo mạch hoặc vùng quanh CPU, không phải nhiệt độ từng nhân CPU. Nhiều máy bàn không có vùng nào, và nhiều máy để giá trị cố định (vd. 27,9 °C mãi). Đọc nhiệt độ nhân thật cần driver đọc MSR (kiểu WinRing0). Windows đã đưa loại driver này vào danh sách chặn, nên QLPM không cài. Nhiệt độ ổ cứng (SMART) cũng chưa đọc.
+
+### Gợi ý bảo trì
+
+`RoomAdvisor` chạy trên máy GV, đọc kết quả kiểm tra trong 30 ngày gần nhất và Sổ sửa chữa. Gợi ý xếp theo mức Khẩn / Nên làm / Tham khảo, mỗi mục kèm danh sách máy:
+- Ổ hệ thống sắp đầy; mức Khẩn khi dưới 2 GB trống.
+- Máy nóng; cả phòng nóng (hơn nửa số máy đo được trên 60 °C).
+- Mạng: tách lỗi chung một cổng mạng (hơn nửa số máy, ít nhất 3 máy, cùng ping chậm hoặc không ping được: lỗi ở switch hoặc router) khỏi lỗi riêng từng máy (dây, cổng switch).
+- Card mạng chỉ chạy 10 Mbps.
+- DNS lỗi ở mọi máy; không máy nào ra được Internet.
+- RAM dưới 4 GB; lâu chưa khởi động lại; Windows cũ hơn số đông trong phòng.
+- Máy sửa từ 3 lần trong 90 ngày; lỗi báo hơn 14 ngày chưa xử lý.
+- Kết quả kiểm tra đã cũ.
+
+Đây là luật cố định, không phải mô hình học máy. Nó không đoán được lỗi mà số liệu không cho thấy (ổ cứng sắp hỏng, RAM lỗi…).
+
+**Viết thành kế hoạch bằng AI.** Nút này gửi các gợi ý tới Trợ lý AI đang bật trong Cài đặt (xem §18) để viết lại thành kế hoạch dễ đọc. Mô hình có thể diễn đạt sai, nên Console luôn hiện kèm danh sách gợi ý gốc.
+
+## 18. Trợ lý AI: Ollama hoặc Amazon Bedrock (2026-12-09)
+
+**Cài đặt.** Cài đặt → "Trợ lý AI" chọn một trong ba: Tắt, Ollama trên máy này, hoặc Amazon Bedrock. Lựa chọn lưu trong `teacher.json` ở khóa `ai` (`provider`, `ollamaUrl`, `ollamaModel`, `bedrockRegion`, `bedrockModel`), nhưng người dùng chỉ sửa qua giao diện. Các khóa cũ `AdviceModelUrl`/`AdviceModel` bị bỏ.
+
+- **Ollama.** Chỉ nhận địa chỉ loopback (mặc định `http://127.0.0.1:11434`), nên nội dung không rời máy. Danh sách mô hình lấy từ `/api/tags`; trò chuyện qua `/api/chat` (`stream:false`). Console đặt `num_ctx` theo độ dài tài liệu (8k–64k) vì mặc định của Ollama nhỏ và cắt im lặng phần đầu.
+- **Bedrock.** Dùng API key Bedrock (`Authorization: Bearer`). Key **không** nằm trong `teacher.json`: nó được mã hóa DPAPI theo tài khoản Windows ở `bedrock-key.bin` trong thư mục dữ liệu người dùng; ô nhập để trống nghĩa là giữ key cũ, nút "Xóa key" xóa tệp. "Tải danh sách mô hình" gọi `GET bedrock.<vùng>/inference-profiles` (profile hệ thống, mục ghi "profile") và `GET /foundation-models` (ON_DEMAND, ra chữ). Gọi mô hình qua Converse API `bedrock-runtime.<vùng>/model/{id}/converse`. PDF, Word, Excel, HTML, CSV, txt, md được gửi nguyên tệp (tối đa 5 tệp, mỗi tệp 4,5 MB, tên trung tính `TaiLieuN` để tên tệp không thành lời nhắc chèn); định dạng khác hoặc tệp quá lớn được rút chữ tại máy. Ảnh: tối đa 20, mỗi ảnh 3,75 MB.
+- **Dữ liệu rời máy.** Với Bedrock, nội dung trò chuyện và tài liệu được gửi lên AWS. Giao diện nhắc điều này ở Cài đặt, cửa sổ trò chuyện và cửa sổ tạo bài giảng. Không nhập thông tin cá nhân của học sinh.
+
+**Rút chữ tài liệu (`DocumentText`).** docx, pptx (theo thứ tự trang chiếu), xlsx (sharedStrings), pdf (PdfPig), html, và các tệp văn bản. Tối đa 200 nghìn ký tự. PDF chỉ chứa ảnh quét không có chữ: báo lỗi, chưa có OCR. Định dạng khác (vd. .doc cũ với Ollama) báo "chưa đọc được".
+
+**Trò chuyện với AI.** Mục "Trò chuyện với AI" ở thanh bên mở một trang trong cửa sổ chính. Phiên chỉ nằm trong bộ nhớ: chuyển sang trang khác vẫn giữ, tắt Console hoặc bấm "Cuộc trò chuyện mới" là mất. Mỗi lượt gửi bằng AI đang cài đặt, nên đổi mô hình giữa chừng vẫn giữ được cuộc trò chuyện. Mỗi lượt đính kèm tối đa 5 tệp. Để không vượt giới hạn mô hình, chỉ lượt gần nhất có tệp mới mang theo tệp; lượt cũ hơn chỉ còn ghi chú tên tệp, và khi lịch sử quá 120 nghìn ký tự thì bỏ dần cặp hỏi–đáp cũ nhất. Lượt bị lỗi không được giữ: câu hỏi và tệp trả lại ô nhập để gửi lại.
+
+**Tạo bài giảng bằng AI.** Trang "Bài giảng / Game" → "Tạo bằng AI…": chọn tối đa 5 tài liệu (tổng 25 MB), nhập tên bài, lớp, yêu cầu thêm, có hay không câu hỏi ôn tập. AI trả về một tệp HTML tự chứa (không dùng CDN, chạy offline trong WebView2 của máy HS), dạng trang chiếu có nút Trước/Sau; câu hỏi ôn tập gửi kết quả qua `window.qlpm.report({diem, tong})` (§ bài giảng). Console tách HTML khỏi phần chữ thừa, vá thẻ đóng nếu câu trả lời bị cắt, cảnh báo nếu bài dùng tài nguyên ngoài, thêm `meta charset` nếu thiếu, rồi lưu vào `Bài giảng AI` trong thư mục tệp lớp. "Dùng bài này" nạp bài vào trang để mở trên máy HS như bài giảng thường. GV nên "Xem thử" trước khi phát vì AI có thể viết sai nội dung.

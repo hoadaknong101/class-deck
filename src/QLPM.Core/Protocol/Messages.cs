@@ -21,6 +21,10 @@ namespace QLPM.Core.Protocol;
 [JsonDerivedType(typeof(Classroom.QuizAnswerMessage), "quiz-answer")]
 [JsonDerivedType(typeof(Classroom.QuizAckMessage), "quiz-ack")]
 [JsonDerivedType(typeof(Classroom.LessonReportMessage), "lesson-report")]
+[JsonDerivedType(typeof(MachineAuthMessage), "machine-auth")]
+[JsonDerivedType(typeof(VideoFrameMessage), "vframe")]
+[JsonDerivedType(typeof(PresentFeedbackMessage), "present-fb")]
+[JsonDerivedType(typeof(Classroom.ExamEventMessage), "exam-event")]
 public abstract record Message;
 
 /// <summary>Agent → Console, thông điệp đầu tiên sau khi bắt tay TLS.</summary>
@@ -32,10 +36,40 @@ public sealed record HelloMessage(
     string AgentVersion,
     string OsVersion,
     /// <summary>MAC các card mạng vật lý (để Wake-on-LAN khi máy tắt). Thêm từ M1, có thể null.</summary>
-    IReadOnlyList<string>? MacAddresses = null) : Message;
+    IReadOnlyList<string>? MacAddresses = null,
+    /// <summary>Mốc nhật ký GV lớn nhất máy này từng thấy (Helper lưu). Console đối chiếu để phát hiện nhật ký bị cắt/sửa.</summary>
+    Audit.AuditAnchor? AuditWitness = null,
+    /// <summary>Khả năng của Agent (<see cref="AgentCaps"/>), để Console chọn cách gửi. Agent cũ: null.</summary>
+    IReadOnlyList<string>? Caps = null) : Message;
 
-/// <summary>Console → Agent, chấp nhận phiên.</summary>
-public sealed record WelcomeMessage(int ProtocolVersion, string TeacherName, int HeartbeatSeconds) : Message;
+public static class AgentCaps
+{
+    /// <summary>Giải nén được H.264 (Media Foundation có bộ giải nén).</summary>
+    public const string H264 = "h264";
+    /// <summary>Nhận được luồng chiếu qua multicast UDP.</summary>
+    public const string Multicast = "mcast";
+}
+
+/// <summary>
+/// Khung H.264 (Annex B, base64) của luồng <see cref="Stream"/>: Console → Agent khi chiếu mà máy không nhận được
+/// multicast. Khung khóa mang kèm SPS/PPS.
+/// </summary>
+public sealed record VideoFrameMessage(string Stream, long Seq, bool Key, int Width, int Height, string Data) : Message;
+
+/// <summary>
+/// Agent → Console trong buổi chiếu H.264: xin khung khóa (vừa mất gói, mới vào) và/hoặc xin chuyển sang nhận
+/// unicast qua TLS (không nhận được multicast: switch chặn, khác VLAN…).
+/// </summary>
+public sealed record PresentFeedbackMessage(string Stream, bool KeyRequest = false, bool Unicast = false, long MulticastFrames = 0) : Message;
+
+/// <summary>Console → Agent, chấp nhận phiên. <see cref="AuthNonce"/>: thách thức xác thực máy (Agent mới trả machine-auth).</summary>
+public sealed record WelcomeMessage(int ProtocolVersion, string TeacherName, int HeartbeatSeconds, string? AuthNonce = null) : Message;
+
+/// <summary>
+/// Agent → Console, ngay sau welcome: chữ ký khóa máy trên thách thức (<see cref="MachineAuth"/>). Không có khóa
+/// (Helper không chạy) thì chỉ có <see cref="Error"/>.
+/// </summary>
+public sealed record MachineAuthMessage(string? PublicKey, string? Signature, string? Error = null) : Message;
 
 /// <summary>Hai chiều. Agent gửi kèm trạng thái Helper.</summary>
 public sealed record HeartbeatMessage(long Seq, DateTimeOffset SentAt, string? HelperStatus = null) : Message;

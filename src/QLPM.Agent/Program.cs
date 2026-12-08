@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using QLPM.Core;
@@ -63,6 +63,7 @@ internal static class Program
         {
             Config = config,
             HelperPipeName = builder.Configuration["pipe"] ?? QlpmPaths.HelperPipeName,
+            JournalPath = Path.Combine(QlpmPaths.UserDataDir, "monitoring.jsonl"),
         });
         builder.Services.AddSingleton(sp => new AgentClient(sp.GetRequiredService<AgentOptions>(), sp.GetRequiredService<ILogger<AgentClient>>())
         {
@@ -85,7 +86,7 @@ internal static class Program
         WpfHost.Init(); // tài nguyên giao diện WPF-UI cho các cửa sổ học sinh (cùng kiểu với Console)
         host.Start();
         var lifetime = host.Services.GetRequiredService<IHostApplicationLifetime>();
-        using var tray = new AgentTray(host.Services.GetRequiredService<AgentClient>(), config.RoomId);
+        using var tray = new AgentTray(host.Services.GetRequiredService<AgentClient>(), config.RoomId, host.Services.GetRequiredService<ILogger<AgentTray>>());
         lifetime.ApplicationStopping.Register(() => tray.ExitThreadSafe());
         if (args.Contains("--show")) tray.ShowHome();
 #if DEBUG

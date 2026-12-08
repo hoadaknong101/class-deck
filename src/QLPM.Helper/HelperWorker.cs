@@ -16,7 +16,8 @@ public sealed class HelperOptions
     public required string PipeName { get; init; }
 }
 
-public sealed class HelperWorker(HelperOptions options, WebPolicyManager web, Win32Power power, NetConfigManager net, PackageInstaller installer, InputProxyManager proxies, ILogger<HelperWorker> log) : BackgroundService
+public sealed class HelperWorker(HelperOptions options, WebPolicyManager web, Win32Power power, NetConfigManager net, PackageInstaller installer,
+    IPackageBackend packages, InputProxyManager proxies, ExamSessionPolicy examPolicy, ILogger<HelperWorker> log) : BackgroundService
 {
     private readonly DateTimeOffset _startedAt = DateTimeOffset.UtcNow;
     private StudentConfig? _cached;
@@ -34,6 +35,8 @@ public sealed class HelperWorker(HelperOptions options, WebPolicyManager web, Wi
         // Lọc web: áp lại nếu còn hạn thuê, gỡ nếu đã hết (vd. máy tắt giữa giờ). Sau đó kiểm tra hạn mỗi 5s.
         try { web.Restore(); }
         catch (Exception ex) { log.LogError(ex, "Khôi phục chính sách web lỗi."); }
+        try { examPolicy.Restore(); }
+        catch (Exception ex) { log.LogError(ex, "Khôi phục chính sách thi lỗi."); }
         _ = Task.Run(async () =>
         {
             using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
@@ -45,10 +48,43 @@ public sealed class HelperWorker(HelperOptions options, WebPolicyManager web, Wi
                 catch (Exception ex) { log.LogError(ex, "Kiểm tra bộ phát input SYSTEM lỗi."); }
                 try { net.CheckExpiry(); }
                 catch (Exception ex) { log.LogError(ex, "Hoàn tác cấu hình mạng lỗi."); }
+                try { examPolicy.CheckExpiry(); }
+                catch (Exception ex) { log.LogError(ex, "Trả lại màn hình Ctrl+Alt+Del lỗi."); }
             }
         }, CancellationToken.None);
 
-        var server = new HelperPipeServer(options.PipeName, LoadConfig, HandleAsync, log);
+        // Khóa máy: tạo lần đầu, chỉ SYSTEM/Admin đọc được. Agent nhờ Helper ký thách thức xác thực máy.
+        System.Security.Cryptography.ECDsa? machineKey = null;
+        try
+        {
+            machineKey = MachineKeyStore.LoadOrCreate(MachineKeyStore.DefaultPath, out bool created);
+            log.LogInformation("{Action} khóa máy, vân tay {Fp}.", created ? "Đã tạo" : "Đã nạp",
+                Fingerprint.Pretty(Fingerprint.Of(machineKey.ExportSubjectPublicKeyInfo())));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException)
+        {
+            log.LogError("Không nạp/tạo được khóa máy: {Message}. Máy sẽ không xác thực được với GV.", ex.Message);
+        }
+
+        // Cập nhật QLPM: tin người ký của chính bản đang chạy, cộng updatePublishers trong student.json.
+        string? selfPublisher = SelfPublisher();
+        var currentVersion = AgentUpdatePolicy.Normalize(typeof(HelperWorker).Assembly.GetName().Version ?? new Version(0, 0));
+        installer.UpdateContext = () => LoadConfig() is { } c
+            ? new AgentUpdateContext([.. c.UpdatePublishers ?? [], .. selfPublisher is null ? Array.Empty<string>() : [selfPublisher]], currentVersion)
+            : null;
+        try
+        {
+            int removed = installer.CleanupUpdates(TimeSpan.FromMinutes(30));
+            if (removed > 0) log.LogInformation("Đã dọn {Count} thư mục cập nhật cũ.", removed);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { log.LogDebug("Dọn thư mục cập nhật lỗi: {Message}", ex.Message); }
+
+        var server = new HelperPipeServer(options.PipeName, LoadConfig, HandleAsync, log)
+        {
+            MachineKey = () => machineKey,
+            Witness = QLPM.Core.Audit.AuditWitnessStore.ForMachine(),
+            TeacherKeyUsed = PromoteTeacherKey,
+        };
         await server.RunAsync(stoppingToken);
     }
 
@@ -81,26 +117,88 @@ public sealed class HelperWorker(HelperOptions options, WebPolicyManager web, Wi
         }
     }
 
-    /// <summary>Ghi phòng mới vào student.json (ghi file tạm rồi thay, giữ nguyên vân tay GV và cổng).</summary>
+    private readonly object _configWrite = new();
+
+    /// <summary>
+    /// Sửa student.json: đọc lại từ đĩa, <paramref name="change"/> trả mã lỗi (không ghi) hoặc null (ghi file tạm rồi thay).
+    /// </summary>
+    private string? UpdateConfig(Func<StudentConfig, string?> change, string what)
+    {
+        lock (_configWrite)
+        {
+            try
+            {
+                var config = StudentConfig.Load(options.ConfigPath);
+                if (change(config) is { } error) return error;
+                if (config.Validate().Count > 0) return "bad-config";
+                string temp = options.ConfigPath + ".tmp";
+                config.Save(temp);
+                File.Move(temp, options.ConfigPath, overwrite: true);
+                return null;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
+            {
+                log.LogError("Không ghi được student.json khi {What}: {Message}", what, ex.Message);
+                return "io-error";
+            }
+        }
+    }
+
+    /// <summary>Ghi phòng mới vào student.json (giữ nguyên vân tay GV và cổng).</summary>
     private PipeResponse MoveRoom(RoomMoveArgs args, string commandId)
+    {
+        string old = "";
+        string? error = UpdateConfig(c =>
+        {
+            old = c.RoomId;
+            if (string.Equals(old, args.NewRoom, StringComparison.Ordinal)) return "same-room";
+            c.RoomId = args.NewRoom;
+            return null;
+        }, "chuyển phòng");
+        if (error is not null) return PipeResponse.Fail(error);
+        log.LogWarning("GV chuyển máy từ phòng {Old} sang phòng {New} (lệnh {Id}).", old, args.NewRoom, commandId);
+        return PipeResponse.Success(new { from = old, to = args.NewRoom });
+    }
+
+    /// <summary>Đổi khóa GV, bước 1: tin thêm khóa mới (lệnh đã được khóa hiện tại ký).</summary>
+    private PipeResponse BeginRotation(TrustRotateArgs args, string commandId)
+    {
+        string? error = UpdateConfig(c => c.BeginTeacherRotation(args.NewFingerprint), "đổi khóa GV");
+        if (error is not null) return PipeResponse.Fail(error);
+        log.LogWarning("GV giới thiệu khóa mới {Fp} (lệnh {Id}): tin cả hai khóa tới khi khóa mới ký lệnh đầu tiên.",
+            Fingerprint.Pretty(args.NewFingerprint), commandId);
+        return PipeResponse.Success(new { next = Fingerprint.Normalize(args.NewFingerprint) });
+    }
+
+    /// <summary>Đổi khóa GV, bước 2: lệnh đầu tiên ký bằng khóa mới, khóa cũ thôi được tin.</summary>
+    private void PromoteTeacherKey(string signer)
+    {
+        if (LoadConfig() is not { } current || !Fingerprint.Matches(signer, current.NextTeacherFingerprint)) return;
+        bool promoted = false;
+        if (UpdateConfig(c => (promoted = c.PromoteIfNext(signer)) ? null : "unchanged", "chuyển hẳn sang khóa GV mới") is null && promoted)
+            log.LogWarning("Đã chuyển hẳn sang khóa GV mới {New}; khóa cũ {Old} không còn được tin.",
+                Fingerprint.Pretty(signer), Fingerprint.Pretty(current.TeacherFingerprint));
+    }
+
+    /// <summary>Vân tay người ký của chính QLPM.Helper.exe (null nếu chưa ký hoặc chữ ký hỏng).</summary>
+    private string? SelfPublisher()
     {
         try
         {
-            var config = StudentConfig.Load(options.ConfigPath);
-            string old = config.RoomId;
-            if (string.Equals(old, args.NewRoom, StringComparison.Ordinal)) return PipeResponse.Fail("same-room");
-            config.RoomId = args.NewRoom;
-            if (config.Validate().Count > 0) return PipeResponse.Fail("bad-config");
-            string temp = options.ConfigPath + ".tmp";
-            config.Save(temp);
-            File.Move(temp, options.ConfigPath, overwrite: true);
-            log.LogWarning("GV chuyển máy từ phòng {Old} sang phòng {New} (lệnh {Id}).", old, args.NewRoom, commandId);
-            return PipeResponse.Success(new { from = old, to = args.NewRoom });
+            if (Environment.ProcessPath is not { } path) return null;
+            var info = packages.Inspect(path);
+            if (info.Trust is not (null or "untrusted-root") || info.SignerFingerprint is null)
+            {
+                log.LogInformation("Helper chưa được ký ({Trust}): chỉ nhận bản cập nhật ký bởi người trong updatePublishers.", info.Trust ?? "?");
+                return null;
+            }
+            log.LogInformation("Nhận bản cập nhật QLPM ký bởi {Signer} ({Fp}).", info.SignerName, Fingerprint.Pretty(info.SignerFingerprint));
+            return info.SignerFingerprint;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
+        catch (Exception ex)
         {
-            log.LogError("Không ghi được student.json khi chuyển phòng: {Message}", ex.Message);
-            return PipeResponse.Fail("io-error");
+            log.LogWarning("Không đọc được chữ ký của Helper: {Message}", ex.Message);
+            return null;
         }
     }
 
@@ -182,6 +280,37 @@ public sealed class HelperWorker(HelperOptions options, WebPolicyManager web, Wi
                 string? error = args is null ? "bad-args" : args.Validate();
                 if (error is not null) return Task.FromResult(PipeResponse.Fail(error));
                 return Task.FromResult(MoveRoom(args!, command.Id));
+            }
+            case CommandTypes.HelperSas:
+            {
+                string? error = SecureAttention.Send();
+                log.LogWarning("GV gửi Ctrl+Alt+Del (lệnh {Id}): {Result}.", command.Id, error ?? "đã gửi");
+                return Task.FromResult(error is null ? PipeResponse.Success(new { sent = true }) : PipeResponse.Fail(error));
+            }
+            case CommandTypes.QuizStart:
+            {
+                // Agent chuyển lệnh thi nghiêm ngặt đã ký sang: bỏ các lựa chọn của màn hình Ctrl+Alt+Del trong giờ thi.
+                var args = CommandArgs.Read<QLPM.Core.Classroom.QuizStartArgs>(command.Args);
+                if (args is null || args.Validate() is not null) return Task.FromResult(PipeResponse.Fail("bad-args"));
+                if (args.Lockdown is not { LockSecureOptions: true }) return Task.FromResult(PipeResponse.Fail("not-strict"));
+                // Hạn: thời gian làm bài + 10 phút (máy chậm, GV thu muộn); GV thu bài thì trả lại ngay.
+                var lease = TimeSpan.FromMinutes(Math.Max(1, args.DurationMinutes) + 10);
+                string? error = examPolicy.Apply(args.Id, lease);
+                return Task.FromResult(error is null ? PipeResponse.Success(new { locked = true }) : PipeResponse.Fail(error));
+            }
+            case CommandTypes.QuizStop:
+            {
+                var args = CommandArgs.Read<QLPM.Core.Classroom.QuizStopArgs>(command.Args);
+                if (args is null) return Task.FromResult(PipeResponse.Fail("bad-args"));
+                examPolicy.Release(args.Id);
+                return Task.FromResult(PipeResponse.Success(new { released = args.Id }));
+            }
+            case CommandTypes.HelperTrustRotate:
+            {
+                var args = CommandArgs.Read<TrustRotateArgs>(command.Args);
+                string? error = args is null ? "bad-args" : args.Validate();
+                if (error is not null) return Task.FromResult(PipeResponse.Fail(error));
+                return Task.FromResult(BeginRotation(args!, command.Id));
             }
             case CommandTypes.HelperDeployCancel:
             {

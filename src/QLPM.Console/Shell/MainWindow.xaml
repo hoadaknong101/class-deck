@@ -1,9 +1,10 @@
-﻿<ui:FluentWindow x:Class="QLPM.Console.Shell.MainWindow"
+<ui:FluentWindow x:Class="QLPM.Console.Shell.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         xmlns:local="clr-namespace:QLPM.Console.Common"
         xmlns:map="clr-namespace:QLPM.Console.Features.Classroom.Map"
+        xmlns:ai="clr-namespace:QLPM.Console.Features.Ai"
         Title="QLPM — Quản lý phòng máy" Height="880" Width="1440" MinWidth="1100" MinHeight="660" FontSize="15"
         WindowStartupLocation="CenterScreen" Icon="pack://application:,,,/Assets/qlpm.ico"
         ExtendsContentIntoTitleBar="True" WindowBackdropType="Mica" WindowCornerPreference="Round"
@@ -115,11 +116,6 @@
             <Setter Property="Filled" Value="True"/>
             <Setter Property="FontSize" Value="20"/>
             <Setter Property="Margin" Value="0,0,12,0"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-        </Style>
-        <Style x:Key="CardTitle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="16"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
     </ui:FluentWindow.Resources>
@@ -408,6 +404,13 @@
                             <StackPanel Orientation="Horizontal">
                                 <ui:SymbolIcon Symbol="HatGraduation24" Style="{StaticResource NavIcon}" Foreground="#D97706"/>
                                 <TextBlock Text="Bài giảng / Game"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="ChatNav" Style="{StaticResource NavItem}" Click="ChatNav_Click" AutomationProperties.Name="Trò chuyện với AI"
+                                ToolTip="Hỏi trợ lý AI (soạn câu hỏi, giải thích, viết thông báo…); cuộc trò chuyện giữ tới khi tắt Console">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="Sparkle24" Style="{StaticResource NavIcon}" Foreground="#9333EA"/>
+                                <TextBlock Text="Trò chuyện với AI"/>
                             </StackPanel>
                         </Button>
                         <Button x:Name="StudentsNav" Style="{StaticResource NavItem}" Click="StudentsNav_Click" AutomationProperties.Name="Học sinh"
@@ -804,9 +807,46 @@
                                         <ui:Button DockPanel.Dock="Right" Icon="{ui:SymbolIcon Copy24}" Content="Sao chép" Click="CopyFingerprint_Click" Margin="8,0,0,0"/>
                                         <TextBox x:Name="FingerprintBox" IsReadOnly="True" FontFamily="Consolas" FontSize="13" TextWrapping="Wrap"/>
                                     </DockPanel>
-                                    <TextBlock Margin="32,4,0,0" Style="{StaticResource HintText}"
-                                               Text="So vân tay này với student.json trên máy học sinh khi cần kiểm tra. Đổi khóa GV thì phải cài lại student.json cho mọi máy."/>
+                                    <TextBlock Margin="32,4,0,0" Style="{StaticResource HintText}" TextWrapping="Wrap"
+                                               Text="So vân tay này với student.json trên máy học sinh khi cần kiểm tra. Ai có khóa này là ra lệnh được cho mọi máy học sinh tin nó."/>
+                                    <WrapPanel Margin="32,10,0,0">
+                                        <ui:Button x:Name="RotateKeyButton" Icon="{ui:SymbolIcon ArrowSync24}" Content="Đổi khóa…" Click="RotateKey_Click" Margin="0,0,8,0"
+                                                   ToolTip="Tạo khóa mới và chuyển các máy học sinh sang khóa mới qua mạng (máy phải bật trong lúc đổi)"/>
+                                        <ui:Button Icon="{ui:SymbolIcon ArrowExportLtr24}" Content="Xuất khóa…" Click="ExportKey_Click" Margin="0,0,8,0"
+                                                   ToolTip="Lưu khóa ra file .pfx có mật khẩu để dùng ở máy giáo viên khác hoặc cất dự phòng"/>
+                                        <ui:Button x:Name="ImportKeyButton" Icon="{ui:SymbolIcon ArrowImport24}" Content="Nhập khóa…" Click="ImportKey_Click"
+                                                   ToolTip="Dùng khóa đã xuất từ máy giáo viên khác (máy học sinh không cần cài lại)"/>
+                                    </WrapPanel>
+                                    <Border x:Name="RotationPanel" Visibility="Collapsed" Margin="32,12,0,0" Padding="12" CornerRadius="6"
+                                            Background="{DynamicResource SystemFillColorCautionBackgroundBrush}">
+                                        <StackPanel>
+                                            <TextBlock Text="Đang đổi khóa giáo viên" FontWeight="SemiBold"/>
+                                            <TextBlock x:Name="RotationText" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                            <WrapPanel Margin="0,8,0,0">
+                                                <ui:Button x:Name="RotationSendButton" Icon="{ui:SymbolIcon Send24}" Content="Gửi tới máy đang bật" Click="RotationSend_Click" Margin="0,0,8,0"/>
+                                                <ui:Button Appearance="Primary" Icon="{ui:SymbolIcon Checkmark24}" Content="Hoàn tất đổi khóa…" Click="RotationFinish_Click" Margin="0,0,8,0"/>
+                                                <ui:Button Icon="{ui:SymbolIcon Dismiss24}" Content="Hủy" Click="RotationCancel_Click"/>
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </Border>
                                 </StackPanel>
+                            </Border>
+
+                            <!-- Xác thực máy học sinh -->
+                            <Border Style="{StaticResource SettingsCard}">
+                                <DockPanel>
+                                    <ui:ToggleSwitch x:Name="RequireAuthCheck" DockPanel.Dock="Right" IsChecked="True" VerticalAlignment="Center"
+                                                     Checked="RequireAuth_Changed" Unchecked="RequireAuth_Changed"
+                                                     AutomationProperties.Name="Bắt buộc xác thực khóa máy"/>
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <ui:SymbolIcon Symbol="ShieldKeyhole24" Filled="True" FontSize="22" Foreground="#0F766E" Margin="0,0,10,0"/>
+                                            <TextBlock Text="Bắt buộc xác thực khóa máy" Style="{StaticResource CardTitle}"/>
+                                        </StackPanel>
+                                        <TextBlock Margin="32,4,12,0" Style="{StaticResource HintText}"
+                                                   Text="Mỗi máy HS có khóa riêng do dịch vụ QLPM Helper giữ. GV duyệt một lần, từ đó máy khác mạo tên máy sẽ bị chặn. Tắt chỉ khi thử với máy không cài Helper."/>
+                                    </StackPanel>
+                                </DockPanel>
                             </Border>
 
                             <!-- Chiếu màn hình -->
@@ -850,6 +890,9 @@
                                                Text="Chỉ một luồng hình tới máy GV nên dùng mức cao được (Mượt, nét ≈ 40–50 Mbps khi hình đổi liên tục). Đổi được ngay trong cửa sổ điều khiển; lựa chọn được nhớ cho lần sau."/>
                                 </StackPanel>
                             </Border>
+
+                            <!-- Trợ lý AI -->
+                            <ai:AiSettingsCard x:Name="AiSettings"/>
 
                             <!-- Giao diện -->
                             <Border Style="{StaticResource SettingsCard}">

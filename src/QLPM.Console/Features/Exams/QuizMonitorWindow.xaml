@@ -114,6 +114,15 @@
                                 Visibility="{Binding HandRaised, Converter={StaticResource BoolToVis}}">
                             <ui:SymbolIcon Symbol="HandRight24" Filled="True" FontSize="17" Foreground="White"/>
                         </Border>
+                        <!-- Vi phạm (thi nghiêm ngặt) -->
+                        <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8" CornerRadius="8" Padding="8,3,10,3"
+                                Background="#DC2626" ToolTip="{Binding ViolationText}"
+                                Visibility="{Binding HasViolations, Converter={StaticResource BoolToVis}}">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="Warning24" Filled="True" FontSize="14" Foreground="White" Margin="0,0,5,0"/>
+                                <TextBlock Text="{Binding ViolationBadge}" FontSize="12" FontWeight="SemiBold" Foreground="White"/>
+                            </StackPanel>
+                        </Border>
                         <!-- Điểm khi đã nộp -->
                         <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="8" CornerRadius="8" Padding="10,3"
                                 Background="#E6000000" Visibility="{Binding HasScore, Converter={StaticResource BoolToVis}}">

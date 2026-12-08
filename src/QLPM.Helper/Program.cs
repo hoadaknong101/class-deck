@@ -33,6 +33,11 @@ builder.Services.AddSingleton<QLPM.Core.Admin.INetworkBackend, Win32NetworkBacke
 builder.Services.AddSingleton(sp => new QLPM.Core.Admin.NetConfigManager(
     sp.GetRequiredService<QLPM.Core.Admin.INetworkBackend>(), sp.GetRequiredService<ILogger<QLPM.Core.Admin.NetConfigManager>>()));
 builder.Services.AddSingleton<InputProxyManager>();
+builder.Services.AddSingleton<QLPM.Core.Admin.IPolicyRegistry, Win32PolicyRegistry>();
+builder.Services.AddSingleton(sp => new QLPM.Core.Admin.ExamSessionPolicy(
+    sp.GetRequiredService<QLPM.Core.Admin.IPolicyRegistry>(),
+    Path.Combine(QlpmPaths.MachineDataDir, "state", "exam-policy.json"),
+    sp.GetRequiredService<ILogger<QLPM.Core.Admin.ExamSessionPolicy>>()));
 builder.Services.AddSingleton<QLPM.Core.Admin.IPackageBackend, Win32PackageBackend>();
 builder.Services.AddSingleton(sp => new QLPM.Core.Admin.PackageInstaller(
     Path.Combine(QlpmPaths.MachineDataDir, "deploy"),

@@ -48,6 +48,8 @@ public sealed class TeacherServer : IAsyncDisposable
     public event Action<StudentInfo>? StudentDisconnected;
     /// <summary>Ảnh màn hình thu nhỏ mới (tên máy, thông điệp). Gọi trên luồng mạng.</summary>
     public event Action<string, ThumbnailMessage>? ThumbnailReceived;
+    /// <summary>Máy HS phản hồi buổi chiếu H.264 (xin khung khóa / xin unicast).</summary>
+    public event Action<string, PresentFeedbackMessage>? PresentFeedback;
     /// <summary>Khung hình của phiên điều khiển (thumb có Stream).</summary>
     public event Action<string, ThumbnailMessage>? ScreenFrameReceived;
 
@@ -62,9 +64,22 @@ public sealed class TeacherServer : IAsyncDisposable
 
     /// <summary>Dữ liệu trang bài giảng gửi về (máy, thông điệp).</summary>
     public Action<string, Classroom.LessonReportMessage>? LessonReportHandler { get; set; }
+    /// <summary>Sự kiện thi nghiêm ngặt từ máy HS (rời cửa sổ thi, đóng ứng dụng cấm…). Trả bản ghi đã nhận hoặc null nếu bỏ.</summary>
+    public Func<string, Classroom.ExamEventMessage, Classroom.ExamEventRecord?>? ExamEventHandler { get; set; }
 
     /// <summary>Giới hạn một file HS gửi lên (Console còn kiểm theo bài).</summary>
     public const long MaxInboundFileBytes = (long)Classroom.AssignmentLimits.MaxSubmitMBLimit << 20;
+
+    /// <summary>
+    /// Máy có được nhận lệnh và gửi dữ liệu lên (bài nộp, bài thi…) không. Console đặt theo duyệt máy + xác thực khóa
+    /// máy; null = mọi máy (test). Kiểm lại ở đây để máy chưa duyệt không bao giờ nhận lệnh dù UI có sót.
+    /// </summary>
+    public Func<StudentInfo, bool>? Authorize { get; set; }
+
+    /// <summary>Nhật ký bị cắt hoặc bị sửa (phát hiện nhờ mốc máy HS báo lại). Tham số: máy báo, kết quả, mốc.</summary>
+    public event Action<string, AnchorCheck, AuditAnchor>? AuditTamperDetected;
+
+    private bool IsAuthorized(Session s) => Authorize is not { } f || f(s.Snapshot());
 
     /// <summary>Nếu khác null: tự gửi lệnh bắt đầu xem màn hình cho mỗi máy vừa kết nối.</summary>
     public ThumbnailSettings? AutoThumbnails { get; set; }
@@ -174,12 +189,16 @@ public sealed class TeacherServer : IAsyncDisposable
         if (!_sessions.TryGetValue(machineName, out var session))
             return new CommandResultMessage("", false, "offline");
 
+        if (!IsAuthorized(session)) return new CommandResultMessage("", false, "not-approved");
+
         var body = _identity.Signer.CreateBody(type, _settings.RoomId, session.MachineName, args);
+        // Ghi nhật ký TRƯỚC khi ký, rồi gắn mốc (seq, hash) của chính dòng đó vào lệnh: máy HS giữ mốc làm nhân chứng.
+        var issued = _audit.Append("command.issued", new { id = body.Id, type, target = session.MachineName, args });
+        body = body with { AuditSeq = issued.Seq, AuditHash = issued.Hash };
         var signed = _identity.Signer.Sign(body);
         var tcs = new TaskCompletionSource<CommandResultMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
         session.Pending[body.Id] = tcs;
 
-        _audit.Append("command.issued", new { id = body.Id, type, target = session.MachineName, args });
         try
         {
             await session.Connection.SendAsync(new CommandMessage(signed), ct).ConfigureAwait(false);
@@ -276,7 +295,34 @@ public sealed class TeacherServer : IAsyncDisposable
                 return;
             }
 
-            session = new Session(hello, remote, connection, client, _time.GetUtcNow(), ct);
+            CheckWitness(hello, remote);
+
+            string nonce = MachineAuth.NewNonce();
+            await connection.SendAsync(new WelcomeMessage(ProtocolConstants.Version, _settings.TeacherName,
+                (int)HeartbeatInterval.TotalSeconds, nonce), handshake.Token).ConfigureAwait(false);
+
+            // Agent mới trả machine-auth ngay sau welcome; Agent cũ gửi heartbeat. Chờ tối đa hết hạn bắt tay.
+            var firstAfter = await connection.ReceiveAsync(handshake.Token).ConfigureAwait(false);
+            if (firstAfter is null) return;
+            string authStatus = MachineAuthStatus.Unsupported;
+            string? machineKey = null;
+            Message? pending = firstAfter;
+            if (firstAfter is MachineAuthMessage auth)
+            {
+                pending = null;
+                if (auth.PublicKey is null)
+                    authStatus = MachineAuthStatus.UnavailablePrefix + (auth.Error is { Length: > 0 and <= 64 } e ? e : "unknown");
+                else
+                {
+                    machineKey = MachineAuth.Verify(new MachineAuthRequest(nonce, hello.RoomId, _identity.Fingerprint, hello.MachineName),
+                        new MachineAuthProof(auth.PublicKey, auth.Signature ?? ""));
+                    authStatus = machineKey is null ? MachineAuthStatus.Failed : MachineAuthStatus.Verified;
+                }
+            }
+            if (authStatus != MachineAuthStatus.Verified)
+                _log.LogWarning("{Remote}: máy {Machine} không xác thực được khóa máy ({Status}).", remote, hello.MachineName, authStatus);
+
+            session = new Session(hello, remote, connection, client, _time.GetUtcNow(), ct) { AuthStatus = authStatus, MachineKey = machineKey };
             if (_sessions.TryGetValue(hello.MachineName, out var old))
             {
                 _log.LogInformation("{Machine} kết nối lại, đóng phiên cũ.", hello.MachineName);
@@ -284,17 +330,14 @@ public sealed class TeacherServer : IAsyncDisposable
             }
             _sessions[hello.MachineName] = session;
 
-            await connection.SendAsync(new WelcomeMessage(ProtocolConstants.Version, _settings.TeacherName,
-                (int)HeartbeatInterval.TotalSeconds), handshake.Token).ConfigureAwait(false);
-
             _log.LogInformation("Máy {Machine} ({User}) đã kết nối từ {Remote}.", hello.MachineName, hello.UserName, remote);
-            _audit.Append("student.connect", new { machine = hello.MachineName, user = hello.UserName, remote, version = hello.AgentVersion });
+            _audit.Append("student.connect", new { machine = hello.MachineName, user = hello.UserName, remote, version = hello.AgentVersion, auth = authStatus, machineKey });
             StudentChanged?.Invoke(session.Snapshot());
             if (AutoThumbnails is { } thumbs)
                 Task.Run(() => SendCommandAsync(hello.MachineName, CommandTypes.ScreenThumbsStart, CommandArgs.ToElement(thumbs)), CancellationToken.None).Forget();
 
             var heartbeat = Task.Run(() => HeartbeatLoopAsync(session), CancellationToken.None);
-            await ReceiveLoopAsync(session).ConfigureAwait(false);
+            await ReceiveLoopAsync(session, pending).ConfigureAwait(false);
             await session.CloseAsync(null).ConfigureAwait(false);
             await heartbeat.ConfigureAwait(false);
         }
@@ -339,13 +382,42 @@ public sealed class TeacherServer : IAsyncDisposable
         return null;
     }
 
-    private async Task ReceiveLoopAsync(Session session)
+    private readonly HashSet<string> _tamperReported = [];
+
+    /// <summary>Đối chiếu mốc nhật ký máy HS báo với nhật ký trên đĩa; lệch thì báo động (mỗi kiểu một lần mỗi lần chạy).</summary>
+    private void CheckWitness(HelloMessage hello, string remote)
+    {
+        if (hello.AuditWitness is not { } anchor) return;
+        AnchorCheck check;
+        try { check = _audit.CheckAnchor(anchor); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { check = AnchorCheck.Truncated; }
+        if (check == AnchorCheck.Ok) return;
+        var head = _audit.Head;
+        _log.LogError("NHẬT KÝ GV BỊ {Kind}: máy {Machine} ({Remote}) đã nhận lệnh ở dòng {Seq} nhưng nhật ký hiện chỉ tới dòng {Head}.",
+            check == AnchorCheck.Truncated ? "CẮT/XÓA" : "SỬA", hello.MachineName, remote, anchor.Seq, head.Seq);
+        _audit.Append("audit.tamper", new { kind = check.ToString().ToLowerInvariant(), machine = hello.MachineName, witnessSeq = anchor.Seq, witnessHash = anchor.Hash, headSeq = head.Seq });
+        bool first;
+        lock (_tamperReported) first = _tamperReported.Add(check + ":" + anchor.Seq);
+        if (first) AuditTamperDetected?.Invoke(hello.MachineName, check, anchor);
+    }
+
+    private async Task ReceiveLoopAsync(Session session, Message? first = null)
     {
         while (true)
         {
-            var message = await session.Connection.ReceiveAsync(session.Token).ConfigureAwait(false);
+            var message = first ?? await session.Connection.ReceiveAsync(session.Token).ConfigureAwait(false);
+            first = null;
             if (message is null) return;
             session.LastSeen = _time.GetUtcNow();
+            // Máy chưa được duyệt / chưa xác thực: chỉ giữ kết nối, bỏ mọi dữ liệu gửi lên.
+            if (message is Classroom.SubmitMessage or Classroom.QuizAnswerMessage or Classroom.LessonReportMessage or BlobChunkMessage
+                    or Classroom.ExamEventMessage
+                && !IsAuthorized(session))
+            {
+                if (message is Classroom.SubmitMessage s)
+                    _ = session.Connection.SendAsync(new Classroom.SubmitAckMessage(s.SubmissionId, false, "not-approved"), CancellationToken.None).ContinueWith(_ => { }, TaskScheduler.Default);
+                continue;
+            }
 
             switch (message)
             {
@@ -375,11 +447,18 @@ public sealed class TeacherServer : IAsyncDisposable
                     if (quizAck is not null) _ = session.Connection.SendAsync(quizAck, CancellationToken.None).ContinueWith(_ => { }, TaskScheduler.Default);
                     if (answer.Final) _audit.Append("quiz.submit", new { machine = session.MachineName, quiz = answer.QuizId, student = answer.StudentName, ok = quizAck?.Ok, score = quizAck?.Score });
                     break;
+                case Classroom.ExamEventMessage exam:
+                    if (ExamEventHandler?.Invoke(session.MachineName, exam) is { } accepted && Classroom.ExamEventKinds.IsViolation(accepted.Kind))
+                        _audit.Append("exam.violation", new { machine = session.MachineName, quiz = exam.QuizId, kind = exam.Kind, detail = exam.Detail, count = exam.Count });
+                    break;
                 case Classroom.LessonReportMessage report:
                     LessonReportHandler?.Invoke(session.MachineName, report);
                     break;
                 case Classroom.SubmitMessage submit:
                     _ = Task.Run(() => HandleSubmitAsync(session, submit), CancellationToken.None);
+                    break;
+                case PresentFeedbackMessage fb:
+                    PresentFeedback?.Invoke(session.MachineName, fb);
                     break;
                 case HandMessage hand:
                     if (session.HandRaised != hand.Raised)
@@ -524,11 +603,14 @@ public sealed class TeacherServer : IAsyncDisposable
         public bool Online { get; set; } = true;
         public bool HandRaised { get; set; }
         public string? CloseReason { get; set; }
+        public string AuthStatus { get; init; } = MachineAuthStatus.Pending;
+        public string? MachineKey { get; init; }
         public CancellationToken Token => _cts.Token;
         public ConcurrentDictionary<string, TaskCompletionSource<CommandResultMessage>> Pending { get; } = new();
 
         public StudentInfo Snapshot() => new(Id, Hello.MachineName, Hello.UserName, Remote, Hello.AgentVersion,
-            Hello.OsVersion, ConnectedAt, LastSeen, HeartbeatSeq, HelperStatus, Online, HandRaised, Hello.MacAddresses);
+            Hello.OsVersion, ConnectedAt, LastSeen, HeartbeatSeq, HelperStatus, Online, HandRaised, Hello.MacAddresses, AuthStatus, MachineKey,
+            Hello.Caps?.Take(16).Where(c => c is { Length: <= 32 }).ToList());
 
         public async Task CloseAsync(string? reason)
         {

@@ -1,4 +1,5 @@
 ﻿using QLPM.Core.Agent;
+using Microsoft.Extensions.Logging;
 using QLPM.Core.Protocol;
 
 namespace QLPM.Agent;
@@ -21,9 +22,12 @@ internal sealed class AgentTray : ApplicationContext
     private readonly MonitoringBanner _controlBanner = new("🖱  Giáo viên đang điều khiển máy của bạn", Color.FromArgb(200, 110, 0), topCenter: true);
     private readonly Control _ui = new();
     private readonly StudentHomeWindow _home;
+    private readonly ILogger _log;
+    private ExamLockdownHost? _exam;
 
-    public AgentTray(AgentClient client, string room)
+    public AgentTray(AgentClient client, string room, ILogger? log = null)
     {
+        _log = log ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
         _client = client;
         _room = room;
         _ui.CreateControl(); // để Invoke về luồng UI
@@ -69,6 +73,7 @@ internal sealed class AgentTray : ApplicationContext
             else _presentation.Show("Đang chờ hình từ máy giáo viên…", args.LockInput);
         });
         client.PresentationFrame += OnPresentationFrame;
+        client.PresentationPicture += OnPresentationPicture;
         client.ControlChanged += args => OnUi(() =>
         {
             if (args is null) { _controlBanner.Hide(); return; }
@@ -87,7 +92,21 @@ internal sealed class AgentTray : ApplicationContext
         });
         client.QuizStarted += q => OnUi(() =>
         {
-            WpfHost.Show(new QuizWindow(_client, q));
+            var window = new QuizWindow(_client, q);
+            WpfHost.Show(window);
+            if (q.Args.Lockdown is null) return;
+            // Thi nghiêm ngặt: khóa đến khi nộp bài / GV thu bài (cửa sổ thi tự đóng sau khi nộp).
+            _exam?.Dispose();
+            var exam = new ExamLockdownHost(_client, q, window, _log);
+            _exam = exam;
+            window.Closed += (_, _) => { exam.Dispose(); if (_exam == exam) _exam = null; };
+            try { exam.Start(); }
+            catch (Exception ex)
+            {
+                _log.LogError(ex, "Không bật được chế độ thi nghiêm ngặt.");
+                _client.ReportExamEvent(new QLPM.Core.Classroom.ExamEventMessage(q.Args.Id, QLPM.Core.Classroom.ExamEventKinds.LockdownFailed,
+                    ex.GetType().Name, 1, DateTimeOffset.UtcNow));
+            }
         });
         client.LessonOpened += l => OnUi(() =>
         {
@@ -152,6 +171,38 @@ internal sealed class AgentTray : ApplicationContext
             Volatile.Write(ref _framePending, 0);
             if (_presentation.Active) _presentation.SetImage(image);
             else image.Dispose();
+        });
+    }
+
+    /// <summary>Ảnh H.264 đã giải nén (BGRA): dựng Bitmap rồi vẽ, cùng cơ chế bỏ khung khi UI chưa kịp.</summary>
+    private void OnPresentationPicture(QLPM.Core.Media.H264Decoder.DecodedFrame frame)
+    {
+        if (frame.Width <= 0 || frame.Height <= 0 || frame.Bgra.Length < frame.Width * frame.Height * 4) return;
+        if (Interlocked.Exchange(ref _framePending, 1) == 1) return;
+        Bitmap bitmap;
+        try
+        {
+            bitmap = new Bitmap(frame.Width, frame.Height, System.Drawing.Imaging.PixelFormat.Format32bppRgb);
+            var data = bitmap.LockBits(new Rectangle(0, 0, frame.Width, frame.Height), System.Drawing.Imaging.ImageLockMode.WriteOnly,
+                System.Drawing.Imaging.PixelFormat.Format32bppRgb);
+            try
+            {
+                int row = frame.Width * 4;
+                for (int y = 0; y < frame.Height; y++)
+                    System.Runtime.InteropServices.Marshal.Copy(frame.Bgra, y * row, data.Scan0 + y * data.Stride, row);
+            }
+            finally { bitmap.UnlockBits(data); }
+        }
+        catch (Exception ex) when (ex is ArgumentException or System.Runtime.InteropServices.ExternalException)
+        {
+            Volatile.Write(ref _framePending, 0);
+            return;
+        }
+        OnUi(() =>
+        {
+            Volatile.Write(ref _framePending, 0);
+            if (_presentation.Active) _presentation.SetImage(bitmap);
+            else bitmap.Dispose();
         });
     }
 
@@ -239,6 +290,7 @@ internal sealed class AgentTray : ApplicationContext
             _banner.Dispose();
             _blank.Dispose();
             _presentation.Dispose();
+            _exam?.Dispose();
             _controlBanner.Dispose();
             _home.CloseForReal();
             _ui.Dispose();

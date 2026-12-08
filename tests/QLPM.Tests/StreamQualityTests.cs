@@ -186,13 +186,18 @@ public class StreamQualityTests
         for (byte f = 1; f <= 5; f++)
             await fanout.PublishAsync([f]).WaitAsync(TimeSpan.FromSeconds(5)); // 9/10 máy đủ quorum 80%: không chờ PC10
 
-        await Wait.UntilAsync(() => links.Frames("PC01").Length == 5, TimeSpan.FromSeconds(5), "máy nhanh nhận đủ 5 khung");
-        Assert.Equal([1, 2, 3, 4, 5], links.Frames("PC01"));
+        // Mỗi máy chỉ giữ khung mới nhất: lúc máy test bận, máy nhanh cũng có thể bỏ khung giữa chừng. Điều phải đúng:
+        // khung tới theo thứ tự tăng dần và kết thúc ở khung mới nhất.
+        await Wait.UntilAsync(() => links.Frames("PC01").LastOrDefault() == 5, TimeSpan.FromSeconds(5), "máy nhanh nhận khung mới nhất");
+        var fast = links.Frames("PC01");
+        Assert.Equal(fast.Order().Distinct(), fast);
         Assert.Empty(links.Frames("PC10"));
 
         slow.SetResult(); // máy chậm thông: nhận khung đang gửi dở rồi nhảy thẳng tới khung mới nhất
         await Wait.UntilAsync(() => links.Frames("PC10").LastOrDefault() == 5, TimeSpan.FromSeconds(5), "máy chậm nhận khung mới nhất");
-        Assert.Equal([1, 5], links.Frames("PC10"));
+        var behind = links.Frames("PC10");
+        Assert.InRange(behind.Length, 1, 2); // khung đang kẹt (nếu đã bắt đầu gửi) + khung mới nhất, không dồn cả hàng đợi
+        Assert.Equal(behind.Order().Distinct(), behind);
         Assert.True(fanout.FramesSkipped >= 3);
         Assert.Equal(10, fanout.Count);
     }

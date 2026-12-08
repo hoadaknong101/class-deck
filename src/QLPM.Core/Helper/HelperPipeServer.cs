@@ -39,9 +39,24 @@ public sealed class HelperPipeServer
         _time = time ?? TimeProvider.System;
     }
 
+    /// <summary>Khóa riêng của máy (null = máy chưa có khóa, trả "no-machine-key").</summary>
+    public Func<System.Security.Cryptography.ECDsa?>? MachineKey { get; init; }
+    /// <summary>Nơi ghi nhân chứng nhật ký GV (null = không ghi).</summary>
+    public Audit.AuditWitnessStore? Witness { get; init; }
+
+    /// <summary>
+    /// Hai vòng nhận kết nối song song: lúc một vòng vừa nhận khách và đang tạo instance mới thì vòng kia vẫn đang nghe,
+    /// nên pipe không có khoảng trống nào khiến Agent thấy "không có Helper".
+    /// </summary>
     public async Task RunAsync(CancellationToken ct)
     {
         _log.LogInformation("Helper pipe '{Pipe}' sẵn sàng.", _pipeName);
+        await Task.WhenAll(AcceptLoopAsync(ct), AcceptLoopAsync(ct)).ConfigureAwait(false);
+    }
+
+    private async Task AcceptLoopAsync(CancellationToken ct)
+    {
+        await Task.Yield();
         while (!ct.IsCancellationRequested)
         {
             var pipe = CreatePipe();
@@ -94,8 +109,11 @@ public sealed class HelperPipeServer
 
             response = request?.Op switch
             {
-                PipeRequest.PingOp => PipeResponse.Success(new { version = QlpmPaths.ProductVersion }),
+                PipeRequest.PingOp => PipeResponse.Success(new { version = QlpmPaths.ProductVersion, machineKey = MachineKeyFingerprint() }),
                 PipeRequest.ExecOp => await ExecAsync(request.Command, request.FilePath, cts).ConfigureAwait(false),
+                PipeRequest.AuthOp => SignAuth(request.Auth),
+                PipeRequest.WitnessOp => RecordWitness(request.Command),
+                PipeRequest.WitnessGetOp => GetWitness(request.TeacherFingerprint),
                 _ => PipeResponse.Fail("bad-request"),
             };
 
@@ -112,6 +130,80 @@ public sealed class HelperPipeServer
         }
     }
 
+    private string? _machineFp;
+
+    /// <summary>Vân tay khóa máy (công khai) để HS đọc cho GV so khi duyệt máy.</summary>
+    private string? MachineKeyFingerprint()
+    {
+        if (_machineFp is not null) return _machineFp;
+        try { return _machineFp = MachineKey?.Invoke() is { } k ? Fingerprint.Of(k.ExportSubjectPublicKeyInfo()) : null; }
+        catch (Exception) { return null; }
+    }
+
+    private StudentConfig? TryConfig()
+    {
+        try { return _configProvider() is { } c && c.Validate().Count == 0 ? c : null; }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "Không đọc được student.json.");
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Chỉ ký cho đúng GV, đúng phòng, đúng tên máy đã cấu hình: tiến trình lạ trên máy này không lấy được chữ ký
+    /// dùng cho GV khác hay tên máy khác.
+    /// </summary>
+    private PipeResponse SignAuth(MachineAuthRequest? request)
+    {
+        if (request is null || string.IsNullOrEmpty(request.Nonce) || request.Nonce.Length > 128) return PipeResponse.Fail("bad-request");
+        if (TryConfig() is not { } config) return PipeResponse.Fail("not-configured");
+        if (!config.TrustedTeacherFingerprints().Any(p => Fingerprint.Matches(request.TeacherFingerprint, p))) return PipeResponse.Fail("untrusted-signer");
+        if (!string.Equals(request.RoomId, config.RoomId, StringComparison.OrdinalIgnoreCase)) return PipeResponse.Fail("wrong-room");
+        if (!string.Equals(request.MachineName, _machineName, StringComparison.OrdinalIgnoreCase)) return PipeResponse.Fail("wrong-machine");
+        System.Security.Cryptography.ECDsa? key;
+        try { key = MachineKey?.Invoke(); }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "Không nạp được khóa máy.");
+            return PipeResponse.Fail("no-machine-key");
+        }
+        if (key is null) return PipeResponse.Fail("no-machine-key");
+        return PipeResponse.Success(MachineAuth.Sign(key, request));
+    }
+
+    /// <summary>
+    /// Gọi sau mỗi lệnh đã kiểm chữ ký, với vân tay khóa đã ký. Helper dùng để chuyển hẳn sang khóa GV mới
+    /// khi lần đầu thấy khóa mới thật sự ký lệnh.
+    /// </summary>
+    public Action<string>? TeacherKeyUsed { get; init; }
+
+    private void NotifyKeyUsed(string? signer)
+    {
+        if (signer is null || TeacherKeyUsed is null) return;
+        try { TeacherKeyUsed(signer); }
+        catch (Exception ex) { _log.LogError(ex, "Ghi nhận khóa GV đã ký lệnh lỗi."); }
+    }
+
+    private PipeResponse RecordWitness(SignedCommand? command)
+    {
+        if (Witness is null) return PipeResponse.Fail("not-supported");
+        if (TryConfig() is not { } config) return PipeResponse.Fail("not-configured");
+        // Không dùng bộ chống phát lại chung: lệnh helper.* còn phải đi qua "exec" sau đó.
+        var result = new CommandVerifier(config.TrustedTeacherFingerprints(), config.RoomId, _machineName, new ReplayCache(), _time).Verify(command);
+        if (!result.Ok) return PipeResponse.Fail(result.Error!);
+        NotifyKeyUsed(result.SignerFingerprint);
+        bool advanced = Witness.Record(result.SignerFingerprint!, result.Body!, _time.GetUtcNow());
+        return PipeResponse.Success(new { advanced });
+    }
+
+    private PipeResponse GetWitness(string? teacherFingerprint)
+    {
+        if (Witness is null) return PipeResponse.Fail("not-supported");
+        if (!Fingerprint.IsValid(teacherFingerprint)) return PipeResponse.Fail("bad-request");
+        return PipeResponse.Success(Witness.Get(teacherFingerprint!));
+    }
+
     private async Task<PipeResponse> ExecAsync(SignedCommand? command, string? filePath, CancellationTokenSource cts)
     {
         var ct = cts.Token;
@@ -124,13 +216,14 @@ public sealed class HelperPipeServer
         }
         if (config is null || config.Validate().Count > 0) return PipeResponse.Fail("not-configured");
 
-        var verifier = new CommandVerifier(config.TeacherFingerprint, config.RoomId, _machineName, _replay, _time);
+        var verifier = new CommandVerifier(config.TrustedTeacherFingerprints(), config.RoomId, _machineName, _replay, _time);
         var result = verifier.Verify(command);
         if (!result.Ok)
         {
             _log.LogWarning("Helper TỪ CHỐI lệnh {Id}: {Error}", result.CommandId ?? "?", result.Error);
             return PipeResponse.Fail(result.Error!);
         }
+        NotifyKeyUsed(result.SignerFingerprint);
 
         var body = result.Body!;
         _log.LogInformation("Helper thực thi lệnh {Type} ({Id}).", body.Type, body.Id);

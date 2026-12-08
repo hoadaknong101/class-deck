@@ -76,6 +76,11 @@
                                           ToolTip="Mỗi máy nhận đáp án A, B, C… theo thứ tự khác nhau"/>
                                 <CheckBox x:Name="ShowScore" Style="{StaticResource OptionCheck}" Content="Cho HS xem điểm" IsChecked="True"
                                           ToolTip="Học sinh thấy điểm ngay sau khi nộp"/>
+                                <CheckBox x:Name="StrictCheck" Style="{StaticResource OptionCheck}" Content="Thi nghiêm ngặt"
+                                          ToolTip="Cửa sổ thi phủ toàn màn hình, chặn Win/Alt+Tab, đóng trình duyệt/chat/Task Manager, báo GV khi HS rời cửa sổ thi"/>
+                                <CheckBox x:Name="BlockWebCheck" Style="{StaticResource OptionCheck}" Content="Chặn Internet khi thi" IsChecked="True"
+                                          IsEnabled="{Binding IsChecked, ElementName=StrictCheck}"
+                                          ToolTip="Chặn Internet cả phòng trong giờ thi nghiêm ngặt, hết giờ trả lại như cũ"/>
                             </WrapPanel>
                         </StackPanel>
 

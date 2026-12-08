@@ -3,6 +3,8 @@ using System.IO;
 using System.Text;
 using System.Windows;
 using QLPM.Core.Admin;
+using QLPM.Core.Ai;
+using QLPM.Console.Features.Ai;
 using QLPM.Reports;
 using QLPM.Console.Shell;
 
@@ -15,17 +17,25 @@ public partial class DevicesPage : HostedPage
     private readonly Func<IReadOnlyList<string>?, Task<(int Ok, int Total)>> _check;
     private readonly Action<IReadOnlyList<string>> _openRepair;
     private readonly string _room;
+    private readonly Func<IReadOnlyList<RepairEntry>> _repairs;
+    private readonly AiService _ai;
     private List<DeviceRow> _rows = [];
+    private IReadOnlyList<Advice> _advice = [];
 
     public sealed record DeviceRow(string Machine, string State, bool HasWarning, string Cpu, string Ram, string Disk, string Gpu, string Screen,
-        string Ip, string Link, string Gateway, string Dns, string Internet, string Os, string Checked, string Details, string Search);
+        string Ip, string Link, string Gateway, string Dns, string Internet, string Os, string Checked, string Details, string Search,
+        string Temp = "");
 
     /// <param name="check">Kiểm tra các máy (null = cả phòng); trả về số máy trả lời được / số máy đã gửi.</param>
     public DevicesPage(string room, InventoryStore store, Func<IReadOnlyList<string>?, Task<(int Ok, int Total)>> check,
-        Action<IReadOnlyList<string>> openRepair)
+        Action<IReadOnlyList<string>> openRepair, Func<IReadOnlyList<RepairEntry>> repairs, AiService ai)
     {
         InitializeComponent();
         _room = room;
+        _repairs = repairs;
+        _ai = ai;
+        ai.Changed += RefreshAdvice;
+        Closed += (_, _) => ai.Changed -= RefreshAdvice;
         _store = store;
         _check = check;
         _openRepair = openRepair;
@@ -41,6 +51,7 @@ public partial class DevicesPage : HostedPage
         var selected = SelectedMachines().ToHashSet(StringComparer.OrdinalIgnoreCase);
         _rows = _store.All.Select(ToRow).ToList();
         ApplyFilter();
+        RefreshAdvice();
         foreach (var row in Grid.Items.OfType<DeviceRow>().Where(r => selected.Contains(r.Machine))) Grid.SelectedItems.Add(row);
     }
 
@@ -64,13 +75,47 @@ public partial class DevicesPage : HostedPage
         foreach (var n in r.Nics)
             details.AppendLine($"{(n.Wireless ? "Wi-Fi" : "Mạng")} {n.Name}: {string.Join(", ", n.Ipv4)}  MAC {n.Mac}  cổng {n.Gateway ?? "—"}  DNS {string.Join(", ", n.Dns)}  {(n.SpeedMbps > 0 ? n.SpeedMbps + " Mbps" : "")}");
         details.Append($"Ping cổng mạng {Ms(r.Net.GatewayPingMs)}  ·  phân giải {r.Net.DnsName} {Ms(r.Net.DnsMs)}  ·  ra Internet {Ms(r.Net.InternetMs)}");
+        if (r.Temperatures is { Count: > 0 } temps)
+            details.Append("\nNhiệt độ (vùng ACPI, không phải nhân CPU): " + string.Join(", ", temps.Select(t => $"{t.Zone} {t.Celsius:0} °C")));
         if (warnings.Count > 0) details.Append("\nCảnh báo: " + string.Join("; ", warnings));
         string ip = nic is null ? "" : string.Join(", ", nic.Ipv4);
         return new DeviceRow(r.Machine, state, warnings.Count > 0, r.Cpu, InventoryHealth.Gb(r.RamBytes),
             disk is null ? "" : $"{InventoryHealth.Gb(disk.Free)} / {InventoryHealth.Gb(disk.Total)}", r.Gpu ?? "", r.Screen ?? "", ip,
             nic is null ? "Không có" : nic.SpeedMbps > 0 ? (nic.SpeedMbps >= 1000 ? $"{nic.SpeedMbps / 1000.0:0.#} Gbps" : $"{nic.SpeedMbps} Mbps") + (nic.Wireless ? " Wi-Fi" : "") : "?",
             Ms(r.Net.GatewayPingMs), Ms(r.Net.DnsMs), Ms(r.Net.InternetMs), r.Os, r.CheckedAt.ToLocalTime().ToString("HH:mm dd/MM"),
-            details.ToString(), $"{r.Machine} {r.Cpu} {r.Gpu} {ip} {nic?.Mac} {r.Os} {state}");
+            details.ToString(), $"{r.Machine} {r.Cpu} {r.Gpu} {ip} {nic?.Mac} {r.Os} {state}",
+            r.MaxCelsius is { } c ? $"{c:0} °C" : "—");
+    }
+
+    private void RefreshAdvice()
+    {
+        _advice = RoomAdvisor.Analyze(_store.All, _repairs(), DateTimeOffset.UtcNow);
+        AdviceText.Text = RoomAdvisor.ToText(_advice);
+        int important = _advice.Count(a => a.Level >= AdviceLevel.Warning);
+        AdviceExpander.Header = _advice.Count == 0 ? "Gợi ý xử lý: không có" : $"Gợi ý xử lý: {_advice.Count} mục" + (important > 0 ? $" ({important} nên làm sớm)" : "");
+        if (important > 0 && _store.All.Count > 0 && !_adviceShown) { AdviceExpander.IsExpanded = true; _adviceShown = true; }
+        ModelButton.IsEnabled = _ai.Enabled && _advice.Count > 0;
+        ModelHint.Text = _ai.Enabled ? "AI: " + _ai.Describe() : "Muốn dùng: bật Trợ lý AI trong Cài đặt.";
+    }
+
+    private bool _adviceShown;
+
+    private void CopyAdvice_Click(object sender, RoutedEventArgs e) => Clipboard.SetText(AdviceText.Text);
+
+    private async void AskModel_Click(object sender, RoutedEventArgs e)
+    {
+        ModelText.Visibility = Visibility.Visible;
+        ModelButton.IsEnabled = false;
+        ModelText.Text = "AI đang viết… (Ollama trên máy không có GPU có thể mất vài phút)";
+        try
+        {
+            var (client, model) = _ai.CreateReady();
+            string text = await RoomAdvisor.ExplainAsync(client, model, _room, _store.All.Count, _advice, CancellationToken.None);
+            ModelText.Text = text + "\n\n(AI viết lại từ các gợi ý ở trên, có thể diễn đạt sai: đối chiếu với danh sách gốc.)";
+        }
+        catch (AiException ex) { ModelText.Text = ex.Message; }
+        catch (Exception ex) { ModelText.Text = "Lỗi: " + ex.Message; }
+        finally { ModelButton.IsEnabled = true; }
     }
 
     private void Filter_Changed(object sender, RoutedEventArgs e) => ApplyFilter();
@@ -86,7 +131,7 @@ public partial class DevicesPage : HostedPage
         SummaryText.Text = _rows.Count == 0
             ? "Chưa kiểm tra máy nào. Bấm Kiểm tra cả phòng: mỗi máy đọc cấu hình (CPU, RAM, ổ đĩa, card đồ họa, card mạng) và đo ping cổng mạng, DNS, Internet."
             : $"{_rows.Count} máy đã kiểm tra · {warn} máy có cảnh báo" + (shown.Count != _rows.Count ? $" · đang hiện {shown.Count}" : "") +
-              " · ngưỡng: ổ hệ thống trống dưới 5 GB hoặc 10%, RAM dưới 4 GB, mạng dưới 100 Mbps, ping cổng mạng trên 50 ms, chưa khởi động lại trên 7 ngày.";
+              " · ngưỡng: ổ hệ thống trống dưới 5 GB hoặc 10%, RAM dưới 4 GB, mạng dưới 100 Mbps, ping cổng mạng trên 50 ms, chưa khởi động lại trên 7 ngày, nhiệt độ từ 80 °C.";
     }
 
     private IReadOnlyList<string> SelectedMachines() => Grid.SelectedItems.OfType<DeviceRow>().Select(r => r.Machine).ToList();

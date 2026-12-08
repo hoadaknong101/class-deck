@@ -24,6 +24,12 @@ public interface IPackageBackend
     /// Dispose để tắt.
     /// </summary>
     IDisposable? BeginInteractive(string holder, bool lockLocalInput);
+
+    /// <summary>Kiểm chữ ký và đọc người ký (vân tay khóa công khai), tên sản phẩm, phiên bản của file.</summary>
+    PackageInfo Inspect(string path);
+
+    /// <summary>Chạy tiến trình tách rời (không chờ, không giết khi Helper dừng): bộ cài cập nhật sẽ dừng chính Helper.</summary>
+    void StartDetached(string fileName, string arguments);
 }
 
 /// <summary>
@@ -36,6 +42,14 @@ public sealed class PackageInstaller(string workRoot, IPackageBackend backend, I
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly object _currentLock = new();
     private (string TransferId, CancellationTokenSource Cts)? _current;
+
+    /// <summary>Người ký được phép và phiên bản đang cài; null = máy không nhận cập nhật QLPM.</summary>
+    public Func<AgentUpdateContext?>? UpdateContext { get; set; }
+
+    /// <summary>Chờ trước khi chạy bộ cài cập nhật, để kết quả kịp về tới GV (bộ cài sẽ dừng Helper và Agent).</summary>
+    public TimeSpan UpdateStartDelay { get; init; } = TimeSpan.FromSeconds(3);
+
+    public const string UpdateDirPrefix = "update-";
 
     /// <summary>GV bấm "Dừng cài": giết bộ cài đang chạy của đúng lần chuyển đó.</summary>
     public bool Cancel(string transferId)
@@ -68,6 +82,7 @@ public sealed class PackageInstaller(string workRoot, IPackageBackend backend, I
         string? error = args.Validate();
         if (error is not null) return PipeResponse.Fail(error);
         if (string.IsNullOrEmpty(sourcePath) || !Path.IsPathFullyQualified(sourcePath)) return PipeResponse.Fail("no-file");
+        if (args.AgentUpdate) return await UpdateAsync(args, sourcePath, ct).ConfigureAwait(false);
 
         if (!await _gate.WaitAsync(TimeSpan.FromMinutes(5), ct).ConfigureAwait(false)) return PipeResponse.Fail("busy");
         string dir = Path.Combine(workRoot, args.TransferId);
@@ -135,6 +150,85 @@ public sealed class PackageInstaller(string workRoot, IPackageBackend backend, I
             try { Directory.Delete(dir, recursive: true); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { log.LogDebug("Không xóa được {Dir}: {Message}", dir, ex.Message); }
         }
+    }
+
+    /// <summary>
+    /// Cập nhật QLPM: chép + băm như gói thường, rồi đòi chữ ký của người ký đã pin và phiên bản mới hơn.
+    /// Bộ cài chạy tách rời sau <see cref="UpdateStartDelay"/> (nó sẽ dừng Helper), nên thư mục được giữ lại
+    /// và chỉ dọn ở lần Helper khởi động sau (<see cref="CleanupUpdates"/>).
+    /// </summary>
+    private async Task<PipeResponse> UpdateAsync(DeployArgs args, string sourcePath, CancellationToken ct)
+    {
+        if (UpdateContext?.Invoke() is not { } context) return PipeResponse.Fail("not-supported");
+        if (!await _gate.WaitAsync(TimeSpan.FromMinutes(5), ct).ConfigureAwait(false)) return PipeResponse.Fail("busy");
+        string dir = Path.Combine(workRoot, UpdateDirPrefix + args.TransferId);
+        bool keep = false;
+        try
+        {
+            backend.CreateSecureDirectory(dir);
+            string package = Path.Combine(dir, args.FileName);
+            string? error = await CopyAndHashAsync(sourcePath, package, args, ct).ConfigureAwait(false);
+            if (error is not null)
+            {
+                log.LogWarning("Từ chối bản cập nhật {File}: {Error}", args.FileName, error);
+                return PipeResponse.Fail(error);
+            }
+            var info = backend.Inspect(package);
+            error = AgentUpdatePolicy.Check(info, context, args.AllowDowngrade);
+            if (error is not null)
+            {
+                log.LogWarning("Từ chối bản cập nhật {File} (phiên bản {Version}, người ký {Signer} {Fp}): {Error}",
+                    args.FileName, info.Version, info.SignerName ?? "(không)", info.SignerFingerprint ?? "", error);
+                return PipeResponse.Fail(error);
+            }
+
+            string arguments = $"{AgentUpdatePolicy.Arguments} /LOG=\"{Path.Combine(dir, "setup.log")}\"";
+            log.LogWarning("Cập nhật QLPM {From} → {To} (người ký {Signer}{SelfSigned}). Chạy bộ cài sau {Delay}s.",
+                context.CurrentVersion, info.Version, info.SignerName, info.Trust is null ? "" : ", tự ký", UpdateStartDelay.TotalSeconds);
+            var delay = UpdateStartDelay;
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(delay).ConfigureAwait(false);
+                try { backend.StartDetached(package, arguments); }
+                catch (Exception ex) { log.LogError(ex, "Không chạy được bộ cài cập nhật {File}.", package); }
+            });
+            keep = true;
+            return PipeResponse.Success(new
+            {
+                scheduled = true,
+                from = context.CurrentVersion.ToString(),
+                to = info.Version!.ToString(),
+                signer = info.SignerName,
+                selfSigned = info.Trust is not null,
+            });
+        }
+        finally
+        {
+            _gate.Release();
+            if (!keep)
+            {
+                try { Directory.Delete(dir, recursive: true); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { log.LogDebug("Không xóa được {Dir}: {Message}", dir, ex.Message); }
+            }
+        }
+    }
+
+    /// <summary>Xóa thư mục cập nhật đã chạy xong (cũ hơn <paramref name="olderThan"/>). Gọi lúc Helper khởi động.</summary>
+    public int CleanupUpdates(TimeSpan olderThan)
+    {
+        int removed = 0;
+        if (!Directory.Exists(workRoot)) return 0;
+        foreach (var dir in Directory.EnumerateDirectories(workRoot, UpdateDirPrefix + "*"))
+        {
+            try
+            {
+                if (DateTime.UtcNow - Directory.GetLastWriteTimeUtc(dir) < olderThan) continue;
+                Directory.Delete(dir, recursive: true);
+                removed++;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { log.LogDebug("Không xóa được {Dir}: {Message}", dir, ex.Message); }
+        }
+        return removed;
     }
 
     /// <summary>Sao chép nhưng không quá Size byte; băm trên chính bản sao để Agent không đổi được file sau khi kiểm.</summary>

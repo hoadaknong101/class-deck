@@ -14,6 +14,10 @@ internal sealed class FakePackageBackend : IPackageBackend
     public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public List<string> Runs { get; } = [];
     public string? SeenContent;
+    public PackageInfo Info = new(null, "QLPM", new string('A', 64), "QLPM Học sinh", new Version(0, 2, 0, 0));
+    public List<string> Detached { get; } = [];
+    public PackageInfo Inspect(string path) => Info;
+    public void StartDetached(string fileName, string arguments) => Detached.Add($"{Path.GetFileName(fileName)} {arguments}");
     public void CreateSecureDirectory(string path) => Directory.CreateDirectory(path);
     public string? VerifySignature(string path, out string? signer) { signer = TrustError is null ? "Contoso" : null; return TrustError; }
     public bool UserSession = true;

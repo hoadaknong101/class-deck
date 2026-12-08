@@ -39,6 +39,9 @@ public static class QlpmPaths
     /// <summary>Máy GV: bài HS nộp.</summary>
     public static string SubmissionsDir => Path.Combine(ClassFilesDir, "Bài nộp");
 
+    /// <summary>Máy GV: bài giảng HTML do trợ lý AI tạo.</summary>
+    public static string AiLessonsDir => Path.Combine(ClassFilesDir, "Bài giảng AI");
+
     /// <summary>
     /// Đường dẫn có nằm trong thư mục mà Controlled Folder Access bảo vệ mặc định (Documents, Desktop, Pictures,
     /// Videos, Music, Favorites, kể cả bản Public) hoặc thư mục OneDrive hay không. Ghi vào đó có thể bị Windows chặn.
