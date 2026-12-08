@@ -69,6 +69,7 @@ internal sealed class AgentTray : ApplicationContext
             else _presentation.Show("Đang chờ hình từ máy giáo viên…", args.LockInput);
         });
         client.PresentationFrame += OnPresentationFrame;
+        client.PresentationPicture += OnPresentationPicture;
         client.ControlChanged += args => OnUi(() =>
         {
             if (args is null) { _controlBanner.Hide(); return; }
@@ -152,6 +153,38 @@ internal sealed class AgentTray : ApplicationContext
             Volatile.Write(ref _framePending, 0);
             if (_presentation.Active) _presentation.SetImage(image);
             else image.Dispose();
+        });
+    }
+
+    /// <summary>Ảnh H.264 đã giải nén (BGRA): dựng Bitmap rồi vẽ, cùng cơ chế bỏ khung khi UI chưa kịp.</summary>
+    private void OnPresentationPicture(QLPM.Core.Media.H264Decoder.DecodedFrame frame)
+    {
+        if (frame.Width <= 0 || frame.Height <= 0 || frame.Bgra.Length < frame.Width * frame.Height * 4) return;
+        if (Interlocked.Exchange(ref _framePending, 1) == 1) return;
+        Bitmap bitmap;
+        try
+        {
+            bitmap = new Bitmap(frame.Width, frame.Height, System.Drawing.Imaging.PixelFormat.Format32bppRgb);
+            var data = bitmap.LockBits(new Rectangle(0, 0, frame.Width, frame.Height), System.Drawing.Imaging.ImageLockMode.WriteOnly,
+                System.Drawing.Imaging.PixelFormat.Format32bppRgb);
+            try
+            {
+                int row = frame.Width * 4;
+                for (int y = 0; y < frame.Height; y++)
+                    System.Runtime.InteropServices.Marshal.Copy(frame.Bgra, y * row, data.Scan0 + y * data.Stride, row);
+            }
+            finally { bitmap.UnlockBits(data); }
+        }
+        catch (Exception ex) when (ex is ArgumentException or System.Runtime.InteropServices.ExternalException)
+        {
+            Volatile.Write(ref _framePending, 0);
+            return;
+        }
+        OnUi(() =>
+        {
+            Volatile.Write(ref _framePending, 0);
+            if (_presentation.Active) _presentation.SetImage(bitmap);
+            else bitmap.Dispose();
         });
     }
 

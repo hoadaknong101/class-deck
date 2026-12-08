@@ -18,7 +18,12 @@ public sealed record StudentInfo(
     /// <summary>Kết quả xác thực khóa máy, một trong <see cref="MachineAuthStatus"/>.</summary>
     string AuthStatus = MachineAuthStatus.Pending,
     /// <summary>Vân tay khóa máy đã chứng minh trong phiên này (chỉ khi <see cref="AuthStatus"/> = verified).</summary>
-    string? MachineKey = null);
+    string? MachineKey = null,
+    /// <summary>Khả năng Agent báo trong hello (<see cref="Protocol.AgentCaps"/>).</summary>
+    IReadOnlyList<string>? Caps = null)
+{
+    public bool Supports(string cap) => Caps?.Contains(cap) == true;
+}
 
 public static class MachineAuthStatus
 {

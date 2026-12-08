@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using QLPM.Core.Agent;
 using QLPM.Core.Net;
+using QLPM.Core.Media;
 using QLPM.Core.Protocol;
 using QLPM.Core.Security;
 using QLPM.Core.Teacher;
@@ -19,7 +20,13 @@ namespace QLPM.Console.Features.ScreenShare;
 public sealed class PresentationController : IAsyncDisposable
 {
     /// <summary>Mức chất lượng, màn hình GV cần chiếu (id; null/"" = màn hình chính), ngân sách băng thông (bit/giây).</summary>
-    public sealed record PresentOptions(StreamPreset Preset, string? Display, long BudgetBps);
+    /// <param name="UseH264">Chiếu màn hình GV bằng H.264 cho máy hỗ trợ (máy cũ vẫn nhận JPEG).</param>
+    /// <param name="Multicast">Nhóm multicast; null = gửi H.264 qua từng kết nối TLS.</param>
+    public sealed record PresentOptions(StreamPreset Preset, string? Display, long BudgetBps, bool UseH264 = false,
+        System.Net.IPEndPoint? Multicast = null, int MulticastTtl = 1);
+
+    private VideoPresentation? _video;
+    private bool _jpegStarted;
 
     private readonly TeacherServer _server;
     private readonly ILogger _log;
@@ -55,16 +62,19 @@ public sealed class PresentationController : IAsyncDisposable
     public string? RelaySource { get; }
     public PresentOptions Options { get; }
 
-    public int ViewerCount => _fanout.Count;
+    public int ViewerCount => _fanout.Count + (_video?.ViewerCount ?? 0);
+
+    /// <summary>Số máy nhận H.264 và trong đó bao nhiêu máy phải nhận qua TLS (không tới được multicast).</summary>
+    public (int Video, int Unicast) VideoViewers => _video is null ? (0, 0) : (_video.ViewerCount, _video.UnicastCount);
 
     /// <summary>Số liệu để hiện trên giao diện: khung/giây gửi đi và Mbps (đo trong khoảng giữa hai lần gọi).</summary>
     public (double Fps, double Mbps) SampleStats()
     {
         var now = DateTime.UtcNow;
-        long bytes = _fanout.BytesSent, frames = RelaySource is null ? 0 : Interlocked.Read(ref _relayFrames);
+        long bytes = _fanout.BytesSent + (_video?.BytesSent ?? 0), frames = RelaySource is null ? 0 : Interlocked.Read(ref _relayFrames);
         double seconds = (now - _statsAt).TotalSeconds;
         double mbps = seconds > 0 ? (bytes - _statsBytes) * 8 / seconds / 1e6 : 0;
-        double fps = RelaySource is null ? _streamer?.SentFps ?? 0 : seconds > 0 ? (frames - _statsFrames) / seconds : 0;
+        double fps = RelaySource is null ? (_video is { ViewerCount: > 0 } v ? v.SentFps : _streamer?.SentFps ?? 0) : seconds > 0 ? (frames - _statsFrames) / seconds : 0;
         (_statsAt, _statsBytes, _statsFrames) = (now, bytes, frames);
         return (fps, mbps);
     }
@@ -74,13 +84,31 @@ public sealed class PresentationController : IAsyncDisposable
     public async Task StartAsync(IEnumerable<string> machines)
     {
         _cts = new CancellationTokenSource();
-        await AddViewersAsync(machines);
         var preset = Options.Preset;
+        if (RelaySource is null && Options.UseH264 && VideoPresentation.EncoderAvailable())
+        {
+            string? d = Options.Display;
+            _video = new VideoPresentation(_server, _capturer, VideoSettings.From(preset), _lockInput, Options.Multicast, _log,
+                () => TeacherRegion(d), multicastTtl: Options.MulticastTtl);
+            _video.Start();
+        }
+        await AddViewersAsync(machines);
         if (RelaySource is not null)
         {
             _log.LogInformation("Bắt đầu chiếu màn hình {Source} tới {Count} máy (mức {Preset}).", RelaySource, ViewerCount, preset.Name);
             return;
         }
+        if (_video is not null)
+            _log.LogInformation("Chiếu màn hình GV bằng H.264 tới {Video} máy ({Mode}), JPEG tới {Jpeg} máy cũ.",
+                _video.ViewerCount, Options.Multicast is { } g ? $"multicast {g}" : "qua TLS", _fanout.Count);
+    }
+
+    /// <summary>Luồng JPEG cho máy chưa hỗ trợ H.264 (hoặc khi tắt H.264): chỉ chạy khi có máy cần.</summary>
+    private void StartJpegLoop()
+    {
+        if (_jpegStarted || _cts is null || RelaySource is not null) return;
+        _jpegStarted = true;
+        var preset = Options.Preset;
         string? display = Options.Display;
         _streamer = new ThumbnailStreamer(_capturer, SendFrameAsync, _log)
         {
@@ -111,9 +139,18 @@ public sealed class PresentationController : IAsyncDisposable
     /// <summary>Thêm máy (vd. máy vừa kết nối giữa chừng) vào buổi chiếu.</summary>
     public async Task AddViewersAsync(IEnumerable<string> machines)
     {
-        var targets = machines.Where(m => !_fanout.Contains(m) &&
+        var targets = machines.Where(m => !_fanout.Contains(m) && _video?.Contains(m) != true &&
                                           !string.Equals(m, RelaySource, StringComparison.OrdinalIgnoreCase)).ToList();
         if (targets.Count == 0) return;
+        if (_video is not null)
+        {
+            var capable = _server.Students.Where(s => s.Supports(AgentCaps.H264)).Select(s => s.MachineName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var videoTargets = targets.Where(capable.Contains).ToList();
+            if (videoTargets.Count > 0) await _video.AddViewersAsync(videoTargets);
+            targets = targets.Except(videoTargets, StringComparer.OrdinalIgnoreCase).ToList();
+            if (targets.Count == 0) return;
+        }
+        if (RelaySource is null) StartJpegLoop();
         var results = await _server.SendCommandToManyAsync(targets, CommandTypes.PresentStart,
             CommandArgs.ToElement(new PresentArgs(_stream, _lockInput)));
         foreach (var (machine, result) in results)
@@ -165,7 +202,11 @@ public sealed class PresentationController : IAsyncDisposable
         _ = _fanout.PublishAsync(payload); // không chờ: máy chậm tự bỏ khung giữa
     }
 
-    public void RemoveViewer(string machine) => _fanout.Remove(machine);
+    public void RemoveViewer(string machine)
+    {
+        _fanout.Remove(machine);
+        _video?.RemoveViewer(machine);
+    }
 
     private Task SendFrameAsync(ThumbnailMessage frame, CancellationToken ct) =>
         _fanout.Count == 0 ? Task.CompletedTask : _fanout.PublishAsync(FramedConnection.Serialize(frame), ct);
@@ -174,6 +215,7 @@ public sealed class PresentationController : IAsyncDisposable
     {
         _cts?.Cancel();
         if (_loop is not null) { try { await _loop; } catch { } }
+        if (_video is not null) await _video.DisposeAsync();
         var viewers = _fanout.Viewers;
         _fanout.Dispose();
         if (viewers.Count > 0) await _server.SendCommandToManyAsync(viewers, CommandTypes.PresentStop);

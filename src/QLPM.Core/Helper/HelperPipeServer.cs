@@ -44,9 +44,19 @@ public sealed class HelperPipeServer
     /// <summary>Nơi ghi nhân chứng nhật ký GV (null = không ghi).</summary>
     public Audit.AuditWitnessStore? Witness { get; init; }
 
+    /// <summary>
+    /// Hai vòng nhận kết nối song song: lúc một vòng vừa nhận khách và đang tạo instance mới thì vòng kia vẫn đang nghe,
+    /// nên pipe không có khoảng trống nào khiến Agent thấy "không có Helper".
+    /// </summary>
     public async Task RunAsync(CancellationToken ct)
     {
         _log.LogInformation("Helper pipe '{Pipe}' sẵn sàng.", _pipeName);
+        await Task.WhenAll(AcceptLoopAsync(ct), AcceptLoopAsync(ct)).ConfigureAwait(false);
+    }
+
+    private async Task AcceptLoopAsync(CancellationToken ct)
+    {
+        await Task.Yield();
         while (!ct.IsCancellationRequested)
         {
             var pipe = CreatePipe();

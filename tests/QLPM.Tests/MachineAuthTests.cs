@@ -74,6 +74,9 @@ public class MachineAuthTests : IAsyncLifetime
             Witness = witness,
         };
         _ = Task.Run(() => helper.RunAsync(_cts.Token));
+        // Đợi pipe mở: Agent kết nối trước khi Helper sẵn sàng sẽ (đúng) báo helper-unreachable.
+        var probe = new HelperPipeClient(_pipe);
+        SpinWait.SpinUntil(probe.Exists, TimeSpan.FromSeconds(5));
         return witness;
     }
 

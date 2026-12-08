@@ -222,7 +222,8 @@ public sealed partial class AgentClient
         var witness = await CurrentWitnessAsync(handshake.Token).ConfigureAwait(false);
         await connection.SendAsync(new HelloMessage(ProtocolConstants.Version, _options.Config.RoomId,
             _options.MachineName, _options.UserName, _options.AgentVersion, _options.OsVersion,
-            _options.MacAddresses ?? NetworkInfo.GetPhysicalMacAddresses(), witness), handshake.Token).ConfigureAwait(false);
+            _options.MacAddresses ?? NetworkInfo.GetPhysicalMacAddresses(), witness, Caps()), handshake.Token).ConfigureAwait(false);
+        _localAddress = (tcp.Client.LocalEndPoint as IPEndPoint)?.Address;
 
         var reply = await connection.ReceiveAsync(handshake.Token).ConfigureAwait(false);
         if (reply is ByeMessage bye)
@@ -300,7 +301,11 @@ public sealed partial class AgentClient
                 if (message is null) { reason = "teacher-closed"; break; }
                 lastFromTeacher = _time.GetUtcNow();
 
-                if (message is ThumbnailMessage frame)
+                if (message is VideoFrameMessage vframe)
+                {
+                    _viewer?.OnUnicast(vframe);
+                }
+                else if (message is ThumbnailMessage frame)
                 {
                     var present = Presentation;
                     if (present is not null && frame.Stream == present.Stream) PresentationFrame?.Invoke(frame);
@@ -460,6 +465,15 @@ public sealed partial class AgentClient
             _log.LogDebug("Không gửi được kết quả lệnh {Id}.", result.CommandId);
         }
     }
+
+    private static async Task SendQuietlyAsync(FramedConnection conn, Message message)
+    {
+        try { await conn.SendAsync(message, CancellationToken.None).ConfigureAwait(false); }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException or OperationCanceledException) { }
+    }
+
+    /// <summary>Số liệu buổi chiếu H.264 (để chẩn đoán): khung nhận qua multicast, đã xin unicast chưa.</summary>
+    public (long MulticastFrames, bool Unicast)? VideoStats => _viewer is { } v ? (v.MulticastFrames, v.UnicastRequested) : null;
 
     private static CommandResultMessage Ok(CommandBody body, object? data = null) =>
         new(body.Id, true, null, data is null ? null : JsonSerializer.SerializeToElement(data, QlpmJson.Options));
@@ -678,13 +692,42 @@ public sealed partial class AgentClient
         return Ok(body, new { presenting = false });
     }
 
+    private static readonly Lazy<bool> CanDecodeH264 = new(() =>
+    {
+        try { using var d = Media.H264Decoder.TryCreate(); return d is not null; }
+        catch (Exception) { return false; }
+    });
+
+    private IReadOnlyList<string> Caps() => _options.Caps ?? (CanDecodeH264.Value ? [AgentCaps.H264, AgentCaps.Multicast] : []);
+
+    private IPAddress? _localAddress;
+    private Media.VideoViewer? _viewer;
+
+    /// <summary>Ảnh đã giải nén của buổi chiếu H.264 (BGRA).</summary>
+    public event Action<Media.H264Decoder.DecodedFrame>? PresentationPicture;
+
     private void SetPresentation(PresentArgs? args)
     {
+        Media.VideoViewer? oldViewer;
         lock (_presentLock)
         {
             if (args == _present) return;
             _present = args;
+            oldViewer = _viewer;
+            _viewer = null;
+            var conn = _connection;
+            if (args is { Codec: AgentCaps.H264 } && conn is not null)
+            {
+                var viewer = new Media.VideoViewer(args, fb => SendQuietlyAsync(conn, fb), _log, _localAddress, _options.DecoderFactory)
+                {
+                    MulticastTimeout = _options.MulticastTimeout,
+                };
+                viewer.Picture += p => PresentationPicture?.Invoke(p);
+                _viewer = viewer;
+                viewer.Start();
+            }
         }
+        oldViewer?.Dispose();
         _log.LogInformation(args is null ? "Dừng chiếu màn hình GV." : "GV bắt đầu chiếu màn hình.");
         PresentationChanged?.Invoke(args);
     }

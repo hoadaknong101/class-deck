@@ -1,4 +1,4 @@
-﻿using System.Collections.Concurrent;
+using System.Collections.Concurrent;
 using System.Net;
 using QLPM.Core.Agent;
 using QLPM.Core.Audit;
@@ -85,6 +85,9 @@ public class EndToEndTests : IAsyncLifetime
             (body, file, _) => Task.FromResult(PipeResponse.Success(new { handled = body.Type, account = Environment.UserName, fileHash = file is null ? null : QLPM.Core.Admin.DeployArgs.HashFile(file) })),
             Log.Null, machineName: "PC01");
         _ = Task.Run(() => helper.RunAsync(_cts.Token));
+        // Đợi pipe mở: Agent kết nối trước khi Helper sẵn sàng sẽ (đúng) báo helper-unreachable.
+        var probe = new HelperPipeClient(_pipe);
+        SpinWait.SpinUntil(probe.Exists, TimeSpan.FromSeconds(5));
     }
 
     [Fact]

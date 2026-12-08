@@ -1355,7 +1355,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
                 SyncQualitySettings();
             }
         }
-        return new PresentationController.PresentOptions(PresentPreset, _settings.PresentDisplay, Bandwidth.DefaultBudgetBps(link));
+        return new PresentationController.PresentOptions(PresentPreset, _settings.PresentDisplay, Bandwidth.DefaultBudgetBps(link),
+            UseH264: !string.Equals(_settings.PresentCodec, "jpeg", StringComparison.OrdinalIgnoreCase),
+            Multicast: _settings.MulticastEndPoint(), MulticastTtl: Math.Clamp(_settings.MulticastTtl, 1, 8));
     }
 
     private void SetPresentToggle()

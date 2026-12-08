@@ -82,9 +82,38 @@ public sealed record ControlStartResult(string? Display = null, IReadOnlyList<Di
 /// Tham số present.start: máy HS hiện luồng hình <see cref="Stream"/> do Console gửi tới (thumb có Stream).
 /// <see cref="LockInput"/>: phủ toàn màn hình và chặn chuột/bàn phím; false thì là cửa sổ HS vẫn chuyển đi được.
 /// </summary>
-public sealed record PresentArgs(string Stream, bool LockInput = true)
+/// <param name="Codec">null = khung JPEG qua "thumb" như cũ; "h264" = khung H.264 (multicast và/hoặc "vframe").</param>
+/// <param name="Multicast">Nhóm multicast và khóa của buổi chiếu (chỉ khi Codec = h264).</param>
+public sealed record PresentArgs(string Stream, bool LockInput = true, string? Codec = null, MulticastArgs? Multicast = null)
 {
-    public string? Validate() => StreamIds.IsValid(Stream) ? null : "bad-stream-id";
+    public string? Validate()
+    {
+        if (!StreamIds.IsValid(Stream)) return "bad-stream-id";
+        if (Codec is not (null or AgentCaps.H264)) return "bad-codec";
+        return Multicast?.Validate();
+    }
+}
+
+/// <summary>Nhóm multicast (IPv4 239.x.x.x hoặc 224–239), cổng, khóa AES-256 và salt (base64). Đi trong lệnh ký qua TLS.</summary>
+public sealed record MulticastArgs(string Group, int Port, string Key, string Salt)
+{
+    public string? Validate()
+    {
+        if (!System.Net.IPAddress.TryParse(Group, out var ip) || ip.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork ||
+            ip.GetAddressBytes()[0] is < 224 or > 239) return "bad-group";
+        if (Port is < 1024 or > 65535) return "bad-port";
+        try
+        {
+            if (Convert.FromBase64String(Key).Length != 32 || Convert.FromBase64String(Salt).Length != 4) return "bad-key";
+        }
+        catch (FormatException) { return "bad-key"; }
+        return null;
+    }
+
+    public Media.MulticastKey ToKey(string stream) => new(Convert.FromBase64String(Key), Convert.FromBase64String(Salt), Media.MulticastKey.Tag(stream));
+
+    public static MulticastArgs From(System.Net.IPEndPoint group, Media.MulticastKey key) =>
+        new(group.Address.ToString(), group.Port, Convert.ToBase64String(key.Key), Convert.ToBase64String(key.Salt));
 }
 
 public static class StreamIds

@@ -36,6 +36,21 @@ public sealed class TeacherSettings
     /// khi đó máy đã duyệt nhưng chưa pin khóa được tin theo tên máy như trước.
     /// </summary>
     public bool RequireMachineAuth { get; set; } = true;
+    /// <summary>
+    /// Cách chiếu màn hình GV: "auto" = H.264 cho máy hỗ trợ (máy cũ vẫn JPEG), "jpeg" = luôn JPEG như trước.
+    /// </summary>
+    public string PresentCodec { get; set; } = "auto";
+    /// <summary>Nhóm multicast cho H.264; rỗng = gửi từng máy qua TLS (khi switch không hỗ trợ IGMP).</summary>
+    public string MulticastGroup { get; set; } = "239.255.77.77";
+    public int MulticastPort { get; set; } = 7445;
+    /// <summary>TTL gói multicast: 1 = chỉ trong mạng LAN của phòng (không qua router).</summary>
+    public int MulticastTtl { get; set; } = 1;
+
+    /// <summary>Địa chỉ nhóm multicast hợp lệ (239.x/224.x…) hoặc null nếu tắt/sai.</summary>
+    public System.Net.IPEndPoint? MulticastEndPoint() =>
+        System.Net.IPAddress.TryParse(MulticastGroup, out var ip) && ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork &&
+        (ip.GetAddressBytes()[0] & 0xF0) == 0xE0 && MulticastPort is > 0 and < 65536
+            ? new System.Net.IPEndPoint(ip, MulticastPort) : null;
 
     public static string DefaultPath => Path.Combine(QlpmPaths.UserDataDir, "teacher.json");
 

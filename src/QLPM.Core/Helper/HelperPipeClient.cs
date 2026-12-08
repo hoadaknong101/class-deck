@@ -40,11 +40,24 @@ public sealed class HelperPipeClient
     }
 
     /// <summary>Pipe của Helper có tồn tại không (kiểm nhanh, tránh chờ hết giờ khi Helper không chạy).</summary>
+    /// <remarks>
+    /// Dùng WaitNamedPipe chứ không File.Exists: File.Exists mở pipe (chiếm một lượt kết nối của Helper) và trả false khi
+    /// mọi instance đang bận, khiến Agent báo nhầm "helper-unreachable". WaitNamedPipe chỉ trả "không có" khi pipe thật sự
+    /// không tồn tại; bận/hết giờ vẫn tính là có (lần kết nối thật sẽ chờ).
+    /// </remarks>
     public bool Exists()
     {
-        try { return File.Exists(@"\\.\pipe\" + _pipeName); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { return true; }
+        if (WaitNamedPipe(@"\\.\pipe\" + _pipeName, 1)) return true;
+        int error = System.Runtime.InteropServices.Marshal.GetLastPInvokeError();
+        return error is not (ErrorFileNotFound or ErrorBadPathName or ErrorInvalidName);
     }
+
+    private const int ErrorFileNotFound = 2, ErrorInvalidName = 123, ErrorBadPathName = 161;
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", EntryPoint = "WaitNamedPipeW", CharSet = System.Runtime.InteropServices.CharSet.Unicode,
+        SetLastError = true)]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool WaitNamedPipe(string name, uint timeoutMs);
 
     /// <summary>Nhờ Helper ký thách thức xác thực máy. Trả (chữ ký, null) hoặc (null, lỗi).</summary>
     public async Task<(MachineAuthProof? Proof, string? Error)> AuthAsync(MachineAuthRequest request, TimeSpan timeout, CancellationToken ct)

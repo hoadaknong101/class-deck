@@ -273,3 +273,31 @@ Mọi lệnh vẫn là lệnh ký (mục 4). File đi theo gói `blob` như M3, 
 - Helper ký thách thức cho mọi tiến trình trong máy gọi đúng pipe (không kiểm tiến trình gọi là QLPM.Agent.exe). Hệ quả chỉ là "giả làm chính máy này" khi đang ngồi tại máy này, nên chấp nhận.
 - Nhân chứng chỉ có ở máy đã nhận ít nhất một lệnh có mốc và còn kết nối lại về sau. GV xóa nhật ký rồi không bao giờ bật lại Console thì không ai báo; nhưng bản ghi trên các máy HS vẫn còn để đối chiếu.
 - GV là admin máy mình nên vẫn sửa được nhật ký; điều làm được là **không sửa/xóa âm thầm**: lần kết nối sau sẽ lộ.
+
+## 13. Chiếu màn hình GV bằng H.264 + multicast (2026-12-08)
+
+**Bắt tay:** `hello.caps` liệt kê khả năng của Agent: `h264` (máy có bộ giải nén H.264 của Media Foundation), `mcast` (nhận được multicast). Agent cũ không gửi `caps` nên vẫn nhận JPEG như §9. Console chỉ dùng H.264 khi máy GV có bộ nén (`teacher.json` → `presentCodec`: `auto` mặc định, `jpeg` để tắt).
+
+**Lệnh:** `present.start` thêm hai trường:
+
+| Trường | Ý nghĩa |
+|---|---|
+| `codec` | `"h264"`; bỏ trống = JPEG như cũ. Giá trị khác bị Agent từ chối (`bad-codec`). |
+| `multicast` | `{ group, port, key, salt }` (base64): nhóm IPv4 224.0.0.0/4, khóa AES-256-GCM và salt 4 byte **mới cho mỗi buổi chiếu**. Bỏ trống = chỉ nhận qua TLS. Nhóm ngoài dải multicast bị từ chối (`bad-group`). |
+
+Khóa đi trong lệnh đã ký, qua kênh TLS, nên chỉ máy đã xác thực mới giải mã được luồng. Lưu ý: args của lệnh nằm trong nhật ký GV (§6, §12), nên khóa của buổi chiếu đã kết thúc cũng nằm ở đó. Khóa chỉ dùng cho một buổi nên lộ khóa cũ không giải mã được buổi mới.
+
+**Nén:** Console nén **một lần** (Media Foundation, Baseline, độ trễ thấp, khung khóa mỗi 3 giây và khi có máy xin) rồi gửi một lần cho cả lớp. Bitrate theo mức chất lượng: thấp 1,5 Mbit/s, vừa 3 Mbit/s, cao 6 Mbit/s. Khung khóa mang kèm SPS/PPS. Màn hình đứng yên vẫn gửi khung nhịp mỗi 500 ms để máy mới vào có hình.
+
+**Gói multicast (UDP, mặc định `239.255.77.77:7445`, TTL 1):** mỗi khung cắt thành các gói ≤ 1200 byte. Phần đầu 24 byte (magic `QV`, phiên bản, cờ khung khóa, thẻ luồng 4 byte, số khung, chỉ số/tổng số mảnh, rộng/cao) không mã hóa nhưng là AAD của AES-GCM. Phần thân là mảnh khung đã mã hóa kèm tag 16 byte. Nonce = salt ‖ số khung ‖ chỉ số mảnh, không lặp trong một buổi. Gói sai khóa, bị sửa hay thuộc luồng khác đều bị bỏ.
+
+**Dự phòng unicast:** Agent không nhận được khung multicast nào trong 3 giây (switch chặn, khác VLAN, IGMP snooping không có querier, tường lửa) thì gửi `present-fb { stream, unicast: true }`. Console chuyển máy đó sang nhận `vframe { stream, seq, key, w, h, data }` qua TLS: cùng khung đã nén, không nén lại. Máy chậm bị bỏ khung như §9.
+
+**Mất gói:** Agent bỏ khung trùng (nhận cả multicast lẫn TLS) theo `seq`. Thấy hụt `seq` thì đợi khung khóa tiếp theo và gửi `present-fb { keyRequest: true }`. Console phục vụ tối đa 1 yêu cầu khung khóa mỗi giây.
+
+**Giới hạn (nói thẳng):**
+- Multicast chỉ chạy trong cùng VLAN/LAN, và switch phải chuyển multicast. Switch có IGMP snooping nhưng không có querier có thể chặn sau vài phút. Khi đó máy tự rơi về TLS: vẫn có hình nhưng băng thông lại nhân theo số máy.
+- Không có FEC. Mất gói làm hỏng khung tới khung khóa kế tiếp (tối đa khoảng 1 giây sau khi xin).
+- Windows bản N/KN thiếu Media Feature Pack thì không có H.264. Máy GV như vậy tự chiếu JPEG, máy HS như vậy không báo `h264` nên nhận JPEG.
+- Nén bằng phần mềm (MFT đồng bộ) và chuyển màu NV12 trên CPU: màn hình 1080p ở mức cao tốn CPU máy GV đáng kể. Chưa dùng bộ nén phần cứng (NVENC/QuickSync).
+- Chiếu màn hình một HS cho cả lớp và phiên xem/điều khiển vẫn dùng JPEG.

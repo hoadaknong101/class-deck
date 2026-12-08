@@ -48,6 +48,8 @@ public sealed class TeacherServer : IAsyncDisposable
     public event Action<StudentInfo>? StudentDisconnected;
     /// <summary>Ảnh màn hình thu nhỏ mới (tên máy, thông điệp). Gọi trên luồng mạng.</summary>
     public event Action<string, ThumbnailMessage>? ThumbnailReceived;
+    /// <summary>Máy HS phản hồi buổi chiếu H.264 (xin khung khóa / xin unicast).</summary>
+    public event Action<string, PresentFeedbackMessage>? PresentFeedback;
     /// <summary>Khung hình của phiên điều khiển (thumb có Stream).</summary>
     public event Action<string, ThumbnailMessage>? ScreenFrameReceived;
 
@@ -448,6 +450,9 @@ public sealed class TeacherServer : IAsyncDisposable
                 case Classroom.SubmitMessage submit:
                     _ = Task.Run(() => HandleSubmitAsync(session, submit), CancellationToken.None);
                     break;
+                case PresentFeedbackMessage fb:
+                    PresentFeedback?.Invoke(session.MachineName, fb);
+                    break;
                 case HandMessage hand:
                     if (session.HandRaised != hand.Raised)
                     {
@@ -597,7 +602,8 @@ public sealed class TeacherServer : IAsyncDisposable
         public ConcurrentDictionary<string, TaskCompletionSource<CommandResultMessage>> Pending { get; } = new();
 
         public StudentInfo Snapshot() => new(Id, Hello.MachineName, Hello.UserName, Remote, Hello.AgentVersion,
-            Hello.OsVersion, ConnectedAt, LastSeen, HeartbeatSeq, HelperStatus, Online, HandRaised, Hello.MacAddresses, AuthStatus, MachineKey);
+            Hello.OsVersion, ConnectedAt, LastSeen, HeartbeatSeq, HelperStatus, Online, HandRaised, Hello.MacAddresses, AuthStatus, MachineKey,
+            Hello.Caps?.Take(16).Where(c => c is { Length: <= 32 }).ToList());
 
         public async Task CloseAsync(string? reason)
         {
