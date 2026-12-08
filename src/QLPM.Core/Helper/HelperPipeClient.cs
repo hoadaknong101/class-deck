@@ -39,6 +39,63 @@ public sealed class HelperPipeClient
         }
     }
 
+    /// <summary>Pipe của Helper có tồn tại không (kiểm nhanh, tránh chờ hết giờ khi Helper không chạy).</summary>
+    public bool Exists()
+    {
+        try { return File.Exists(@"\\.\pipe\" + _pipeName); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { return true; }
+    }
+
+    /// <summary>Nhờ Helper ký thách thức xác thực máy. Trả (chữ ký, null) hoặc (null, lỗi).</summary>
+    public async Task<(MachineAuthProof? Proof, string? Error)> AuthAsync(MachineAuthRequest request, TimeSpan timeout, CancellationToken ct)
+    {
+        if (!Exists()) return (null, "helper-unreachable");
+        try
+        {
+            var r = await SendAsync(new PipeRequest { Op = PipeRequest.AuthOp, Auth = request }, timeout, ct).ConfigureAwait(false);
+            if (!r.Ok || r.Data is not { } data) return (null, r.Error ?? "helper-error");
+            return (data.Deserialize<MachineAuthProof>(QlpmJson.Options), null);
+        }
+        catch (Exception ex) when (ex is TimeoutException or IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
+        {
+            return (null, "helper-unreachable");
+        }
+    }
+
+    public async Task<string?> MachineKeyAsync(CancellationToken ct)
+    {
+        if (!Exists()) return null;
+        try
+        {
+            var r = await SendAsync(new PipeRequest { Op = PipeRequest.PingOp }, TimeSpan.FromSeconds(3), ct).ConfigureAwait(false);
+            return r.Ok && r.Data is { ValueKind: JsonValueKind.Object } d && d.TryGetProperty("machineKey", out var k) && k.ValueKind == JsonValueKind.String
+                ? k.GetString() : null;
+        }
+        catch (Exception ex) when (ex is TimeoutException or IOException or UnauthorizedAccessException or InvalidDataException) { return null; }
+    }
+
+    /// <summary>Gửi lệnh ký vừa nhận cho Helper ghi làm nhân chứng nhật ký GV. Lỗi thì bỏ qua.</summary>
+    public async Task WitnessAsync(SignedCommand command, CancellationToken ct)
+    {
+        if (!Exists()) return;
+        try { await SendAsync(new PipeRequest { Op = PipeRequest.WitnessOp, Command = command }, TimeSpan.FromSeconds(3), ct).ConfigureAwait(false); }
+        catch (Exception ex) when (ex is TimeoutException or IOException or UnauthorizedAccessException or InvalidDataException) { }
+    }
+
+    public async Task<Audit.AuditAnchor?> GetWitnessAsync(string teacherFingerprint, CancellationToken ct)
+    {
+        if (!Exists()) return null;
+        try
+        {
+            var r = await SendAsync(new PipeRequest { Op = PipeRequest.WitnessGetOp, TeacherFingerprint = teacherFingerprint }, TimeSpan.FromSeconds(2), ct).ConfigureAwait(false);
+            return r.Ok && r.Data is { ValueKind: JsonValueKind.Object } d ? d.Deserialize<Audit.AuditAnchor>(QlpmJson.Options) : null;
+        }
+        catch (Exception ex) when (ex is TimeoutException or IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
+        {
+            return null;
+        }
+    }
+
     private async Task<PipeResponse> SendAsync(PipeRequest request, TimeSpan timeout, CancellationToken ct)
     {
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);

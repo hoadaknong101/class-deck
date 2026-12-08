@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Globalization;
@@ -115,8 +115,14 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         (_settings.RoomView switch { "list" => ViewList, "map" => ViewMap, _ => ViewTiles }).IsChecked = true;
         _themeReady = true;
         PresentLockCheck.IsChecked = _settings.PresentLockInput;
+        RequireAuthCheck.IsChecked = _settings.RequireMachineAuth;
         SyncQualitySettings();
         _audit = new AuditLog(Path.Combine(QlpmPaths.UserDataDir, "audit", "console-audit.jsonl"));
+        if (AuditLog.Verify(_audit.FilePath) is { } broken)
+        {
+            _audit.Append("audit.broken", new { line = broken });
+            Dispatcher.BeginInvoke(() => _logger.LogError("Nhật ký hoạt động bị sửa hoặc hỏng từ dòng {Line} ({Path}).", broken, _audit.FilePath));
+        }
         // Bài nộp ở C:\QLPM\Bài nộp (không để Documents: OneDrive/Controlled Folder Access chặn ghi). Trình cài tạo lối tắt trên Desktop.
         string submissionsRoot = QlpmPaths.SubmissionsDir;
         _assignments = new QLPM.Core.Classroom.AssignmentBook(Path.Combine(QlpmPaths.UserDataDir, "assignments"), submissionsRoot);
@@ -241,20 +247,37 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         {
             AutoThumbnails = WatchCheck.IsChecked == true ? Thumbs : null,
         };
+        server.Authorize = info => TrustOf(info) == MachineTrust.Trusted;
+        server.AuditTamperDetected += (machine, kind, anchor) => Dispatcher.BeginInvoke(() =>
+            MessageBox.Show(this, (kind == QLPM.Core.Audit.AnchorCheck.Truncated
+                    ? $"Máy {machine} đã nhận lệnh ghi ở dòng {anchor.Seq} của nhật ký, nhưng nhật ký trên máy này chỉ còn {_audit.Head.Seq} dòng.\n\nNhật ký hoạt động đã bị xóa bớt hoặc bị thay bằng bản khác."
+                    : $"Dòng {anchor.Seq} của nhật ký không khớp với bản máy {machine} đã nhận.\n\nNhật ký hoạt động đã bị sửa.")
+                + "\n\nSự việc đã được ghi vào nhật ký. Máy HS giữ bản ghi riêng mọi lệnh đã nhận (C:\\ProgramData\\QLPM\\logs\\teacher-commands.jsonl).",
+                "Nhật ký bị can thiệp", MessageBoxButton.OK, MessageBoxImage.Warning));
         server.StudentChanged += info =>
         {
             var entry = _roster?.Observe(info, _autoApprove);
+            var trust = TrustOf(info);
             Dispatcher.BeginInvoke(() =>
             {
-                if (entry is not null)
+                var row = GetOrAddRow(info.MachineName);
+                bool wasPending = row.Pending;
+                if (entry is not null) row.UpdateRoster(entry);
+                Upsert(info);
+                row.Trust = trust;
+                if (info.Online && !wasPending && row.Pending)
                 {
-                    var row = GetOrAddRow(info.MachineName);
-                    bool wasPending = row.Pending;
-                    row.UpdateRoster(entry);
-                    if (!entry.Approved && !wasPending && info.Online)
+                    if (trust == MachineTrust.KeyMismatch)
+                        _logger.LogError("Máy {Machine} ({Address}) có khóa máy KHÁC khóa đã duyệt ({Status}): có thể máy giả mạo tên. Máy này không nhận lệnh.",
+                            info.MachineName, info.RemoteAddress, MachineAuthStatus.Describe(info.AuthStatus));
+                    else if (trust == MachineTrust.Unverified)
+                        _logger.LogWarning("Máy {Machine} ({Address}) chưa xác thực được khóa máy ({Status}): kiểm tra dịch vụ QLPM Helper, hoặc duyệt tạm cho buổi này.",
+                            info.MachineName, info.RemoteAddress, MachineAuthStatus.Describe(info.AuthStatus));
+                    else
                         _logger.LogWarning("Máy mới {Machine} ({Address}) xin vào phòng: chọn máy rồi bấm Duyệt máy.", info.MachineName, info.RemoteAddress);
                 }
-                Upsert(info);
+                UpdateCommandButtons();
+                RefreshFilter();
             });
         };
         server.StudentDisconnected += info => Dispatcher.BeginInvoke(() => Upsert(info));
@@ -508,20 +531,50 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
 
     private void ApproveAll_Click(object sender, RoutedEventArgs e) => ApproveRows(_rows.Where(r => r.Pending).ToList());
 
+    /// <summary>Phiên chưa xác thực được khóa máy mà GV cho vào tạm (chỉ phiên kết nối hiện tại, không lưu).</summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> _sessionApproved = new();
+
+    /// <summary>Gọi cả từ luồng mạng (TeacherServer.Authorize): chỉ đọc roster (có khóa) và bộ duyệt tạm.</summary>
+    private MachineTrust TrustOf(StudentInfo info)
+    {
+        var trust = _roster?.Evaluate(info, _settings.RequireMachineAuth) ?? MachineTrust.NewMachine;
+        if (trust == MachineTrust.Unverified && _sessionApproved.ContainsKey(info.SessionId)) trust = MachineTrust.Trusted;
+        return trust;
+    }
+
     private void ApproveRows(IReadOnlyList<StudentRow> rows)
     {
         if (_roster is null || rows.Count == 0) return;
-        if (MessageBox.Show(this, $"Duyệt {rows.Count} máy vào phòng {_settings.RoomId}?\n\n{string.Join(", ", rows.Select(r => $"{r.MachineName} ({r.RemoteAddress})").Take(10))}" +
-                (rows.Count > 10 ? "…" : "") + "\n\nChỉ duyệt máy đúng là của phòng này.",
-                "Duyệt máy", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        var mismatch = rows.Where(r => r.KeyMismatch).ToList();
+        var unverified = rows.Where(r => r.Trust == MachineTrust.Unverified || (r.Pending && r.SessionMachineKey is null && _settings.RequireMachineAuth)).ToList();
+        string list = string.Join("\n", rows.Take(10).Select(r => $"• {r.MachineName} ({r.RemoteAddress}) — khóa máy: {r.MachineKeyText}")) + (rows.Count > 10 ? "\n…" : "");
+        string warn = "";
+        if (mismatch.Count > 0)
+            warn += $"\n\n⚠ {mismatch.Count} máy có khóa máy KHÁC khóa đã duyệt trước đây ({string.Join(", ", mismatch.Select(r => r.MachineName))}). " +
+                    "Chỉ duyệt nếu máy đó vừa cài lại Windows/QLPM. Nếu không, đây có thể là máy giả mạo tên.";
+        if (unverified.Count > 0)
+            warn += $"\n\n{unverified.Count} máy chưa xác thực được khóa máy (Helper không chạy hoặc Agent cũ): chỉ được duyệt TẠM cho lần kết nối này.";
+        if (MessageBox.Show(this, $"Duyệt {rows.Count} máy vào phòng {_settings.RoomId}?\n\n{list}{warn}\n\n" +
+                "So vân tay khóa máy với cửa sổ QLPM trên máy HS (mục Thông tin máy). Chỉ duyệt máy đúng là của phòng này.",
+                "Duyệt máy", MessageBoxButton.YesNo, mismatch.Count > 0 ? MessageBoxImage.Warning : MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        var approved = new List<StudentRow>();
         foreach (var row in rows)
         {
-            if (_roster.Approve(row.MachineName) is not { } entry) continue;
+            bool temporary = row.SessionMachineKey is null && _settings.RequireMachineAuth;
+            if (_roster.Approve(row.MachineName, row.SessionMachineKey) is not { } entry) continue;
+            if (temporary && row.SessionId is { } sid) _sessionApproved[sid] = true;
             row.UpdateRoster(entry);
-            _audit.Append("machine.approve", new { machine = row.MachineName, address = row.RemoteAddress });
-            _logger.LogInformation("Đã duyệt máy {Machine} vào phòng.", row.MachineName);
-            if (_webPolicy is not null) PushWebPolicyAsync([row], quiet: false).Forget();
-            _presentation?.AddViewersAsync([row.MachineName]).Forget();
+            if (_server?.Students.FirstOrDefault(s => s.MachineName == row.MachineName) is { } info) row.Trust = TrustOf(info);
+            _audit.Append("machine.approve", new { machine = row.MachineName, address = row.RemoteAddress, machineKey = row.SessionMachineKey, temporary, replacedKey = row.KeyMismatch });
+            _logger.LogInformation(temporary ? "Đã duyệt TẠM máy {Machine} (chưa xác thực khóa máy)." : "Đã duyệt máy {Machine} vào phòng.", row.MachineName);
+            if (row.Online) approved.Add(row);
+        }
+        if (approved.Count > 0)
+        {
+            if (_webPolicy is not null) PushWebPolicyAsync(approved, quiet: false).Forget();
+            _presentation?.AddViewersAsync(approved.Select(r => r.MachineName).ToList()).Forget();
+            if (_server is not null && WatchCheck.IsChecked == true)
+                _server.SendCommandToManyAsync(approved.Select(r => r.MachineName).ToList(), CommandTypes.ScreenThumbsStart, CommandArgs.ToElement(Thumbs)).Forget();
         }
         UpdateCommandButtons();
         RefreshFilter();
@@ -1874,6 +1927,19 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         });
         PresentQualityHint.Text = QualityChoices.PresentEstimate(PresentPreset, _rows.Count(r => r.Online), Bandwidth.DetectLinkSpeedBps());
         QualityChoices.Build(ControlQualityGrid, "ControlQuality", StreamPresets.Control, _settings.ControlQuality, key => ControlQuality = key);
+    }
+
+    private void RequireAuth_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_settings is null || !_themeReady) return;
+        _settings.RequireMachineAuth = RequireAuthCheck.IsChecked == true;
+        _settings.Save(TeacherSettings.DefaultPath);
+        _audit.Append("settings.require-machine-auth", new { value = _settings.RequireMachineAuth });
+        if (_server is not null)
+            foreach (var info in _server.Students)
+                if (_rowsByMachine.TryGetValue(info.MachineName, out var row)) row.Trust = TrustOf(info);
+        UpdateCommandButtons();
+        RefreshFilter();
     }
 
     private void PresentLock_Changed(object sender, RoutedEventArgs e)

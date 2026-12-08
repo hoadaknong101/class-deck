@@ -11,7 +11,10 @@ public sealed record CommandBody(
     string Target,
     DateTimeOffset IssuedAt,
     DateTimeOffset ExpiresAt,
-    JsonElement? Args = null);
+    JsonElement? Args = null,
+    /// <summary>Mốc nhật ký GV lúc ký (dòng "command.issued" của chính lệnh này). Máy HS lưu làm nhân chứng.</summary>
+    long? AuditSeq = null,
+    string? AuditHash = null);
 
 /// <summary>
 /// Lệnh đã ký. <see cref="Body"/> = base64 của JSON CommandBody; <see cref="SignerKey"/> = base64 SPKI của GV;

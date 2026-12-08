@@ -1,4 +1,4 @@
-﻿<ui:FluentWindow x:Class="QLPM.Console.Shell.MainWindow"
+<ui:FluentWindow x:Class="QLPM.Console.Shell.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
@@ -807,6 +807,23 @@
                                     <TextBlock Margin="32,4,0,0" Style="{StaticResource HintText}"
                                                Text="So vân tay này với student.json trên máy học sinh khi cần kiểm tra. Đổi khóa GV thì phải cài lại student.json cho mọi máy."/>
                                 </StackPanel>
+                            </Border>
+
+                            <!-- Xác thực máy học sinh -->
+                            <Border Style="{StaticResource SettingsCard}">
+                                <DockPanel>
+                                    <ui:ToggleSwitch x:Name="RequireAuthCheck" DockPanel.Dock="Right" IsChecked="True" VerticalAlignment="Center"
+                                                     Checked="RequireAuth_Changed" Unchecked="RequireAuth_Changed"
+                                                     AutomationProperties.Name="Bắt buộc xác thực khóa máy"/>
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <ui:SymbolIcon Symbol="ShieldKeyhole24" Filled="True" FontSize="22" Foreground="#0F766E" Margin="0,0,10,0"/>
+                                            <TextBlock Text="Bắt buộc xác thực khóa máy" Style="{StaticResource CardTitle}"/>
+                                        </StackPanel>
+                                        <TextBlock Margin="32,4,12,0" Style="{StaticResource HintText}"
+                                                   Text="Mỗi máy HS có khóa riêng do dịch vụ QLPM Helper giữ. GV duyệt một lần, từ đó máy khác mạo tên máy sẽ bị chặn. Tắt chỉ khi thử với máy không cài Helper."/>
+                                    </StackPanel>
+                                </DockPanel>
                             </Border>
 
                             <!-- Chiếu màn hình -->

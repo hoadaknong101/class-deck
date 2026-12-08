@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using QLPM.Core.Protocol;
 
 namespace QLPM.Core.Config;
@@ -31,6 +31,11 @@ public sealed class TeacherSettings
     public string ControlQuality { get; set; } = StreamPresets.Medium;
     /// <summary>Màn hình máy GV chiếu lần trước (id thiết bị, vd. \\.\DISPLAY2); rỗng = màn hình chính.</summary>
     public string PresentDisplay { get; set; } = "";
+    /// <summary>
+    /// Bắt buộc máy HS chứng minh khóa máy (do Helper giữ). Tắt chỉ khi thử nghiệm với Agent không có Helper:
+    /// khi đó máy đã duyệt nhưng chưa pin khóa được tin theo tên máy như trước.
+    /// </summary>
+    public bool RequireMachineAuth { get; set; } = true;
 
     public static string DefaultPath => Path.Combine(QlpmPaths.UserDataDir, "teacher.json");
 

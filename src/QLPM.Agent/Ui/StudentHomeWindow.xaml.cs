@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
 using QLPM.Core.Agent;
 using QLPM.Core.Protocol;
 using Brush = System.Windows.Media.Brush;
@@ -37,6 +37,29 @@ internal partial class StudentHomeWindow : Wpf.Ui.Controls.FluentWindow
         UpdateHand(client.HandRaised);
         UpdateMonitoring(client.Monitoring);
         RefreshAssignments();
+        HistoryList.ItemsSource = _history;
+        RefreshHistory();
+        client.Journal.Changed += () => Dispatcher.BeginInvoke(RefreshHistory);
+        _ = LoadMachineKeyAsync();
+    }
+
+    private readonly ObservableCollection<MessageRow> _history = [];
+
+    private void RefreshHistory()
+    {
+        _history.Clear();
+        foreach (var e in _client.Journal.Entries.Reverse())
+        {
+            string time = e.Start.ToLocalTime().ToString("HH:mm") + "–" + (e.End is { } end ? end.ToLocalTime().ToString("HH:mm") : "nay");
+            _history.Add(new MessageRow(time, e.Describe() + (e.End is null ? " (đang diễn ra)" : "")));
+        }
+        NoHistory.Visibility = _history.Count == 0 ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
+    }
+
+    private async Task LoadMachineKeyAsync()
+    {
+        string? fp = await _client.MachineKeyFingerprintAsync();
+        MachineKeyText.Text = fp is null ? "Khóa máy: chưa có (Helper không chạy)" : "Khóa máy: " + QLPM.Core.Security.Fingerprint.Pretty(fp)[..24] + "…";
     }
 
     private ReceivedAssignment? SelectedAssignment() => (AssignmentGrid.SelectedItem as AssignmentRow)?.Assignment;

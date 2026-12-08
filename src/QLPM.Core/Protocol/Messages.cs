@@ -21,6 +21,7 @@ namespace QLPM.Core.Protocol;
 [JsonDerivedType(typeof(Classroom.QuizAnswerMessage), "quiz-answer")]
 [JsonDerivedType(typeof(Classroom.QuizAckMessage), "quiz-ack")]
 [JsonDerivedType(typeof(Classroom.LessonReportMessage), "lesson-report")]
+[JsonDerivedType(typeof(MachineAuthMessage), "machine-auth")]
 public abstract record Message;
 
 /// <summary>Agent → Console, thông điệp đầu tiên sau khi bắt tay TLS.</summary>
@@ -32,10 +33,18 @@ public sealed record HelloMessage(
     string AgentVersion,
     string OsVersion,
     /// <summary>MAC các card mạng vật lý (để Wake-on-LAN khi máy tắt). Thêm từ M1, có thể null.</summary>
-    IReadOnlyList<string>? MacAddresses = null) : Message;
+    IReadOnlyList<string>? MacAddresses = null,
+    /// <summary>Mốc nhật ký GV lớn nhất máy này từng thấy (Helper lưu). Console đối chiếu để phát hiện nhật ký bị cắt/sửa.</summary>
+    Audit.AuditAnchor? AuditWitness = null) : Message;
 
-/// <summary>Console → Agent, chấp nhận phiên.</summary>
-public sealed record WelcomeMessage(int ProtocolVersion, string TeacherName, int HeartbeatSeconds) : Message;
+/// <summary>Console → Agent, chấp nhận phiên. <see cref="AuthNonce"/>: thách thức xác thực máy (Agent mới trả machine-auth).</summary>
+public sealed record WelcomeMessage(int ProtocolVersion, string TeacherName, int HeartbeatSeconds, string? AuthNonce = null) : Message;
+
+/// <summary>
+/// Agent → Console, ngay sau welcome: chữ ký khóa máy trên thách thức (<see cref="MachineAuth"/>). Không có khóa
+/// (Helper không chạy) thì chỉ có <see cref="Error"/>.
+/// </summary>
+public sealed record MachineAuthMessage(string? PublicKey, string? Signature, string? Error = null) : Message;
 
 /// <summary>Hai chiều. Agent gửi kèm trạng thái Helper.</summary>
 public sealed record HeartbeatMessage(long Seq, DateTimeOffset SentAt, string? HelperStatus = null) : Message;

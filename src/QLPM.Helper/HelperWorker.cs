@@ -48,7 +48,24 @@ public sealed class HelperWorker(HelperOptions options, WebPolicyManager web, Wi
             }
         }, CancellationToken.None);
 
-        var server = new HelperPipeServer(options.PipeName, LoadConfig, HandleAsync, log);
+        // Khóa máy: tạo lần đầu, chỉ SYSTEM/Admin đọc được. Agent nhờ Helper ký thách thức xác thực máy.
+        System.Security.Cryptography.ECDsa? machineKey = null;
+        try
+        {
+            machineKey = MachineKeyStore.LoadOrCreate(MachineKeyStore.DefaultPath, out bool created);
+            log.LogInformation("{Action} khóa máy, vân tay {Fp}.", created ? "Đã tạo" : "Đã nạp",
+                Fingerprint.Pretty(Fingerprint.Of(machineKey.ExportSubjectPublicKeyInfo())));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException)
+        {
+            log.LogError("Không nạp/tạo được khóa máy: {Message}. Máy sẽ không xác thực được với GV.", ex.Message);
+        }
+
+        var server = new HelperPipeServer(options.PipeName, LoadConfig, HandleAsync, log)
+        {
+            MachineKey = () => machineKey,
+            Witness = QLPM.Core.Audit.AuditWitnessStore.ForMachine(),
+        };
         await server.RunAsync(stoppingToken);
     }
 

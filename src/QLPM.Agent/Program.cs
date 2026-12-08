@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using QLPM.Core;
@@ -63,6 +63,7 @@ internal static class Program
         {
             Config = config,
             HelperPipeName = builder.Configuration["pipe"] ?? QlpmPaths.HelperPipeName,
+            JournalPath = Path.Combine(QlpmPaths.UserDataDir, "monitoring.jsonl"),
         });
         builder.Services.AddSingleton(sp => new AgentClient(sp.GetRequiredService<AgentOptions>(), sp.GetRequiredService<ILogger<AgentClient>>())
         {

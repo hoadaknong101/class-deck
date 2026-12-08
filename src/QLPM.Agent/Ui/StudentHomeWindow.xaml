@@ -1,8 +1,8 @@
-﻿<ui:FluentWindow x:Class="QLPM.Agent.StudentHomeWindow" x:ClassModifier="internal"
+<ui:FluentWindow x:Class="QLPM.Agent.StudentHomeWindow" x:ClassModifier="internal"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-        Title="QLPM — Học sinh" Width="720" Height="780" MinWidth="600" MinHeight="620"
+        Title="QLPM — Học sinh" Width="720" Height="900" MinWidth="600" MinHeight="680"
         WindowStartupLocation="CenterScreen" FontSize="14" Icon="pack://application:,,,/QLPM.Agent;component/Assets/qlpm.ico"
         ExtendsContentIntoTitleBar="True" WindowBackdropType="Mica" WindowCornerPreference="Round">
     <DockPanel>
@@ -14,6 +14,7 @@
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="2*" MinHeight="160"/>
+                <RowDefinition Height="*" MinHeight="120"/>
                 <RowDefinition Height="*" MinHeight="120"/>
             </Grid.RowDefinitions>
 
@@ -98,6 +99,29 @@
                             <DataTemplate>
                                 <DockPanel>
                                     <TextBlock DockPanel.Dock="Left" Text="{Binding Time}" Style="{StaticResource HintText}" Width="52" Margin="0,1,8,0"/>
+                                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap"/>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+
+            <!-- Minh bạch: GV đã xem/điều khiển máy này lúc nào; vân tay khóa máy để GV so khi duyệt -->
+            <Border Grid.Row="5" Style="{StaticResource Card}" Margin="0,12,0,0">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <TextBlock x:Name="MachineKeyText" DockPanel.Dock="Right" Style="{StaticResource HintText}" FontFamily="Consolas"
+                                   VerticalAlignment="Center" ToolTip="Vân tay khóa máy: GV so với số này khi duyệt máy vào phòng"/>
+                        <TextBlock Text="Giáo viên đã xem / điều khiển máy này" Style="{StaticResource CardTitle}"/>
+                    </DockPanel>
+                    <TextBlock x:Name="NoHistory" DockPanel.Dock="Top" Text="Chưa có lần nào kể từ khi mở máy." Style="{StaticResource HintText}"/>
+                    <ListBox x:Name="HistoryList" BorderThickness="0" Background="Transparent"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Left" Text="{Binding Time}" Style="{StaticResource HintText}" Width="110" Margin="0,1,8,0"/>
                                     <TextBlock Text="{Binding Text}" TextWrapping="Wrap"/>
                                 </DockPanel>
                             </DataTemplate>

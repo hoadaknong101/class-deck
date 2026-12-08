@@ -98,9 +98,9 @@ Các sự kiện được ghi: `console.start/stop`, `identity.created`, `config
 
 ## 7. Giới hạn đã biết của M0 (làm ở các mốc sau)
 
-- **Chưa xác thực máy HS.** Máy nào biết tên phòng và kết nối được tới Console đều xuất hiện trong danh sách. Máy đó không ra lệnh được, nhưng có thể làm nhiễu danh sách. Kế hoạch: mỗi máy có một cặp khóa riêng, GV duyệt vân tay máy HS một lần. Khóa máy HS nên do Helper (SYSTEM) giữ, vì học sinh đọc được mọi file mà Agent đọc được.
+- ~~Chưa xác thực máy HS.~~ Đã làm: xem mục 12.
 - **Pipe squatting.** Khi Helper không chạy, tiến trình của học sinh có thể tạo pipe trùng tên. Nó không lấy được quyền gì (lệnh đều có chữ ký), nhưng có thể trả trạng thái giả cho Agent. Kế hoạch: Agent kiểm tra tiến trình server của pipe chạy dưới tài khoản SYSTEM.
-- **Audit chưa chống được việc cắt đuôi file.** Cần gửi hash cuối ra một nơi khác máy GV (M3).
+- ~~Audit chưa chống được việc cắt đuôi file.~~ Đã làm bằng nhân chứng trên máy HS: xem mục 12.
 - **Chưa có quy trình xoay khóa GV.** Đổi khóa thì phải cài lại `student.json` trên mọi máy. Cần thiết kế lệnh "pin vân tay mới" được ký bằng khóa cũ.
 - **Phụ thuộc đồng hồ.** Máy HS lệch giờ quá 5 phút sẽ từ chối lệnh. Phòng máy cần đồng bộ giờ (NTP/w32time).
 - **Agent chưa có giao diện.** Chưa có banner minh bạch kiểu "GV có thể xem màn hình", sẽ thêm ở M1.
@@ -236,3 +236,40 @@ Mọi lệnh vẫn là lệnh ký (mục 4). File đi theo gói `blob` như M3, 
 - Đồng hồ thi chạy trên máy HS. Console chặn bằng `quiz.stop` khi hết giờ nhưng không từ chối bài nộp cuối đến trễ.
 - Bài giảng cần Microsoft Edge WebView2 Runtime (có sẵn trên Windows 11; Windows 10 cần cài). Thiếu thì máy HS báo `{"error":"no-webview2"}` về GV.
 - Chưa có ngân hàng câu hỏi, câu hỏi tự luận, hình ảnh trong câu hỏi.
+
+
+## 12. Xác thực máy HS, nhật ký không xóa được, minh bạch (2026-12-08)
+
+### Khóa máy và duyệt một lần
+
+- Helper (SYSTEM) tạo một cặp khóa ECDSA P-256 cho máy ở lần chạy đầu: `%ProgramData%\QLPM\machine-key.bin`, mã hóa DPAPI cấp máy, ACL chỉ SYSTEM và Administrators (bỏ thừa kế). Agent chạy dưới tài khoản HS **không đọc được** khóa này.
+- `welcome` có thêm `authNonce` (32 byte ngẫu nhiên, base64). Agent mới trả ngay `machine-auth { publicKey, signature }`, hoặc `{ error }` khi không ký được. Agent cũ bỏ qua `authNonce` và gửi heartbeat như trước.
+- Agent nhờ Helper ký qua pipe: `{op:"auth", auth:{nonce, roomId, teacherFingerprint, machineName}}`. Helper chỉ ký khi vân tay GV, phòng và tên máy **khớp `student.json` và tên máy thật**. Chữ ký phủ `"QLPM-MACHINE-v1
+" + nonce + "
+" + vân tay GV + "
+" + phòng + "
+" + tên máy` (chữ hoa). Nonce chỉ đi trong kênh TLS mà Agent đã pin vân tay GV, nên không ai lấy được chữ ký cho phiên của mình trừ khi ngồi tại chính máy đó.
+- `StudentInfo.authStatus`: `verified`, `failed` (chữ ký sai), `unsupported` (Agent cũ), `unavailable:<lý do>` (Helper không chạy, chưa có khóa…). `ping` của Helper trả thêm `machineKey` (vân tay) để cửa sổ HS hiện cho GV so.
+- Danh sách phòng (`rooms\{phòng}.json`) lưu thêm `machineKey` = vân tay đã duyệt. Mức tin cậy (`MachineTrust`): **Trusted** (đã duyệt, đúng khóa), **NewMachine** (chưa duyệt), **KeyMismatch** (tên máy đã duyệt nhưng khóa khác hoặc chữ ký sai: có thể máy giả mạo tên, hoặc máy vừa cài lại), **Unverified** (không chứng minh được khóa mà phòng bắt buộc xác thực).
+- Duyệt máy pin khóa của phiên đang kết nối. Máy đã duyệt từ trước khi có tính năng này được pin tự động ở lần xác thực đầu. Máy chưa xác thực được chỉ được duyệt **tạm** cho lần kết nối đó. Máy KeyMismatch không ghi đè IP/MAC của máy thật trong danh sách; duyệt lại (sau khi GV xác nhận máy đã cài lại) sẽ pin khóa mới.
+- Cài đặt Console "Bắt buộc xác thực khóa máy" (`teacher.json: requireMachineAuth`, mặc định bật). Tắt thì máy đã duyệt nhưng chưa pin khóa được tin theo tên máy như cũ (chỉ dùng khi thử với máy không có Helper).
+- **Kiểm ở cả lõi:** `TeacherServer.Authorize` chặn lệnh tới máy không tin (`not-approved`) và bỏ mọi dữ liệu máy đó gửi lên (bài nộp, bài thi, bài giảng, blob). Ảnh màn hình chỉ bắt đầu sau khi duyệt.
+
+### Nhật ký GV không xóa âm thầm được (nhân chứng trên máy HS)
+
+- Console ghi dòng `command.issued` **trước** khi ký, rồi gắn `auditSeq`, `auditHash` của chính dòng đó vào `CommandBody`. Chữ ký phủ cả hai trường.
+- Mỗi lệnh đã verify, Agent chuyển cho Helper `{op:"witness", command}`. Helper verify chữ ký lần nữa, ghi một dòng vào `%ProgramData%\QLPM\logs	eacher-commands.jsonl` (thời điểm, id, loại lệnh, mốc) và giữ mốc lớn nhất theo từng vân tay GV ở `stateudit-witness.json`. Mốc chỉ tăng. HS đọc được file nhưng không sửa/xóa được; GV không có lệnh nào xóa file này.
+- `hello` có thêm `auditWitness {seq, hash}` (Agent hỏi Helper bằng `witness-get`). Console đối chiếu với nhật ký trên đĩa: mốc vượt quá dòng cuối → **Truncated** (đuôi hoặc cả file đã bị xóa); cùng seq mà khác hash → **Rewritten** (đã sửa rồi tính lại chuỗi). Console ghi `audit.tamper`, ghi log lỗi và hiện cảnh báo. Lúc mở, Console cũng chạy `AuditLog.Verify` và ghi `audit.broken` nếu chuỗi gãy.
+- Đổi khóa GV (mục cập nhật sau) sẽ chuyển mốc của khóa cũ sang khóa mới (`AuditWitnessStore.Carry`), để không "làm mới" nhật ký bằng cách đổi khóa.
+
+### Minh bạch cho học sinh
+
+- Agent giữ lịch sử mọi lần GV xem ảnh thu nhỏ, xem chi tiết, điều khiển, hay chiếu màn hình HS cho cả lớp (giờ bắt đầu–kết thúc), ghi thêm ra `%LocalAppData%\QLPM\monitoring.jsonl`. Cửa sổ QLPM của HS có thẻ "Giáo viên đã xem / điều khiển máy này" và hiện vân tay khóa máy.
+- Các dải chỉ báo cũ (đỏ: đang xem; cam: đang điều khiển; chiếu cho lớp) giữ nguyên.
+
+### Giới hạn còn lại
+
+- Ai có quyền Administrator trên máy HS thì đọc được khóa máy. Tiền đề vẫn là HS dùng tài khoản thường.
+- Helper ký thách thức cho mọi tiến trình trong máy gọi đúng pipe (không kiểm tiến trình gọi là QLPM.Agent.exe). Hệ quả chỉ là "giả làm chính máy này" khi đang ngồi tại máy này, nên chấp nhận.
+- Nhân chứng chỉ có ở máy đã nhận ít nhất một lệnh có mốc và còn kết nối lại về sau. GV xóa nhật ký rồi không bao giờ bật lại Console thì không ai báo; nhưng bản ghi trên các máy HS vẫn còn để đối chiếu.
+- GV là admin máy mình nên vẫn sửa được nhật ký; điều làm được là **không sửa/xóa âm thầm**: lần kết nối sau sẽ lộ.

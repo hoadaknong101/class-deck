@@ -49,7 +49,18 @@ public sealed partial class AgentClient
         _capturer = options.ScreenCapturer ?? new GdiScreenCapturer();
         _injector = options.InputInjector ?? new RoutingInputInjector(new Win32InputInjector(), new ProxyInputClient());
         _displays = options.Displays ?? Agent.Displays.Enumerate;
+        Journal = new MonitoringJournal(options.JournalPath, _time);
+        ControlChanged += a =>
+        {
+            Journal.Set(MonitoringEntry.Control, a is { ViewOnly: false });
+            Journal.Set(MonitoringEntry.View, a is { ViewOnly: true });
+            Journal.Set(MonitoringEntry.Projected, a is { Projected: true });
+        };
+        MonitoringChanged += on => Journal.Set(MonitoringEntry.Watch, on);
     }
+
+    /// <summary>Vân tay khóa máy (Helper giữ) để HS đọc cho GV khi duyệt máy. Null = Helper không chạy / chưa có khóa.</summary>
+    public Task<string?> MachineKeyFingerprintAsync(CancellationToken ct = default) => _helper.MachineKeyAsync(ct);
 
     private readonly Func<IReadOnlyList<DisplayInfo>> _displays;
 
@@ -61,6 +72,9 @@ public sealed partial class AgentClient
         if (list.Count <= 1) return null;
         return Agent.Displays.Resolve(list, display)?.Bounds;
     }
+
+    /// <summary>Lịch sử GV xem/điều khiển máy này (minh bạch cho học sinh).</summary>
+    public MonitoringJournal Journal { get; }
 
     public AgentState State { get; private set; } = AgentState.Searching;
     public bool HandRaised => _handRaised;
@@ -205,9 +219,10 @@ public sealed partial class AgentClient
         }, handshake.Token).ConfigureAwait(false);
 
         var connection = new FramedConnection(ssl);
+        var witness = await CurrentWitnessAsync(handshake.Token).ConfigureAwait(false);
         await connection.SendAsync(new HelloMessage(ProtocolConstants.Version, _options.Config.RoomId,
             _options.MachineName, _options.UserName, _options.AgentVersion, _options.OsVersion,
-            _options.MacAddresses ?? NetworkInfo.GetPhysicalMacAddresses()), handshake.Token).ConfigureAwait(false);
+            _options.MacAddresses ?? NetworkInfo.GetPhysicalMacAddresses(), witness), handshake.Token).ConfigureAwait(false);
 
         var reply = await connection.ReceiveAsync(handshake.Token).ConfigureAwait(false);
         if (reply is ByeMessage bye)
@@ -216,6 +231,9 @@ public sealed partial class AgentClient
             return false;
         }
         if (reply is not WelcomeMessage welcome) throw new InvalidDataException("Không nhận được welcome.");
+
+        if (welcome.AuthNonce is { Length: > 0 and <= 128 } nonce)
+            await connection.SendAsync(await ProveMachineAsync(nonce, handshake.Token).ConfigureAwait(false), handshake.Token).ConfigureAwait(false);
 
         var interval = TimeSpan.FromSeconds(Math.Clamp(welcome.HeartbeatSeconds, 1, 60));
         _log.LogInformation("Đã kết nối GV {Teacher} tại {Endpoint} (TLS {Protocol}).", welcome.TeacherName, endpoint, ssl.SslProtocol);
@@ -342,6 +360,45 @@ public sealed partial class AgentClient
         return true;
     }
 
+    private Audit.AuditAnchor? _witness;
+    private readonly object _witnessLock = new();
+
+    /// <summary>Mốc nhật ký GV lớn nhất đã thấy: ưu tiên bản Helper lưu (bền, HS không xóa được), không có thì bản trong bộ nhớ.</summary>
+    private async Task<Audit.AuditAnchor?> CurrentWitnessAsync(CancellationToken ct)
+    {
+        Audit.AuditAnchor? fromHelper = null;
+        try { fromHelper = await _helper.GetWitnessAsync(_options.Config.TeacherFingerprint, ct).ConfigureAwait(false); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { }
+        lock (_witnessLock)
+            return fromHelper is not null && (_witness is null || fromHelper.Seq >= _witness.Seq) ? fromHelper : _witness;
+    }
+
+    private void Witness(CommandBody body, SignedCommand signed)
+    {
+        if (body.AuditSeq is not > 0 || !Fingerprint.IsValid(body.AuditHash)) return;
+        lock (_witnessLock)
+            if (_witness is null || body.AuditSeq > _witness.Seq) _witness = new Audit.AuditAnchor(body.AuditSeq.Value, body.AuditHash!);
+        _ = Task.Run(() => _helper.WitnessAsync(signed, CancellationToken.None));
+    }
+
+    private async Task<MachineAuthMessage> ProveMachineAsync(string nonce, CancellationToken ct)
+    {
+        var request = new MachineAuthRequest(nonce, _options.Config.RoomId, _options.Config.TeacherFingerprint, _options.MachineName);
+        (MachineAuthProof? proof, string? error) result;
+        try
+        {
+            result = _options.MachineSigner is { } signer
+                ? await signer(request, ct).ConfigureAwait(false)
+                : await _helper.AuthAsync(request, TimeSpan.FromSeconds(4), ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is IOException or TimeoutException or InvalidOperationException)
+        {
+            result = (null, "signer-error");
+        }
+        if (result.proof is null) _log.LogWarning("Không xác thực được khóa máy: {Error}", result.error);
+        return result.proof is { } p ? new MachineAuthMessage(p.PublicKey, p.Signature) : new MachineAuthMessage(null, null, result.error ?? "unknown");
+    }
+
     private async Task HandleCommandAsync(FramedConnection connection, CommandMessage message, CancellationToken ct)
     {
         CommandResultMessage result;
@@ -354,6 +411,7 @@ public sealed partial class AgentClient
         else
         {
             var body = verified.Body!;
+            Witness(body, message.Command);
             _log.LogInformation("Nhận lệnh {Type} ({Id}).", body.Type, body.Id);
             try
             {
