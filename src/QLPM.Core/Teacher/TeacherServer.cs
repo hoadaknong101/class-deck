@@ -64,6 +64,8 @@ public sealed class TeacherServer : IAsyncDisposable
 
     /// <summary>Dữ liệu trang bài giảng gửi về (máy, thông điệp).</summary>
     public Action<string, Classroom.LessonReportMessage>? LessonReportHandler { get; set; }
+    /// <summary>Sự kiện thi nghiêm ngặt từ máy HS (rời cửa sổ thi, đóng ứng dụng cấm…). Trả bản ghi đã nhận hoặc null nếu bỏ.</summary>
+    public Func<string, Classroom.ExamEventMessage, Classroom.ExamEventRecord?>? ExamEventHandler { get; set; }
 
     /// <summary>Giới hạn một file HS gửi lên (Console còn kiểm theo bài).</summary>
     public const long MaxInboundFileBytes = (long)Classroom.AssignmentLimits.MaxSubmitMBLimit << 20;
@@ -409,6 +411,7 @@ public sealed class TeacherServer : IAsyncDisposable
             session.LastSeen = _time.GetUtcNow();
             // Máy chưa được duyệt / chưa xác thực: chỉ giữ kết nối, bỏ mọi dữ liệu gửi lên.
             if (message is Classroom.SubmitMessage or Classroom.QuizAnswerMessage or Classroom.LessonReportMessage or BlobChunkMessage
+                    or Classroom.ExamEventMessage
                 && !IsAuthorized(session))
             {
                 if (message is Classroom.SubmitMessage s)
@@ -443,6 +446,10 @@ public sealed class TeacherServer : IAsyncDisposable
                                   ?? (answer.Final ? new Classroom.QuizAckMessage(answer.QuizId, false, "not-accepting") : null);
                     if (quizAck is not null) _ = session.Connection.SendAsync(quizAck, CancellationToken.None).ContinueWith(_ => { }, TaskScheduler.Default);
                     if (answer.Final) _audit.Append("quiz.submit", new { machine = session.MachineName, quiz = answer.QuizId, student = answer.StudentName, ok = quizAck?.Ok, score = quizAck?.Score });
+                    break;
+                case Classroom.ExamEventMessage exam:
+                    if (ExamEventHandler?.Invoke(session.MachineName, exam) is { } accepted && Classroom.ExamEventKinds.IsViolation(accepted.Kind))
+                        _audit.Append("exam.violation", new { machine = session.MachineName, quiz = exam.QuizId, kind = exam.Kind, detail = exam.Detail, count = exam.Count });
                     break;
                 case Classroom.LessonReportMessage report:
                     LessonReportHandler?.Invoke(session.MachineName, report);

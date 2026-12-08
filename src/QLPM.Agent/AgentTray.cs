@@ -1,4 +1,5 @@
 ﻿using QLPM.Core.Agent;
+using Microsoft.Extensions.Logging;
 using QLPM.Core.Protocol;
 
 namespace QLPM.Agent;
@@ -21,9 +22,12 @@ internal sealed class AgentTray : ApplicationContext
     private readonly MonitoringBanner _controlBanner = new("🖱  Giáo viên đang điều khiển máy của bạn", Color.FromArgb(200, 110, 0), topCenter: true);
     private readonly Control _ui = new();
     private readonly StudentHomeWindow _home;
+    private readonly ILogger _log;
+    private ExamLockdownHost? _exam;
 
-    public AgentTray(AgentClient client, string room)
+    public AgentTray(AgentClient client, string room, ILogger? log = null)
     {
+        _log = log ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
         _client = client;
         _room = room;
         _ui.CreateControl(); // để Invoke về luồng UI
@@ -88,7 +92,21 @@ internal sealed class AgentTray : ApplicationContext
         });
         client.QuizStarted += q => OnUi(() =>
         {
-            WpfHost.Show(new QuizWindow(_client, q));
+            var window = new QuizWindow(_client, q);
+            WpfHost.Show(window);
+            if (q.Args.Lockdown is null) return;
+            // Thi nghiêm ngặt: khóa đến khi nộp bài / GV thu bài (cửa sổ thi tự đóng sau khi nộp).
+            _exam?.Dispose();
+            var exam = new ExamLockdownHost(_client, q, window, _log);
+            _exam = exam;
+            window.Closed += (_, _) => { exam.Dispose(); if (_exam == exam) _exam = null; };
+            try { exam.Start(); }
+            catch (Exception ex)
+            {
+                _log.LogError(ex, "Không bật được chế độ thi nghiêm ngặt.");
+                _client.ReportExamEvent(new QLPM.Core.Classroom.ExamEventMessage(q.Args.Id, QLPM.Core.Classroom.ExamEventKinds.LockdownFailed,
+                    ex.GetType().Name, 1, DateTimeOffset.UtcNow));
+            }
         });
         client.LessonOpened += l => OnUi(() =>
         {
@@ -272,6 +290,7 @@ internal sealed class AgentTray : ApplicationContext
             _banner.Dispose();
             _blank.Dispose();
             _presentation.Dispose();
+            _exam?.Dispose();
             _controlBanner.Dispose();
             _home.CloseForReal();
             _ui.Dispose();

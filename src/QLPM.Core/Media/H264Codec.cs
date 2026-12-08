@@ -1,4 +1,4 @@
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
 using SharpGen.Runtime;
 using Vortice.MediaFoundation;
 
@@ -7,18 +7,15 @@ namespace QLPM.Core.Media;
 /// <summary>Khởi động Media Foundation một lần cho cả tiến trình.</summary>
 internal static class MfRuntime
 {
-    private static int _started;
-    private static bool _ok;
-
-    public static bool Ensure()
+    // Lazy (an toàn luồng): luồng thứ hai gọi cùng lúc phải CHỜ MFStartup xong, không được đọc kết quả "chưa khởi động"
+    // (trước đây trả false → tạo bộ nén/giải nén thất bại ngẫu nhiên khi hai nơi dùng H.264 cùng lúc).
+    private static readonly Lazy<bool> Started = new(() =>
     {
-        if (Interlocked.Exchange(ref _started, 1) == 0)
-        {
-            try { _ok = MediaFactory.MFStartup(useLightVersion: true).Success; }
-            catch (Exception ex) when (ex is DllNotFoundException or SharpGenException or COMException) { _ok = false; }
-        }
-        return _ok;
-    }
+        try { return MediaFactory.MFStartup(useLightVersion: true).Success; }
+        catch (Exception ex) when (ex is DllNotFoundException or SharpGenException or COMException) { return false; }
+    }, LazyThreadSafetyMode.ExecutionAndPublication);
+
+    public static bool Ensure() => Started.Value;
 
     public const int MF_E_TRANSFORM_NEED_MORE_INPUT = unchecked((int)0xC00D6D72);
     public const int MF_E_TRANSFORM_STREAM_CHANGE = unchecked((int)0xC00D6D61);
@@ -55,6 +52,26 @@ internal static class MfRuntime
         sample.SampleTime = time;
         sample.SampleDuration = duration;
         return sample;
+    }
+
+    /// <summary>
+    /// Giải phóng mẫu sau ProcessOutput. Khi ta tự cấp mẫu (<paramref name="own"/>), Vortice trả lại một đối tượng bọc MỚI
+    /// cho cùng con trỏ COM nhưng KHÔNG AddRef (đo được: refcount 1, hai đối tượng bọc). Dispose cả hai là Release hai lần:
+    /// hỏng bộ nhớ, tiến trình sập ngẫu nhiên về sau (lỗi c0000005). Ở đây tách đối tượng bọc thừa ra khỏi con trỏ rồi
+    /// chỉ Release một lần.
+    /// </summary>
+    public static void ReleaseOutput(ref OutputDataBuffer buffer, IMFSample? own)
+    {
+        var returned = buffer.Sample;
+        buffer.Sample = null;
+        if (returned is not null && !ReferenceEquals(returned, own))
+        {
+            if (own is not null && returned.NativePointer == own.NativePointer) returned.NativePointer = IntPtr.Zero;
+            else returned.Dispose(); // mẫu do MFT cấp: ta giữ đúng một tham chiếu
+        }
+        own?.Dispose();
+        buffer.Events?.Dispose();
+        buffer.Events = null;
     }
 
     public static byte[] ReadSample(IMFSample sample)
@@ -182,6 +199,8 @@ public sealed class H264Encoder : IDisposable
     /// <summary>Nén một khung BGRA (kích thước đúng Width×Height). Null nếu bộ nén chưa trả khung (hiếm, do độ trễ thấp).</summary>
     public EncodedFrame? Encode(ReadOnlySpan<byte> bgra, int stride, bool forceKey)
     {
+        // Gọi vào đối tượng COM đã giải phóng là lỗi truy cập bộ nhớ làm sập cả tiến trình, không phải ngoại lệ.
+        if (_disposed) return null;
         YuvConvert.BgraToNv12(bgra, stride, Width, Height, _nv12);
         bool wantKey = forceKey || _lastKey < 0 || _frame - _lastKey >= _keyInterval;
         if (wantKey && _codec is not null)
@@ -216,9 +235,7 @@ public sealed class H264Encoder : IDisposable
             }
             finally
             {
-                if (!ReferenceEquals(buffer.Sample, own)) buffer.Sample?.Dispose();
-                own?.Dispose();
-                buffer.Events?.Dispose();
+                MfRuntime.ReleaseOutput(ref buffer, own);
             }
         }
         if (data is null) return null;
@@ -234,8 +251,12 @@ public sealed class H264Encoder : IDisposable
         return new EncodedFrame(data, key, Width, Height, _frame - 1);
     }
 
+    private bool _disposed;
+
     public void Dispose()
     {
+        if (_disposed) return;
+        _disposed = true;
         try { _mft.ProcessMessage(TMessageType.MessageNotifyEndOfStream, UIntPtr.Zero); } catch (SharpGenException) { }
         if (_codec is not null) Marshal.ReleaseComObject(_codec);
         _mft.Dispose();
@@ -328,6 +349,7 @@ public sealed class H264Decoder : IDisposable
     /// <summary>Nạp một khung; trả ảnh mới nhất có được (null = chưa có / đang chờ khung khóa).</summary>
     public DecodedFrame? Decode(ReadOnlySpan<byte> annexB)
     {
+        if (_disposed) return null; // xem H264Encoder.Encode
         if (!_haveKey)
         {
             if (!Nal.ContainsIdr(annexB)) return null;
@@ -363,9 +385,7 @@ public sealed class H264Decoder : IDisposable
             }
             finally
             {
-                if (!ReferenceEquals(buffer.Sample, own)) buffer.Sample?.Dispose();
-                own?.Dispose();
-                buffer.Events?.Dispose();
+                MfRuntime.ReleaseOutput(ref buffer, own);
             }
         }
         return last;
@@ -374,12 +394,17 @@ public sealed class H264Decoder : IDisposable
     /// <summary>Mất khung giữa chừng: bỏ trạng thái, chờ khung khóa kế tiếp.</summary>
     public void Reset()
     {
+        if (_disposed) return;
         _haveKey = false;
         try { _mft.ProcessMessage(TMessageType.MessageCommandFlush, UIntPtr.Zero); } catch (SharpGenException) { }
     }
 
+    private bool _disposed;
+
     public void Dispose()
     {
+        if (_disposed) return;
+        _disposed = true;
         try { _mft.ProcessMessage(TMessageType.MessageNotifyEndOfStream, UIntPtr.Zero); } catch (SharpGenException) { }
         _mft.Dispose();
     }

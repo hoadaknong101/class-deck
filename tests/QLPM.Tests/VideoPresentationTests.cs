@@ -154,6 +154,28 @@ public class VideoPresentationTests : IAsyncLifetime
     }
 
     [Fact]
+    public void Frame_Arriving_After_Stop_Does_Not_Touch_Released_Decoder()
+    {
+        // Trước đây: khung tới ngay sau khi dừng chiếu gọi vào bộ giải nén COM đã giải phóng → lỗi truy cập bộ nhớ, sập Agent.
+        using var enc = H264Encoder.TryCreate(160, 120, 10, 500_000, 30)!;
+        EncodedFrame? key = null;
+        for (int i = 0; key is null && i < 10; i++) key = enc.Encode(H264Tests.Frame(160, 120, i), 160 * 4, forceKey: true);
+        Assert.NotNull(key);
+        var viewer = new VideoViewer(new PresentArgs("s1", false, AgentCaps.H264), _ => Task.CompletedTask, Log.Null);
+        viewer.Start();
+        viewer.Dispose();
+        viewer.OnUnicast(new VideoFrameMessage("s1", 1, true, 160, 120, Convert.ToBase64String(key!.Data)));
+        viewer.Dispose(); // gọi hai lần không lỗi
+        var dec = H264Decoder.TryCreate()!;
+        dec.Dispose();
+        Assert.Null(dec.Decode(key.Data));
+        dec.Reset();
+        dec.Dispose();
+        enc.Dispose();
+        Assert.Null(enc.Encode(H264Tests.Frame(160, 120, 0), 160 * 4, false));
+    }
+
+    [Fact]
     public void Present_Args_Validate_Multicast()
     {
         var key = MulticastKey.New("x");

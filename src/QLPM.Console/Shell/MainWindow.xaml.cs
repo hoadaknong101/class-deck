@@ -280,9 +280,24 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
                 RefreshFilter();
             });
         };
-        server.StudentDisconnected += info => Dispatcher.BeginInvoke(() => Upsert(info));
+        server.StudentDisconnected += info =>
+        {
+            // Mất kết nối giữa giờ thi nghiêm ngặt (rút dây mạng, tắt Agent) là vi phạm: ghi vào bài thi.
+            foreach (var q in _quizzes.All.Where(q => q.StoppedAt is null && q.Args.Lockdown is not null
+                                                      && q.Machines.Contains(info.MachineName, StringComparer.OrdinalIgnoreCase)
+                                                      && !(q.Results.TryGetValue(info.MachineName, out var r) && r.Final)))
+                _quizzes.AddLocalEvent(q.Args.Id, info.MachineName, QLPM.Core.Classroom.ExamEventKinds.Disconnected);
+            Dispatcher.BeginInvoke(() => Upsert(info));
+        };
         server.ThumbnailReceived += OnThumbnail;
         server.QuizHandler = _quizzes.Accept;
+        server.ExamEventHandler = (machine, ev) =>
+        {
+            var accepted = _quizzes.AddEvent(machine, ev);
+            if (accepted is not null && QLPM.Core.Classroom.ExamEventKinds.IsViolation(accepted.Kind))
+                _logger.LogWarning("{Machine}: thi nghiêm ngặt: {Event}", machine, accepted.Text);
+            return accepted;
+        };
         server.LessonReportHandler = (machine, report) => _lessons.Accept(machine, report);
         server.SubmissionHandler = (machine, message, paths) =>
         {
@@ -848,6 +863,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         _logger.LogInformation("Mở {Mode} \"{Title}\" trên {Ok}/{Total} máy.", args.Mode == "poll" ? "bình chọn" : "bài thi", args.Title, ok, machines.Count);
         if (args.Mode == QLPM.Core.Classroom.QuizModes.Exam)
             _ = AutoStopAsync(record); // hết giờ (+30s cho máy chậm) thì tự thu
+        if (args.Lockdown is { BlockWeb: true } && ok > 0) await BlockWebForExamAsync();
         return ok;
     }
 
@@ -876,6 +892,41 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
             await _server.SendCommandToManyAsync(pending, CommandTypes.QuizStop, CommandArgs.ToElement(new QLPM.Core.Classroom.QuizStopArgs(record.Args.Id)));
         _logger.LogInformation("Kết thúc \"{Title}\": {Submitted}/{Total} máy đã nộp trước khi thu.", record.Args.Title,
             record.Machines.Count - pending.Count, record.Machines.Count);
+        if (record.Args.Lockdown is { BlockWeb: true }) await RestoreWebAfterExamAsync();
+    }
+
+    // Chặn Internet trong giờ thi nghiêm ngặt: nhớ chính sách GV đang đặt, thu bài xong thì trả lại.
+    private bool _examWebBlocked;
+    private WebPolicyArgs? _webBeforeExam;
+
+    private async Task BlockWebForExamAsync()
+    {
+        if (!_examWebBlocked)
+        {
+            _webBeforeExam = _webPolicy;
+            _examWebBlocked = true;
+        }
+        _webPolicy = new WebPolicyArgs(WebModes.BlockAll);
+        _webRenew.Start();
+        _audit.Append("web.policy", new { mode = WebModes.BlockAll, reason = "exam" });
+        _logger.LogInformation("Thi nghiêm ngặt: chặn Internet cả phòng đến khi thu bài.");
+        await PushWebPolicyAsync(_rows.Where(r => r.Online).ToList(), quiet: false);
+        UpdateCommandButtons();
+    }
+
+    private async Task RestoreWebAfterExamAsync()
+    {
+        if (!_examWebBlocked) return;
+        if (_quizzes.All.Any(q => q.StoppedAt is null && q.Args.Lockdown is { BlockWeb: true })) return; // còn bài thi khác đang chặn
+        _examWebBlocked = false;
+        var restore = _webBeforeExam ?? new WebPolicyArgs(WebModes.Off);
+        _webBeforeExam = null;
+        _webPolicy = restore.Mode == WebModes.Off ? null : restore;
+        if (_webPolicy is null) _webRenew.Stop();
+        _audit.Append("web.policy", new { mode = restore.Mode, domains = restore.Domains, reason = "exam-end" });
+        _logger.LogInformation("Thu bài xong: Internet trở lại {Mode}.", restore.Mode == WebModes.Off ? "bình thường" : WebPolicyLabel(restore));
+        await PushWebPolicyAsync(_rows.Where(r => r.Online).ToList(), quiet: false, restore);
+        UpdateCommandButtons();
     }
 
     // ───────────── Bài giảng / game HTML ─────────────

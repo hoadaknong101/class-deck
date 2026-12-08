@@ -269,7 +269,7 @@ public class MachineAuthTests : IAsyncLifetime
         // GV tắt Console, xóa nhật ký rồi mở Console mới với cùng khóa.
         agentRun.Cancel();
         await _server.DisposeAsync();
-        File.Delete(_audit.FilePath);
+        SharedFile.Delete(_audit.FilePath);
         var fresh = new AuditLog(_audit.FilePath);
         _server = NewServer(fresh);
         var tamper = new TaskCompletionSource<(AnchorCheck, AuditAnchor)>();

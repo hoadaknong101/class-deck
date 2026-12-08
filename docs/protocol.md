@@ -301,3 +301,29 @@ Khóa đi trong lệnh đã ký, qua kênh TLS, nên chỉ máy đã xác thực
 - Windows bản N/KN thiếu Media Feature Pack thì không có H.264. Máy GV như vậy tự chiếu JPEG, máy HS như vậy không báo `h264` nên nhận JPEG.
 - Nén bằng phần mềm (MFT đồng bộ) và chuyển màu NV12 trên CPU: màn hình 1080p ở mức cao tốn CPU máy GV đáng kể. Chưa dùng bộ nén phần cứng (NVENC/QuickSync).
 - Chiếu màn hình một HS cho cả lớp và phiên xem/điều khiển vẫn dùng JPEG.
+
+## 14. Thi nghiêm ngặt (2026-12-08)
+
+**Lệnh:** `quiz.start` (§11) thêm `lockdown` (chỉ với `mode: "exam"`, bình chọn mà có `lockdown` thì Agent trả `bad-lockdown`):
+
+| Trường | Mặc định | Ý nghĩa |
+|---|---|---|
+| `blockKeys` | true | Hook bàn phím mức thấp nuốt Win, Menu, PrintScreen, Alt+Tab, Alt+Esc, Alt+F4, Ctrl+Esc, Ctrl+Shift+Esc. |
+| `closeApps` | true | Mỗi giây đóng các tiến trình trong phiên HS có tên trong danh sách cấm: trình duyệt (có Cốc Cốc), chat (Zalo, Telegram, Discord, Teams…), điều khiển từ xa (TeamViewer, AnyDesk, UltraViewer…), ứng dụng AI, Task Manager, công cụ chụp màn hình. |
+| `blockWeb` | true | Console đặt `helper.web.policy` `block-all` cho cả phòng đến khi thu bài, rồi trả lại chính sách GV đặt trước đó. |
+| `clearClipboard` | true | Xóa clipboard khi vào thi và mỗi lần HS bị kéo về cửa sổ thi. |
+| `coverOtherScreens` | true | Che màn hình phụ bằng cửa sổ tối luôn trên cùng. |
+| `extraBlockedApps` / `allowedApps` | — | GV thêm / bỏ tên tiến trình (≤ 50, không có `.exe`). Không thể thêm tiến trình Windows hay QLPM (`protected-app`). |
+
+Cửa sổ thi luôn trên cùng, phủ toàn màn hình, không thu nhỏ hay đóng được (đến khi nộp bài). Mỗi giây Agent kiểm tra cửa sổ đang ở trên cùng. Nếu thuộc tiến trình khác, Agent kéo cửa sổ thi lên lại và báo GV.
+
+**Agent → Console:** `exam-event { quizId, kind, detail, count, at }`. Các `kind`: `lockdown-on`, `lockdown-failed`, `lockdown-off`, `focus-lost`, `app-closed`, `app-not-closed`, `key-blocked`, `virtual-machine`, `remote-session`, `helper-missing`. Console tự ghi thêm `disconnected` khi máy mất kết nối giữa giờ thi. Sự kiện lặp (cùng loại và chi tiết) trong 15 giây được gộp thành một tin có `count`. Mất mạng thì Agent giữ tối đa 500 tin và gửi khi kết nối lại.
+
+**Console:** chỉ nhận sự kiện của máy đã duyệt và có trong danh sách dự thi, tối đa 500 sự kiện mỗi máy cho mỗi bài. Lệch giờ quá ±5 phút thì lấy giờ máy GV. Sự kiện được lưu trong bài thi. Mỗi vi phạm còn được ghi `exam.violation` vào nhật ký GV có chuỗi băm (§6, §12). Cửa sổ theo dõi hiện huy hiệu đỏ "N vi phạm" trên từng máy. File CSV có thêm cột "Vi phạm" và "Chi tiết vi phạm".
+
+**Không chống được (nói thẳng):**
+- Điện thoại, máy thứ hai, tài liệu giấy, nhìn bài bạn. Giám thị vẫn cần thiết.
+- Ctrl+Alt+Del và Win+L do Windows xử lý trước mọi hook. HS vẫn vào được màn hình bảo mật hoặc khóa máy. Khi đó cửa sổ thi mất focus và GV được báo, nhưng không ngăn được (mục 5 xử lý thêm phần này).
+- Ứng dụng chạy quyền admin không đóng được từ phiên HS: chỉ báo `app-not-closed`. HS có quyền admin trên máy có thể tắt Agent; GV sẽ thấy `disconnected`.
+- Danh sách cấm dựa trên tên tiến trình: đổi tên file `.exe` là lọt. Trình duyệt lạ (portable) cũng lọt, nhưng Internet đã bị chặn ở tầng tường lửa (`blockWeb`), nên lọt tên cũng không vào mạng được, trừ trang trong mạng nội bộ.
+- Máy ảo và Remote Desktop chỉ được phát hiện rồi báo, không bị chặn.

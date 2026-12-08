@@ -46,6 +46,8 @@ public sealed class MonitorCard(string machine, StudentRow? row) : INotifyProper
     private MonitorState _state;
     private double _progress;
     private bool _handRaised;
+    private int _violations;
+    private string _violationText = "";
 
     public string Machine { get; } = machine;
     /// <summary>Hàng máy trên Phòng máy: cho ảnh màn hình trực tiếp (null nếu máy không còn trong phòng).</summary>
@@ -58,6 +60,21 @@ public sealed class MonitorCard(string machine, StudentRow? row) : INotifyProper
     public double Progress { get => _progress; set => Set(ref _progress, value); }
     public string StatusText { get => _statusText; set => Set(ref _statusText, value); }
     public bool HandRaised { get => _handRaised; set => Set(ref _handRaised, value); }
+    /// <summary>Số lần vi phạm khi thi nghiêm ngặt (rời cửa sổ thi, ứng dụng cấm, mất kết nối…).</summary>
+    public int Violations
+    {
+        get => _violations;
+        set
+        {
+            if (_violations == value) return;
+            _violations = value;
+            Raise(); Raise(nameof(HasViolations)); Raise(nameof(ViolationBadge)); Raise(nameof(NeedsAttention));
+        }
+    }
+    public bool HasViolations => _violations > 0;
+    public string ViolationBadge => $"{_violations} vi phạm";
+    /// <summary>Các vi phạm gần nhất (tooltip).</summary>
+    public string ViolationText { get => _violationText; set => Set(ref _violationText, value); }
 
     public MonitorState State
     {
@@ -80,7 +97,7 @@ public sealed class MonitorCard(string machine, StudentRow? row) : INotifyProper
         _ => SymbolRegular.Clock24,
     };
 
-    public bool NeedsAttention => _state is MonitorState.Offline or MonitorState.Missed || _handRaised;
+    public bool NeedsAttention => _state is MonitorState.Offline or MonitorState.Missed || _handRaised || _violations > 0;
 
     public event PropertyChangedEventHandler? PropertyChanged;
     private void Raise([CallerMemberName] string? name = null) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));

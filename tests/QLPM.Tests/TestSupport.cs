@@ -18,6 +18,27 @@ internal sealed class FakeTime(DateTimeOffset now) : TimeProvider
     public override DateTimeOffset GetUtcNow() => Now;
 }
 
+internal static class SharedFile
+{
+    /// <summary>Đọc file đang được ghi (nhật ký GV): File.ReadAllText không cho chia sẻ ghi nên có lúc lỗi "đang dùng".</summary>
+    public static string ReadAllText(string path)
+    {
+        using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var reader = new StreamReader(fs);
+        return reader.ReadToEnd();
+    }
+
+    /// <summary>Xóa file, thử lại vài lần nếu luồng khác còn đang ghi nốt.</summary>
+    public static void Delete(string path)
+    {
+        for (int i = 0; ; i++)
+        {
+            try { File.Delete(path); return; }
+            catch (IOException) when (i < 50) { Thread.Sleep(20); }
+        }
+    }
+}
+
 internal static class Log
 {
     public static ILogger Null => NullLogger.Instance;

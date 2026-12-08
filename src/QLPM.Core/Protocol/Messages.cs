@@ -24,6 +24,7 @@ namespace QLPM.Core.Protocol;
 [JsonDerivedType(typeof(MachineAuthMessage), "machine-auth")]
 [JsonDerivedType(typeof(VideoFrameMessage), "vframe")]
 [JsonDerivedType(typeof(PresentFeedbackMessage), "present-fb")]
+[JsonDerivedType(typeof(Classroom.ExamEventMessage), "exam-event")]
 public abstract record Message;
 
 /// <summary>Agent → Console, thông điệp đầu tiên sau khi bắt tay TLS.</summary>

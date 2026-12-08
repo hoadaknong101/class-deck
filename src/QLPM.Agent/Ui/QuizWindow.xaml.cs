@@ -44,6 +44,31 @@ internal partial class QuizWindow : Wpf.Ui.Controls.FluentWindow
             // Bài thi: toàn màn hình, không có nút đóng; chỉ đóng khi đã nộp (Alt+F4 cũng không đóng được).
             Bar.ShowClose = false;
             WindowState = System.Windows.WindowState.Maximized;
+            if (args.Lockdown is { } lockdown)
+            {
+                // Thi nghiêm ngặt: luôn trên cùng, không thu nhỏ được; ExamLockdownHost lo phần chặn phím / đóng ứng dụng.
+                Topmost = true;
+                Bar.ShowMinimize = false;
+                Bar.ShowMaximize = false;
+                ResizeMode = System.Windows.ResizeMode.NoResize;
+                Title = "🔒 " + Title;
+                var notice = new WBorder
+                {
+                    Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xFE, 0xF3, 0xC7)),
+                    BorderBrush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xD9, 0x77, 0x06)),
+                    BorderThickness = new Thickness(1), CornerRadius = new System.Windows.CornerRadius(6),
+                    Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 0, 0, 12),
+                    Child = new WTextBlock
+                    {
+                        TextWrapping = System.Windows.TextWrapping.Wrap,
+                        Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x78, 0x35, 0x0F)),
+                        Text = "🔒 Chế độ thi nghiêm ngặt. Giáo viên được báo mỗi khi bạn rời cửa sổ này" +
+                               (lockdown.CloseApps ? ", và các ứng dụng như trình duyệt, chat, Task Manager sẽ bị đóng" : "") +
+                               (lockdown.BlockWeb ? ". Internet bị chặn trong giờ thi" : "") + ".",
+                    },
+                };
+                QuestionPanel.Children.Add(notice);
+            }
         }
 
         var rng = new Random();

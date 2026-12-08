@@ -58,6 +58,8 @@ public sealed class VideoStreamer
     /// <summary>Có máy xin khung khóa. Gộp yêu cầu: tối đa một khung khóa mỗi giây.</summary>
     public void RequestKeyFrame() => _keyRequested = true;
 
+    private int _encoderFailures;
+
     public async Task RunAsync(CancellationToken ct)
     {
         var interval = TimeSpan.FromSeconds(1.0 / _settings.Fps);
@@ -82,10 +84,18 @@ public sealed class VideoStreamer
                         _encoder = _encoderFactory(frame.Width, frame.Height, _settings);
                         if (_encoder is null)
                         {
+                            // Lỗi tạm (vd. vừa đổi độ phân giải): thử lại vài lần trước khi bỏ hẳn.
+                            if (++_encoderFailures < 3)
+                            {
+                                _log.LogWarning("Tạo bộ nén H.264 lỗi (lần {Attempt}), thử lại.", _encoderFailures);
+                                await Task.Delay(TimeSpan.FromSeconds(1), ct).ConfigureAwait(false);
+                                continue;
+                            }
                             EncoderUnavailable = true;
                             _log.LogWarning("Máy này không có bộ nén H.264 (Media Foundation); chiếu bằng JPEG.");
                             return;
                         }
+                        _encoderFailures = 0;
                         keyDue = true;
                     }
                     bool forceKey = keyDue || requested;
@@ -199,12 +209,15 @@ public sealed class VideoViewer : IDisposable
         Accept(new EncodedFrame(data, m.Key, m.Width, m.Height, m.Seq));
     }
 
+    private bool _disposed;
+
     private void Accept(EncodedFrame f)
     {
         if (_decoder is null) return;
         H264Decoder.DecodedFrame? picture = null;
         lock (_lock)
         {
+            if (_disposed) return; // khung tới muộn sau khi dừng chiếu: bộ giải nén đã giải phóng
             if (_last >= 0 && f.Sequence <= _last) return; // trùng (vừa multicast vừa unicast) hoặc đến muộn
             bool gap = _last >= 0 && f.Sequence != _last + 1;
             _last = f.Sequence;
@@ -235,6 +248,11 @@ public sealed class VideoViewer : IDisposable
 
     public void Dispose()
     {
+        lock (_lock)
+        {
+            if (_disposed) return;
+            _disposed = true;
+        }
         _cts.Cancel();
         _receiver?.Dispose();
         lock (_lock) _decoder?.Dispose();

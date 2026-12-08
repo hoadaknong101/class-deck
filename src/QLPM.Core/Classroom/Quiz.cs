@@ -28,7 +28,9 @@ public sealed record QuizStartArgs(
     int DurationMinutes = 15,
     bool ShuffleQuestions = true,
     bool ShuffleChoices = true,
-    bool ShowScore = true)
+    bool ShowScore = true,
+    /// <summary>Thi nghiêm ngặt (chỉ bài thi). Null = cửa sổ thi thường như trước.</summary>
+    ExamLockdown? Lockdown = null)
 {
     public const int MaxQuestions = 200, MaxChoices = 8;
 
@@ -40,6 +42,7 @@ public sealed record QuizStartArgs(
         if (Questions is not { Count: > 0 } || Questions.Count > MaxQuestions) return "bad-questions";
         if (Mode == QuizModes.Poll && Questions.Count != 1) return "bad-questions";
         if (Mode == QuizModes.Exam && DurationMinutes is < 1 or > 300) return "bad-duration";
+        if (Lockdown is not null && (Mode != QuizModes.Exam || Lockdown.Validate() is not null)) return "bad-lockdown";
         var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var q in Questions)
         {
@@ -200,6 +203,17 @@ public sealed class QuizRecord
     public DateTimeOffset? StoppedAt { get; set; }
     public List<string> Machines { get; init; } = [];
     public Dictionary<string, QuizResult> Results { get; init; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Sự kiện thi nghiêm ngặt (rời cửa sổ, đóng ứng dụng cấm, mất kết nối…), theo thời gian.</summary>
+    public List<ExamEventRecord> Events { get; init; } = [];
+
+    /// <summary>Số lần vi phạm của một máy (cộng dồn Count).</summary>
+    public int Violations(string machine) => Events.Where(e => string.Equals(e.Machine, machine, StringComparison.OrdinalIgnoreCase)
+                                                               && ExamEventKinds.IsViolation(e.Kind)).Sum(e => e.Count);
+}
+
+public sealed record ExamEventRecord(string Machine, string Kind, string? Detail, int Count, DateTimeOffset At, DateTimeOffset ReceivedAt)
+{
+    public string Text => ExamEventKinds.Describe(Kind, Detail) + (Count > 1 ? $" (×{Count})" : "");
 }
 
 /// <summary>Console: các bài thi/bình chọn và kết quả từng máy, lưu JSON; xuất CSV mở bằng Excel.</summary>
@@ -278,6 +292,37 @@ public sealed class QuizBook
         return new QuizAckMessage(message.QuizId, true, null, show ? result.Score : null, show ? result.Max : null);
     }
 
+    /// <summary>Giới hạn theo từng máy: một máy gửi dồn không đẩy được sự kiện của máy khác ra ngoài.</summary>
+    public const int MaxEventsPerMachine = 500;
+
+    /// <summary>Có sự kiện thi mới.</summary>
+    public event Action<QuizRecord, ExamEventRecord>? EventAdded;
+
+    /// <summary>Ghi sự kiện thi nghiêm ngặt của một máy. Bỏ qua nếu bài không tồn tại, máy không dự thi hoặc tin sai dạng.</summary>
+    public ExamEventRecord? AddEvent(string machine, ExamEventMessage message)
+    {
+        if (message.Validate() is not null) return null;
+        QuizRecord? record;
+        lock (_lock) record = _records.GetValueOrDefault(message.QuizId);
+        if (record is null || !record.Machines.Contains(machine, StringComparer.OrdinalIgnoreCase)) return null;
+        var now = _time.GetUtcNow();
+        // Đồng hồ máy HS có thể lệch: chỉ tin trong ±5 phút, không thì lấy giờ máy GV.
+        var at = (message.At - now).Duration() <= TimeSpan.FromMinutes(5) ? message.At : now;
+        var ev = new ExamEventRecord(machine, message.Kind, message.Detail, message.Count, at, now);
+        lock (_lock)
+        {
+            if (record.Events.Count(e => string.Equals(e.Machine, machine, StringComparison.OrdinalIgnoreCase)) >= MaxEventsPerMachine) return null;
+            record.Events.Add(ev);
+            Save(record);
+        }
+        EventAdded?.Invoke(record, ev);
+        return ev;
+    }
+
+    /// <summary>Console ghi sự kiện của chính nó (vd. máy mất kết nối giữa giờ thi nghiêm ngặt).</summary>
+    public void AddLocalEvent(string quizId, string machine, string kind, string? detail = null) =>
+        AddEvent(machine, new ExamEventMessage(quizId, kind, detail, 1, _time.GetUtcNow()));
+
     /// <summary>Số lượt chọn từng lựa chọn của mỗi câu (bình chọn, thống kê câu sai nhiều).</summary>
     public static int[][] Tally(QuizRecord record) =>
         record.Key.Select(k => Enumerable.Range(0, k.Question.Choices.Count)
@@ -288,7 +333,7 @@ public sealed class QuizBook
     {
         static string Cell(string s) => s.IndexOfAny([',', '"', '\n', ';']) >= 0 ? "\"" + s.Replace("\"", "\"\"") + "\"" : s;
         var sb = new StringBuilder();
-        sb.Append("Máy,Học sinh,Điểm,Tối đa,Số câu đúng,Đã nộp,Thời điểm");
+        sb.Append("Máy,Học sinh,Điểm,Tối đa,Số câu đúng,Đã nộp,Thời điểm,Vi phạm,Chi tiết vi phạm");
         foreach (var k in record.Key) sb.Append(',').Append(Cell(k.Question.Id));
         sb.Append('\n');
         var machines = record.Machines.Concat(record.Results.Keys).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(m => m, StringComparer.OrdinalIgnoreCase);
@@ -299,7 +344,11 @@ public sealed class QuizBook
               .Append(r?.Score?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "").Append(',')
               .Append(record.Key.Sum(k => k.Question.Points).ToString(System.Globalization.CultureInfo.InvariantCulture)).Append(',')
               .Append(r?.Correct.ToString() ?? "").Append(',').Append(r is null ? "" : r.Final ? "có" : "chưa").Append(',')
-              .Append(r?.UpdatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") ?? "");
+              .Append(r?.UpdatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") ?? "").Append(',')
+              .Append(record.Violations(m)).Append(',')
+              .Append(Cell(string.Join("; ", record.Events
+                  .Where(e => string.Equals(e.Machine, m, StringComparison.OrdinalIgnoreCase) && ExamEventKinds.IsViolation(e.Kind))
+                  .GroupBy(e => ExamEventKinds.Describe(e.Kind, e.Detail)).Select(g => $"{g.Key} ×{g.Sum(e => e.Count)}"))));
             foreach (var k in record.Key)
             {
                 string answer = r is not null && r.Answers.TryGetValue(k.Question.Id, out var a) ? string.Concat(a.Select(i => (char)('A' + i))) : "";

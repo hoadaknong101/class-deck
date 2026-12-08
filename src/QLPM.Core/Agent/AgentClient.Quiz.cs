@@ -24,6 +24,27 @@ public sealed partial class AgentClient
     private readonly ConcurrentDictionary<string, QuizSession> _quizzes = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, TaskCompletionSource<QuizAckMessage>> _quizAcks = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, QuizAnswerMessage> _pendingFinals = new(StringComparer.Ordinal);
+    private readonly ConcurrentQueue<ExamEventMessage> _pendingExamEvents = new();
+    private const int MaxPendingExamEvents = 500;
+
+    /// <summary>
+    /// Báo GV một sự kiện thi nghiêm ngặt. Mất mạng thì giữ (tối đa 500 tin) và gửi khi kết nối lại:
+    /// rút dây mạng để gian lận rồi cắm lại thì GV vẫn thấy.
+    /// </summary>
+    public void ReportExamEvent(ExamEventMessage message)
+    {
+        var connection = _connection;
+        if (connection is null) { QueueExamEvent(message); return; }
+        _ = connection.SendAsync(message, CancellationToken.None).ContinueWith(t =>
+        {
+            if (t.IsFaulted || t.IsCanceled) QueueExamEvent(message);
+        }, TaskScheduler.Default);
+    }
+
+    private void QueueExamEvent(ExamEventMessage message)
+    {
+        if (_pendingExamEvents.Count < MaxPendingExamEvents) _pendingExamEvents.Enqueue(message);
+    }
 
     /// <summary>GV mở bài thi/bình chọn: UI hiện cửa sổ làm bài.</summary>
     public event Action<QuizSession>? QuizStarted;
@@ -118,6 +139,15 @@ public sealed partial class AgentClient
     /// <summary>Gọi ngay sau khi kết nối lại: gửi các bài thi đã nộp lúc mất mạng.</summary>
     private void ResendPendingQuizzes(FramedConnection connection)
     {
+        if (!_pendingExamEvents.IsEmpty)
+            _ = Task.Run(async () =>
+            {
+                while (_pendingExamEvents.TryDequeue(out var ev))
+                {
+                    try { await connection.SendAsync(ev, CancellationToken.None).ConfigureAwait(false); }
+                    catch (Exception ex) when (ex is IOException or ObjectDisposedException or OperationCanceledException) { QueueExamEvent(ev); return; }
+                }
+            });
         foreach (var (id, message) in _pendingFinals)
         {
             if (!_quizzes.TryGetValue(id, out var session)) continue;

@@ -61,6 +61,8 @@ public sealed partial class AgentClient
 
     /// <summary>Vân tay khóa máy (Helper giữ) để HS đọc cho GV khi duyệt máy. Null = Helper không chạy / chưa có khóa.</summary>
     public Task<string?> MachineKeyFingerprintAsync(CancellationToken ct = default) => _helper.MachineKeyAsync(ct);
+    /// <summary>Helper (dịch vụ SYSTEM) có đang chạy không.</summary>
+    public bool HelperAvailable => _helper.Exists();
 
     private readonly Func<IReadOnlyList<DisplayInfo>> _displays;
 

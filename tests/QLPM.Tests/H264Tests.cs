@@ -48,7 +48,6 @@ public class H264Tests
 
         int keys = 0;
         H264Decoder.DecodedFrame? last = null;
-        byte[]? lastSrc = null;
         long totalBytes = 0;
         for (int i = 0; i < 25; i++)
         {
@@ -59,14 +58,20 @@ public class H264Tests
             if (i == 0 || i == 17) Assert.True(f.KeyFrame, $"khung {i} phải là khung khóa");
             if (f.KeyFrame) Assert.Contains(Nal.Units(f.Data), u => u.Type == 7); // SPS đi kèm khung khóa
             totalBytes += f.Data.Length;
-            var d = dec!.Decode(f.Data);
-            if (d is not null) { last = d; lastSrc = src; }
+            if (dec!.Decode(f.Data) is { } d) last = d;
         }
+        // Màn hình đứng yên vài khung: ảnh cuối phải khớp nguồn. (Bộ giải nén của Windows chạy trên luồng riêng nên lúc
+        // máy bận ảnh có thể ra trễ 1–2 khung, và chất lượng khung đang chuyển động phụ thuộc điều khiển bitrate:
+        // so trên khung tĩnh để test không phụ thuộc thời điểm.)
+        var still = Frame(w, h, 24);
+        for (int i = 0; i < 4; i++)
+            if (enc!.Encode(still, w * 4, false) is { } f && dec!.Decode(f.Data) is { } d) last = d;
+        double psnr = Psnr(still, last!.Bgra);
         Assert.InRange(keys, 3, 6);
         Assert.NotNull(last);
         Assert.Equal(w, last!.Width);
         Assert.Equal(h, last.Height);
-        Assert.True(Psnr(lastSrc!, last.Bgra) > 25, "PSNR " + Psnr(lastSrc!, last.Bgra));
+        Assert.True(psnr > 28, "PSNR " + psnr);
         Assert.True(totalBytes < 25 * w * h / 4, $"nén được: {totalBytes} byte");
     }
 
@@ -76,10 +81,43 @@ public class H264Tests
         const int w = 320, h = 240;
         using var enc = H264Encoder.TryCreate(w, h, 10, 1_000_000, keyIntervalFrames: 100)!;
         using var dec = H264Decoder.TryCreate()!;
-        var frames = Enumerable.Range(0, 5).Select(i => enc.Encode(Frame(w, h, i), w * 4, false)!).ToList();
-        Assert.Null(dec.Decode(frames[3].Data)); // vào giữa: chưa có khung khóa thì bỏ
-        var key = enc.Encode(Frame(w, h, 5), w * 4, forceKey: true)!;
-        Assert.True(key.KeyFrame);
-        Assert.NotNull(dec.Decode(key.Data));
+        // Bộ nén/giải nén của Windows chạy trên luồng riêng: lúc máy bận, một lần Encode/Decode có thể chưa ra gì
+        // (khung ra ở lần sau). Test không giả định "vào một, ra một".
+        int i = 0;
+        var frames = new List<EncodedFrame>();
+        while (frames.Count(f => !f.KeyFrame) < 3 && i < 30)
+            if (enc.Encode(Frame(w, h, i++), w * 4, false) is { } f) frames.Add(f);
+        Assert.Null(dec.Decode(frames.Last(f => !f.KeyFrame).Data)); // vào giữa: chưa có khung khóa thì bỏ
+
+        EncodedFrame? key = null;
+        bool force = true;
+        for (int tries = 0; key is null && tries < 10; tries++)
+        {
+            var f = enc.Encode(Frame(w, h, i++), w * 4, force);
+            if (f is null) continue;
+            force = false;
+            if (f.KeyFrame) key = f;
+        }
+        Assert.NotNull(key);
+        H264Decoder.DecodedFrame? picture = dec.Decode(key!.Data);
+        for (int tries = 0; picture is null && tries < 5; tries++)
+            if (enc.Encode(Frame(w, h, i++), w * 4, false) is { } next) picture = dec.Decode(next.Data);
+        Assert.NotNull(picture);
+    }
+
+    [Fact]
+    public void Output_Sample_Is_Released_Exactly_Once()
+    {
+        // Lỗi cũ: Vortice trả đối tượng bọc mới cho mẫu ta tự cấp, Dispose cả hai = Release hai lần → sập ngẫu nhiên.
+        Assert.True(MfRuntime.Ensure());
+        var own = Vortice.MediaFoundation.MediaFactory.MFCreateSample();
+        IntPtr ptr = own.NativePointer;
+        System.Runtime.InteropServices.Marshal.AddRef(ptr); // giữ thêm một tham chiếu để đếm được sau khi giải phóng
+        var buffer = new Vortice.MediaFoundation.OutputDataBuffer { Sample = new Vortice.MediaFoundation.IMFSample(ptr) };
+        MfRuntime.ReleaseOutput(ref buffer, own);
+        int left = System.Runtime.InteropServices.Marshal.Release(ptr);
+        Assert.Equal(0, left); // chỉ một Release từ ReleaseOutput
+        GC.Collect();
+        GC.WaitForPendingFinalizers(); // đối tượng bọc thừa không Release thêm lần nữa khi bị thu gom
     }
 }
