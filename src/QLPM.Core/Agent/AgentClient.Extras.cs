@@ -102,6 +102,24 @@ public sealed partial class AgentClient
         return Ok(body, report);
     }
 
+    /// <summary>
+    /// GV (ký bằng khóa hiện tại) giới thiệu khóa mới. Helper ghi vào student.json trước; Agent chỉ tin thêm khóa mới
+    /// khi Helper đã nhận, để hai bên luôn tin cùng một bộ khóa.
+    /// </summary>
+    private async Task<CommandResultMessage> RotateTrustAsync(CommandBody body, SignedCommand signed, CancellationToken ct)
+    {
+        var args = CommandArgs.Read<TrustRotateArgs>(body.Args);
+        string? error = args is null ? "bad-args" : args.Validate();
+        if (error is not null) return new CommandResultMessage(body.Id, false, error);
+        var result = await ForwardToHelperAsync(body, signed, ct).ConfigureAwait(false);
+        if (result.Ok && _options.Config.BeginTeacherRotation(args!.NewFingerprint) is null)
+        {
+            _verifier = BuildVerifier();
+            _log.LogWarning("GV giới thiệu khóa mới {Fp}: tin cả khóa cũ lẫn khóa mới tới khi GV chuyển hẳn.", Fingerprint.Pretty(args.NewFingerprint));
+        }
+        return result;
+    }
+
     /// <summary>Helper ghi phòng mới vào student.json; thành công thì báo để Agent khởi động lại vào phòng mới.</summary>
     private async Task<CommandResultMessage> MoveRoomAsync(CommandBody body, SignedCommand signed, CancellationToken ct)
     {

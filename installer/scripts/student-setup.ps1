@@ -75,6 +75,12 @@ function Install-Qlpm {
     New-Item -ItemType Directory -Force -Path $DataDir | Out-Null
     & icacls.exe $DataDir /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "icacls lỗi $LASTEXITCODE trên $DataDir" }
+    $cfgPath = Join-Path $DataDir 'student.json'
+    $old = $null
+    if (Test-Path -LiteralPath $cfgPath) {
+        try { $old = Get-Content -LiteralPath $cfgPath -Raw -Encoding UTF8 | ConvertFrom-Json }
+        catch { Write-Log "student.json cũ không đọc được, ghi mới: $($_.Exception.Message)" }
+    }
     $cfg = [ordered]@{
         roomId             = $RoomId
         teacherFingerprint = $fp
@@ -82,8 +88,24 @@ function Install-Qlpm {
         teacherPort        = $TeacherPort
         discoveryPort      = $DiscoveryPort
     }
+    # Cài lại / nâng cấp (kể cả cập nhật từ Console): giữ các trường Helper đã ghi.
+    # updatePublishers: người ký được phép phát hành bản cập nhật. next/previousTeacherFingerprint: đang đổi khóa GV,
+    # chỉ giữ khi vẫn cùng khóa GV (cài bằng student.json của khóa khác là pin lại từ đầu).
+    if ($old) {
+        $hex = { param($v) ([string]$v -replace '[:\- ]', '').ToUpperInvariant() }
+        $pubs = @($old.updatePublishers | ForEach-Object { & $hex $_ } | Where-Object { $_ -match '^[0-9A-F]{64}$' })
+        if ($pubs.Count -gt 0) { $cfg.updatePublishers = $pubs }
+        $oldFp = & $hex $old.teacherFingerprint
+        $oldNext = & $hex $old.nextTeacherFingerprint
+        if ($oldFp -eq $fp) {
+            if ($oldNext -match '^[0-9A-F]{64}$') { $cfg.nextTeacherFingerprint = $oldNext }
+            if ((& $hex $old.previousTeacherFingerprint) -match '^[0-9A-F]{64}$') { $cfg.previousTeacherFingerprint = & $hex $old.previousTeacherFingerprint }
+        } elseif ($oldNext -eq $fp -and $oldFp -match '^[0-9A-F]{64}$') {
+            $cfg.previousTeacherFingerprint = $oldFp   # cài bằng student.json của khóa mới giữa lúc đổi khóa
+        }
+    }
     $json = $cfg | ConvertTo-Json
-    [IO.File]::WriteAllText((Join-Path $DataDir 'student.json'), $json, (New-Object Text.UTF8Encoding($false)))
+    [IO.File]::WriteAllText($cfgPath, $json, (New-Object Text.UTF8Encoding($false)))
     Write-Log "Đã ghi student.json: phòng $RoomId, vân tay $fp, host '$TeacherHost'"
 
     # --- Helper Service (LocalSystem) ---

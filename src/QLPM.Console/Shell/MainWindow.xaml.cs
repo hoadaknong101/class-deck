@@ -181,6 +181,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
                 _audit.Append("identity.created", new { fingerprint = _identity.Fingerprint });
             }
             ExportButton.IsEnabled = true;
+            LoadRotation();
         }
         catch (Exception ex)
         {
@@ -212,6 +213,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         SetServerState(running: false);
         StatusText.Text = "Đã dừng.";
         UpdateCommandButtons();
+        UpdateRotationUi();
     }
 
     private async void ChangeRoom_Click(object sender, RoutedEventArgs e)
@@ -265,6 +267,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
                 if (entry is not null) row.UpdateRoster(entry);
                 Upsert(info);
                 row.Trust = trust;
+                OnMachineReadyForKeys(info, trust);
                 if (info.Online && !wasPending && row.Pending)
                 {
                     if (trust == MachineTrust.KeyMismatch)
@@ -323,6 +326,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         SetServerState(running: true);
         StatusText.Text = $"Đang nghe {_settings.ListenAddress}:{server.TlsPort} (TLS), UDP {server.DiscoveryPort} — phòng {room}";
         UpdateCommandButtons();
+        UpdateRotationUi();
         return null;
     }
 
@@ -1234,7 +1238,14 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
             ticker.Stop();
             _installing.Remove(row.MachineName);
         }
-        if (result.Ok)
+        if (result.Ok && args.AgentUpdate)
+        {
+            string to = result.Data?.TryGetProperty("to", out var t) == true ? t.GetString() ?? "" : "";
+            string from = result.Data?.TryGetProperty("from", out var f) == true ? f.GetString() ?? "" : "";
+            row.LastResult = $"Cập nhật QLPM {from} → {to}: đã chạy bộ cài, máy sẽ vào lại phòng sau ít phút {DateTime.Now:HH:mm}";
+            _logger.LogInformation("{Machine}: cập nhật QLPM {From} → {To}. {Detail}", row.MachineName, from, to, Summarize(result.Data));
+        }
+        else if (result.Ok)
         {
             bool reboot = result.Data?.TryGetProperty("rebootRequired", out var rb) == true && rb.GetBoolean();
             row.LastResult = $"Cài {name}: OK{(reboot ? " (cần khởi động lại)" : "")} {DateTime.Now:HH:mm}";
@@ -1261,6 +1272,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         "exit-code-1618" => "máy đang chạy bộ cài khác (1618)",
         "exit-code-1603" => "bộ cài báo lỗi (1603)",
         "exit-code-1638" => "đã cài phiên bản khác (1638)",
+        "untrusted-publisher" or "no-publisher" or "not-qlpm-student" or "same-version" or "downgrade" or "no-version"
+            or "unsigned-update" or "untrusted-bad-digest" => AgentUpdatePolicy.Describe(error),
+        "not-supported" => "máy chưa có Helper hỗ trợ cập nhật QLPM",
         _ when error?.StartsWith("untrusted-") == true => "chữ ký không hợp lệ: " + error["untrusted-".Length..],
         _ => error ?? "",
     };

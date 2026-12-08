@@ -18,6 +18,47 @@ public sealed partial class StudentConfig
     public int TeacherPort { get; set; } = ProtocolConstants.DefaultTlsPort;
     public int DiscoveryPort { get; set; } = ProtocolConstants.DefaultDiscoveryPort;
 
+    /// <summary>
+    /// Khóa GV mới đang chờ thay khóa hiện tại (lệnh helper.trust.rotate, ký bằng khóa hiện tại). Trong lúc chờ,
+    /// máy tin cả hai khóa; lệnh ký hợp lệ đầu tiên bằng khóa mới sẽ đẩy nó lên thành khóa hiện tại.
+    /// </summary>
+    public string? NextTeacherFingerprint { get; set; }
+
+    /// <summary>Khóa GV trước lần đổi gần nhất (chỉ để tra cứu, KHÔNG còn được tin).</summary>
+    public string? PreviousTeacherFingerprint { get; set; }
+
+    /// <summary>
+    /// Vân tay khóa công khai của chứng chỉ ký mã được phép phát hành bản cập nhật QLPM, ngoài người ký của bản đang cài.
+    /// </summary>
+    public List<string>? UpdatePublishers { get; set; }
+
+    public const int MaxUpdatePublishers = 8;
+
+    /// <summary>Các khóa GV máy này đang tin: khóa hiện tại, và khóa mới nếu đang đổi khóa.</summary>
+    public IReadOnlyList<string> TrustedTeacherFingerprints() =>
+        Fingerprint.IsValid(NextTeacherFingerprint) && !Fingerprint.Matches(NextTeacherFingerprint, TeacherFingerprint)
+            ? [TeacherFingerprint, NextTeacherFingerprint!]
+            : [TeacherFingerprint];
+
+    /// <summary>Ghi nhận khóa mới GV giới thiệu. Trả mã lỗi, null nếu nhận.</summary>
+    public string? BeginTeacherRotation(string newFingerprint)
+    {
+        if (!Fingerprint.IsValid(newFingerprint)) return "bad-fingerprint";
+        if (Fingerprint.Matches(newFingerprint, TeacherFingerprint)) return "same-key";
+        NextTeacherFingerprint = Fingerprint.Normalize(newFingerprint);
+        return null;
+    }
+
+    /// <summary>Lệnh hợp lệ ký bằng khóa mới: khóa mới thành khóa hiện tại, khóa cũ thôi được tin. true nếu đã đổi.</summary>
+    public bool PromoteIfNext(string? signerFingerprint)
+    {
+        if (!Fingerprint.IsValid(NextTeacherFingerprint) || !Fingerprint.Matches(signerFingerprint, NextTeacherFingerprint)) return false;
+        PreviousTeacherFingerprint = TeacherFingerprint;
+        TeacherFingerprint = Fingerprint.Normalize(NextTeacherFingerprint);
+        NextTeacherFingerprint = null;
+        return true;
+    }
+
     public static StudentConfig Load(string path)
     {
         using var stream = File.OpenRead(path);
@@ -40,6 +81,10 @@ public sealed partial class StudentConfig
             errors.Add("teacherFingerprint phải là SHA-256 (64 ký tự hex).");
         if (TeacherPort is < 1 or > 65535) errors.Add("teacherPort không hợp lệ.");
         if (DiscoveryPort is < 1 or > 65535) errors.Add("discoveryPort không hợp lệ.");
+        if (!string.IsNullOrEmpty(NextTeacherFingerprint) && !Fingerprint.IsValid(NextTeacherFingerprint))
+            errors.Add("nextTeacherFingerprint phải là SHA-256 (64 ký tự hex).");
+        if (UpdatePublishers is { } publishers && (publishers.Count > MaxUpdatePublishers || !publishers.All(Fingerprint.IsValid)))
+            errors.Add($"updatePublishers: tối đa {MaxUpdatePublishers} vân tay SHA-256.");
         return errors;
     }
 

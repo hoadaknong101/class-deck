@@ -83,6 +83,11 @@ public static class CommandTypes
     public const string AgentInventory = "agent.inventory";
     /// <summary>Helper đổi phòng trong student.json; máy sẽ vào phòng mới. Args: <see cref="Admin.RoomMoveArgs"/>.</summary>
     public const string HelperRoomMove = "helper.room.move";
+    /// <summary>
+    /// Đổi khóa GV, bước 1: ký bằng khóa hiện tại, giới thiệu khóa mới. Máy HS tin cả hai tới khi nhận lệnh đầu tiên
+    /// ký bằng khóa mới. Args: <see cref="Admin.TrustRotateArgs"/>.
+    /// </summary>
+    public const string HelperTrustRotate = "helper.trust.rotate";
 
     public const string AllTargets = "*";
 

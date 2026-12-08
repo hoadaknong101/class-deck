@@ -804,8 +804,28 @@
                                         <ui:Button DockPanel.Dock="Right" Icon="{ui:SymbolIcon Copy24}" Content="Sao chép" Click="CopyFingerprint_Click" Margin="8,0,0,0"/>
                                         <TextBox x:Name="FingerprintBox" IsReadOnly="True" FontFamily="Consolas" FontSize="13" TextWrapping="Wrap"/>
                                     </DockPanel>
-                                    <TextBlock Margin="32,4,0,0" Style="{StaticResource HintText}"
-                                               Text="So vân tay này với student.json trên máy học sinh khi cần kiểm tra. Đổi khóa GV thì phải cài lại student.json cho mọi máy."/>
+                                    <TextBlock Margin="32,4,0,0" Style="{StaticResource HintText}" TextWrapping="Wrap"
+                                               Text="So vân tay này với student.json trên máy học sinh khi cần kiểm tra. Ai có khóa này là ra lệnh được cho mọi máy học sinh tin nó."/>
+                                    <WrapPanel Margin="32,10,0,0">
+                                        <ui:Button x:Name="RotateKeyButton" Icon="{ui:SymbolIcon ArrowSync24}" Content="Đổi khóa…" Click="RotateKey_Click" Margin="0,0,8,0"
+                                                   ToolTip="Tạo khóa mới và chuyển các máy học sinh sang khóa mới qua mạng (máy phải bật trong lúc đổi)"/>
+                                        <ui:Button Icon="{ui:SymbolIcon ArrowExportLtr24}" Content="Xuất khóa…" Click="ExportKey_Click" Margin="0,0,8,0"
+                                                   ToolTip="Lưu khóa ra file .pfx có mật khẩu để dùng ở máy giáo viên khác hoặc cất dự phòng"/>
+                                        <ui:Button x:Name="ImportKeyButton" Icon="{ui:SymbolIcon ArrowImport24}" Content="Nhập khóa…" Click="ImportKey_Click"
+                                                   ToolTip="Dùng khóa đã xuất từ máy giáo viên khác (máy học sinh không cần cài lại)"/>
+                                    </WrapPanel>
+                                    <Border x:Name="RotationPanel" Visibility="Collapsed" Margin="32,12,0,0" Padding="12" CornerRadius="6"
+                                            Background="{DynamicResource SystemFillColorCautionBackgroundBrush}">
+                                        <StackPanel>
+                                            <TextBlock Text="Đang đổi khóa giáo viên" FontWeight="SemiBold"/>
+                                            <TextBlock x:Name="RotationText" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                            <WrapPanel Margin="0,8,0,0">
+                                                <ui:Button x:Name="RotationSendButton" Icon="{ui:SymbolIcon Send24}" Content="Gửi tới máy đang bật" Click="RotationSend_Click" Margin="0,0,8,0"/>
+                                                <ui:Button Appearance="Primary" Icon="{ui:SymbolIcon Checkmark24}" Content="Hoàn tất đổi khóa…" Click="RotationFinish_Click" Margin="0,0,8,0"/>
+                                                <ui:Button Icon="{ui:SymbolIcon Dismiss24}" Content="Hủy" Click="RotationCancel_Click"/>
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </Border>
                                 </StackPanel>
                             </Border>
 

@@ -76,7 +76,9 @@ public sealed record DeployArgs(
     bool AllowUnsigned = false,
     int TimeoutMinutes = 30,
     bool Interactive = false,
-    bool LockLocalInput = true)
+    bool LockLocalInput = true,
+    bool AgentUpdate = false,
+    bool AllowDowngrade = false)
 {
     public const long MaxSize = 1L << 30; // 1 GiB
 
@@ -90,6 +92,14 @@ public sealed record DeployArgs(
         if (ext != "." + Kind || FileName!.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || FileName.Length > 120) return "bad-file-name";
         if ((Arguments?.Length ?? 0) > 1000 || (Arguments?.IndexOfAny(['\r', '\n', '\0']) ?? -1) >= 0) return "bad-arguments";
         if (TimeoutMinutes is < 1 or > 60) return "bad-timeout";
+        if (AgentUpdate)
+        {
+            // Bản cập nhật QLPM: chỉ bộ cài .exe, tham số cố định, luôn kiểm chữ ký, không có giao diện.
+            if (Kind != PackageKinds.Exe) return "bad-kind";
+            if (AllowUnsigned) return "unsigned-update";
+            if (Interactive || !string.IsNullOrWhiteSpace(Arguments)) return "bad-arguments";
+        }
+        else if (AllowDowngrade) return "bad-arguments";
         return null;
     }
 

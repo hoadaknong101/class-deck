@@ -253,53 +253,20 @@ public sealed class Win32PackageBackend(InputProxyManager proxies, ILogger<Win32
         new DirectoryInfo(path).Create(security);
     }
 
-    public string? VerifySignature(string path, out string? signer)
+    public string? VerifySignature(string path, out string? signer) => Authenticode.Verify(path, out signer);
+
+    public PackageInfo Inspect(string path) => Authenticode.Inspect(path);
+
+    public void StartDetached(string fileName, string arguments)
     {
-        signer = null;
-        var fileInfo = new WINTRUST_FILE_INFO { cbStruct = (uint)Marshal.SizeOf<WINTRUST_FILE_INFO>(), pcwszFilePath = path };
-        IntPtr pFile = Marshal.AllocHGlobal(Marshal.SizeOf<WINTRUST_FILE_INFO>());
-        try
+        var psi = new ProcessStartInfo(fileName, arguments)
         {
-            Marshal.StructureToPtr(fileInfo, pFile, false);
-            var data = new WINTRUST_DATA
-            {
-                cbStruct = (uint)Marshal.SizeOf<WINTRUST_DATA>(),
-                dwUIChoice = 2,             // WTD_UI_NONE
-                fdwRevocationChecks = 0,    // WTD_REVOKE_NONE: phòng máy có thể không ra Internet
-                dwUnionChoice = 1,          // WTD_CHOICE_FILE
-                pFile = pFile,
-                dwProvFlags = 0x1000,       // WTD_CACHE_ONLY_URL_RETRIEVAL
-            };
-            var action = new Guid("00AAC56B-CD44-11d0-8CC2-00C04FC295EE"); // WINTRUST_ACTION_GENERIC_VERIFY_V2
-            int result = WinVerifyTrust(new IntPtr(-1), ref action, ref data);
-            if (result != 0)
-            {
-                return unchecked((uint)result) switch
-                {
-                    0x800B0100 => "no-signature",   // TRUST_E_NOSIGNATURE
-                    0x80096010 => "bad-digest",     // TRUST_E_BAD_DIGEST
-                    0x800B0109 => "untrusted-root", // CERT_E_UNTRUSTEDROOT
-                    0x800B0101 => "expired",        // CERT_E_EXPIRED
-                    0x800B0111 => "explicit-distrust",
-                    _ => $"0x{result:X8}",
-                };
-            }
-        }
-        finally
-        {
-            Marshal.DestroyStructure<WINTRUST_FILE_INFO>(pFile);
-            Marshal.FreeHGlobal(pFile);
-        }
-        try
-        {
-#pragma warning disable SYSLIB0057
-            using var cert = new System.Security.Cryptography.X509Certificates.X509Certificate2(
-                System.Security.Cryptography.X509Certificates.X509Certificate.CreateFromSignedFile(path));
-#pragma warning restore SYSLIB0057
-            signer = cert.GetNameInfo(System.Security.Cryptography.X509Certificates.X509NameType.SimpleName, false);
-        }
-        catch (System.Security.Cryptography.CryptographicException) { }
-        return null;
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            WorkingDirectory = Path.GetDirectoryName(fileName) ?? Environment.SystemDirectory,
+        };
+        using var process = Process.Start(psi) ?? throw new InvalidOperationException("Không chạy được " + fileName);
+        log.LogWarning("Đã chạy bộ cài cập nhật {File} (PID {Pid}).", fileName, process.Id);
     }
 
     public async Task<int> RunAsync(string fileName, string arguments, TimeSpan timeout, bool interactive, CancellationToken ct)
@@ -339,34 +306,4 @@ public sealed class Win32PackageBackend(InputProxyManager proxies, ILogger<Win32
             throw new TimeoutException();
         }
     }
-
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-    private struct WINTRUST_FILE_INFO
-    {
-        public uint cbStruct;
-        [MarshalAs(UnmanagedType.LPWStr)] public string pcwszFilePath;
-        public IntPtr hFile;
-        public IntPtr pgKnownSubject;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct WINTRUST_DATA
-    {
-        public uint cbStruct;
-        public IntPtr pPolicyCallbackData;
-        public IntPtr pSIPClientData;
-        public uint dwUIChoice;
-        public uint fdwRevocationChecks;
-        public uint dwUnionChoice;
-        public IntPtr pFile;
-        public uint dwStateAction;
-        public IntPtr hWVTStateData;
-        public IntPtr pwszURLReference;
-        public uint dwProvFlags;
-        public uint dwUIContext;
-        public IntPtr pSignatureSettings;
-    }
-
-    [DllImport("wintrust.dll", CharSet = CharSet.Unicode)]
-    private static extern int WinVerifyTrust(IntPtr hwnd, ref Guid action, ref WINTRUST_DATA data);
 }

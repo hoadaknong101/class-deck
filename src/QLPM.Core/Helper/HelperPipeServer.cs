@@ -158,7 +158,7 @@ public sealed class HelperPipeServer
     {
         if (request is null || string.IsNullOrEmpty(request.Nonce) || request.Nonce.Length > 128) return PipeResponse.Fail("bad-request");
         if (TryConfig() is not { } config) return PipeResponse.Fail("not-configured");
-        if (!Fingerprint.Matches(request.TeacherFingerprint, config.TeacherFingerprint)) return PipeResponse.Fail("untrusted-signer");
+        if (!config.TrustedTeacherFingerprints().Any(p => Fingerprint.Matches(request.TeacherFingerprint, p))) return PipeResponse.Fail("untrusted-signer");
         if (!string.Equals(request.RoomId, config.RoomId, StringComparison.OrdinalIgnoreCase)) return PipeResponse.Fail("wrong-room");
         if (!string.Equals(request.MachineName, _machineName, StringComparison.OrdinalIgnoreCase)) return PipeResponse.Fail("wrong-machine");
         System.Security.Cryptography.ECDsa? key;
@@ -172,14 +172,28 @@ public sealed class HelperPipeServer
         return PipeResponse.Success(MachineAuth.Sign(key, request));
     }
 
+    /// <summary>
+    /// Gọi sau mỗi lệnh đã kiểm chữ ký, với vân tay khóa đã ký. Helper dùng để chuyển hẳn sang khóa GV mới
+    /// khi lần đầu thấy khóa mới thật sự ký lệnh.
+    /// </summary>
+    public Action<string>? TeacherKeyUsed { get; init; }
+
+    private void NotifyKeyUsed(string? signer)
+    {
+        if (signer is null || TeacherKeyUsed is null) return;
+        try { TeacherKeyUsed(signer); }
+        catch (Exception ex) { _log.LogError(ex, "Ghi nhận khóa GV đã ký lệnh lỗi."); }
+    }
+
     private PipeResponse RecordWitness(SignedCommand? command)
     {
         if (Witness is null) return PipeResponse.Fail("not-supported");
         if (TryConfig() is not { } config) return PipeResponse.Fail("not-configured");
         // Không dùng bộ chống phát lại chung: lệnh helper.* còn phải đi qua "exec" sau đó.
-        var result = new CommandVerifier(config.TeacherFingerprint, config.RoomId, _machineName, new ReplayCache(), _time).Verify(command);
+        var result = new CommandVerifier(config.TrustedTeacherFingerprints(), config.RoomId, _machineName, new ReplayCache(), _time).Verify(command);
         if (!result.Ok) return PipeResponse.Fail(result.Error!);
-        bool advanced = Witness.Record(config.TeacherFingerprint, result.Body!, _time.GetUtcNow());
+        NotifyKeyUsed(result.SignerFingerprint);
+        bool advanced = Witness.Record(result.SignerFingerprint!, result.Body!, _time.GetUtcNow());
         return PipeResponse.Success(new { advanced });
     }
 
@@ -202,13 +216,14 @@ public sealed class HelperPipeServer
         }
         if (config is null || config.Validate().Count > 0) return PipeResponse.Fail("not-configured");
 
-        var verifier = new CommandVerifier(config.TeacherFingerprint, config.RoomId, _machineName, _replay, _time);
+        var verifier = new CommandVerifier(config.TrustedTeacherFingerprints(), config.RoomId, _machineName, _replay, _time);
         var result = verifier.Verify(command);
         if (!result.Ok)
         {
             _log.LogWarning("Helper TỪ CHỐI lệnh {Id}: {Error}", result.CommandId ?? "?", result.Error);
             return PipeResponse.Fail(result.Error!);
         }
+        NotifyKeyUsed(result.SignerFingerprint);
 
         var body = result.Body!;
         _log.LogInformation("Helper thực thi lệnh {Type} ({Id}).", body.Type, body.Id);

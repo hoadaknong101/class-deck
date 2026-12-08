@@ -25,7 +25,10 @@ public sealed partial class AgentClient
     private readonly AgentOptions _options;
     private readonly ILogger _log;
     private readonly TimeProvider _time;
-    private readonly CommandVerifier _verifier;
+    private volatile CommandVerifier _verifier;
+    private readonly ReplayCache _replay = new();
+    /// <summary>Vân tay máy chủ GV của kết nối hiện tại (đã qua kiểm TLS).</summary>
+    private volatile string? _serverFingerprint;
     private readonly HelperPipeClient _helper;
     private readonly IScreenCapturer _capturer;
     private readonly IInputInjector _injector;
@@ -44,7 +47,7 @@ public sealed partial class AgentClient
         _options = options;
         _log = log;
         _time = time ?? TimeProvider.System;
-        _verifier = new CommandVerifier(options.Config.TeacherFingerprint, options.Config.RoomId, options.MachineName, new ReplayCache(), _time);
+        _verifier = BuildVerifier();
         _helper = new HelperPipeClient(options.HelperPipeName);
         _capturer = options.ScreenCapturer ?? new GdiScreenCapturer();
         _injector = options.InputInjector ?? new RoutingInputInjector(new Win32InputInjector(), new ProxyInputClient());
@@ -185,7 +188,7 @@ public sealed partial class AgentClient
             return addresses.Length > 0 ? new IPEndPoint(addresses[0], cfg.TeacherPort) : null;
         }
 
-        return await TeacherDiscovery.FindAsync(cfg.RoomId, cfg.TeacherFingerprint, cfg.DiscoveryPort,
+        return await TeacherDiscovery.FindAsync(cfg.RoomId, cfg.TrustedTeacherFingerprints(), cfg.DiscoveryPort,
             _options.DiscoveryTimeout, _log, ct, _options.DiscoveryTargets, _options.DiscoveryBindAddress).ConfigureAwait(false);
     }
 
@@ -194,8 +197,10 @@ public sealed partial class AgentClient
         if (certificate is null) return false;
         // Chứng chỉ GV tự ký nên bỏ qua lỗi chuỗi/tên; điều kiện DUY NHẤT là khóa công khai khớp vân tay đã pin.
         using var cert2 = X509CertificateLoader.LoadCertificate(certificate.GetRawCertData());
-        bool ok = Fingerprint.Matches(Fingerprint.Of(cert2), _options.Config.TeacherFingerprint);
-        if (!ok) _log.LogWarning("Từ chối máy chủ: vân tay {Actual} không khớp vân tay đã pin.", Fingerprint.Of(cert2));
+        string actual = Fingerprint.Of(cert2);
+        bool ok = _options.Config.TrustedTeacherFingerprints().Any(p => Fingerprint.Matches(actual, p));
+        if (!ok) _log.LogWarning("Từ chối máy chủ: vân tay {Actual} không khớp vân tay đã pin.", actual);
+        else _serverFingerprint = actual;
         return ok;
     }
 
@@ -220,6 +225,12 @@ public sealed partial class AgentClient
             CertificateRevocationCheckMode = X509RevocationMode.NoCheck,
         }, handshake.Token).ConfigureAwait(false);
 
+        // GV đã chuyển sang khóa mới: từ giờ máy này chỉ tin khóa mới (Helper tự đổi khi nhận lệnh ký bằng khóa mới).
+        if (_serverFingerprint is { } serverFp && _options.Config.PromoteIfNext(serverFp))
+        {
+            _verifier = BuildVerifier();
+            _log.LogWarning("GV đã dùng khóa mới {Fp}: thôi tin khóa cũ.", Fingerprint.Pretty(serverFp));
+        }
         var connection = new FramedConnection(ssl);
         var witness = await CurrentWitnessAsync(handshake.Token).ConfigureAwait(false);
         await connection.SendAsync(new HelloMessage(ProtocolConstants.Version, _options.Config.RoomId,
@@ -367,6 +378,12 @@ public sealed partial class AgentClient
         return true;
     }
 
+    /// <summary>Khóa của GV đang kết nối (lúc đổi khóa có thể là khóa mới), chưa kết nối thì khóa hiện tại.</summary>
+    private string TeacherKey => _serverFingerprint ?? _options.Config.TeacherFingerprint;
+
+    private CommandVerifier BuildVerifier() =>
+        new(_options.Config.TrustedTeacherFingerprints(), _options.Config.RoomId, _options.MachineName, _replay, _time);
+
     private Audit.AuditAnchor? _witness;
     private readonly object _witnessLock = new();
 
@@ -374,7 +391,7 @@ public sealed partial class AgentClient
     private async Task<Audit.AuditAnchor?> CurrentWitnessAsync(CancellationToken ct)
     {
         Audit.AuditAnchor? fromHelper = null;
-        try { fromHelper = await _helper.GetWitnessAsync(_options.Config.TeacherFingerprint, ct).ConfigureAwait(false); }
+        try { fromHelper = await _helper.GetWitnessAsync(TeacherKey, ct).ConfigureAwait(false); }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { }
         lock (_witnessLock)
             return fromHelper is not null && (_witness is null || fromHelper.Seq >= _witness.Seq) ? fromHelper : _witness;
@@ -390,7 +407,7 @@ public sealed partial class AgentClient
 
     private async Task<MachineAuthMessage> ProveMachineAsync(string nonce, CancellationToken ct)
     {
-        var request = new MachineAuthRequest(nonce, _options.Config.RoomId, _options.Config.TeacherFingerprint, _options.MachineName);
+        var request = new MachineAuthRequest(nonce, _options.Config.RoomId, TeacherKey, _options.MachineName);
         (MachineAuthProof? proof, string? error) result;
         try
         {
@@ -446,6 +463,7 @@ public sealed partial class AgentClient
                     CommandTypes.Spotlight => Spotlight(body),
                     CommandTypes.AgentInventory => await InventoryAsync(body, ct).ConfigureAwait(false),
                     CommandTypes.HelperRoomMove => await MoveRoomAsync(body, message.Command, ct).ConfigureAwait(false),
+                    CommandTypes.HelperTrustRotate => await RotateTrustAsync(body, message.Command, ct).ConfigureAwait(false),
                     CommandTypes.HelperDeploy => await ForwardDeployAsync(body, message.Command, ct).ConfigureAwait(false),
                     var t when CommandTypes.IsHelperCommand(t) => await ForwardToHelperAsync(body, message.Command, ct).ConfigureAwait(false),
                     _ => new CommandResultMessage(body.Id, false, "unknown-command"),

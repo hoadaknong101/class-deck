@@ -327,3 +327,41 @@ Cửa sổ thi luôn trên cùng, phủ toàn màn hình, không thu nhỏ hay �
 - Ứng dụng chạy quyền admin không đóng được từ phiên HS: chỉ báo `app-not-closed`. HS có quyền admin trên máy có thể tắt Agent; GV sẽ thấy `disconnected`.
 - Danh sách cấm dựa trên tên tiến trình: đổi tên file `.exe` là lọt. Trình duyệt lạ (portable) cũng lọt, nhưng Internet đã bị chặn ở tầng tường lửa (`blockWeb`), nên lọt tên cũng không vào mạng được, trừ trang trong mạng nội bộ.
 - Máy ảo và Remote Desktop chỉ được phát hiện rồi báo, không bị chặn.
+
+## 15. Cập nhật QLPM có kiểm chữ ký; đổi, xuất, nhập khóa GV (2026-12-08)
+
+### Cập nhật QLPM Học sinh
+
+**Lệnh:** `helper.deploy` (§10) với `agentUpdate: true` (và tùy chọn `allowDowngrade`). File gửi trước qua `blob` như gói thường. Điều kiện của lệnh: chỉ `.exe`, không `allowUnsigned`, không `interactive`, không `arguments` (sai thì `unsigned-update` / `bad-arguments`).
+
+**Helper kiểm, theo thứ tự:**
+1. Chép vào thư mục chỉ SYSTEM/Admin ghi được (`%ProgramData%\QLPM\deploy\update-<id>`), băm lại, so SHA-256 trong lệnh ký.
+2. WinVerifyTrust: chữ ký phải nguyên vẹn. Chấp nhận chuỗi chứng chỉ chưa được Windows tin (`untrusted-root`, tức chứng chỉ tự ký), vì điều kiện thật là bước 3. Không có chữ ký, chữ ký hỏng (`bad-digest`), hết hạn, bị cấm thì từ chối.
+3. Vân tay khóa công khai (SHA-256 SPKI) của người ký phải là một **người ký đã pin**: người ký của chính `QLPM.Helper.exe` đang chạy, hoặc một vân tay trong `updatePublishers` của `student.json`. Chứng chỉ của một CA thương mại hợp lệ nhưng không phải của QLPM cũng bị từ chối (`untrusted-publisher`). Helper chưa ký và không có `updatePublishers` thì không nhận cập nhật nào (`no-publisher`).
+4. Tên sản phẩm trong thông tin phiên bản phải là `QLPM Học sinh` (`not-qlpm-student`), phiên bản phải mới hơn bản đang cài (`same-version`, `downgrade`), trừ khi GV bật `allowDowngrade`.
+5. Trả kết quả `{ scheduled, from, to, signer, selfSigned }`, sau 3 giây chạy bộ cài tách rời với tham số cố định `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /LOG=…`. Bộ cài dừng Agent và Helper, chép file, giữ `student.json` (cả các trường dưới đây), chạy lại dịch vụ và Agent. Thư mục `update-*` được dọn ở lần Helper khởi động sau.
+
+**`student.json` thêm (đều không bắt buộc):** `updatePublishers` (≤ 8 vân tay), `nextTeacherFingerprint`, `previousTeacherFingerprint`. Bộ cài (`student-setup.ps1`) giữ các trường này khi cài lại hoặc nâng cấp.
+
+**Ký bản phát hành:** `installer\build-installers.ps1 -CertThumbprint <sha1> [-TimestampUrl …]` ký mọi `QLPM.*.exe` và cả file cài bằng signtool. Thử nghiệm: `tools\new-dev-codesign-cert.ps1` tạo chứng chỉ tự ký trong `CurrentUser\My`. Máy HS cài bản ký bằng chứng chỉ đó sẽ nhận bản cập nhật ký cùng chứng chỉ.
+
+**Không bảo vệ được (nói thẳng):**
+- Gốc tin cậy vẫn là khóa GV: `helper.deploy` thường với `allowUnsigned` đã cho GV chạy bất kỳ gói nào quyền SYSTEM. Pin người ký chặn gói QLPM giả hoặc bị sửa, chặn hạ phiên bản, chặn nhầm file; nó không chặn được người có khóa GV.
+- Mất khóa riêng của chứng chỉ ký mã thì phải đổi người ký: cài bản mới ký bằng chứng chỉ mới cần `updatePublishers` có vân tay mới (thêm vào `student.json` rồi cài lại), vì chưa có lệnh đổi người ký qua mạng.
+- Chứng chỉ tự ký làm Windows SmartScreen cảnh báo khi chạy file cài bằng tay. Hết cảnh báo cần chứng chỉ ký mã mua từ CA (OV/EV).
+- Bản QLPM cài trước mục này không hiểu `agentUpdate`: lần đầu lên bản có mục này phải cài tay (hoặc `helper.deploy` thường).
+
+### Đổi khóa GV qua mạng (hai bước)
+
+1. **`helper.trust.rotate { newFingerprint }`**, ký bằng khóa hiện tại. Helper ghi `nextTeacherFingerprint` vào `student.json`. Agent chỉ tin thêm khóa mới khi Helper trả OK. Từ đây máy tin **cả hai** khóa: lệnh, TLS máy chủ, gói dò phòng, ký thách thức xác thực máy.
+2. GV bấm **Hoàn tất**: Console lưu khóa mới làm khóa chính (khóa cũ cất vào `teacher-identity.<vân tay>.<giờ>.bak`, vẫn mã hóa DPAPI) và mở lại phòng. Agent kết nối được máy chủ có vân tay = khóa mới thì thôi tin khóa cũ (trong bộ nhớ). Helper thôi tin khóa cũ ở lệnh đầu tiên ký hợp lệ bằng khóa mới (`teacherFingerprint` ← khóa mới, `previousTeacherFingerprint` ← khóa cũ). Console gửi `helper.status` cho mỗi máy vào phòng để việc này xảy ra ngay.
+
+Console lưu lần đổi khóa dở trong `key-rotation.json` (khóa mới chờ ở `teacher-identity.next.bin`). Máy bật lên giữa chừng tự nhận khóa mới khi vào phòng. Giao diện đếm số máy đã nhận theo từng phòng.
+
+**Xuất/nhập khóa:** `.pfx` mật khẩu ≥ 10 ký tự, PBES2 AES-256 + SHA-256. Nhập khóa dùng khi chuyển sang máy GV khác: máy HS không cần cài lại vì vân tay không đổi.
+
+**Hạn chế:**
+- Máy tắt suốt quá trình, hoặc thuộc phòng không được mở trong lúc đổi, không nhận được khóa mới. Sau Hoàn tất, các máy đó phải cài lại `student.json` mới.
+- Một khóa GV dùng cho mọi phòng. Đổi khóa là đổi cho tất cả: mở lần lượt từng phòng trước khi Hoàn tất.
+- Đến khi Helper thấy lệnh ký bằng khóa mới, khóa cũ vẫn ra lệnh được. Nếu đổi khóa vì khóa cũ bị lộ, hãy Hoàn tất sớm và cho mọi máy vào phòng ngay.
+- File `.pfx` và mật khẩu là toàn quyền với mọi máy tin khóa đó. Không có thu hồi từ xa ngoài cách đổi khóa.

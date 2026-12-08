@@ -9,9 +9,21 @@ namespace QLPM.Core.Discovery;
 /// <summary>Chạy ở Agent: broadcast hỏi GV của phòng, nhận trả lời có vân tay khớp với vân tay đã pin.</summary>
 public static class TeacherDiscovery
 {
-    public static async Task<IPEndPoint?> FindAsync(
+    public static Task<IPEndPoint?> FindAsync(
         string roomId,
         string pinnedFingerprint,
+        int discoveryPort,
+        TimeSpan timeout,
+        ILogger log,
+        CancellationToken ct,
+        IEnumerable<IPEndPoint>? targets = null,
+        IPAddress? bindAddress = null) =>
+        FindAsync(roomId, [pinnedFingerprint], discoveryPort, timeout, log, ct, targets, bindAddress);
+
+    /// <param name="pinnedFingerprints">Khóa GV hiện tại, và khóa mới nếu GV đang đổi khóa.</param>
+    public static async Task<IPEndPoint?> FindAsync(
+        string roomId,
+        IReadOnlyList<string> pinnedFingerprints,
         int discoveryPort,
         TimeSpan timeout,
         ILogger log,
@@ -56,7 +68,7 @@ public static class TeacherDiscovery
                     reply.Port is < 1 or > 65535)
                     continue;
 
-                if (!Fingerprint.Matches(reply.Fp, pinnedFingerprint))
+                if (!pinnedFingerprints.Any(p => Fingerprint.Matches(reply.Fp, p)))
                 {
                     log.LogWarning("Discovery: bỏ qua máy {Remote} tự xưng GV phòng {Room} nhưng vân tay không khớp.",
                         received.RemoteEndPoint.Address, roomId);

@@ -40,6 +40,9 @@ $clean = [ordered]@{
     teacherPort        = if ($cfg.teacherPort) { [int]$cfg.teacherPort } else { 7443 }
     discoveryPort      = if ($cfg.discoveryPort) { [int]$cfg.discoveryPort } else { 7444 }
 }
+# Người ký được phép phát hành bản cập nhật QLPM (ngoài người ký của bản đang cài), nếu có
+$pubs = @($cfg.updatePublishers | ForEach-Object { ([string]$_ -replace '[:\- ]', '').ToUpperInvariant() } | Where-Object { $_ -match '^[0-9A-F]{64}$' })
+if ($pubs.Count -gt 0) { $clean.updatePublishers = $pubs }
 
 foreach ($part in 'Agent', 'Helper') {
     if (-not (Test-Path (Join-Path $Source "$part\QLPM.$part.exe"))) { throw "Thiếu $Source\$part\QLPM.$part.exe — chạy tools\build.ps1 trước." }

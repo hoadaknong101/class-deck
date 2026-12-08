@@ -14,6 +14,8 @@ public sealed record DeployRequest(string Path, DeployArgs Args, RolloutOptions 
 public partial class DeployPage : HostedPage
 {
     private string? _path, _hash, _signer, _guessedArgs;
+    /// <summary>Phiên bản nếu file là bộ cài QLPM Học sinh: gửi dạng cập nhật QLPM.</summary>
+    private Version? _update;
     private long _size;
     private readonly IReadOnlyList<string> _machines;
 
@@ -63,6 +65,8 @@ public partial class DeployPage : HostedPage
         if (dialog.ShowDialog(OwnerWindow) != true) return;
         string path = dialog.FileName;
         _path = _hash = _signer = null;
+        _update = null;
+        ShowUpdateMode();
         InstallButton.IsEnabled = false;
         PathInput.Text = path;
         ErrorText.Text = "";
@@ -72,12 +76,21 @@ public partial class DeployPage : HostedPage
             var info = new FileInfo(path);
             if (info.Length > DeployArgs.MaxSize) { InfoText.Text = ""; ErrorText.Text = "File lớn hơn 1 GB."; return; }
             bool isExe = path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase);
-            var (hash, signer, guess) = await Task.Run(() => (DeployArgs.HashFile(path), ReadSigner(path), isExe ? SafeDetect(path) : null));
+            var (hash, signer, guess, update) = await Task.Run(() => (DeployArgs.HashFile(path), ReadSigner(path), isExe ? SafeDetect(path) : null, isExe ? QlpmUpdateVersion(path) : null));
             if (PathInput.Text != path) return; // đã chọn file khác
-            (_path, _hash, _signer, _size) = (path, hash, signer, info.Length);
+            (_path, _hash, _signer, _size, _update) = (path, hash, signer, info.Length, update);
             InfoText.Text = $"{info.Length / 1024.0 / 1024.0:0.0} MB · SHA-256 {hash[..16]}… · " +
                             (signer is null ? "⚠ KHÔNG có chữ ký số" : $"ký bởi: {signer}");
             UnsignedCheck.IsChecked = false;
+            ShowUpdateMode();
+            if (update is not null)
+            {
+                if (signer is not null && Authenticode.Inspect(path).SignerFingerprint is { } fp)
+                    UpdateText.Text += $"\nVân tay khóa người ký (để điền updatePublishers nếu đổi chứng chỉ): {QLPM.Core.Security.Fingerprint.Pretty(fp)}";
+                InstallButton.IsEnabled = signer is not null;
+                if (signer is null) ErrorText.Text = "Bộ cài QLPM chưa ký: máy học sinh sẽ từ chối. Build bằng installer\\build-installers.ps1 -CertThumbprint ….";
+                return;
+            }
             if (isExe)
             {
                 _guessedArgs = guess?.SilentArguments;
@@ -109,6 +122,27 @@ public partial class DeployPage : HostedPage
             return cert.GetNameInfo(X509NameType.SimpleName, false);
         }
         catch (CryptographicException) { return null; }
+    }
+
+    /// <summary>Phiên bản nếu là bộ cài QLPM Học sinh (tên sản phẩm trong thông tin phiên bản của file).</summary>
+    private static Version? QlpmUpdateVersion(string path)
+    {
+        var info = System.Diagnostics.FileVersionInfo.GetVersionInfo(path);
+        if (!string.Equals(info.ProductName?.Trim(), AgentUpdatePolicy.ProductName, StringComparison.OrdinalIgnoreCase)) return null;
+        return new Version(info.FileMajorPart, info.FileMinorPart, info.FileBuildPart, info.FilePrivatePart);
+    }
+
+    private void ShowUpdateMode()
+    {
+        bool update = _update is not null;
+        UpdatePanel.Visibility = update ? Visibility.Visible : Visibility.Collapsed;
+        NormalOptions.IsEnabled = !update;
+        UnsignedCheck.IsEnabled = !update;
+        DowngradeCheck.IsChecked = false;
+        if (!update) return;
+        UpdateText.Text = $"Đây là bộ cài QLPM Học sinh {_update!.ToString(3)}: gửi dạng CẬP NHẬT QLPM. Máy học sinh chỉ cài nếu bộ cài được ký bởi "
+            + "đúng người ký của bản QLPM đang cài trên máy (hoặc người ký trong updatePublishers của student.json) và mới hơn bản đang cài. "
+            + "Tham số cài cố định, cấu hình phòng và khóa giáo viên được giữ nguyên. Phần mềm học sinh sẽ tắt vài giây trong lúc cập nhật.";
     }
 
     private static InstallerDetect.Guess? SafeDetect(string path)
@@ -151,8 +185,16 @@ public partial class DeployPage : HostedPage
         string fileName = Path.GetFileName(_path);
         if (fileName.Length > 120) fileName = "package." + kind;
         string? arguments = string.IsNullOrWhiteSpace(ArgsInput.Text) ? null : ArgsInput.Text.Trim();
-        var args = new DeployArgs(StreamIds.New(), fileName, _size, _hash, kind, arguments, UnsignedCheck.IsChecked == true, minutes,
-            Interactive, LockLocalCheck.IsChecked == true);
+        var args = _update is not null
+            ? new DeployArgs(StreamIds.New(), fileName, _size, _hash, kind, TimeoutMinutes: 10, AgentUpdate: true, AllowDowngrade: DowngradeCheck.IsChecked == true)
+            : new DeployArgs(StreamIds.New(), fileName, _size, _hash, kind, arguments, UnsignedCheck.IsChecked == true, minutes,
+                Interactive, LockLocalCheck.IsChecked == true);
+        if (_update is not null)
+        {
+            Result = new DeployRequest(_path, args, Rollout, _signer);
+            Finish(true);
+            return;
+        }
         string? error = args.Validate();
         if (error is not null)
         {
