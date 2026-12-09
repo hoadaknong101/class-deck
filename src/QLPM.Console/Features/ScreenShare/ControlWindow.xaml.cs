@@ -45,6 +45,8 @@ public partial class ControlWindow : Wpf.Ui.Controls.FluentWindow
         StreamPreset PresentPreset { get; }
         /// <summary>Mức chất lượng xem/điều khiển; gán thì lưu cho lần sau.</summary>
         string ControlQuality { get; set; }
+        /// <summary>Thanh công cụ cửa sổ điều khiển thu gọn; gán thì lưu cho lần sau.</summary>
+        bool ControlToolbarCollapsed { get; set; }
     }
 
     private readonly IProjectionHost _host;
@@ -54,6 +56,8 @@ public partial class ControlWindow : Wpf.Ui.Controls.FluentWindow
     {
         InitializeComponent();
         _host = host;
+        ToolBarCollapse.IsExpanded = !host.ControlToolbarCollapsed;
+        ToolBarCollapse.Toggled += expanded => _host.ControlToolbarCollapsed = !expanded;
         _host.PresentationEnded += OnPresentationEnded;
         _server = server;
         _machine = machine;
