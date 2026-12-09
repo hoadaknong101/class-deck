@@ -29,6 +29,10 @@ public sealed class TeacherSettings
     public string PresentQuality { get; set; } = StreamPresets.Medium;
     /// <summary>Mức chất lượng khi xem/điều khiển một máy HS.</summary>
     public string ControlQuality { get; set; } = StreamPresets.Medium;
+    /// <summary>Thanh công cụ cửa sổ chính đang thu gọn (nhớ cho lần sau).</summary>
+    public bool ToolbarCollapsed { get; set; }
+    /// <summary>Thanh công cụ cửa sổ điều khiển máy HS đang thu gọn (nhớ cho lần sau).</summary>
+    public bool ControlToolbarCollapsed { get; set; }
     /// <summary>Màn hình máy GV chiếu lần trước (id thiết bị, vd. \\.\DISPLAY2); rỗng = màn hình chính.</summary>
     public string PresentDisplay { get; set; } = "";
     /// <summary>

@@ -106,6 +106,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         if (ArgValue("--listen") is { } listen) _settings.ListenAddress = listen;
         if (ArgValue("--room") is { } room) _settings.RoomId = room;
         ClassBox.Text = _settings.ClassName;
+        ToolBarCollapse.IsExpanded = !_settings.ToolbarCollapsed;
+        ToolBarCollapse.Toggled += expanded => SaveSetting(s => s.ToolbarCollapsed = !expanded);
         CodeBox.Text = _settings.AssignmentCode;
         foreach (ComboBoxItem item in QualityBox.Items)
             if ((string)item.Tag == _settings.ThumbQuality) QualityBox.SelectedItem = item;
@@ -1403,6 +1405,20 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
 
     /// <summary>Mức chất lượng chiếu đang chọn (cũng dùng khi chiếu máy HS cho cả lớp).</summary>
     public StreamPreset PresentPreset => StreamPresets.Present(_settings.PresentQuality);
+
+    public bool ControlToolbarCollapsed
+    {
+        get => _settings.ControlToolbarCollapsed;
+        set => SaveSetting(s => s.ControlToolbarCollapsed = value);
+    }
+
+    /// <summary>Đổi một lựa chọn giao diện rồi lưu teacher.json; lỗi ghi đĩa chỉ ghi nhật ký.</summary>
+    private void SaveSetting(Action<TeacherSettings> change)
+    {
+        change(_settings);
+        try { _settings.Save(TeacherSettings.DefaultPath); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _logger.LogWarning("Không lưu được cài đặt: {Error}", ex.Message); }
+    }
 
     /// <summary>Mức chất lượng xem/điều khiển máy HS; đổi trong cửa sổ điều khiển thì nhớ cho lần sau.</summary>
     public string ControlQuality

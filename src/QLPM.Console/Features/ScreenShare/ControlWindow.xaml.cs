@@ -45,6 +45,8 @@ public partial class ControlWindow : Wpf.Ui.Controls.FluentWindow
         StreamPreset PresentPreset { get; }
         /// <summary>Mức chất lượng xem/điều khiển; gán thì lưu cho lần sau.</summary>
         string ControlQuality { get; set; }
+        /// <summary>Thanh công cụ cửa sổ điều khiển thu gọn; gán thì lưu cho lần sau.</summary>
+        bool ControlToolbarCollapsed { get; set; }
     }
 
     private readonly IProjectionHost _host;
@@ -54,6 +56,8 @@ public partial class ControlWindow : Wpf.Ui.Controls.FluentWindow
     {
         InitializeComponent();
         _host = host;
+        ToolBarCollapse.IsExpanded = !host.ControlToolbarCollapsed;
+        ToolBarCollapse.Toggled += expanded => _host.ControlToolbarCollapsed = !expanded;
         _host.PresentationEnded += OnPresentationEnded;
         _server = server;
         _machine = machine;
@@ -204,7 +208,7 @@ public partial class ControlWindow : Wpf.Ui.Controls.FluentWindow
                 if (!renew.Ok) _logger.LogWarning("{Machine}: gia hạn quyền SYSTEM lỗi: {Error}", _machine, renew.Error);
             }, Dispatcher);
             _elevateRenew.Start();
-            StatusText.Text = "🛡 Quyền SYSTEM đang bật: chuột/phím học sinh bị khóa";
+            SetNotice("🛡 Quyền SYSTEM đang bật: chuột/phím học sinh bị khóa");
             _logger.LogWarning("{Machine}: bật quyền SYSTEM khi điều khiển.", _machine);
         }
         else
@@ -212,25 +216,24 @@ public partial class ControlWindow : Wpf.Ui.Controls.FluentWindow
             _elevateRenew?.Stop();
             _elevateRenew = null;
             ElevateToggle.IsChecked = false;
-            StatusText.Text = on ? "Không bật được quyền SYSTEM: " + DescribeHelperError(result.Error) : "";
+            SetNotice(on ? "Không bật được quyền SYSTEM: " + DescribeHelperError(result.Error) : null);
             if (on) _logger.LogWarning("{Machine}: không bật được quyền SYSTEM: {Error}", _machine, result.Error);
             if (!on) _logger.LogInformation("{Machine}: tắt quyền SYSTEM.", _machine);
         }
     }
 
-    private async void Sas_Click(object sender, RoutedEventArgs e)
+    // Dòng trạng thái: số liệu khung hình (cập nhật liên tục) + thông báo thao tác (giữ tới khi có thông báo khác),
+    // để báo lỗi Quyền SYSTEM không bị số liệu của khung kế tiếp ghi đè.
+    private string _stats = "";
+    private string? _notice;
+
+    private void SetNotice(string? notice)
     {
-        SasButton.IsEnabled = false;
-        try
-        {
-            var result = await _server.SendCommandAsync(_machine, CommandTypes.HelperSas);
-            StatusText.Text = result.Ok
-                ? (ElevateToggle.IsChecked == true ? "Đã gửi Ctrl+Alt+Del" : "Đã gửi Ctrl+Alt+Del. Bật Quyền SYSTEM để thấy và bấm màn hình bảo mật.")
-                : "Không gửi được Ctrl+Alt+Del: " + DescribeHelperError(result.Error);
-            _logger.LogInformation("{Machine}: gửi Ctrl+Alt+Del: {Result}", _machine, result.Ok ? "OK" : result.Error);
-        }
-        finally { SasButton.IsEnabled = true; }
+        _notice = string.IsNullOrEmpty(notice) ? null : notice;
+        ShowStatus();
     }
+
+    private void ShowStatus() => StatusText.Text = _notice is null ? _stats : _stats.Length == 0 ? _notice : _notice + Environment.NewLine + _stats;
 
     /// <summary>Mã lỗi từ máy HS (Helper/Agent) thành câu GV đọc hiểu được.</summary>
     internal static string DescribeHelperError(string? error) => error switch
@@ -238,13 +241,9 @@ public partial class ControlWindow : Wpf.Ui.Controls.FluentWindow
         "no-user-session" => "chưa có ai đăng nhập máy",
         "helper-unreachable" => "dịch vụ QLPM Helper trên máy HS không chạy",
         "unknown-command" => "máy HS đang chạy QLPM Học sinh bản cũ, chưa có chức năng này: cập nhật QLPM Học sinh",
-        "sas-disabled-by-policy" => "máy chưa cho phép dịch vụ gửi Ctrl+Alt+Del (cài lại QLPM Học sinh bản mới, hoặc chính sách nhóm đang tắt SoftwareSASGeneration)",
-        "sas-not-available" => "Windows trên máy HS không có sas.dll (bản Windows rút gọn)",
-        "no-console-session" => "máy HS không có phiên màn hình",
         "timeout" => "máy HS không trả lời kịp",
         { } e when e.StartsWith("proxy-start-failed", StringComparison.Ordinal) => "Helper không mở được bộ phát quyền SYSTEM trong phiên HS (" + e + ")",
         { } e when e.StartsWith("proxy-exited-", StringComparison.Ordinal) => "bộ phát quyền SYSTEM thoát ngay sau khi mở (" + e + "), xem helper.log trên máy HS",
-        { } e when e.StartsWith("sas-error-", StringComparison.Ordinal) => "Windows từ chối (" + e + ")",
         null or "" => "lỗi không rõ",
         var other => other,
     };
@@ -336,8 +335,9 @@ public partial class ControlWindow : Wpf.Ui.Controls.FluentWindow
                 _framesInWindow = 0;
                 _fpsWatch.Restart();
             }
-            StatusText.Text = $"{frame.Width}×{frame.Height} · {_fps:0.#} khung/s · JPEG {frame.Quality} · đã gửi {_sentEvents} sự kiện" +
-                              (_sendFailures > 0 ? $" ({_sendFailures} lỗi gửi)" : "");
+            _stats = $"{frame.Width}×{frame.Height} · {_fps:0.#} khung/s · JPEG {frame.Quality} · đã gửi {_sentEvents} sự kiện" +
+                     (_sendFailures > 0 ? $" ({_sendFailures} lỗi gửi)" : "");
+            ShowStatus();
         });
     }
 

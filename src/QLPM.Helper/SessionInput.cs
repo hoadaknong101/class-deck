@@ -340,11 +340,13 @@ public static class InputProxy
                     var reply = shot is null || pixels is null
                         ? new ScreenProxyReply(false, 0, 0, null)
                         : new ScreenProxyReply(true, shot.Width, shot.Height, DesktopName(currentDesktop));
-                    FrameIO.WriteAsync(pipe, JsonSerializer.SerializeToUtf8Bytes(reply, QlpmJson.Options), ct).GetAwaiter().GetResult();
-                    if (reply.Ok) FrameIO.WriteAsync(pipe, pixels, ct).GetAwaiter().GetResult();
+                    ScreenProxyWire.WriteReplyAsync(pipe, reply, pixels, ct).GetAwaiter().GetResult();
                 }
             }
-            catch (Exception ex) when (ex is IOException or JsonException or InvalidDataException or OperationCanceledException) { }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                // Lỗi chụp/gửi một khung chỉ bỏ kết nối này: luồng nền chết sẽ kéo theo cả bộ phát input.
+            }
         }
     }
 

@@ -42,18 +42,30 @@ foreach ($p in 'Console', 'Agent', 'Helper') {
 
 $out = Join-Path $root 'artifacts\installer'
 New-Item -ItemType Directory -Force $out | Out-Null
+
+# Ký ngay trong lúc ISCC biên dịch (SignTool của Inno): ký cả file cài lẫn trình gỡ cài đặt (unins000.exe),
+# và Inno tự thử lại khi file đang bị Defender/indexer giữ ("The file is being used by another process").
+$isccArgs = @('/Q', "/DAppVersion=$version")
+if ($CertThumbprint) {
+    $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+    if (-not $signtool) { throw 'Không tìm thấy signtool.exe (cần Windows SDK).' }
+    # $q = dấu nháy kép, $f = file cần ký (Inno thay khi chạy). Chuỗi nháy đơn để PowerShell không thay $q/$f.
+    $cmd = '$q' + $signtool.FullName + '$q sign /sha1 ' + $CertThumbprint + ' /s My /fd SHA256'
+    if ($TimestampUrl) { $cmd += " /tr $TimestampUrl /td SHA256" }
+    $cmd += ' $f'
+    $isccArgs += @("/Sqlpm=$cmd", '/DSign')
+}
 foreach ($iss in 'QLPM-GiaoVien.iss', 'QLPM-HocSinh.iss') {
-    & $iscc /Q "/DAppVersion=$version" (Join-Path $PSScriptRoot $iss)
+    & $iscc @isccArgs (Join-Path $PSScriptRoot $iss)
     if ($LASTEXITCODE -ne 0) { throw "ISCC lỗi khi build $iss" }
 }
 
 $setups = Get-ChildItem $out -Filter "QLPM-*-Setup-$version.exe"
 if ($CertThumbprint) {
-    $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName -Descending | Select-Object -First 1
-    $signArgs = @('sign', '/sha1', $CertThumbprint, '/s', 'My', '/fd', 'SHA256')
-    if ($TimestampUrl) { $signArgs += @('/tr', $TimestampUrl, '/td', 'SHA256') }
-    & $signtool.FullName @signArgs $setups.FullName
-    if ($LASTEXITCODE -ne 0) { throw 'Ký file cài thất bại.' }
+    foreach ($s in $setups) {
+        $sig = Get-AuthenticodeSignature $s.FullName
+        '{0}: chữ ký {1} ({2})' -f $s.Name, $sig.Status, $sig.SignerCertificate.Subject
+    }
 } else {
     Write-Warning 'File cài CHƯA ký Authenticode: Windows SmartScreen sẽ cảnh báo "Windows protected your PC" khi chạy.'
 }

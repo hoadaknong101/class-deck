@@ -54,6 +54,34 @@ public sealed record ScreenProxyRequest(int MaxWidth, ScreenRect? Region);
 public sealed record ScreenProxyReply(bool Ok, int Width, int Height, string? Desktop);
 
 /// <summary>
+/// Đóng gói trả lời của bộ phát SYSTEM (dùng chung cho Helper và Agent). Khung điểm ảnh BGRA lớn hơn giới hạn frame
+/// thường của <see cref="FrameIO"/> (1920×1080 đã ~8 MB), nên dùng giới hạn riêng <see cref="ScreenProxyNames.MaxFrameBytes"/>.
+/// </summary>
+public static class ScreenProxyWire
+{
+    public static async Task WriteReplyAsync(Stream stream, ScreenProxyReply reply, byte[]? pixels, CancellationToken ct)
+    {
+        if (reply.Ok && (pixels is null || pixels.Length != reply.Width * reply.Height * 4))
+            throw new ArgumentException("Số điểm ảnh không khớp kích thước khung.", nameof(pixels));
+        await FrameIO.WriteAsync(stream, JsonSerializer.SerializeToUtf8Bytes(reply, QlpmJson.Options), ct).ConfigureAwait(false);
+        if (reply.Ok) await FrameIO.WriteAsync(stream, pixels, ct, ScreenProxyNames.MaxFrameBytes).ConfigureAwait(false);
+    }
+
+    /// <returns>null khi đầu kia đóng; (trả lời, điểm ảnh hoặc null nếu không Ok).</returns>
+    public static async Task<(ScreenProxyReply Reply, byte[]? Pixels)?> ReadReplyAsync(Stream stream, CancellationToken ct)
+    {
+        var head = await FrameIO.ReadAsync(stream, ct, 4096).ConfigureAwait(false);
+        if (head is null) return null;
+        var reply = JsonSerializer.Deserialize<ScreenProxyReply>(head, QlpmJson.Options) ?? throw new InvalidDataException("Trả lời rỗng.");
+        if (!reply.Ok) return (reply, null);
+        var pixels = await FrameIO.ReadAsync(stream, ct, ScreenProxyNames.MaxFrameBytes).ConfigureAwait(false)
+                     ?? throw new EndOfStreamException("Thiếu khung điểm ảnh.");
+        if (pixels.Length != reply.Width * reply.Height * 4) throw new InvalidDataException("Khung điểm ảnh sai kích thước.");
+        return (reply, pixels);
+    }
+}
+
+/// <summary>
 /// Hỏi bộ phát quyền SYSTEM (chỉ chạy khi GV bật "Quyền SYSTEM") chụp desktop đang nhận input, kể cả desktop bảo mật
 /// mà Agent quyền HS không chụp được. Chỉ dùng pipe do SYSTEM tạo.
 /// </summary>
@@ -73,12 +101,10 @@ public sealed class ScreenProxyClient : IDisposable
             try
             {
                 FrameIO.WriteAsync(_pipe!, JsonSerializer.SerializeToUtf8Bytes(new ScreenProxyRequest(maxWidth, region), QlpmJson.Options), CancellationToken.None).GetAwaiter().GetResult();
-                var head = FrameIO.ReadAsync(_pipe!, CancellationToken.None, 4096).GetAwaiter().GetResult();
-                var reply = head is null ? null : JsonSerializer.Deserialize<ScreenProxyReply>(head, QlpmJson.Options);
-                if (reply is not { Ok: true }) { if (head is null) Close(); return null; }
-                var pixels = FrameIO.ReadAsync(_pipe!, CancellationToken.None, ScreenProxyNames.MaxFrameBytes).GetAwaiter().GetResult();
-                if (pixels is null) { Close(); return null; }
-                return SecureDesktopCapturer.FromBgra(pixels, reply.Width, reply.Height);
+                var got = ScreenProxyWire.ReadReplyAsync(_pipe!, CancellationToken.None).GetAwaiter().GetResult();
+                if (got is null) { Close(); return null; }
+                var (reply, pixels) = got.Value;
+                return pixels is null ? null : SecureDesktopCapturer.FromBgra(pixels, reply.Width, reply.Height);
             }
             catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException or JsonException or InvalidDataException or ArgumentException)
             {

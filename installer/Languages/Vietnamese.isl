@@ -69,7 +69,7 @@ ErrorCreatingDir=Không thể tạo thư mục "%1"
 ErrorTooManyFilesInDir=Không thể tạo tệp trong thư mục "%1" vì bên trong đã có quá nhiều tệp
 
 ; *** Setup common messages
-ExitSetupTitle=Thoát Cài đặt
+ExitSetupTitle=Thoát
 ExitSetupMessage=Quá trình cài đặt chưa hoàn tất. Nếu bạn thoát bây giờ, phần mềm sẽ không được cài vào máy.%n%nBạn có thể mở lại trình cài đặt này vào lúc khác.%n%nBạn có chắc chắn muốn thoát không?
 AboutSetupMenuItem=&Thông tin về trình cài đặt...
 AboutSetupTitle=Thông tin về trình cài đặt
@@ -104,7 +104,7 @@ BrowseDialogLabel=Vui lòng chọn một thư mục trong danh sách bên dướ
 NewFolderName=Thư mục mới
 
 ; *** "Welcome" wizard page
-WelcomeLabel1=Chào mừng bạn đến với Cài đặt [name]
+WelcomeLabel1=Chào mừng bạn đến với trình cài đặt [name]
 WelcomeLabel2=Chương trình sẽ cài đặt [name/ver] lên máy tính của bạn.%n%nBạn nên đóng tất cả các ứng dụng khác trước khi tiếp tục để đảm bảo quá trình cài đặt diễn ra suôn sẻ.
 
 ; *** "Password" wizard page

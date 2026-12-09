@@ -277,12 +277,6 @@ public sealed class HelperWorker(HelperOptions options, WebPolicyManager web, Wi
                 if (error is not null) return Task.FromResult(PipeResponse.Fail(error));
                 return Task.FromResult(MoveRoom(args!, command.Id));
             }
-            case CommandTypes.HelperSas:
-            {
-                string? error = SecureAttention.Send();
-                log.LogWarning("GV gửi Ctrl+Alt+Del (lệnh {Id}): {Result}.", command.Id, error ?? "đã gửi");
-                return Task.FromResult(error is null ? PipeResponse.Success(new { sent = true }) : PipeResponse.Fail(error));
-            }
             case CommandTypes.QuizStart:
             {
                 // Agent chuyển lệnh thi nghiêm ngặt đã ký sang: bỏ các lựa chọn của màn hình Ctrl+Alt+Del trong giờ thi.

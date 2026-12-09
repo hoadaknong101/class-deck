@@ -108,16 +108,12 @@ function Install-Qlpm {
     [IO.File]::WriteAllText($cfgPath, $json, (New-Object Text.UTF8Encoding($false)))
     Write-Log "Đã ghi student.json: phòng $RoomId, vân tay $fp, host '$TeacherHost'"
 
-    # --- Ctrl+Alt+Del từ xa: cho DỊCH VỤ (không phải ứng dụng thường) gửi SAS. Chỉ đặt khi máy chưa có chính sách này,
-    # và ghi dấu để gỡ cài đặt trả lại đúng như trước. Chính sách nhóm của trường đã đặt thì giữ nguyên.
-    $sasKey = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
-    if ($null -eq (Get-ItemProperty -Path $sasKey -Name SoftwareSASGeneration -ErrorAction SilentlyContinue)) {
-        # KHÔNG dùng New-Item -Force trên khóa có sẵn: với registry nó xóa sạch giá trị cũ (EnableLUA…).
-        if (-not (Test-Path $sasKey)) { New-Item -Path $sasKey | Out-Null }
-        New-ItemProperty -Path $sasKey -Name SoftwareSASGeneration -PropertyType DWord -Value 1 -Force | Out-Null
-        if (-not (Test-Path 'HKLM:\SOFTWARE\QLPM')) { New-Item -Path 'HKLM:\SOFTWARE\QLPM' | Out-Null }
-        New-ItemProperty -Path 'HKLM:\SOFTWARE\QLPM' -Name SasPolicySet -PropertyType DWord -Value 1 -Force | Out-Null
-        Write-Log 'Đã đặt SoftwareSASGeneration=1 (dịch vụ được gửi Ctrl+Alt+Del).'
+    # --- Bản cũ (12/2026) từng bật SoftwareSASGeneration cho nút "Ctrl+Alt+Del" từ xa; chức năng đã bỏ nên trả lại
+    # đúng giá trị QLPM đã đặt (có dấu SasPolicySet). Chính sách do trường tự đặt thì không đụng tới.
+    if ((Get-ItemProperty -Path 'HKLM:\SOFTWARE\QLPM' -Name SasPolicySet -ErrorAction SilentlyContinue).SasPolicySet -eq 1) {
+        Remove-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' -Name SoftwareSASGeneration -ErrorAction SilentlyContinue
+        Remove-ItemProperty -Path 'HKLM:\SOFTWARE\QLPM' -Name SasPolicySet -ErrorAction SilentlyContinue
+        Write-Log 'Đã gỡ SoftwareSASGeneration do bản QLPM cũ đặt.'
     }
 
     # --- Helper Service (LocalSystem) ---
