@@ -36,7 +36,7 @@ OutputBaseFilename={#OutputName}-{#AppVersion}
 SetupIconFile=..\assets\branding\qlpm.ico
 WizardStyle=modern windows11
 WizardResizable=no
-WizardImageFile=images\{#SideImage}-100.bmp,images\{#SideImage}-125.bmp,images\{#SideImage}-150.bmp,images\{#SideImage}-175.bmp,images\{#SideImage}-200.bmp,images\{#SideImage}-225.bmp,images\{#SideImage}-250.bmp,images\{#SideImage}-300.bmp
+WizardImageFile=images\{#SideImage}-300.bmp
 WizardSmallImageFile=images\small-100.bmp,images\small-125.bmp,images\small-150.bmp,images\small-175.bmp,images\small-200.bmp,images\small-225.bmp,images\small-250.bmp,images\small-300.bmp
 #ifdef Preview
 ; Bản xem thử giao diện (không cần admin, không dùng để cài thật)
@@ -53,6 +53,13 @@ SetupLogging=yes
 ShowLanguageDialog=no
 CloseApplications=yes
 RestartApplications=no
+#ifdef Sign
+; Lệnh ký truyền vào từ build-installers.ps1 (ISCC /Sqlpm=...). Ký file cài và trình gỡ cài đặt; thử lại khi file đang bị khóa.
+SignTool=qlpm
+SignedUninstaller=yes
+SignToolRetryCount=10
+SignToolRetryDelay=2000
+#endif
 
 [Languages]
 Name: "vi"; MessagesFile: "Languages\Vietnamese.isl"
