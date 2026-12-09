@@ -1,42 +1,79 @@
-# QLPM — Phần mềm quản lý phòng máy (viết lại)
+# QLPM — Quản lý phòng máy
 
-Mốc hiện tại: **M0 xong, M1 đang làm** (lưới màn hình, giơ tay, tin nhắn/link, bật máy WOL đã chạy; còn chờ thử trên máy ảo).
+Phần mềm quản lý phòng máy tính cho trường học, chạy trong mạng LAN. Máy giáo viên cài QLPM Console, máy học sinh cài QLPM Agent và dịch vụ QLPM Helper. Phiên bản hiện tại là 0.1.0, viết trên .NET 10 (LTS, hỗ trợ tới 11/2028).
 
-**M0 — Khung.** Console giáo viên ↔ Agent máy học sinh ↔ Helper Service. Có TLS với vân tay GV được pin, dò phòng qua UDP, giao thức theo khung, heartbeat hai chiều, lệnh ký bằng khóa riêng GV, và cài/gỡ máy HS bằng `student.json`.
+## Chức năng
 
-Nền tảng là **.NET 10 (LTS, hỗ trợ tới 11/2028)**. Kế hoạch gốc ghi .NET 8, nhưng .NET 8 đã hết hỗ trợ từ 10/11/2026 nên dự án chuyển sang .NET 10.
+Giáo viên làm việc trên một cửa sổ Console:
+
+- Xem lưới màn hình cả phòng, xem theo danh sách hoặc theo sơ đồ chỗ ngồi. Học sinh giơ tay, giáo viên nhắn tin và gửi link.
+- Khóa màn hình, điều khiển máy học sinh (có chế độ Quyền SYSTEM để thao tác với hộp UAC và màn hình khóa), chiếu màn hình giáo viên hoặc một máy học sinh cho cả lớp bằng H.264 qua multicast.
+- Bật máy (Wake-on-LAN, kể cả qua VLAN), tắt, khởi động lại, đăng xuất. Lọc Internet, đóng trình duyệt, đổi IP/DNS, cài phần mềm từ xa.
+- Giao bài, thu bài, gửi tệp. Thi trắc nghiệm có chế độ thi nghiêm ngặt, bình chọn, bài giảng và game HTML, gọi học sinh ngẫu nhiên.
+- Quản lý học sinh theo lớp, thiết bị, sổ sửa chữa, nhiệt độ máy và gợi ý bảo trì. Nhập, xuất Excel và báo cáo.
+- Trợ lý AI chạy bằng Ollama trên máy hoặc Amazon Bedrock: trò chuyện ngay trong cửa sổ chính, soạn bài giảng HTML từ tài liệu tải lên.
+
+Phần bảo mật:
+
+- Agent chỉ nhận lệnh từ Console có đúng vân tay khóa giáo viên ghi trong `student.json`. Kênh TLS ghim vân tay, mọi lệnh đều ký bằng khóa riêng của giáo viên.
+- Mỗi máy học sinh có khóa riêng do Helper giữ. Giáo viên duyệt máy một lần, máy khác mạo tên sẽ bị chặn.
+- Nhật ký hoạt động của giáo viên có chuỗi băm, và máy học sinh giữ bản đối chiếu, nên Console không xóa bớt nhật ký mà không bị phát hiện.
+- Học sinh thấy khi nào máy đang bị xem hay điều khiển.
+- Khóa giáo viên đổi được qua mạng, xuất và nhập được bằng file `.pfx`. Bản cập nhật QLPM Học sinh phải có chữ ký hợp lệ mới được cài.
+
+Đặc tả giao thức, cách từng chức năng chạy và các giới hạn đã biết nằm trong [docs/protocol.md](docs/protocol.md).
 
 ## Cấu trúc
 
 ```
-src/QLPM.Core      Thư viện dùng chung: giao thức, ký/verify lệnh, pin vân tay, discovery, audit, server GV, client Agent, pipe Helper
-src/QLPM.Console   Console giáo viên (WPF)
-src/QLPM.Agent     Agent máy HS (chạy trong phiên người dùng, quyền thường)
+src/QLPM.Core      Thư viện dùng chung: giao thức, ký và kiểm lệnh, ghim vân tay, dò phòng, nhật ký, server GV, client Agent, pipe Helper, AI
+src/QLPM.Console   Console giáo viên (WPF, WPF-UI)
+src/QLPM.Agent     Agent máy HS (chạy trong phiên học sinh, quyền thường)
 src/QLPM.Helper    Helper Service (Windows Service, LocalSystem)
-tests/QLPM.Tests   62 test: đơn vị + đầu-cuối Console↔Agent↔Helper qua loopback
-tools/             build, ký mã, cài/gỡ máy HS, firewall máy GV
-docs/protocol.md   Đặc tả giao thức v1 và giới hạn đã biết
+src/QLPM.Reports   Nhập, xuất Excel (ClosedXML)
+tests/QLPM.Tests   262 test: đơn vị và đầu-cuối Console ↔ Agent ↔ Helper qua loopback
+installer/         Hai trình cài Inno Setup (Giáo viên, Học sinh), xem installer/README.md
+tools/             build, ký mã, script cài và gỡ máy HS bằng tay, firewall máy GV, máy ảo thử nghiệm
+docs/protocol.md   Đặc tả giao thức và giới hạn đã biết
+docs/ban-giao/     Tài liệu hướng dẫn cài đặt để bàn giao (Word)
 ```
 
-NuGet cache nằm trong `.nuget/` của repo (cấu hình ở `nuget.config`) để không chiếm ổ C:.
+NuGet cache nằm trong `.nuget/` của repo (cấu hình ở `nuget.config`) để khỏi chiếm ổ C:.
 
 ## Build và test
 
 ```powershell
 dotnet build QLPM.sln
 dotnet test QLPM.sln
-.\tools\build.ps1            # test + publish exe tự chứa vào artifacts\publish
+.\tools\build.ps1                       # test rồi publish exe tự chứa vào artifacts\publish
+.\installer\build-installers.ps1        # publish và đóng gói hai trình cài vào artifacts\installer
 ```
 
-## Chạy thử trên một máy (không cần admin, không mở cổng ra mạng)
+Trình cài cần Inno Setup 6 (`winget install JRSoftware.InnoSetup --scope user`). Phiên bản lấy từ `<Version>` trong `Directory.Build.props`.
 
-Mỗi lệnh dưới đây chạy trong một cửa sổ PowerShell riêng, đứng ở thư mục `D:\QLPM`. Biến `QLPM_DATA_DIR` đưa toàn bộ dữ liệu vào thư mục thử, để không đụng tới ProgramData hay LocalAppData thật.
+## Cài đặt
 
-1. Mở Console, nghe trên loopback, và xuất `student.json`:
+Dùng hai trình cài trong `artifacts\installer`:
+
+1. Cài `QLPM-GiaoVien-Setup-0.1.0.exe` lên máy giáo viên. Trình cài mở cổng tường lửa TCP 7443 và UDP 7444.
+2. Mở Console, đặt tên phòng, vào Cài đặt bấm **Xuất student.json…**.
+3. Đặt `student.json` cạnh `QLPM-HocSinh-Setup-0.1.0.exe` rồi cài lên từng máy học sinh. Cài hàng loạt thì dùng `/VERYSILENT` (xem [installer/README.md](installer/README.md)).
+
+Hướng dẫn từng bước có hình nằm ở [docs/ban-giao/QLPM-Huong-dan-cai-dat.docx](docs/ban-giao/QLPM-Huong-dan-cai-dat.docx).
+
+Tiền đề: học sinh dùng tài khoản thường, không có quyền admin. Các máy phải đồng bộ giờ, vì lệnh ký chỉ được chấp nhận khi lệch tối đa ±5 phút.
+
+Trình cài và exe chưa ký Authenticode nên Windows SmartScreen sẽ cảnh báo. Bản phát hành chính thức thì build với `-CertThumbprint <thumbprint>`. Chứng chỉ tạm tạo bằng `.\tools\new-dev-codesign-cert.ps1` chỉ để thử trên máy dev.
+
+## Chạy thử trên một máy
+
+Không cần admin và không mở cổng ra mạng. Mỗi lệnh chạy trong một cửa sổ PowerShell riêng, đứng ở thư mục repo. Biến `QLPM_DATA_DIR` đưa toàn bộ dữ liệu vào thư mục thử, không đụng tới ProgramData hay LocalAppData thật.
+
+1. Mở Console nghe trên loopback và xuất `student.json`:
    ```powershell
    $env:QLPM_DATA_DIR="D:\qlpm-dev\gv"; .\src\QLPM.Console\bin\Debug\net10.0-windows\QLPM.Console.exe --listen 127.0.0.1 --room PHONG-DEV --export-student D:\qlpm-dev\student.json --autostart
    ```
-2. Mở `D:\qlpm-dev\student.json` và đặt `"teacherHost": "127.0.0.1"`.
+2. Mở `D:\qlpm-dev\student.json`, đặt `"teacherHost": "127.0.0.1"`.
 3. Chạy Helper ở chế độ console (không phải service):
    ```powershell
    $env:QLPM_DATA_DIR="D:\qlpm-dev\may"; .\src\QLPM.Helper\bin\Debug\net10.0-windows\QLPM.Helper.exe --config D:\qlpm-dev\student.json
@@ -45,29 +82,20 @@ Mỗi lệnh dưới đây chạy trong một cửa sổ PowerShell riêng, đ�
    ```powershell
    $env:QLPM_DATA_DIR="D:\qlpm-dev\hs"; .\src\QLPM.Agent\bin\Debug\net10.0-windows\QLPM.Agent.exe --config D:\qlpm-dev\student.json
    ```
-5. Máy hiện ra trong Console, cột heartbeat tăng dần. Chọn máy rồi bấm **Ping Agent** hoặc **Kiểm tra Helper**. Ảnh minh họa: `docs/m0-console.png`.
+5. Máy hiện ra trong trang Phòng máy của Console. Chọn máy rồi bấm **Ping** hoặc **Helper** trên thanh công cụ để kiểm tra kết nối.
 
-## Triển khai thật
-
-**Máy GV.** Chép `artifacts\publish\Console` vào `C:\Program Files\QLPM\Console`. Chạy `tools\teacher-firewall.ps1` (cần admin) để mở TCP 7443 và UDP 7444 cho mạng nội bộ. Mở Console, nhập tên phòng, bấm **Xuất student.json…**.
-
-**Máy HS.** Chép thư mục `artifacts\publish` (gồm Agent và Helper), `tools\install-student.ps1` và `student.json` sang máy HS, rồi chạy bằng quyền admin:
-```powershell
-.\install-student.ps1 -Config .\student.json -Source .\publish
-```
-Gỡ bằng `.\uninstall-student.ps1`. Thêm `-KeepData` nếu muốn giữ `student.json`.
-
-**Tiền đề:** học sinh dùng tài khoản standard user, không có quyền admin. Mạng phòng máy ở chế độ Private hoặc Domain. Các máy được đồng bộ giờ (lệnh ký chỉ chấp nhận lệch tối đa ±5 phút).
-
-**Ký mã.** Bản phát hành phải ký Authenticode: `.\tools\build.ps1 -CertThumbprint <thumbprint>`. Muốn thử trên máy dev thì tạo chứng chỉ tạm bằng `.\tools\new-dev-codesign-cert.ps1`.
+Đừng thử khóa màn hình, thi nghiêm ngặt hay Quyền SYSTEM theo cách này trên máy đang dùng làm việc: các chức năng đó chặn chuột, bàn phím của chính máy. Dùng máy ảo (`tools\vm`) hoặc máy học sinh thật.
 
 ## Dữ liệu và log
 
 | Gì | Ở đâu |
 | --- | --- |
 | Khóa GV (DPAPI) | `%LocalAppData%\QLPM\teacher-identity.bin` |
-| Thiết lập Console | `%LocalAppData%\QLPM\teacher.json` |
-| Audit Console (hash chain) | `%LocalAppData%\QLPM\audit\console-audit.jsonl` |
-| Log Console / Agent | `%LocalAppData%\QLPM\logs\` |
-| Cấu hình máy HS | `%ProgramData%\QLPM\student.json` (chỉ Admin/SYSTEM ghi được) |
+| Thiết lập Console (kể cả AI) | `%LocalAppData%\QLPM\teacher.json` |
+| Nhật ký hoạt động Console (chuỗi băm) | `%LocalAppData%\QLPM\audit\console-audit.jsonl` |
+| Log Console và Agent | `%LocalAppData%\QLPM\logs\` |
+| Cấu hình máy HS | `%ProgramData%\QLPM\student.json` (chỉ Admin và SYSTEM ghi được) |
 | Log Helper | `%ProgramData%\QLPM\logs\helper.log` và Event Log Application |
+| Bài nộp (máy GV) | `C:\QLPM\Bài nộp` |
+| Bài tập, tệp GV gửi (máy HS) | `C:\QLPM\Bài tập`, `C:\QLPM\Tệp từ giáo viên` |
+| Nhật ký cài đặt | `C:\Program Files\QLPM\uninstall\<giao-vien hoặc hoc-sinh>\cai-dat.log` |
