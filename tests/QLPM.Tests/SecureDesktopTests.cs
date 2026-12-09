@@ -157,6 +157,31 @@ public sealed class SecureDesktopTests : IDisposable
         Assert.Throws<InvalidDataException>(() => SecureDesktopCapturer.FromBgra(pixels, 4, 2));
     }
 
+    [Theory]
+    [InlineData(1920, 1080)] // lỗi cũ: khung > 4 MB bị FrameIO từ chối, GV chỉ thấy thông báo "màn hình bảo mật"
+    [InlineData(3840, 2160)]
+    public async Task Full_Screen_Bgra_Frames_Pass_Through_The_System_Proxy_Pipe(int width, int height)
+    {
+        var pixels = new byte[width * height * 4];
+        pixels[^1] = 7;
+        using var pipe = new MemoryStream();
+        await ScreenProxyWire.WriteReplyAsync(pipe, new ScreenProxyReply(true, width, height, "Winlogon"), pixels, CancellationToken.None);
+        await ScreenProxyWire.WriteReplyAsync(pipe, new ScreenProxyReply(false, 0, 0, null), null, CancellationToken.None);
+        pipe.Position = 0;
+
+        var first = await ScreenProxyWire.ReadReplyAsync(pipe, CancellationToken.None);
+        Assert.Equal("Winlogon", first!.Value.Reply.Desktop);
+        Assert.Equal(pixels.Length, first.Value.Pixels!.Length);
+        Assert.Equal(7, first.Value.Pixels[^1]);
+        var second = await ScreenProxyWire.ReadReplyAsync(pipe, CancellationToken.None);
+        Assert.False(second!.Value.Reply.Ok);
+        Assert.Null(second.Value.Pixels);
+        Assert.Null(await ScreenProxyWire.ReadReplyAsync(pipe, CancellationToken.None));
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            ScreenProxyWire.WriteReplyAsync(new MemoryStream(), new ScreenProxyReply(true, 2, 2, null), new byte[3], CancellationToken.None));
+    }
+
     [Fact]
     public void Input_Desktop_Of_This_Test_Session_Is_Default()
     {

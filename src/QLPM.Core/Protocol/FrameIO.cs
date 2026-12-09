@@ -10,9 +10,9 @@ public static class FrameIO
 {
     public const int MaxFrameBytes = 4 * 1024 * 1024;
 
-    public static async Task WriteAsync(Stream stream, ReadOnlyMemory<byte> payload, CancellationToken ct)
+    public static async Task WriteAsync(Stream stream, ReadOnlyMemory<byte> payload, CancellationToken ct, int maxFrameBytes = MaxFrameBytes)
     {
-        if (payload.Length is 0 or > MaxFrameBytes)
+        if (payload.Length == 0 || payload.Length > maxFrameBytes)
             throw new InvalidDataException($"Kích thước frame không hợp lệ: {payload.Length} byte.");
 
         var buffer = new byte[4 + payload.Length];

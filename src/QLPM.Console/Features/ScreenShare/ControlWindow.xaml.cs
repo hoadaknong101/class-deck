@@ -204,7 +204,7 @@ public partial class ControlWindow : Wpf.Ui.Controls.FluentWindow
                 if (!renew.Ok) _logger.LogWarning("{Machine}: gia hạn quyền SYSTEM lỗi: {Error}", _machine, renew.Error);
             }, Dispatcher);
             _elevateRenew.Start();
-            StatusText.Text = "🛡 Quyền SYSTEM đang bật: chuột/phím học sinh bị khóa";
+            SetNotice("🛡 Quyền SYSTEM đang bật: chuột/phím học sinh bị khóa");
             _logger.LogWarning("{Machine}: bật quyền SYSTEM khi điều khiển.", _machine);
         }
         else
@@ -212,7 +212,7 @@ public partial class ControlWindow : Wpf.Ui.Controls.FluentWindow
             _elevateRenew?.Stop();
             _elevateRenew = null;
             ElevateToggle.IsChecked = false;
-            StatusText.Text = on ? "Không bật được quyền SYSTEM: " + DescribeHelperError(result.Error) : "";
+            SetNotice(on ? "Không bật được quyền SYSTEM: " + DescribeHelperError(result.Error) : null);
             if (on) _logger.LogWarning("{Machine}: không bật được quyền SYSTEM: {Error}", _machine, result.Error);
             if (!on) _logger.LogInformation("{Machine}: tắt quyền SYSTEM.", _machine);
         }
@@ -224,13 +224,26 @@ public partial class ControlWindow : Wpf.Ui.Controls.FluentWindow
         try
         {
             var result = await _server.SendCommandAsync(_machine, CommandTypes.HelperSas);
-            StatusText.Text = result.Ok
+            SetNotice(result.Ok
                 ? (ElevateToggle.IsChecked == true ? "Đã gửi Ctrl+Alt+Del" : "Đã gửi Ctrl+Alt+Del. Bật Quyền SYSTEM để thấy và bấm màn hình bảo mật.")
-                : "Không gửi được Ctrl+Alt+Del: " + DescribeHelperError(result.Error);
+                : "Không gửi được Ctrl+Alt+Del: " + DescribeHelperError(result.Error));
             _logger.LogInformation("{Machine}: gửi Ctrl+Alt+Del: {Result}", _machine, result.Ok ? "OK" : result.Error);
         }
         finally { SasButton.IsEnabled = true; }
     }
+
+    // Dòng trạng thái: số liệu khung hình (cập nhật liên tục) + thông báo thao tác (giữ tới khi có thông báo khác),
+    // để báo lỗi Quyền SYSTEM / Ctrl+Alt+Del không bị số liệu của khung kế tiếp ghi đè.
+    private string _stats = "";
+    private string? _notice;
+
+    private void SetNotice(string? notice)
+    {
+        _notice = string.IsNullOrEmpty(notice) ? null : notice;
+        ShowStatus();
+    }
+
+    private void ShowStatus() => StatusText.Text = _notice is null ? _stats : _stats.Length == 0 ? _notice : _notice + Environment.NewLine + _stats;
 
     /// <summary>Mã lỗi từ máy HS (Helper/Agent) thành câu GV đọc hiểu được.</summary>
     internal static string DescribeHelperError(string? error) => error switch
@@ -336,8 +349,9 @@ public partial class ControlWindow : Wpf.Ui.Controls.FluentWindow
                 _framesInWindow = 0;
                 _fpsWatch.Restart();
             }
-            StatusText.Text = $"{frame.Width}×{frame.Height} · {_fps:0.#} khung/s · JPEG {frame.Quality} · đã gửi {_sentEvents} sự kiện" +
-                              (_sendFailures > 0 ? $" ({_sendFailures} lỗi gửi)" : "");
+            _stats = $"{frame.Width}×{frame.Height} · {_fps:0.#} khung/s · JPEG {frame.Quality} · đã gửi {_sentEvents} sự kiện" +
+                     (_sendFailures > 0 ? $" ({_sendFailures} lỗi gửi)" : "");
+            ShowStatus();
         });
     }
 
