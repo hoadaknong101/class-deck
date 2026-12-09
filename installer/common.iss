@@ -36,8 +36,8 @@ OutputBaseFilename={#OutputName}-{#AppVersion}
 SetupIconFile=..\assets\branding\qlpm.ico
 WizardStyle=modern windows11
 WizardResizable=no
-WizardImageFile=images\{#SideImage}-100.bmp,images\{#SideImage}-200.bmp
-WizardSmallImageFile=images\small-100.bmp,images\small-200.bmp
+WizardImageFile=images\{#SideImage}-100.bmp,images\{#SideImage}-125.bmp,images\{#SideImage}-150.bmp,images\{#SideImage}-175.bmp,images\{#SideImage}-200.bmp,images\{#SideImage}-225.bmp,images\{#SideImage}-250.bmp,images\{#SideImage}-300.bmp
+WizardSmallImageFile=images\small-100.bmp,images\small-125.bmp,images\small-150.bmp,images\small-175.bmp,images\small-200.bmp,images\small-225.bmp,images\small-250.bmp,images\small-300.bmp
 #ifdef Preview
 ; Bản xem thử giao diện (không cần admin, không dùng để cài thật)
 PrivilegesRequired=lowest
