@@ -366,7 +366,7 @@ Console lưu lần đổi khóa dở trong `key-rotation.json` (khóa mới ch�
 - Đến khi Helper thấy lệnh ký bằng khóa mới, khóa cũ vẫn ra lệnh được. Nếu đổi khóa vì khóa cũ bị lộ, hãy Hoàn tất sớm và cho mọi máy vào phòng ngay.
 - File `.pfx` và mật khẩu là toàn quyền với mọi máy tin khóa đó. Không có thu hồi từ xa ngoài cách đổi khóa.
 
-## 16. Màn hình bảo mật: UAC, màn hình khóa, Ctrl+Alt+Del (2026-12-08)
+## 16. Màn hình bảo mật: UAC, màn hình khóa, Ctrl+Alt+Del (2026-12-08; bỏ gửi Ctrl+Alt+Del từ xa 2026-12-10)
 
 UAC, màn hình khóa và màn hình Ctrl+Alt+Del chạy trên desktop `Winlogon`. Chỉ SYSTEM mở được desktop này. Agent chạy quyền HS nên không chụp được và không gửi input vào được.
 
@@ -381,7 +381,7 @@ Agent chụp như sau:
 - Desktop đang nhận input là `Default`: chụp như cũ.
 - Desktop khác, hoặc Agent không mở được nó: dùng bộ phát nếu có. Nếu không có bộ phát, gửi một khung xám có dòng chữ hướng dẫn GV bật Quyền SYSTEM, thay cho hình đứng yên hoặc màn đen.
 
-**Ctrl+Alt+Del: `helper.sas`** (không có args). Helper là dịch vụ nên gọi được `SendSAS`. Helper mạo danh token SYSTEM gắn với phiên console để SAS tới đúng phiên. Windows chỉ cho phép khi `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\SoftwareSASGeneration` có bit 1 (dịch vụ). Bộ cài QLPM Học sinh chỉ đặt giá trị `1` khi máy chưa có giá trị này, rồi ghi dấu ở `HKLM\SOFTWARE\QLPM\SasPolicySet` để khi gỡ cài đặt thì xóa đúng giá trị nó đã đặt. Chính sách nhóm của trường đã đặt thì giữ nguyên. Không được phép thì lệnh trả `sas-disabled-by-policy`. Nút "Ctrl+Alt+Del" nằm trong cửa sổ điều khiển.
+**Ctrl+Alt+Del từ xa (`helper.sas`): đã bỏ (2026-12-10)** vì không cần thiết. Bộ cài mới gỡ `SoftwareSASGeneration` nếu chính bản cũ đã đặt (dấu `HKLM\SOFTWARE\QLPM\SasPolicySet`). Máy HS còn bản cũ vẫn hiểu lệnh này, nhưng Console không gửi nữa.
 
 **Trong giờ thi nghiêm ngặt.** `ExamLockdown.lockSecureOptions` (mặc định bật).
 - Agent chuyển chính lệnh `quiz.start` đã ký cho Helper. Helper tự kiểm chữ ký, rồi đặt các giá trị DWORD sau = 1:

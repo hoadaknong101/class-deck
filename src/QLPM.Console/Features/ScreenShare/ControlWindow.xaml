@@ -53,16 +53,7 @@
                                 <TextBlock Text="Quyền SYSTEM" Style="{StaticResource ToolLabel}"/>
                             </StackPanel>
                         </ToggleButton>
-                        <ui:Button x:Name="SasButton" Style="{StaticResource ToolCommand}" Click="Sas_Click" Focusable="False"
-                                   ToolTip="Gửi Ctrl+Alt+Del tới máy học sinh. Muốn thấy và bấm màn hình hiện ra thì bật Quyền SYSTEM.">
-                            <StackPanel>
-                                <Border Style="{StaticResource ToolIconTile}" Background="#387C3AED">
-                                    <ui:SymbolIcon Symbol="Keyboard24" Filled="True" FontSize="28" Foreground="#7C3AED"/>
-                                </Border>
-                                <TextBlock Text="Ctrl+Alt+Del" Style="{StaticResource ToolLabel}"/>
-                            </StackPanel>
-                        </ui:Button>
-                        <Border Width="1" Margin="8,10" Background="{DynamicResource DividerStrokeColorDefaultBrush}"/>
+                            <Border Width="1" Margin="8,10" Background="{DynamicResource DividerStrokeColorDefaultBrush}"/>
                         <StackPanel VerticalAlignment="Center" Margin="6,0">
                             <ComboBox x:Name="DisplayBox" MinWidth="200" Margin="0,0,0,6" Visibility="Collapsed" Focusable="False"
                                       SelectionChanged="Display_Changed" ToolTip="Máy học sinh có nhiều màn hình: chọn màn hình cần xem/điều khiển"

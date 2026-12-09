@@ -222,22 +222,8 @@ public partial class ControlWindow : Wpf.Ui.Controls.FluentWindow
         }
     }
 
-    private async void Sas_Click(object sender, RoutedEventArgs e)
-    {
-        SasButton.IsEnabled = false;
-        try
-        {
-            var result = await _server.SendCommandAsync(_machine, CommandTypes.HelperSas);
-            SetNotice(result.Ok
-                ? (ElevateToggle.IsChecked == true ? "Đã gửi Ctrl+Alt+Del" : "Đã gửi Ctrl+Alt+Del. Bật Quyền SYSTEM để thấy và bấm màn hình bảo mật.")
-                : "Không gửi được Ctrl+Alt+Del: " + DescribeHelperError(result.Error));
-            _logger.LogInformation("{Machine}: gửi Ctrl+Alt+Del: {Result}", _machine, result.Ok ? "OK" : result.Error);
-        }
-        finally { SasButton.IsEnabled = true; }
-    }
-
     // Dòng trạng thái: số liệu khung hình (cập nhật liên tục) + thông báo thao tác (giữ tới khi có thông báo khác),
-    // để báo lỗi Quyền SYSTEM / Ctrl+Alt+Del không bị số liệu của khung kế tiếp ghi đè.
+    // để báo lỗi Quyền SYSTEM không bị số liệu của khung kế tiếp ghi đè.
     private string _stats = "";
     private string? _notice;
 
@@ -255,13 +241,9 @@ public partial class ControlWindow : Wpf.Ui.Controls.FluentWindow
         "no-user-session" => "chưa có ai đăng nhập máy",
         "helper-unreachable" => "dịch vụ QLPM Helper trên máy HS không chạy",
         "unknown-command" => "máy HS đang chạy QLPM Học sinh bản cũ, chưa có chức năng này: cập nhật QLPM Học sinh",
-        "sas-disabled-by-policy" => "máy chưa cho phép dịch vụ gửi Ctrl+Alt+Del (cài lại QLPM Học sinh bản mới, hoặc chính sách nhóm đang tắt SoftwareSASGeneration)",
-        "sas-not-available" => "Windows trên máy HS không có sas.dll (bản Windows rút gọn)",
-        "no-console-session" => "máy HS không có phiên màn hình",
         "timeout" => "máy HS không trả lời kịp",
         { } e when e.StartsWith("proxy-start-failed", StringComparison.Ordinal) => "Helper không mở được bộ phát quyền SYSTEM trong phiên HS (" + e + ")",
         { } e when e.StartsWith("proxy-exited-", StringComparison.Ordinal) => "bộ phát quyền SYSTEM thoát ngay sau khi mở (" + e + "), xem helper.log trên máy HS",
-        { } e when e.StartsWith("sas-error-", StringComparison.Ordinal) => "Windows từ chối (" + e + ")",
         null or "" => "lỗi không rõ",
         var other => other,
     };
