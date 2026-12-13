@@ -18,7 +18,7 @@ Agent và Helper không nghe cổng TCP nào. Helper nói chuyện với Agent q
 **Vì sao đổi khỏi 7443/7444/7445.** Bản 0.1.0 dùng TCP 7443, đúng cổng của NetClass/PN.ClassControl (phần mềm quản lý phòng máy mà QLPM tham khảo; cổng đọc từ `student.json` của họ). Hai chương trình cùng nghe 7443 trên một máy GV thì:
 
 - NetClass mở trước: Console QLPM không mở được cổng và báo lỗi.
-- QLPM mở trước: NetClass vẫn mở được. Windows cho chương trình khác nghe cùng cổng trên một địa chỉ IP cụ thể khi QLPM nghe ở `0.0.0.0` (trừ khi bên đầu dùng `SO_EXCLUSIVEADDRUSE`). Khi đó kết nối tới IP đó đi vào NetClass, QLPM mất máy HS mà không báo gì. Đây là suy luận từ hành vi socket của Windows và triệu chứng Andy thấy, chưa đọc được NetClass bind kiểu gì.
+- QLPM mở trước, rồi mở NetClass: NetClass vẫn mở được, và QLPM đang chạy bình thường thì mất máy HS (Andy gặp ngày 2026-12-13). Windows cho chương trình mở sau nghe cùng cổng trên một IP cụ thể (vd. `192.168.1.10:7443`) khi QLPM nghe ở `0.0.0.0` mà không dùng `SO_EXCLUSIVEADDRUSE`, và địa chỉ cụ thể thắng địa chỉ chung: kết nối mới từ máy HS tới IP đó đi vào NetClass. Máy HS QLPM từ chối chứng chỉ NetClass (sai vân tay) nên không vào được phòng. Đây là suy luận khớp triệu chứng; kiểm chứng bằng `netstat -ano | findstr :7443` khi cả hai cùng chạy: sẽ thấy hai dòng LISTENING (`0.0.0.0:7443` của QLPM và `<IP>:7443` của NetClass).
 
 Cổng mới 47743–47745 không có trong danh sách cổng IANA/nmap, và nằm dưới dải cổng động của Windows (49152–65535). Không có cổng nào chắc chắn không ai dùng; vì vậy cổng nào cũng đổi được trong `teacher.json`.
 
@@ -28,7 +28,7 @@ Cổng mới 47743–47745 không có trong danh sách cổng IANA/nmap, và n�
 - cổng nằm trong dải Windows giữ riêng (`netsh int ipv4 show excludedportrange`; Hyper-V, WSL, Docker hay giữ các dải này), hoặc
 - Windows từ chối (`AccessDenied`),
 
-kèm cách sửa: đổi cổng trong `teacher.json`, xuất lại cấu hình máy HS, mở tường lửa cổng mới. Nếu UDP lỗi thì cổng TCP vừa mở được đóng lại ngay. Socket UDP dò phòng mở ở chế độ độc quyền (`ExclusiveAddressUse`) để chương trình khác không nhận chung gói dò. Socket TCP thì không: trên Windows, socket `SO_EXCLUSIVEADDRUSE` vừa đóng còn kết nối ở TIME_WAIT sẽ giữ cổng vài phút, làm GV dừng rồi mở lại phòng bị lỗi.
+kèm cách sửa: đổi cổng trong `teacher.json`, xuất lại cấu hình máy HS, mở tường lửa cổng mới. Nếu UDP lỗi thì cổng TCP vừa mở được đóng lại ngay. Cả socket TCP lẫn UDP dò phòng đều mở độc quyền (`ExclusiveAddressUse`), nên chương trình mở sau không chen vào cổng của Console được nữa (nó sẽ báo lỗi, Console vẫn giữ máy HS). Ngoại lệ: socket độc quyền vừa đóng mà còn kết nối cũ (TIME_WAIT) thì Windows chặn bind độc quyền thêm vài phút. Khi bind độc quyền lỗi mà không có chương trình nào đang nghe cổng, Console mở lại kiểu thường và ghi cảnh báo vào nhật ký, để GV dừng rồi mở lại phòng không phải đợi.
 
 **Chuyển cấu hình cũ.** `teacher.json` có đúng `tlsPort` 7443 và `discoveryPort` 7444 được đổi sang 47743/47744 khi Console đọc; `multicastPort` 7445 đổi sang 47745. `student.json` có đúng cặp `teacherPort` 7443, `discoveryPort` 7444 cũng vậy (Agent, Helper và trình cài bản mới). Cổng GV đã tự đổi khác cặp cũ thì giữ nguyên. Máy HS còn chạy Agent bản 0.1.0 vẫn dò ở 7444 nên sẽ không thấy Console mới: cài lại bản mới cho máy HS. Trình cài GV tạo lại luật tường lửa theo cổng mới (luật cùng tên được thay).
 

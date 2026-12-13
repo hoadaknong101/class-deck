@@ -70,6 +70,29 @@ public class PortConflictTests
     }
 
     [Fact]
+    public void Other_Program_Cannot_Take_Port_On_Specific_Ip_While_Console_Listens()
+    {
+        // Triệu chứng Andy gặp: QLPM đang chạy, mở NetClass (cùng cổng) thì QLPM mất máy HS.
+        using var dir = new TempDir();
+        using var identity = TeacherIdentity.CreateEphemeral();
+        var server = new TeacherServer(identity, new TeacherSettings
+        {
+            RoomId = "P1", ListenAddress = "0.0.0.0", TlsPort = 0, DiscoveryPort = 0,
+        }, new AuditLog(dir.File("audit.jsonl")), Log.Null);
+        server.Start();
+        try
+        {
+            var intruder = new TcpListener(IPAddress.Loopback, server.TlsPort);
+            Assert.Throws<SocketException>(() => intruder.Start());
+            intruder.Stop();
+        }
+        finally
+        {
+            server.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        }
+    }
+
+    [Fact]
     public void Message_Names_The_Program_Or_Reserved_Range()
     {
         var err = new SocketException((int)SocketError.AddressAlreadyInUse);
