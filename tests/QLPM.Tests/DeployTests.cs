@@ -219,3 +219,37 @@ public sealed class DeployTests : IDisposable
         Assert.False(File.Exists(store.PathOf(b)));
     }
 }
+
+public class TransferStoreTests
+{
+    [Fact]
+    public void Holds_A_Whole_Assignment_Frees_On_Abort_And_Drops_Idle()
+    {
+        using var dir = new TempDir();
+        var time = new FakeTime(DateTimeOffset.Parse("2026-12-13T08:00:00Z"));
+        using var store = new TransferStore(dir.File("t"), maxOpen: 3, time: time);
+        string[] ids = [StreamIds.New(), StreamIds.New(), StreamIds.New(), StreamIds.New()];
+        for (int i = 0; i < 3; i++) Assert.Null(store.Write(ids[i], 0, 4, [1, 2]));
+        Assert.Equal("too-many-transfers", store.Write(ids[3], 0, 4, [1, 2]));
+
+        store.Abort(ids[0]);
+        Assert.Equal(2, store.OpenCount);
+        Assert.False(File.Exists(store.PathOf(ids[0])));
+        Assert.Null(store.Write(ids[3], 0, 4, [1, 2]));
+
+        // Bên gửi bỏ dở: sau IdleTimeout chỗ được trả cho file mới
+        string next = StreamIds.New();
+        Assert.Equal("too-many-transfers", store.Write(next, 0, 4, [1]));
+        time.Now += TransferStore.IdleTimeout + TimeSpan.FromSeconds(1);
+        Assert.Null(store.Write(next, 0, 4, [1]));
+        Assert.Equal(1, store.OpenCount);
+    }
+
+    [Fact]
+    public void Default_Holds_Twenty_Files()
+    {
+        using var dir = new TempDir();
+        using var store = new TransferStore(dir.File("t"));
+        for (int i = 0; i < QLPM.Core.Classroom.AssignmentLimits.MaxFiles; i++) Assert.Null(store.Write(StreamIds.New(), 0, 1, [1]));
+    }
+}

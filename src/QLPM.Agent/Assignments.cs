@@ -24,8 +24,13 @@ internal static class SubmitErrors
         "offline" => "mất kết nối với máy giáo viên.",
         "no-ack" => "máy giáo viên không trả lời, thử lại.",
         "unknown-assignment" => "giáo viên không còn nhận bài này.",
-        "hash-mismatch" or "file-incomplete" => "file bị lỗi khi gửi, thử lại.",
-        "no-file" => "không đọc được file (file đang mở trong chương trình khác?).",
+        "hash-mismatch" => "file bị lỗi khi gửi, thử lại.",
+        "no-file" => "không tìm thấy file (đã bị xóa hoặc đổi tên?).",
+        "file-locked" => "không đọc được file. Hãy lưu và đóng file (Word, Excel…) rồi nộp lại.",
+        "io-error" => "không đọc/ghi được file bài làm, thử lại.",
+        "not-approved" => "máy này chưa được giáo viên duyệt vào lớp.",
+        "bad-student-name" => "họ tên không hợp lệ (tối đa 80 ký tự).",
+        "too-many-transfers" or "file-incomplete" => "file bị lỗi khi gửi, thử lại.",
         _ => error ?? "lỗi không rõ.",
     };
 }

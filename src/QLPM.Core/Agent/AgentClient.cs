@@ -47,6 +47,7 @@ public sealed partial class AgentClient
         _options = options;
         _log = log;
         _time = time ?? TimeProvider.System;
+        LoadAssignments();
         _verifier = BuildVerifier();
         _helper = new HelperPipeClient(options.HelperPipeName);
         _capturer = options.ScreenCapturer ?? SecureDesktopCapturer.Create();

@@ -515,6 +515,8 @@ public sealed class TeacherServer : IAsyncDisposable
         finally
         {
             foreach (var p in paths) { try { File.Delete(p); } catch (IOException) { } }
+            // Bài bị từ chối giữa chừng: trả chỗ của các file chưa ghép xong, nếu không lần nộp lại sẽ bị "too-many-transfers".
+            foreach (var file in submit.Files ?? []) if (file is not null) session.Inbound.Abort(file.TransferId);
         }
         _audit.Append("assignment.submit", new
         {
