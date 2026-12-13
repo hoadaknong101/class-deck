@@ -238,6 +238,82 @@ public class EndToEndTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Assignment_Many_Files_Open_In_Word_Collect_And_Agent_Restart()
+    {
+        var book = new QLPM.Core.Classroom.AssignmentBook(_dir.File("gv-state"), _dir.File("gv-bai-nop"));
+        _server.SubmissionHandler = (machine, msg, paths) =>
+        {
+            var (error, record) = book.Accept(machine, msg, paths);
+            return (error, record?.Receipt);
+        };
+        using var agentCts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
+        var agent = StartAgent(Config(), ct: agentCts.Token);
+        await Wait.UntilAsync(() => _server.Students.Any(s => s.Online), TimeSpan.FromSeconds(10), "Agent kết nối");
+
+        // GV giao bài kèm 5 file (trước đây Agent chỉ nhận dở được 2 file cùng lúc → "file-incomplete")
+        var given = new List<QLPM.Core.Classroom.AssignmentFile>();
+        var givenPaths = new List<string>();
+        for (int i = 1; i <= 5; i++)
+        {
+            string path = _dir.File($"de-{i}.txt");
+            File.WriteAllText(path, $"Đề {i}");
+            given.Add(new QLPM.Core.Classroom.AssignmentFile(StreamIds.New(), $"de-{i}.txt", new FileInfo(path).Length, QLPM.Core.Admin.DeployArgs.HashFile(path)));
+            givenPaths.Add(path);
+        }
+        var args = new QLPM.Core.Classroom.AssignmentArgs(StreamIds.New(), "Bài nhiều file", null, given, MaxSubmitMB: 1);
+        book.Add(args, ["PC01"]);
+        for (int i = 0; i < given.Count; i++) Assert.True(await _server.SendFileAsync("PC01", given[i].TransferId, givenPaths[i]));
+        var give = await _server.SendCommandAsync("PC01", CommandTypes.AssignmentGive, CommandArgs.ToElement(args));
+        Assert.True(give.Ok, give.Error);
+        var received = Assert.Single(agent.Assignments);
+        Assert.Equal(5, Directory.GetFiles(received.Folder).Length);
+
+        // HS nộp 4 file, một file Word vẫn đang mở (ghi + chỉ cho đọc chung) và file khóa ~$ của Word
+        var work = new List<string>();
+        for (int i = 1; i <= 4; i++)
+        {
+            string path = Path.Combine(received.Folder, $"bai-{i}.docx");
+            File.WriteAllText(path, $"Bài làm {i}");
+            work.Add(path);
+        }
+        using (var word = new FileStream(work[0], FileMode.Open, FileAccess.ReadWrite, FileShare.Read))
+        using (var owner = new FileStream(Path.Combine(received.Folder, "~$bai-1.docx"), FileMode.Create, FileAccess.ReadWrite, FileShare.None))
+        {
+            var outcome = await agent.SubmitAsync(args.Id, "Nguyễn Văn A", work, CancellationToken.None);
+            Assert.True(outcome.Ok, outcome.Error);
+            var submission = Assert.Single(book.Get(args.Id)!.Submissions);
+            Assert.Equal(4, submission.Files.Count);
+            Assert.Equal("Bài làm 1", File.ReadAllText(Path.Combine(submission.Folder, "bai-1.docx")));
+
+            // Nộp lại lần nữa: Console không còn giữ chỗ của lần trước
+            Assert.True((await agent.SubmitAsync(args.Id, "Nguyễn Văn A", work, CancellationToken.None)).Ok);
+
+            // GV thu bài khi Word còn mở: bỏ file ~$, vẫn thu được
+            var collected = new TaskCompletionSource<SubmitOutcome>();
+            agent.SubmitCompleted += o => { if (o.Collected) collected.TrySetResult(o); };
+            var collect = await _server.SendCommandAsync("PC01", CommandTypes.AssignmentCollect, CommandArgs.ToElement(new QLPM.Core.Classroom.CollectArgs(args.Id)));
+            Assert.True(collect.Ok, collect.Error);
+            var c = await collected.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.True(c.Ok, c.Error);
+            var last = book.Get(args.Id)!.Submissions.Last();
+            using var zip = System.IO.Compression.ZipFile.OpenRead(Path.Combine(last.Folder, Assert.Single(last.Files)));
+            Assert.Contains(zip.Entries, e => e.FullName == "bai-1.docx");
+            Assert.DoesNotContain(zip.Entries, e => e.Name.StartsWith("~$"));
+        }
+
+        // File đã bị xóa → báo lỗi, không ném ngoại lệ
+        Assert.Equal("no-file", (await agent.SubmitAsync(args.Id, "Nguyễn Văn A", [_dir.File("khong-co.docx")], CancellationToken.None)).Error);
+
+        // Agent khởi động lại (HS đăng xuất/đăng nhập): vẫn còn bài và nộp được
+        agentCts.Cancel();
+        await Wait.UntilAsync(() => !_server.Students.Any(s => s.Online), TimeSpan.FromSeconds(10), "Agent cũ ngắt");
+        var again = StartAgent(Config());
+        Assert.Equal(args.Id, Assert.Single(again.Assignments).Args.Id);
+        await Wait.UntilAsync(() => _server.Students.Any(s => s.Online), TimeSpan.FromSeconds(10), "Agent mới kết nối");
+        Assert.True((await again.SubmitAsync(args.Id, "Nguyễn Văn A", [work[1]], CancellationToken.None)).Ok);
+    }
+
+    [Fact]
     public async Task Assignment_Give_Submit_And_Collect()
     {
         var book = new QLPM.Core.Classroom.AssignmentBook(_dir.File("gv-state"), _dir.File("gv-bai-nop"));

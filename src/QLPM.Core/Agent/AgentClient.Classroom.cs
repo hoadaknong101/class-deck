@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.IO.Compression;
+using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using QLPM.Core.Classroom;
 using QLPM.Core.Net;
@@ -32,6 +33,58 @@ public sealed partial class AgentClient
 
     private string AssignmentRoot => _options.AssignmentRoot ?? QlpmPaths.AssignmentsDir;
 
+    /// <summary>
+    /// Danh sách bài đã nhận, lưu ra đĩa để Agent khởi động lại (HS đăng xuất/đăng nhập, máy treo, cập nhật Agent)
+    /// vẫn nộp được bài đang làm. File ẩn ở gốc thư mục bài tập, ngoài thư mục từng bài nên không bị nén khi thu bài.
+    /// </summary>
+    private string AssignmentStatePath => Path.Combine(AssignmentRoot, ".qlpm-bai-da-nhan.json");
+
+    /// <summary>Bài nhận quá lâu thì không nạp lại (máy dùng chung nhiều lớp trong ngày).</summary>
+    public static readonly TimeSpan AssignmentKeep = TimeSpan.FromHours(24);
+
+    private readonly object _assignmentSaveLock = new();
+
+    private void LoadAssignments()
+    {
+        try
+        {
+            if (!File.Exists(AssignmentStatePath)) return;
+            var saved = JsonSerializer.Deserialize<List<ReceivedAssignment>>(File.ReadAllText(AssignmentStatePath), QlpmJson.Options) ?? [];
+            var now = _time.GetUtcNow();
+            foreach (var a in saved)
+            {
+                if (a?.Args is null || a.Args.Validate() is not null || string.IsNullOrEmpty(a.Folder)) continue;
+                if (now - a.ReceivedAt > AssignmentKeep || !Directory.Exists(a.Folder)) continue;
+                _assignments.TryAdd(a.Args.Id, a);
+            }
+            if (!_assignments.IsEmpty) _log.LogInformation("Nạp lại {Count} bài đã nhận.", _assignments.Count);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or NotSupportedException)
+        {
+            _log.LogWarning("Không đọc được danh sách bài đã nhận: {Message}", ex.Message);
+        }
+    }
+
+    private void SaveAssignments()
+    {
+        try
+        {
+            lock (_assignmentSaveLock)
+            {
+                Directory.CreateDirectory(AssignmentRoot);
+                string tmp = AssignmentStatePath + ".tmp";
+                if (File.Exists(AssignmentStatePath)) File.SetAttributes(AssignmentStatePath, FileAttributes.Normal);
+                File.WriteAllText(tmp, JsonSerializer.Serialize(Assignments.ToList(), QlpmJson.Options));
+                File.Move(tmp, AssignmentStatePath, overwrite: true);
+                File.SetAttributes(AssignmentStatePath, FileAttributes.Hidden);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _log.LogWarning("Không lưu được danh sách bài đã nhận: {Message}", ex.Message);
+        }
+    }
+
     private CommandResultMessage GiveAssignment(CommandBody body)
     {
         var args = CommandArgs.Read<AssignmentArgs>(body.Args);
@@ -53,6 +106,7 @@ public sealed partial class AgentClient
         }
         var received = new ReceivedAssignment(args, folder, _time.GetUtcNow());
         _assignments[args.Id] = received;
+        SaveAssignments();
         _log.LogInformation("Nhận bài \"{Title}\" ({Count} file) vào {Folder}.", args.Title, args.Files.Count, folder);
         AssignmentReceived?.Invoke(received);
         return Ok(body, new { folder, files = args.Files.Count });
@@ -77,13 +131,14 @@ public sealed partial class AgentClient
             string zip = Path.Combine(Path.GetTempPath(), "QLPM-collect-" + StreamIds.New() + ".zip");
             try
             {
-                ZipFile.CreateFromDirectory(assignment.Folder, zip, CompressionLevel.Optimal, includeBaseDirectory: false);
+                int skipped = ZipFolder(assignment.Folder, zip);
+                if (skipped > 0) _log.LogWarning("Thu bài \"{Title}\": bỏ {Count} file không đọc được.", assignment.Args.Title, skipped);
                 string name = AssignmentLimits.SafeFolderName(assignment.Args.Title, "bai-lam") + ".zip";
                 await SubmitAsync(assignment.Args.Id, StudentName, [(zip, name)], collected: true, CancellationToken.None).ConfigureAwait(false);
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            catch (Exception ex)
             {
-                _log.LogWarning("Thu bài lỗi: {Message}", ex.Message);
+                _log.LogWarning(ex, "Thu bài lỗi: {Message}", ex.Message);
                 SubmitCompleted?.Invoke(new SubmitOutcome(assignment, false, "io-error", null, true, 0));
             }
             finally { try { File.Delete(zip); } catch (IOException) { } }
@@ -91,12 +146,77 @@ public sealed partial class AgentClient
         return Ok(body, new { collecting = assignment.Args.Title });
     }
 
+    /// <summary>
+    /// Nén thư mục bài (kể cả thư mục con). Mở file cho phép chương trình khác đang ghi (Word/Excel đang mở bài),
+    /// bỏ file khóa tạm của Office (~$…) và file .tmp; file vẫn không đọc được thì bỏ qua thay vì hỏng cả lần thu.
+    /// </summary>
+    /// <returns>Số file bị bỏ vì không đọc được.</returns>
+    internal static int ZipFolder(string folder, string zipPath)
+    {
+        int skipped = 0;
+        using var zipStream = new FileStream(zipPath, FileMode.Create, FileAccess.Write, FileShare.None);
+        using var archive = new ZipArchive(zipStream, ZipArchiveMode.Create);
+        foreach (string file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
+        {
+            string name = Path.GetFileName(file);
+            if (IsOfficeTempFile(name)) continue;
+            try
+            {
+                using var source = OpenShared(file);
+                var entry = archive.CreateEntry(Path.GetRelativePath(folder, file).Replace('\\', '/'), CompressionLevel.Optimal);
+                entry.LastWriteTime = File.GetLastWriteTime(file);
+                using var target = entry.Open();
+                source.CopyTo(target);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { skipped++; }
+        }
+        return skipped;
+    }
+
+    /// <summary>~$bai.docx (Word/Excel giữ khóa riêng khi đang mở), ~WRL1234.tmp, *.tmp: không phải bài làm.</summary>
+    internal static bool IsOfficeTempFile(string name) =>
+        name.StartsWith("~$", StringComparison.Ordinal) || name.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Mở đọc kể cả khi Word/Excel đang mở file để ghi (Explorer sao chép được thì ta cũng đọc được).</summary>
+    internal static FileStream OpenShared(string path) =>
+        new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+
     public Task<SubmitOutcome> SubmitAsync(string assignmentId, string studentName, IReadOnlyList<string> paths, CancellationToken ct) =>
         SubmitAsync(assignmentId, studentName, paths.Select(p => (p, Path.GetFileName(p))).ToList(), collected: false, ct);
 
-    /// <summary>Gửi file lên GV (blob nối tiếp rồi <see cref="SubmitMessage"/>) và chờ GV xác nhận kèm mã kiểm tra.</summary>
+    /// <summary>
+    /// Gửi file lên GV (blob nối tiếp rồi <see cref="SubmitMessage"/>) và chờ GV xác nhận kèm mã kiểm tra.
+    /// Không bao giờ ném lỗi: mọi lỗi thành <see cref="SubmitOutcome.Error"/>.
+    /// </summary>
     private async Task<SubmitOutcome> SubmitAsync(string assignmentId, string studentName, IReadOnlyList<(string Path, string Name)> files,
         bool collected, CancellationToken ct)
+    {
+        // Chụp lại file vào thư mục tạm trước: HS hay nộp khi Word vẫn đang mở bài (File.OpenRead sẽ lỗi "đang được dùng"),
+        // và Word tự lưu giữa chừng thì SHA-256 tính trước và nội dung gửi sau sẽ lệch nhau.
+        string snapshotDir = Path.Combine(Path.GetTempPath(), "QLPM-submit-" + StreamIds.New());
+        try
+        {
+            return await SubmitCoreAsync(assignmentId, studentName, files, collected, snapshotDir, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "Nộp bài lỗi bất ngờ: {Message}", ex.Message);
+            var assignment = _assignments.GetValueOrDefault(assignmentId)
+                ?? new ReceivedAssignment(new AssignmentArgs(assignmentId, "?", null, []), "", _time.GetUtcNow());
+            var o = new SubmitOutcome(assignment, false, "io-error", null, collected, files.Count);
+            SubmitCompleted?.Invoke(o);
+            return o;
+        }
+        finally
+        {
+            try { if (Directory.Exists(snapshotDir)) Directory.Delete(snapshotDir, recursive: true); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
+    private async Task<SubmitOutcome> SubmitCoreAsync(string assignmentId, string studentName, IReadOnlyList<(string Path, string Name)> files,
+        bool collected, string snapshotDir, CancellationToken ct)
     {
         if (!_assignments.TryGetValue(assignmentId, out var assignment))
             return new SubmitOutcome(new ReceivedAssignment(new AssignmentArgs(assignmentId, "?", null, []), "", _time.GetUtcNow()), false, "unknown-assignment", null, collected, 0);
@@ -111,15 +231,41 @@ public sealed partial class AgentClient
         if (studentName.Length is 0 or > 80) return Fail("bad-student-name");
         StudentName = studentName;
 
-        var list = new List<AssignmentFile>();
-        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (path, name) in files)
+        // Kiểm dung lượng trước khi chép, để file quá lớn bị từ chối ngay.
+        long total = 0;
+        foreach (var (path, _) in files)
         {
             var info = new FileInfo(path);
             if (!info.Exists) return Fail("no-file");
+            total += info.Length;
+        }
+        if (files.Count > AssignmentLimits.MaxFiles) return Fail("too-many-files");
+        if (total > assignment.Args.MaxSubmitBytes) return Fail("too-large");
+
+        Directory.CreateDirectory(snapshotDir);
+        var list = new List<AssignmentFile>();
+        var sendPaths = new List<string>();
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (path, name) in files)
+        {
             string unique = name;
             for (int i = 2; !names.Add(unique); i++) unique = $"{Path.GetFileNameWithoutExtension(name)} ({i}){Path.GetExtension(name)}";
-            list.Add(new AssignmentFile(StreamIds.New(), unique, info.Length, Admin.DeployArgs.HashFile(path)));
+            string copy = Path.Combine(snapshotDir, sendPaths.Count.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            try
+            {
+                using (var source = OpenShared(path))
+                using (var target = new FileStream(copy, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                    await source.CopyToAsync(target, ct).ConfigureAwait(false);
+            }
+            catch (FileNotFoundException) { return Fail("no-file"); }
+            catch (DirectoryNotFoundException) { return Fail("no-file"); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _log.LogWarning("Không đọc được file nộp {File}: {Message}", path, ex.Message);
+                return Fail("file-locked");
+            }
+            sendPaths.Add(copy);
+            list.Add(new AssignmentFile(StreamIds.New(), unique, new FileInfo(copy).Length, Admin.DeployArgs.HashFile(copy)));
         }
         string? error = AssignmentLimits.ValidateFiles(list, assignment.Args.MaxSubmitBytes, allowEmpty: false);
         if (error is not null) return Fail(error);
@@ -133,7 +279,7 @@ public sealed partial class AgentClient
         try
         {
             for (int i = 0; i < files.Count; i++)
-                await SendFileAsync(connection, list[i].TransferId, files[i].Path, ct).ConfigureAwait(false);
+                if (list[i].Size > 0) await SendFileAsync(connection, list[i].TransferId, sendPaths[i], ct).ConfigureAwait(false);
             await connection.SendAsync(submit, ct).ConfigureAwait(false);
             var ack = await tcs.Task.WaitAsync(TimeSpan.FromMinutes(2), ct).ConfigureAwait(false);
             var outcome = new SubmitOutcome(assignment, ack.Ok, ack.Error, ack.Receipt, collected, list.Count);

@@ -60,8 +60,17 @@ internal partial class SubmitWindow : Wpf.Ui.Controls.FluentWindow
         if (FileList.Items.Count == 0) { ShowStatus("Hãy chọn ít nhất một file.", error: true); return; }
         SendButton.IsEnabled = false;
         ShowStatus("Đang gửi…", error: false);
-        var outcome = await _client.SubmitAsync(assignment.Args.Id, NameBox.Text, FileList.Items.Cast<string>().ToList(), CancellationToken.None);
-        SendButton.IsEnabled = true;
+        SubmitOutcome outcome;
+        try
+        {
+            outcome = await _client.SubmitAsync(assignment.Args.Id, NameBox.Text, FileList.Items.Cast<string>().ToList(), CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            // async void: lỗi lọt ra đây làm sập cả Agent của HS.
+            outcome = new SubmitOutcome(assignment, false, ex.Message, null, false, 0);
+        }
+        finally { SendButton.IsEnabled = true; }
         if (outcome.Ok)
         {
             StatusText.Style = (System.Windows.Style)FindResource("SuccessText");
