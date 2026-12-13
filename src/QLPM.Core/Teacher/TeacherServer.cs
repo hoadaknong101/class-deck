@@ -94,17 +94,37 @@ public sealed class TeacherServer : IAsyncDisposable
     public void Start()
     {
         var bind = IPAddress.Parse(_settings.ListenAddress);
-        _listener = new TcpListener(bind, _settings.TlsPort);
-        _listener.Start();
-
-        _discovery = new TeacherDiscoveryResponder(bind, _settings.DiscoveryPort, () => new DiscoveryPacket
+        // Không bật ReuseAddress: nếu cổng đã có chương trình khác giữ thì báo rõ, không chen vào cổng của họ.
+        var listener = new TcpListener(bind, _settings.TlsPort);
+        try
         {
-            T = DiscoveryPacket.TeacherType,
-            Room = _settings.RoomId,
-            Port = TlsPort,
-            Fp = _identity.Fingerprint,
-            Name = _settings.TeacherName,
-        }, _log);
+            listener.Start();
+        }
+        catch (SocketException ex) when (IsPortConflict(ex))
+        {
+            throw PortDiagnostics.Diagnose(ProtocolType.Tcp, _settings.TlsPort, ex, "tlsPort");
+        }
+
+        TeacherDiscoveryResponder discovery;
+        try
+        {
+            discovery = new TeacherDiscoveryResponder(bind, _settings.DiscoveryPort, () => new DiscoveryPacket
+            {
+                T = DiscoveryPacket.TeacherType,
+                Room = _settings.RoomId,
+                Port = TlsPort,
+                Fp = _identity.Fingerprint,
+                Name = _settings.TeacherName,
+            }, _log);
+        }
+        catch (SocketException ex)
+        {
+            listener.Stop(); // không để TCP mở dở khi UDP lỗi
+            if (IsPortConflict(ex)) throw PortDiagnostics.Diagnose(ProtocolType.Udp, _settings.DiscoveryPort, ex, "discoveryPort");
+            throw;
+        }
+        _listener = listener;
+        _discovery = discovery;
 
         _loops.Add(Task.Run(() => AcceptLoopAsync(_cts.Token)));
         _loops.Add(Task.Run(() => _discovery.RunAsync(_cts.Token)));
@@ -113,6 +133,9 @@ public sealed class TeacherServer : IAsyncDisposable
         _log.LogInformation("Console nghe TLS {Address}:{Port}, discovery UDP {DPort}, phòng {Room}.",
             bind, TlsPort, DiscoveryPort, _settings.RoomId);
     }
+
+    private static bool IsPortConflict(SocketException ex) =>
+        ex.SocketErrorCode is SocketError.AddressAlreadyInUse or SocketError.AccessDenied;
 
     /// <summary>Gửi một file tới máy HS thành các gói blob nối tiếp (TCP tự điều tiết tốc độ).</summary>
     public async Task<bool> SendFileAsync(string machineName, string transferId, string path, IProgress<long>? progress = null, CancellationToken ct = default)

@@ -149,9 +149,9 @@ begin
   CfgFp := NormalizeFp(JsonValue(Json, 'teacherFingerprint'));
   CfgHost := JsonValue(Json, 'teacherHost');
   V := JsonValue(Json, 'teacherPort');
-  if V <> '' then TeacherPort := StrToIntDef(V, 7443);
+  if V <> '' then TeacherPort := StrToIntDef(V, 47743);
   V := JsonValue(Json, 'discoveryPort');
-  if V <> '' then DiscoveryPort := StrToIntDef(V, 7444);
+  if V <> '' then DiscoveryPort := StrToIntDef(V, 47744);
   Result := True;
   Log('Đã đọc cấu hình từ ' + FileName);
 end;
@@ -170,9 +170,16 @@ end;
 
 function InitializeSetup(): Boolean;
 begin
-  TeacherPort := 7443;
-  DiscoveryPort := 7444;
+  TeacherPort := 47743;
+  DiscoveryPort := 47744;
   LoadConfigFile(InitialConfigFile());
+  { Bản 0.1.0 dùng 7443/7444, trùng TCP 7443 của phần mềm quản lý phòng máy khác: nâng cấp thì chuyển sang cổng mới }
+  if (TeacherPort = 7443) and (DiscoveryPort = 7444) then
+  begin
+    TeacherPort := 47743;
+    DiscoveryPort := 47744;
+    Log('Chuyển cổng cũ 7443/7444 sang 47743/47744.');
+  end;
   if ExpandConstant('{param:ROOM|}') <> '' then CfgRoom := ExpandConstant('{param:ROOM|}');
   if ExpandConstant('{param:FP|}') <> '' then CfgFp := NormalizeFp(ExpandConstant('{param:FP|}'));
   if ExpandConstant('{param:HOST|}') <> '' then CfgHost := ExpandConstant('{param:HOST|}');

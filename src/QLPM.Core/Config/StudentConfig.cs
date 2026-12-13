@@ -62,8 +62,22 @@ public sealed partial class StudentConfig
     public static StudentConfig Load(string path)
     {
         using var stream = File.OpenRead(path);
-        return JsonSerializer.Deserialize<StudentConfig>(stream, QlpmJson.Options)
-               ?? throw new InvalidDataException($"File cấu hình rỗng: {path}");
+        var config = JsonSerializer.Deserialize<StudentConfig>(stream, QlpmJson.Options)
+                     ?? throw new InvalidDataException($"File cấu hình rỗng: {path}");
+        config.MigrateLegacyPorts();
+        return config;
+    }
+
+    /// <summary>
+    /// student.json của bản 0.1.0 ghi 7443/7444, trùng cổng ứng dụng quản lý phòng máy khác. Đúng nguyên cặp cổng cũ thì
+    /// dùng cổng mới (Console mới cũng tự chuyển teacher.json như vậy). true nếu đã đổi.
+    /// </summary>
+    public bool MigrateLegacyPorts()
+    {
+        if (TeacherPort != ProtocolConstants.LegacyTlsPort || DiscoveryPort != ProtocolConstants.LegacyDiscoveryPort) return false;
+        TeacherPort = ProtocolConstants.DefaultTlsPort;
+        DiscoveryPort = ProtocolConstants.DefaultDiscoveryPort;
+        return true;
     }
 
     public void Save(string path)

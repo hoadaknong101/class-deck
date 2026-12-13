@@ -13,7 +13,7 @@ public class ConfigTests
         cfg.Save(dir.File("student.json"));
         var loaded = StudentConfig.Load(dir.File("student.json"));
         Assert.Equal("PHONG-TIN-1", loaded.RoomId);
-        Assert.Equal(7443, loaded.TeacherPort);
+        Assert.Equal(47743, loaded.TeacherPort);
         Assert.DoesNotContain("roomKey", File.ReadAllText(dir.File("student.json")));
     }
 
@@ -26,6 +26,28 @@ public class ConfigTests
             """.Replace("%FP%", new string('b', 64)));
         var cfg = StudentConfig.Load(dir.File("s.json"));
         Assert.Empty(cfg.Validate());
+    }
+
+    [Fact]
+    public void Legacy_Ports_Migrate_But_Custom_Ports_Stay()
+    {
+        using var dir = new TempDir();
+        var fp = new string('c', 64);
+        // Bản 0.1.0 ghi 7443/7444: trùng cổng TCP 7443 của phần mềm quản lý phòng máy khác → chuyển sang cổng mới.
+        File.WriteAllText(dir.File("old.json"), $$"""{"roomId":"P1","teacherFingerprint":"{{fp}}","teacherPort":7443,"discoveryPort":7444}""");
+        var old = StudentConfig.Load(dir.File("old.json"));
+        Assert.Equal(QLPM.Core.Protocol.ProtocolConstants.DefaultTlsPort, old.TeacherPort);
+        Assert.Equal(QLPM.Core.Protocol.ProtocolConstants.DefaultDiscoveryPort, old.DiscoveryPort);
+        // Cổng GV tự chọn thì giữ nguyên, kể cả khi chỉ một trong hai là cổng cũ.
+        File.WriteAllText(dir.File("custom.json"), $$"""{"roomId":"P1","teacherFingerprint":"{{fp}}","teacherPort":7443,"discoveryPort":9000}""");
+        Assert.Equal(7443, StudentConfig.Load(dir.File("custom.json")).TeacherPort);
+
+        File.WriteAllText(dir.File("teacher.json"), """{"roomId":"P1","tlsPort":7443,"discoveryPort":7444,"multicastPort":7445}""");
+        var t = TeacherSettings.LoadOrDefault(dir.File("teacher.json"));
+        Assert.Equal((47743, 47744, 47745), (t.TlsPort, t.DiscoveryPort, t.MulticastPort));
+        File.WriteAllText(dir.File("teacher2.json"), """{"roomId":"P1","tlsPort":8443,"discoveryPort":8444}""");
+        var t2 = TeacherSettings.LoadOrDefault(dir.File("teacher2.json"));
+        Assert.Equal((8443, 8444), (t2.TlsPort, t2.DiscoveryPort));
     }
 
     [Theory]

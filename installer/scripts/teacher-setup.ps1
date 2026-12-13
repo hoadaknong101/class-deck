@@ -9,8 +9,8 @@
 param(
     [Parameter(Mandatory)][ValidateSet('Install', 'Uninstall')][string]$Action,
     [string]$AppDir = (Join-Path $env:ProgramFiles 'QLPM'),
-    [int]$TlsPort = 7443,
-    [int]$DiscoveryPort = 7444,
+    [int]$TlsPort = 47743,
+    [int]$DiscoveryPort = 47744,
     [string]$Summary,
     [string]$Log
 )
@@ -70,11 +70,23 @@ function Install-Qlpm {
     } | ForEach-Object { "$($_.IPAddress) ($($_.InterfaceAlias))" }
     if ($ips) { Add-Summary "Địa chỉ IP máy này: $($ips -join ', ')" }
 
-    $busy = Get-NetTCPConnection -LocalPort $TlsPort -State Listen -ErrorAction SilentlyContinue |
-        Where-Object { (Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue).ProcessName -ne 'QLPM.Console' }
-    if ($busy) {
-        $name = (Get-Process -Id $busy[0].OwningProcess -ErrorAction SilentlyContinue).ProcessName
-        Add-Summary "CẢNH BÁO: cổng TCP $TlsPort đang bị chương trình '$name' chiếm. Console sẽ không mở được cổng này."
+    # Cổng đã có chương trình khác giữ thì Console sẽ báo lỗi khi mở phòng (QLPM không chen vào cổng của chương trình khác).
+    $busy = @(Get-NetTCPConnection -LocalPort $TlsPort -State Listen -ErrorAction SilentlyContinue | ForEach-Object { "TCP $TlsPort" + '|' + $_.OwningProcess }) +
+            @(Get-NetUDPEndpoint -LocalPort $DiscoveryPort -ErrorAction SilentlyContinue | ForEach-Object { "UDP $DiscoveryPort" + '|' + $_.OwningProcess })
+    foreach ($b in ($busy | Select-Object -Unique)) {
+        $port, $procId = $b -split '\|'
+        $name = (Get-Process -Id $procId -ErrorAction SilentlyContinue).ProcessName
+        if ($name -ne 'QLPM.Console') {
+            Add-Summary "CẢNH BÁO: cổng $port đang bị chương trình '$name' (PID $procId) dùng. Console sẽ không mở được cổng này; đổi cổng trong teacher.json nếu cần chạy song song."
+        }
+    }
+    foreach ($proto in 'tcp', 'udp') {
+        $p = if ($proto -eq 'tcp') { $TlsPort } else { $DiscoveryPort }
+        $ranges = netsh int ipv4 show excludedportrange protocol=$proto 2>$null |
+            ForEach-Object { if ($_ -match '^\s*(\d+)\s+(\d+)') { [pscustomobject]@{ Start = [int]$Matches[1]; End = [int]$Matches[2] } } }
+        foreach ($r in $ranges) {
+            if ($p -ge $r.Start -and $p -le $r.End) { Add-Summary "CẢNH BÁO: cổng $($proto.ToUpper()) $p nằm trong dải $($r.Start)-$($r.End) Windows giữ riêng (Hyper-V/WSL/Docker)." }
+        }
     }
 }
 

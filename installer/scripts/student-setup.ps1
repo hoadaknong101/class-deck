@@ -13,8 +13,8 @@ param(
     [string]$RoomId,
     [string]$Fingerprint,
     [string]$TeacherHost = '',
-    [int]$TeacherPort = 7443,
-    [int]$DiscoveryPort = 7444,
+    [int]$TeacherPort = 47743,
+    [int]$DiscoveryPort = 47744,
     [string]$Summary,
     [string]$Log,
     [switch]$KeepData

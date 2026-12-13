@@ -30,8 +30,8 @@ Cổng lấy từ code (`ProtocolConstants`, `TeacherServer`, `TeacherDiscovery`
 
 | Máy | Luật (Name / tên hiển thị) | Giao thức | Chương trình |
 |---|---|---|---|
-| GV | `QLPM-Console-TCP-In` "QLPM Console - Kết nối máy học sinh (TCP 7443)" | TCP vào 7443 | `QLPM.Console.exe` |
-| GV | `QLPM-Console-UDP-In` "QLPM Console - Dò phòng (UDP 7444)" | UDP vào 7444 | `QLPM.Console.exe` |
+| GV | `QLPM-Console-TCP-In` "QLPM Console - Kết nối máy học sinh (TCP 47743)" | TCP vào 47743 | `QLPM.Console.exe` |
+| GV | `QLPM-Console-UDP-In` "QLPM Console - Dò phòng (UDP 47744)" | UDP vào 47744 | `QLPM.Console.exe` |
 | HS | `QLPM-Agent-UDP-In` "QLPM Agent - Nhận trả lời dò máy GV (UDP)" | UDP vào, mọi cổng | `QLPM.Agent.exe` |
 
 - Áp cho cả ba profile Domain, Private, Public; chỉ nhận từ `LocalSubnet` (máy cùng mạng con). Nhóm firewall: "QLPM Giáo viên" / "QLPM Học sinh".
@@ -39,7 +39,7 @@ Cổng lấy từ code (`ProtocolConstants`, `TeacherServer`, `TeacherDiscovery`
 - Wake-on-LAN (UDP 9) và kết nối TLS từ HS chỉ là chiều ra, không cần luật.
 - Trình cài xóa: luật cũ của chính nó, nhóm `QLPM` (tools\teacher-firewall.ps1), nhóm tạm `QLPM-Dev`, và **mọi luật CHẶN** gắn với `QLPM.Console.exe` / `QLPM.Agent.exe` / `QLPM.Helper.exe`. Windows tự tạo luật chặn khi ai đó bấm Hủy ở hộp thoại "Windows Defender Firewall has blocked some features", và luật chặn thắng luật cho phép.
 - Gỡ cài đặt xóa các luật của sản phẩm đó.
-- Đổi cổng trong `teacher.json` thì phải sửa luật bằng tay (trình cài dùng 7443/7444).
+- Đổi cổng trong `teacher.json` thì phải sửa luật bằng tay (trình cài dùng 47743/47744). Bản 0.1.0 dùng 7443/7444, trùng TCP 7443 của phần mềm quản lý phòng máy khác: xem docs/protocol.md §0.
 
 ## Cài máy học sinh
 
