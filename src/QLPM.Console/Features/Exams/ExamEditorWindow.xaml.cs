@@ -85,7 +85,7 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
     private void Insert_Click(object sender, RoutedEventArgs e)
     {
         int next = (_parsed?.Questions.Count ?? 0) + 1;
-        string snippet = (sender as FrameworkElement)?.Tag as string switch
+        string snippet = ((sender as FrameworkElement)?.Tag as string) switch
         {
             "part" => "PHẦN II. Câu trắc nghiệm đúng sai\n",
             "truefalse" => $"Câu {next}. \n*a) \nb) \n*c) \nd) \n",

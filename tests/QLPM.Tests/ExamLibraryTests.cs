@@ -226,6 +226,44 @@ public class ExamLibraryTests : IDisposable
         Assert.Equal(4, ExamWord.Import(template).Paper!.Questions.Count);
     }
 
+    /// <summary>Kiểu file mẫu giáo viên hay dùng: dòng hướng dẫn trước PHẦN I, phương án cùng dòng cách bằng dấu cách (không Tab),
+    /// "Trả lời:" tô đỏ cả dòng, không có bảng đáp án; câu chưa tô vẫn được nạp (báo thiếu đáp án) để chọn trong cửa sổ Nhập đề.</summary>
+    [Fact]
+    public void Word_Import_Handles_Space_Separated_Options_And_Unmarked_Questions()
+    {
+        string path = _dir.File("mau-gv.docx");
+        using (var doc = WordprocessingDocument.Create(path, WordprocessingDocumentType.Document))
+        {
+            var main = doc.AddMainDocumentPart();
+            var body = new Body();
+            main.Document = new Document(body);
+            body.Append(P(R("ĐỀ ÔN TẬP TIN HỌC", bold: true)));
+            body.Append(P(R("Môn: Tin học - Lớp 7   |   Thời gian: 15 phút")));
+            body.Append(P(R("(Hướng dẫn: đáp án đúng tô màu đỏ hoặc gạch chân)")));
+            body.Append(P(R("PHẦN I. Câu trắc nghiệm nhiều phương án lựa chọn", bold: true)));
+            body.Append(P(R("Câu 1. Phím nào xóa ký tự bên trái con trỏ?")));
+            body.Append(P(R("A. Delete        "), R("B. Backspace        ", red: true, underline: true), R("C. Enter        "), R("D. Shift")));
+            body.Append(P(R("Câu 2. Đơn vị nhỏ nhất của thông tin?")));
+            body.Append(P(R("A. Byte")));
+            body.Append(P(R("B. Bit")));
+            body.Append(P(R("PHẦN III. Câu trắc nghiệm trả lời ngắn", bold: true)));
+            body.Append(P(R("Câu 3. 1 KB bằng bao nhiêu byte?")));
+            body.Append(P(R("Trả lời: 1024", bold: true, red: true)));
+            main.Document.Save();
+        }
+        var r = ExamWord.Import(path);
+        Assert.Null(r.Error);
+        var p = r.Paper!;
+        Assert.Equal(("Tin học", "7", 15), (p.Subject, p.Grade, p.DurationMinutes));
+        Assert.Equal(3, p.Questions.Count);
+        Assert.Equal(["Delete", "Backspace", "Enter", "Shift"], p.Questions[0].Choices);
+        Assert.Equal([1], p.Questions[0].Correct);
+        Assert.Empty(p.Questions[1].Correct);
+        Assert.NotNull(ExamText.CheckQuestion(p.Questions[1]));
+        Assert.Contains(r.Warnings, w => w.StartsWith("Câu 2:"));
+        Assert.Equal("1024", p.Questions[2].Answer);
+    }
+
     private static Paragraph P(params OpenXmlElement[] runs) => new(runs);
     private static Run Tab() => new(new TabChar());
 

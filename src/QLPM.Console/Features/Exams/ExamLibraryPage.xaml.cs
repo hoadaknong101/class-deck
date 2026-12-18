@@ -2,7 +2,6 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
@@ -215,13 +214,13 @@ public partial class ExamLibraryPage : HostedPage
     private void ImportWord_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog { Filter = "Word (*.docx;*.doc)|*.docx;*.doc", Title = "Chọn đề Word" };
-        if (dialog.ShowDialog(OwnerWindow) == true) ImportFile(dialog.FileName);
+        if (dialog.ShowDialog(OwnerWindow) == true) OpenImport(dialog.FileName);
     }
 
     private void ImportExcel_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog { Filter = "Excel (*.xlsx;*.xls)|*.xlsx;*.xls", Title = "Chọn file Excel soạn đề" };
-        if (dialog.ShowDialog(OwnerWindow) == true) ImportFile(dialog.FileName);
+        if (dialog.ShowDialog(OwnerWindow) == true) OpenImport(dialog.FileName);
     }
 
     private void ImportPackage_Click(object sender, RoutedEventArgs e)
@@ -231,89 +230,33 @@ public partial class ExamLibraryPage : HostedPage
         foreach (var f in dialog.FileNames) ImportFile(f);
     }
 
-    /// <summary>Nạp một tệp theo đuôi: Word/Excel mở trình soạn để kiểm tra; gói đề lưu thẳng.</summary>
+    /// <summary>Nạp một tệp theo đuôi: Word/Excel mở cửa sổ Nhập đề để kiểm tra; gói đề lưu thẳng.</summary>
     public void ImportFile(string path)
     {
-        string ext = Path.GetExtension(path).ToLowerInvariant();
-        switch (ext)
+        if (ExamImportWindow.CanImport(path))
         {
-            case ".docx":
-            case ".doc":
-            {
-                string? docx = ext == ".doc" ? ConvertDoc(path) : path;
-                if (docx is null) return;
-                var r = ExamWord.Import(docx);
-                if (ext == ".doc") TryDelete(docx);
-                if (r.Error is not null) { Warn(r.Error); return; }
-                if (r.Paper!.Title == Path.GetFileNameWithoutExtension(docx)) r.Paper.Title = Path.GetFileNameWithoutExtension(path);
-                OpenEditor(r.Paper, r.Warnings);
-                break;
-            }
-            case ".xlsx":
-            case ".xls":
-            {
-                var r = ExamExcel.Import(path);
-                if (r.Error is not null) { Warn(r.Error); return; }
-                OpenEditor(r.Paper!, r.Warnings);
-                break;
-            }
-            case ExamPaper.FileExtension:
-            {
-                var (paper, error) = ExamLibrary.ReadPackage(path);
-                if (error is not null) { Warn($"{Path.GetFileName(path)}: {error}"); return; }
-                if (_rows.Any(r => string.Equals(r.Title, paper!.Title, StringComparison.CurrentCultureIgnoreCase)))
-                    paper!.Title = paper.Title.Length > 140 ? paper.Title[..140] : paper.Title + " (nạp)";
-                if (Try(() => _library.Save(paper!)) is { } saveError) { Warn(saveError); return; }
-                Reload(paper!.Id);
-                break;
-            }
-            default:
-                Warn($"Không nhận tệp {Path.GetFileName(path)}: chỉ nhận Word (.docx, .doc), Excel (.xlsx, .xls) hoặc gói đề ({ExamPaper.FileExtension}).");
-                break;
+            OpenImport(path);
+            return;
         }
+        if (!path.EndsWith(ExamPaper.FileExtension, StringComparison.OrdinalIgnoreCase))
+        {
+            Warn($"Không nhận tệp {Path.GetFileName(path)}: chỉ nhận Word (.docx, .doc), Excel (.xlsx, .xls) hoặc gói đề ({ExamPaper.FileExtension}).");
+            return;
+        }
+        var (paper, error) = ExamLibrary.ReadPackage(path);
+        if (error is not null) { Warn($"{Path.GetFileName(path)}: {error}"); return; }
+        if (_rows.Any(r => string.Equals(r.Title, paper!.Title, StringComparison.CurrentCultureIgnoreCase)))
+            paper!.Title = paper.Title.Length > 140 ? paper.Title[..140] : paper.Title + " (nạp)";
+        if (Try(() => _library.Save(paper!)) is { } saveError) { Warn(saveError); return; }
+        Reload(paper!.Id);
     }
 
-    /// <summary>.doc (Word 97-2003): nhờ Microsoft Word trên máy chuyển sang .docx. Không có Word thì hướng dẫn lưu lại.</summary>
-    private string? ConvertDoc(string path)
+    /// <summary>Cửa sổ Nhập đề (nhận dạng, kiểm tra, chọn đáp án); lưu xong thì chọn đề mới.</summary>
+    private void OpenImport(string? path)
     {
-        var type = Type.GetTypeFromProgID("Word.Application");
-        if (type is null)
-        {
-            Warn("Tệp .doc (Word 97-2003) cần Microsoft Word để chuyển, máy này chưa có Word.\n\nMở tệp bằng Word / WPS / LibreOffice, chọn Lưu thành (Save As) → Word Document (.docx), rồi nhập tệp .docx.");
-            return null;
-        }
-        dynamic? word = null;
-        string output = Path.Combine(Path.GetTempPath(), $"qlpm-de-{Guid.NewGuid():N}.docx");
-        var cursor = System.Windows.Input.Mouse.OverrideCursor;
-        System.Windows.Input.Mouse.OverrideCursor = System.Windows.Input.Cursors.Wait;
-        try
-        {
-            word = Activator.CreateInstance(type)!;
-            word.Visible = false;
-            word.DisplayAlerts = 0;
-            dynamic doc = word.Documents.Open(path, false, true, false);
-            doc.SaveAs2(output, 16); // wdFormatXMLDocument
-            doc.Close(false);
-            return output;
-        }
-        catch (Exception ex) when (ex is COMException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException or InvalidCastException or System.Reflection.TargetInvocationException)
-        {
-            Warn("Microsoft Word không chuyển được tệp .doc: " + ex.Message + "\n\nHãy mở bằng Word, Lưu thành .docx rồi nhập lại.");
-            return null;
-        }
-        finally
-        {
-            try { word?.Quit(false); } catch (COMException) { }
-            if (word is not null) Marshal.FinalReleaseComObject(word);
-            System.Windows.Input.Mouse.OverrideCursor = cursor;
-        }
+        var window = new ExamImportWindow(_library, Subjects, _grades(), path) { Owner = OwnerWindow };
+        if (window.ShowDialog() == true && window.Saved is { } saved) Reload(saved.Id);
     }
-
-    private static void TryDelete(string path)
-    {
-        try { File.Delete(path); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-    }
-
     private void Grid_DragOver(object sender, DragEventArgs e)
     {
         e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
