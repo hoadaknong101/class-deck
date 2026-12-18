@@ -2,7 +2,7 @@
 ;
 ; Cài hàng loạt (im lặng), đặt student.json cạnh file cài hoặc chỉ đường dẫn:
 ;   QLPM-HocSinh-Setup-x.y.z.exe /VERYSILENT /SUPPRESSMSGBOXES /CONFIG="\\may-gv\share\student.json"
-;   QLPM-HocSinh-Setup-x.y.z.exe /VERYSILENT /ROOM=PHONG-1 /FP=<64 hex> [/HOST=192.168.1.10]
+;   QLPM-HocSinh-Setup-x.y.z.exe /VERYSILENT /ROOM=PHONG-1 /FP=<64 hex> [/HOST=192.168.1.10] [/RANGES="192.168.1.0/24,192.168.2.0/24"]
 ; Gỡ im lặng: "%ProgramFiles%\QLPM\uninstall\hoc-sinh\unins000.exe" /VERYSILENT [/KEEPDATA]
 #define ProductName "QLPM Học sinh"
 #define ProductSlug "hoc-sinh"
@@ -44,7 +44,7 @@ FinishedLabel=Đã cài xong [name].%n%nQLPM tự chạy mỗi khi học sinh đ
 [Code]
 var
   ConfigPage: TWizardPage;
-  FileEdit, RoomEdit, FpEdit, HostEdit: TNewEdit;
+  FileEdit, RoomEdit, FpEdit, HostEdit, RangesEdit: TNewEdit;
   TeacherPort, DiscoveryPort: Integer;
   KeepData: Boolean;
 
@@ -131,8 +131,23 @@ begin
   end;
 end;
 
+{ Dải IP dò máy GV: chỉ chữ số, '.', '/', '-', ',', ';' và khoảng trắng (Agent kiểm tra kỹ cú pháp và giới hạn). }
+function IsValidRanges(const S: String): Boolean;
 var
-  CfgRoom, CfgFp, CfgHost: String;
+  I: Integer;
+  C: Char;
+begin
+  Result := Length(S) <= 512;
+  for I := 1 to Length(S) do
+  begin
+    C := S[I];
+    if not (((C >= '0') and (C <= '9')) or (C = '.') or (C = '/') or (C = '-') or (C = ',') or (C = ';') or (C = ' ')) then
+      Result := False;
+  end;
+end;
+
+var
+  CfgRoom, CfgFp, CfgHost, CfgRanges: String;
 
 { Nạp student.json vào CfgRoom/CfgFp/CfgHost và cổng. Trả False nếu không đọc được hoặc thiếu trường. }
 function LoadConfigFile(const FileName: String): Boolean;
@@ -148,6 +163,7 @@ begin
   CfgRoom := JsonValue(Json, 'roomId');
   CfgFp := NormalizeFp(JsonValue(Json, 'teacherFingerprint'));
   CfgHost := JsonValue(Json, 'teacherHost');
+  CfgRanges := JsonValue(Json, 'discoveryRanges');
   V := JsonValue(Json, 'teacherPort');
   if V <> '' then TeacherPort := StrToIntDef(V, 47743);
   V := JsonValue(Json, 'discoveryPort');
@@ -183,6 +199,7 @@ begin
   if ExpandConstant('{param:ROOM|}') <> '' then CfgRoom := ExpandConstant('{param:ROOM|}');
   if ExpandConstant('{param:FP|}') <> '' then CfgFp := NormalizeFp(ExpandConstant('{param:FP|}'));
   if ExpandConstant('{param:HOST|}') <> '' then CfgHost := ExpandConstant('{param:HOST|}');
+  if ExpandConstant('{param:RANGES|}') <> '' then CfgRanges := ExpandConstant('{param:RANGES|}');
   Result := True;
 end;
 
@@ -202,6 +219,7 @@ begin
       RoomEdit.Text := CfgRoom;
       FpEdit.Text := CfgFp;
       HostEdit.Text := CfgHost;
+      RangesEdit.Text := CfgRanges;
     end
     else
       MsgBox('File này không phải student.json của QLPM (không thấy roomId).', mbError, MB_OK);
@@ -230,7 +248,7 @@ procedure InitializeWizard();
 var
   W, Y: Integer;
   Browse: TNewButton;
-  Note: TNewStaticText;
+  Note, RangesLabel: TNewStaticText;
 begin
   ConfigPage := CreateCustomPage(wpWelcome, 'Cấu hình phòng máy',
     'Chọn file student.json do QLPM Console trên máy giáo viên xuất ra.');
@@ -262,13 +280,18 @@ begin
   FpEdit.Text := CfgFp;
 
   Y := Y + ScaleY(48);
-  AddLabel('Địa chỉ IP máy giáo viên (không bắt buộc):', Y);
-  HostEdit := AddEdit(Y + ScaleY(18), ScaleX(180));
+  AddLabel('IP máy giáo viên (không bắt buộc):', Y);
+  HostEdit := AddEdit(Y + ScaleY(18), ScaleX(150));
   HostEdit.Text := CfgHost;
+  RangesLabel := AddLabel('Dải IP dò máy giáo viên (khác Wi-Fi / mạng con):', Y);
+  RangesLabel.Left := ScaleX(162);
+  RangesEdit := AddEdit(Y + ScaleY(18), W - ScaleX(162));
+  RangesEdit.Left := ScaleX(162);
+  RangesEdit.Text := CfgRanges;
 
   Y := Y + ScaleY(46);
-  Note := AddLabel('Để trống để máy học sinh tự tìm máy giáo viên trong mạng LAN. Chỉ điền khi mạng chặn gói broadcast '
-    + '(Wi-Fi bật cách ly máy khách, máy giáo viên ở mạng con khác); khi đó IP máy giáo viên phải cố định.', Y);
+  Note := AddLabel('Để trống IP để máy học sinh tự tìm máy giáo viên: broadcast trong mạng LAN, rồi hỏi từng địa chỉ trong dải IP '
+    + '(vd. 192.168.1.0/24, 192.168.2.0/24) nếu máy giáo viên ở Wi-Fi khác. Chỉ điền IP khi máy giáo viên có IP cố định.', Y);
   Note.AutoSize := False;
   Note.WordWrap := True;
   Note.Width := W;
@@ -286,6 +309,7 @@ begin
     CfgRoom := Trim(RoomEdit.Text);
     CfgFp := NormalizeFp(FpEdit.Text);
     CfgHost := Trim(HostEdit.Text);
+    CfgRanges := Trim(RangesEdit.Text);
   end;
   Result := '';
   if CfgRoom = '' then
@@ -295,7 +319,9 @@ begin
   else if not IsValidFp(CfgFp) then
     Result := 'Vân tay máy giáo viên phải gồm đúng 64 ký tự hex (0-9, A-F). Hãy chọn lại file student.json.'
   else if not IsValidHost(CfgHost) then
-    Result := 'Địa chỉ máy giáo viên không hợp lệ. Để trống hoặc điền IP, ví dụ 192.168.1.10.';
+    Result := 'Địa chỉ máy giáo viên không hợp lệ. Để trống hoặc điền IP, ví dụ 192.168.1.10.'
+  else if not IsValidRanges(CfgRanges) then
+    Result := 'Dải IP chỉ gồm số, ".", "/", "-" và dấu phẩy, ví dụ 192.168.1.0/24, 192.168.2.0/24.';
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
@@ -319,13 +345,15 @@ function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoType
 var
   HostText: String;
 begin
-  if CfgHost = '' then HostText := 'tự dò trong mạng LAN' else HostText := CfgHost;
+  if CfgHost <> '' then HostText := CfgHost
+  else if CfgRanges <> '' then HostText := 'tự dò trong mạng LAN, rồi trong dải ' + CfgRanges
+  else HostText := 'tự dò trong mạng LAN';
   Result := 'Phòng máy:' + NewLine + Space + CfgRoom + NewLine + NewLine
     + 'Vân tay máy giáo viên:' + NewLine + Space + CfgFp + NewLine + NewLine
     + 'Máy giáo viên:' + NewLine + Space + HostText + NewLine + NewLine
     + 'Cài vào:' + NewLine + Space + ExpandConstant('{app}') + NewLine + NewLine
     + 'Sẽ tạo:' + NewLine + Space + 'Dịch vụ QLPM Helper (LocalSystem), tác vụ chạy QLPM Agent khi đăng nhập,' + NewLine
-    + Space + 'luật tường lửa cho Agent (mọi loại mạng, chỉ máy cùng mạng LAN).';
+    + Space + 'luật tường lửa cho Agent (mọi loại mạng, chỉ địa chỉ IP nội bộ).';
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
@@ -351,6 +379,7 @@ begin
     Code := RunSetupScript(ExpandConstant('{app}\uninstall\{#ProductSlug}\student-setup.ps1'),
       '-Action Install -AppDir ' + PsQuote(ExpandConstant('{app}'))
       + ' -RoomId ' + PsQuote(CfgRoom) + ' -Fingerprint ' + PsQuote(CfgFp) + ' -TeacherHost ' + PsQuote(CfgHost)
+      + ' -DiscoveryRanges ' + PsQuote(CfgRanges)
       + ' -TeacherPort ' + IntToStr(TeacherPort) + ' -DiscoveryPort ' + IntToStr(DiscoveryPort)
       + ' -Summary ' + PsQuote(SummaryFile) + ' -Log ' + PsQuote(SetupLogPath()));
     ShowResult(ReadSummary(SummaryFile), Code = 0);

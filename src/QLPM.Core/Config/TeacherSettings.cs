@@ -54,6 +54,11 @@ public sealed class TeacherSettings
     /// 24 = 255.255.255.0.
     /// </summary>
     public int WakeSubnetPrefix { get; set; } = 24;
+    /// <summary>
+    /// Dải IP ghi vào student.json để máy HS ở Wi-Fi/mạng con khác vẫn tìm thấy máy GV (xem
+    /// <see cref="StudentConfig.DiscoveryRanges"/>). Rỗng = tự lấy mạng của máy GV lúc xuất (<see cref="Net.IpRanges.ForThisMachine"/>).
+    /// </summary>
+    public string StudentDiscoveryRanges { get; set; } = "";
     /// <summary>Trợ lý AI: Ollama trên máy này hoặc Amazon Bedrock (API key cất riêng, mã hóa: xem AiKeyStore).</summary>
     public QLPM.Core.Ai.AiSettings Ai { get; set; } = new();
 

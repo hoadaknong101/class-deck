@@ -19,6 +19,13 @@ public sealed partial class StudentConfig
     public int DiscoveryPort { get; set; } = ProtocolConstants.DefaultDiscoveryPort;
 
     /// <summary>
+    /// Dải IP để dò GV khi broadcast không tới được (máy HS và máy GV ở hai Wi-Fi/mạng con khác nhau trong cùng mạng
+    /// trường), vd. "192.168.1.0/24, 192.168.2.0/24". Rỗng = chỉ broadcast. Console tự điền mạng của máy GV khi xuất.
+    /// Xem <see cref="Net.IpRanges"/>.
+    /// </summary>
+    public string? DiscoveryRanges { get; set; }
+
+    /// <summary>
     /// Khóa GV mới đang chờ thay khóa hiện tại (lệnh helper.trust.rotate, ký bằng khóa hiện tại). Trong lúc chờ,
     /// máy tin cả hai khóa; lệnh ký hợp lệ đầu tiên bằng khóa mới sẽ đẩy nó lên thành khóa hiện tại.
     /// </summary>
@@ -95,6 +102,8 @@ public sealed partial class StudentConfig
             errors.Add("teacherFingerprint phải là SHA-256 (64 ký tự hex).");
         if (TeacherPort is < 1 or > 65535) errors.Add("teacherPort không hợp lệ.");
         if (DiscoveryPort is < 1 or > 65535) errors.Add("discoveryPort không hợp lệ.");
+        if (Net.IpRanges.TryParse(DiscoveryRanges, out var rangeError) is null)
+            errors.Add("discoveryRanges: " + rangeError);
         if (!string.IsNullOrEmpty(NextTeacherFingerprint) && !Fingerprint.IsValid(NextTeacherFingerprint))
             errors.Add("nextTeacherFingerprint phải là SHA-256 (64 ký tự hex).");
         if (UpdatePublishers is { } publishers && (publishers.Count > MaxUpdatePublishers || !publishers.All(Fingerprint.IsValid)))

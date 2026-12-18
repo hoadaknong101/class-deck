@@ -699,8 +699,13 @@
                                         <ui:Button x:Name="ExportButton" DockPanel.Dock="Right" Icon="{ui:SymbolIcon Save24}" Content="Xuất student.json…"
                                                    Click="Export_Click" IsEnabled="False" ToolTip="Xuất file cấu hình để cài Agent lên máy học sinh"/>
                                         <TextBlock Style="{StaticResource HintText}" VerticalAlignment="Center" Margin="0,0,12,0"
-                                                   Text="File cấu hình cho bộ cài Agent trên máy học sinh: tên phòng, cổng, vân tay khóa GV."/>
+                                                   Text="File cấu hình cho bộ cài Agent trên máy học sinh: tên phòng, cổng, vân tay khóa GV, dải IP dò máy GV."/>
                                     </DockPanel>
+                                    <TextBlock Margin="32,14,0,4" Text="Dải IP máy học sinh dò tìm máy giáo viên (nhiều Wi-Fi / mạng con)"/>
+                                    <ui:TextBox x:Name="DiscoveryRangesBox" Margin="32,0,0,0" LostFocus="DiscoveryRanges_LostFocus"
+                                                AutomationProperties.Name="Dải IP máy học sinh dò tìm máy giáo viên"/>
+                                    <TextBlock x:Name="DiscoveryRangesHint" Margin="32,4,0,0" Style="{StaticResource HintText}" TextWrapping="Wrap"
+                                               Text="Để trống: tự lấy mạng của máy này khi xuất student.json. Máy học sinh ở Wi-Fi khác (khác dải IP) sẽ hỏi thẳng từng địa chỉ trong dải khi không tìm thấy bằng broadcast. Ví dụ: 192.168.1.0/24, 192.168.2.0/24 hoặc 10.0.0.10-10.0.0.60. Tối đa 4096 địa chỉ. Đổi xong phải xuất lại student.json và cài lại máy học sinh."/>
                                 </StackPanel>
                             </Border>
 

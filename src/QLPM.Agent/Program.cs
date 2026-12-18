@@ -80,7 +80,9 @@ internal static class Program
         var log = host.Services.GetRequiredService<ILogger<AgentWorker>>();
         log.LogInformation("QLPM Agent {Version} — phòng {Room}, GV {Target}, vân tay đã pin {Fp}",
             QlpmPaths.ProductVersion, config.RoomId,
-            string.IsNullOrWhiteSpace(config.TeacherHost) ? "(dò theo tên phòng)" : config.TeacherHost,
+            !string.IsNullOrWhiteSpace(config.TeacherHost) ? config.TeacherHost
+                : string.IsNullOrWhiteSpace(config.DiscoveryRanges) ? "(dò theo tên phòng)"
+                : $"(dò theo tên phòng, cả dải {config.DiscoveryRanges})",
             Fingerprint.Pretty(config.TeacherFingerprint));
 
         WpfHost.Init(); // tài nguyên giao diện WPF-UI cho các cửa sổ học sinh (cùng kiểu với Console)

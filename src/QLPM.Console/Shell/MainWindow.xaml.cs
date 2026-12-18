@@ -187,6 +187,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
                 _audit.Append("identity.created", new { fingerprint = _identity.Fingerprint });
             }
             ExportButton.IsEnabled = true;
+            DiscoveryRangesBox.Text = _settings.StudentDiscoveryRanges;
+            DiscoveryRangesBox.PlaceholderText = "Tự động: " + StudentRangesOrAuto();
             LoadRotation();
         }
         catch (Exception ex)
@@ -1968,10 +1970,36 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
             TeacherHost = "",
             TeacherPort = _settings.TlsPort,
             DiscoveryPort = _settings.DiscoveryPort,
+            DiscoveryRanges = StudentRangesOrAuto(),
         };
+        if (string.IsNullOrEmpty(config.DiscoveryRanges)) config.DiscoveryRanges = null;
         config.Save(path);
-        _audit.Append("config.exported", new { room = config.RoomId, path });
+        _audit.Append("config.exported", new { room = config.RoomId, path, ranges = config.DiscoveryRanges });
+        if (config.DiscoveryRanges is not null)
+            _logger.LogInformation("student.json: máy HS ở Wi-Fi/mạng con khác sẽ dò máy GV trong dải {Ranges}.", config.DiscoveryRanges);
         _logger.LogInformation("Đã xuất {Path}. Chép file này kèm bộ cài sang máy HS rồi chạy tools\\install-student.ps1.", path);
+    }
+
+    /// <summary>Dải IP ghi vào student.json: GV tự điền, hoặc mạng hiện tại của máy GV.</summary>
+    private string StudentRangesOrAuto() =>
+        string.IsNullOrWhiteSpace(_settings.StudentDiscoveryRanges)
+            ? QLPM.Core.Net.IpRanges.ForThisMachine()
+            : QLPM.Core.Net.IpRanges.Normalize(_settings.StudentDiscoveryRanges);
+
+    private void DiscoveryRanges_LostFocus(object sender, RoutedEventArgs e)
+    {
+        string text = DiscoveryRangesBox.Text.Trim();
+        if (QLPM.Core.Net.IpRanges.TryParse(text, out var error) is null)
+        {
+            MessageBox.Show(this, error, "Dải IP chưa đúng", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return; // giữ chữ GV đang gõ để sửa, chưa lưu
+        }
+        string normalized = text.Length == 0 ? "" : QLPM.Core.Net.IpRanges.Normalize(text);
+        DiscoveryRangesBox.Text = normalized;
+        if (normalized == _settings.StudentDiscoveryRanges) return;
+        SaveSetting(s => s.StudentDiscoveryRanges = normalized);
+        _logger.LogInformation("Đã lưu dải IP dò máy GV: {Ranges}. Xuất lại student.json rồi cài lại máy học sinh để áp dụng.",
+            normalized.Length == 0 ? "tự động (" + StudentRangesOrAuto() + ")" : normalized);
     }
 
     /// <summary>Nút Bắt đầu/Dừng và chấm trạng thái theo việc Console có đang mở cổng hay không.</summary>

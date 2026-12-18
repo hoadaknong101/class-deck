@@ -188,9 +188,14 @@ public sealed partial class AgentClient
             return addresses.Length > 0 ? new IPEndPoint(addresses[0], cfg.TeacherPort) : null;
         }
 
-        return await TeacherDiscovery.FindAsync(cfg.RoomId, cfg.TrustedTeacherFingerprints(), cfg.DiscoveryPort,
-            _options.DiscoveryTimeout, _log, ct, _options.DiscoveryTargets, _options.DiscoveryBindAddress).ConfigureAwait(false);
+        var found = await TeacherDiscovery.FindForConfigAsync(cfg, _options.DiscoveryTimeout, _log, ct,
+            _options.DiscoveryTargets, _options.DiscoveryBindAddress, _lastTeacherAddress).ConfigureAwait(false);
+        if (found is not null) _lastTeacherAddress = found.Address;
+        return found;
     }
+
+    /// <summary>Máy GV tìm thấy lần trước: lần dò sau (rớt mạng, GV mở lại phòng) hỏi thẳng địa chỉ này trước.</summary>
+    private IPAddress? _lastTeacherAddress;
 
     private bool ValidateTeacherCertificate(object sender, X509Certificate? certificate, X509Chain? chain, SslPolicyErrors errors)
     {

@@ -13,6 +13,7 @@ param(
     [string]$RoomId,
     [string]$Fingerprint,
     [string]$TeacherHost = '',
+    [string]$DiscoveryRanges = '',
     [int]$TeacherPort = 47743,
     [int]$DiscoveryPort = 47744,
     [string]$Summary,
@@ -28,6 +29,8 @@ $AgentExe = Join-Path $AppDir 'Agent\QLPM.Agent.exe'
 $HelperExe = Join-Path $AppDir 'Helper\QLPM.Helper.exe'
 $FwGroup = 'QLPM Học sinh'
 $FwRules = @('QLPM-Agent-UDP-In')
+# Máy GV có thể ở Wi-Fi/mạng con khác của trường: nhận từ mọi địa chỉ IP nội bộ (RFC 1918), không chỉ cùng subnet.
+$FwRemote = @('LocalSubnet', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16')
 $script:summaryLines = New-Object System.Collections.Generic.List[string]
 
 function Write-Log([string]$msg) {
@@ -66,6 +69,8 @@ function Install-Qlpm {
     if ($RoomId -notmatch '^[A-Za-z0-9_-]{1,32}$') { throw "Tên phòng không hợp lệ: '$RoomId'" }
     $fp = ($Fingerprint -replace '[:\- ]', '').ToUpperInvariant()
     if ($fp -notmatch '^[0-9A-F]{64}$') { throw 'Vân tay GV phải gồm 64 ký tự hex.' }
+    $ranges = ($DiscoveryRanges -replace '\s+', ' ').Trim()
+    if ($ranges -notmatch '^[0-9./,; -]{0,512}$') { throw "Dải IP không hợp lệ: '$DiscoveryRanges'" }
     foreach ($f in $AgentExe, $HelperExe) { if (-not (Test-Path -LiteralPath $f)) { throw "Thiếu $f" } }
 
     # Bỏ dấu "tải từ Internet" (Mark of the Web) nếu bộ cài được giải nén kèm dấu này
@@ -88,6 +93,7 @@ function Install-Qlpm {
         teacherPort        = $TeacherPort
         discoveryPort      = $DiscoveryPort
     }
+    if ($ranges) { $cfg.discoveryRanges = $ranges }
     # Cài lại / nâng cấp (kể cả cập nhật từ Console): giữ các trường Helper đã ghi.
     # updatePublishers: người ký được phép phát hành bản cập nhật. next/previousTeacherFingerprint: đang đổi khóa GV,
     # chỉ giữ khi vẫn cùng khóa GV (cài bằng student.json của khóa khác là pin lại từ đầu).
@@ -106,7 +112,7 @@ function Install-Qlpm {
     }
     $json = $cfg | ConvertTo-Json
     [IO.File]::WriteAllText($cfgPath, $json, (New-Object Text.UTF8Encoding($false)))
-    Write-Log "Đã ghi student.json: phòng $RoomId, vân tay $fp, host '$TeacherHost'"
+    Write-Log "Đã ghi student.json: phòng $RoomId, vân tay $fp, host '$TeacherHost', dải IP '$ranges'"
 
     # --- Bản cũ (12/2026) từng bật SoftwareSASGeneration cho nút "Ctrl+Alt+Del" từ xa; chức năng đã bỏ nên trả lại
     # đúng giá trị QLPM đã đặt (có dấu SasPolicySet). Chính sách do trường tự đặt thì không đụng tới.
@@ -133,13 +139,13 @@ function Install-Qlpm {
         -Principal $principal -Settings $settings -Force | Out-Null
     Write-Log 'Đã tạo Scheduled Task.'
 
-    # --- Firewall: mọi profile (Domain, Private, Public), chỉ máy cùng subnet ---
+    # --- Firewall: mọi profile (Domain, Private, Public), chỉ địa chỉ IP nội bộ ---
     Remove-QlpmFirewall
     # Agent không mở cổng nghe nào. Luật này cho phép gói trả lời dò phòng (UDP unicast từ máy GV về cổng tạm của Agent)
     # kể cả khi chính sách nhóm tắt "unicast response to broadcast", và tránh hộp thoại hỏi firewall.
     New-NetFirewallRule -Name 'QLPM-Agent-UDP-In' -DisplayName 'QLPM Agent - Nhận trả lời dò máy GV (UDP)' -Group $FwGroup `
         -Description 'QLPM: máy giáo viên trả lời gói dò phòng. Do trình cài QLPM Học sinh tạo, gỡ cài đặt sẽ xóa.' `
-        -Direction Inbound -Action Allow -Protocol UDP -Program $AgentExe -Profile Any -RemoteAddress LocalSubnet | Out-Null
+        -Direction Inbound -Action Allow -Protocol UDP -Program $AgentExe -Profile Any -RemoteAddress $FwRemote | Out-Null
     $profiles = (Get-NetConnectionProfile -ErrorAction SilentlyContinue | ForEach-Object { "$($_.InterfaceAlias): $($_.NetworkCategory)" }) -join ', '
     Add-Summary "Firewall: đã tạo luật cho Agent (mọi profile). Mạng hiện tại: $profiles"
 
@@ -165,7 +171,8 @@ function Install-Qlpm {
         '^tcpfail (\S+)' { Add-Summary "Kết nối thử: thấy máy GV tại $($Matches[1]) nhưng không mở được cổng TLS. Kiểm tra firewall máy GV (cài lại bằng trình cài QLPM Giáo viên)." }
         '^notfound' {
             Add-Summary 'Kết nối thử: CHƯA thấy máy GV. Agent vẫn tự dò lại liên tục.'
-            Add-Summary '  Kiểm tra: Console đang mở đúng phòng; máy GV cài bằng trình cài QLPM Giáo viên (để có luật firewall); hai máy cùng mạng LAN/subnet; Wi-Fi không bật cách ly máy khách (AP/client isolation). Nếu mạng chặn broadcast, cài lại và điền địa chỉ IP máy GV.'
+            Add-Summary '  Kiểm tra: Console đang mở đúng phòng; máy GV cài bằng trình cài QLPM Giáo viên (để có luật firewall); Wi-Fi không bật cách ly máy khách (AP/client isolation). Máy GV ở Wi-Fi/mạng con khác: dải IP dò máy GV phải chứa IP máy GV (Console > Cài đặt > Kết nối), và router giữa hai mạng phải cho đi qua (không NAT/chặn). Hoặc cài lại và điền IP máy GV.'
+            if ($ranges) { Add-Summary "  Đã dò trong dải: $ranges" }
         }
         default { Add-Summary "Kết nối thử: không chạy được ($res)." }
     }
