@@ -335,7 +335,27 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         StatusText.Text = $"Đang nghe {_settings.ListenAddress}:{server.TlsPort} (TLS), UDP {server.DiscoveryPort} — phòng {room}";
         UpdateCommandButtons();
         UpdateRotationUi();
+        _ = WarnDuplicateRoomAsync(room, server.DiscoveryPort);
         return null;
+    }
+
+    /// <summary>
+    /// Máy HS cài chỉ với tên phòng sẽ KHÔNG tự ghép khi có hai máy GV cùng mở một tên phòng. Hỏi thử trong mạng
+    /// ngay khi mở phòng để GV biết mà đổi tên phòng.
+    /// </summary>
+    private async Task WarnDuplicateRoomAsync(string room, int discoveryPort)
+    {
+        try
+        {
+            var seen = await QLPM.Core.Discovery.TeacherDiscovery.CollectAsync(room, discoveryPort, TimeSpan.FromSeconds(2),
+                Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance, CancellationToken.None);
+            var others = seen.Where(a => !Fingerprint.Matches(a.Fingerprint, _identity?.Fingerprint)).ToList();
+            if (others.Count == 0) return;
+            _logger.LogWarning("Trong mạng còn {Count} máy GV khác cũng mở phòng {Room}: {List}. Máy HS cài chỉ với tên phòng sẽ không " +
+                               "tự ghép được: đặt tên phòng khác (vd. PHONG-TIN-1, PHONG-TIN-2).",
+                others.Count, room, string.Join(", ", others.Select(a => $"{a.Name} ({a.Address})")));
+        }
+        catch (Exception ex) when (ex is SocketException or IOException) { }
     }
 
     // ───────────── Cập nhật lưới ─────────────

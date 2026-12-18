@@ -45,6 +45,35 @@ internal static class Probe
             return (2, "config " + ex.Message);
         }
 
+        if (!config.IsPaired)
+        {
+            // Cài chỉ với tên phòng: Helper vừa khởi động sẽ tự ghép đôi. Chờ file được ghi vân tay; quá giờ thì tự dò
+            // (không ghi gì) để báo lý do: chưa thấy máy GV, hay nhiều máy GV trùng tên phòng.
+            var until = DateTime.UtcNow + TimeSpan.FromSeconds(12);
+            while (DateTime.UtcNow < until)
+            {
+                Thread.Sleep(1000);
+                try
+                {
+                    var disk = StudentConfig.Load(configPath);
+                    if (disk.IsPaired && disk.Validate().Count == 0) { config = disk; break; }
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidDataException) { }
+            }
+            if (!config.IsPaired)
+            {
+                var r = new TeacherPairing { ProveKey = (_, _) => Task.FromResult(true) }
+                    .TryPairAsync(config, NullLogger.Instance, CancellationToken.None).GetAwaiter().GetResult();
+                return r.Status switch
+                {
+                    PairingResult.Ambiguous => (1, "ambiguous " + string.Join(", ",
+                        r.Seen.Select(a => $"{a.Name}@{a.Address}[{a.ShortCode}]").Distinct())),
+                    PairingResult.NotFound => (1, "notfound"),
+                    _ => (1, $"unpaired {r.Status} {r.Teacher?.Address}"),
+                };
+            }
+        }
+
         IPEndPoint? endpoint;
         try
         {

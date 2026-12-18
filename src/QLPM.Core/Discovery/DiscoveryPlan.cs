@@ -40,22 +40,82 @@ public static class DiscoveryPlan
         return list;
     }
 
-    /// <summary>Bước quét: mọi địa chỉ máy trong các dải khai báo (bỏ địa chỉ mạng/broadcast), tối đa <see cref="MaxSweepAddresses"/>.</summary>
-    public static List<IPEndPoint> SweepTargets(StudentConfig cfg)
+    /// <summary>
+    /// Bước quét: mọi địa chỉ máy trong các dải khai báo (bỏ địa chỉ mạng/broadcast), tối đa <see cref="MaxSweepAddresses"/>.
+    /// Không khai báo dải nào thì quét các mạng /24 lân cận: dải /22 quanh IP của từng card thật của máy này (vd. máy HS
+    /// 192.168.1.20 quét 192.168.0–3.x), vì Wi-Fi khác của trường thường là dải kế bên. Luôn bỏ mạng máy này đang nối
+    /// trực tiếp: broadcast đã lo, và gửi unicast tới cả mạng LAN sinh hàng trăm yêu cầu ARP.
+    /// </summary>
+    /// <param name="local">Mạng của máy này (test truyền vào). Null = đọc card mạng thật.</param>
+    public static List<IPEndPoint> SweepTargets(StudentConfig cfg, IReadOnlyList<(IPAddress Address, int Prefix)>? local = null)
     {
+        local ??= LocalPhysicalAddresses();
+        var skip = local.Select(l => (Network: ToUInt(l.Address) & Mask(l.Prefix), l.Prefix)).ToList();
+        bool Skipped(uint ip) => skip.Any(s => (ip & Mask(s.Prefix)) == s.Network);
+
+        var networks = (cfg.DiscoveryNetworks is { Count: > 0 } declared ? declared : DefaultSweepNetworks(local)).ToList();
         var list = new List<IPEndPoint>();
         var seen = new HashSet<uint>();
-        foreach (var text in cfg.DiscoveryNetworks ?? [])
+        foreach (var text in networks)
         {
             if (!TryParseCidr(text, out var network, out var prefix)) continue;
             foreach (var host in Hosts(network, prefix))
             {
                 if (list.Count >= MaxSweepAddresses) return list;
-                if (seen.Add(host)) list.Add(new IPEndPoint(ToAddress(host), cfg.DiscoveryPort));
+                if (!Skipped(host) && seen.Add(host)) list.Add(new IPEndPoint(ToAddress(host), cfg.DiscoveryPort));
             }
         }
         return list;
     }
+
+    /// <summary>Dải /22 quanh từng IP (chỉ mạng /22 trở xuống: mạng lớn hơn thì broadcast đã phủ).</summary>
+    public static IEnumerable<string> DefaultSweepNetworks(IReadOnlyList<(IPAddress Address, int Prefix)> local) =>
+        local.Where(l => l.Prefix >= 22)
+             .Select(l => $"{ToAddress(ToUInt(l.Address) & Mask(22))}/22")
+             .Distinct()
+             .Take(4); // ≤ 4096 địa chỉ
+
+    /// <summary>IPv4 + độ dài tiền tố của các card Ethernet/Wi-Fi thật đang bật (bỏ Hyper-V/VPN/loopback/169.254).</summary>
+    public static List<(IPAddress Address, int Prefix)> LocalPhysicalAddresses()
+    {
+        var list = new List<(IPAddress, int)>();
+        NetworkInterface[] nics;
+        try { nics = NetworkInterface.GetAllNetworkInterfaces(); }
+        catch (NetworkInformationException) { return list; }
+        foreach (var nic in nics)
+        {
+            if (nic.OperationalStatus != OperationalStatus.Up || nic.NetworkInterfaceType == NetworkInterfaceType.Loopback ||
+                Net.NetworkInfo.LooksVirtual(nic.Description) || Net.NetworkInfo.LooksVirtual(nic.Name))
+                continue;
+            try
+            {
+                foreach (var ua in nic.GetIPProperties().UnicastAddresses)
+                {
+                    var a = ua.Address;
+                    if (a.AddressFamily != AddressFamily.InterNetwork || IPAddress.IsLoopback(a) || a.GetAddressBytes() is [169, 254, ..]) continue;
+                    list.Add((a, ua.PrefixLength is > 0 and <= 32 ? ua.PrefixLength : 24));
+                }
+            }
+            catch (NetworkInformationException) { }
+        }
+        return list;
+    }
+
+    /// <summary>Mọi IPv4 của máy này (kể cả card ảo và loopback): trả lời từ các địa chỉ này không được dùng để ghép đôi.</summary>
+    public static HashSet<IPAddress> OwnAddresses()
+    {
+        var set = new HashSet<IPAddress> { IPAddress.Loopback };
+        try
+        {
+            foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
+                foreach (var ua in nic.GetIPProperties().UnicastAddresses)
+                    if (ua.Address.AddressFamily == AddressFamily.InterNetwork) set.Add(ua.Address);
+        }
+        catch (NetworkInformationException) { }
+        return set;
+    }
+
+    private static uint Mask(int prefix) => prefix <= 0 ? 0 : prefix >= 32 ? uint.MaxValue : uint.MaxValue << (32 - prefix);
 
     /// <summary>"192.168.0.0/22" → mạng + độ dài tiền tố. Chỉ IPv4, tiền tố 16–32. Một IP lẻ = /32.</summary>
     public static bool TryParseCidr(string? text, out uint network, out int prefix)

@@ -48,9 +48,18 @@ public sealed partial class StudentConfig
 
     /// <summary>Các khóa GV máy này đang tin: khóa hiện tại, và khóa mới nếu đang đổi khóa.</summary>
     public IReadOnlyList<string> TrustedTeacherFingerprints() =>
-        Fingerprint.IsValid(NextTeacherFingerprint) && !Fingerprint.Matches(NextTeacherFingerprint, TeacherFingerprint)
+        !IsPaired ? []
+        : Fingerprint.IsValid(NextTeacherFingerprint) && !Fingerprint.Matches(NextTeacherFingerprint, TeacherFingerprint)
             ? [TeacherFingerprint, NextTeacherFingerprint!]
             : [TeacherFingerprint];
+
+    /// <summary>
+    /// Đã có khóa GV. Cài máy HS chỉ với tên phòng (không có student.json, máy GV đang tắt) thì teacherFingerprint
+    /// để trống: máy chưa tin GV nào, Helper từ chối mọi lệnh, Agent không kết nối, cho tới khi Helper ghép đôi
+    /// (<see cref="Discovery.TeacherPairing"/>) với máy GV duy nhất của phòng.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsPaired => Fingerprint.IsValid(TeacherFingerprint);
 
     /// <summary>Ghi nhận khóa mới GV giới thiệu. Trả mã lỗi, null nếu nhận.</summary>
     public string? BeginTeacherRotation(string newFingerprint)
@@ -103,8 +112,8 @@ public sealed partial class StudentConfig
         var errors = new List<string>();
         if (!RoomIdRegex().IsMatch(RoomId ?? ""))
             errors.Add("roomId phải gồm 1–32 ký tự chữ, số, '-' hoặc '_'.");
-        if (!Fingerprint.IsValid(TeacherFingerprint))
-            errors.Add("teacherFingerprint phải là SHA-256 (64 ký tự hex).");
+        if (!string.IsNullOrEmpty(TeacherFingerprint) && !Fingerprint.IsValid(TeacherFingerprint))
+            errors.Add("teacherFingerprint phải là SHA-256 (64 ký tự hex), hoặc để trống để tự ghép với máy GV của phòng.");
         if (TeacherPort is < 1 or > 65535) errors.Add("teacherPort không hợp lệ.");
         if (DiscoveryPort is < 1 or > 65535) errors.Add("discoveryPort không hợp lệ.");
         foreach (var e in ValidateDiscovery(TeacherHints, DiscoveryNetworks)) errors.Add(e);

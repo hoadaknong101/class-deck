@@ -15,6 +15,8 @@ param(
     [string]$TeacherHost = '',
     # student.json Console xuất: lấy thêm teacherHints/discoveryNetworks (dò GV ở Wi-Fi/VLAN khác)
     [string]$SourceConfig = '',
+    # IP máy GV vừa thấy khi chọn phòng trong trình cài (ghi vào teacherHints, cách nhau bởi dấu phẩy)
+    [string]$TeacherHints = '',
     [int]$TeacherPort = 47743,
     [int]$DiscoveryPort = 47744,
     [string]$Summary,
@@ -29,7 +31,7 @@ $DataDir = Join-Path $env:ProgramData 'QLPM'
 $AgentExe = Join-Path $AppDir 'Agent\QLPM.Agent.exe'
 $HelperExe = Join-Path $AppDir 'Helper\QLPM.Helper.exe'
 $FwGroup = 'QLPM Học sinh'
-$FwRules = @('QLPM-Agent-UDP-In')
+$FwRules = @('QLPM-Agent-UDP-In', 'QLPM-Helper-UDP-In')
 $script:summaryLines = New-Object System.Collections.Generic.List[string]
 
 function Write-Log([string]$msg) {
@@ -67,7 +69,8 @@ function Install-Qlpm {
     # --- cấu hình ---
     if ($RoomId -notmatch '^[A-Za-z0-9_-]{1,32}$') { throw "Tên phòng không hợp lệ: '$RoomId'" }
     $fp = ($Fingerprint -replace '[:\- ]', '').ToUpperInvariant()
-    if ($fp -notmatch '^[0-9A-F]{64}$') { throw 'Vân tay GV phải gồm 64 ký tự hex.' }
+    # Trống = chưa ghép đôi: Helper tự ghép với máy GV duy nhất đang mở phòng này (xem TeacherPairing).
+    if ($fp -and $fp -notmatch '^[0-9A-F]{64}$') { throw 'Vân tay GV phải gồm 64 ký tự hex, hoặc để trống để tự ghép.' }
     foreach ($f in $AgentExe, $HelperExe) { if (-not (Test-Path -LiteralPath $f)) { throw "Thiếu $f" } }
 
     # Bỏ dấu "tải từ Internet" (Mark of the Web) nếu bộ cài được giải nén kèm dấu này
@@ -82,6 +85,11 @@ function Install-Qlpm {
     if (Test-Path -LiteralPath $cfgPath) {
         try { $old = Get-Content -LiteralPath $cfgPath -Raw -Encoding UTF8 | ConvertFrom-Json }
         catch { Write-Log "student.json cũ không đọc được, ghi mới: $($_.Exception.Message)" }
+    }
+    # Cài lại cùng phòng mà không có vân tay: giữ khóa GV máy đã ghép trước đó (không bỏ ghép đôi).
+    if (-not $fp -and $old -and [string]$old.roomId -eq $RoomId) {
+        $keep = ([string]$old.teacherFingerprint -replace '[:\- ]', '').ToUpperInvariant()
+        if ($keep -match '^[0-9A-F]{64}$') { $fp = $keep; Write-Log "Giữ vân tay GV đã ghép: $fp" }
     }
     $cfg = [ordered]@{
         roomId             = $RoomId
@@ -114,13 +122,16 @@ function Install-Qlpm {
     }
     foreach ($k in 'teacherHints', 'discoveryNetworks') {
         $v = @()
-        if ($src -and $src.$k) { $v = @($src.$k) } elseif ($old -and $old.$k) { $v = @($old.$k) }
-        $v = @($v | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ -match '^[A-Za-z0-9.\-/:]{1,253}$' } | Select-Object -First 16)
+        if ($k -eq 'teacherHints' -and $TeacherHints) { $v += @($TeacherHints -split '[,; ]+') }
+        if ($src -and $src.$k) { $v += @($src.$k) } elseif ($old -and $old.$k) { $v += @($old.$k) }
+        $max = if ($k -eq 'teacherHints') { 8 } else { 16 }   # = DiscoveryPlan.MaxHints / MaxNetworks
+        $v = @($v | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ -match '^[A-Za-z0-9.\-/:]{1,253}$' } | Select-Object -Unique | Select-Object -First $max)
         if ($v.Count -gt 0) { $cfg[$k] = $v }
     }
     $json = $cfg | ConvertTo-Json
     [IO.File]::WriteAllText($cfgPath, $json, (New-Object Text.UTF8Encoding($false)))
-    Write-Log "Đã ghi student.json: phòng $RoomId, vân tay $fp, host '$TeacherHost'"
+    Write-Log "Đã ghi student.json: phòng $RoomId, vân tay '$fp', host '$TeacherHost'"
+    if (-not $fp) { Add-Summary "Phòng $RoomId`: chưa có vân tay máy GV, máy này sẽ tự ghép với máy GV duy nhất đang mở phòng $RoomId." }
 
     # --- Bản cũ (12/2026) từng bật SoftwareSASGeneration cho nút "Ctrl+Alt+Del" từ xa; chức năng đã bỏ nên trả lại
     # đúng giá trị QLPM đã đặt (có dấu SasPolicySet). Chính sách do trường tự đặt thì không đụng tới.
@@ -154,6 +165,10 @@ function Install-Qlpm {
     New-NetFirewallRule -Name 'QLPM-Agent-UDP-In' -DisplayName 'QLPM Agent - Nhận trả lời dò máy GV (UDP)' -Group $FwGroup `
         -Description 'QLPM: máy giáo viên trả lời gói dò phòng. Do trình cài QLPM Học sinh tạo, gỡ cài đặt sẽ xóa.' `
         -Direction Inbound -Action Allow -Protocol UDP -Program $AgentExe -Profile Any -RemoteAddress LocalSubnet, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 | Out-Null
+    # Helper (SYSTEM) cũng dò máy GV khi máy chưa ghép đôi (cài chỉ với tên phòng).
+    New-NetFirewallRule -Name 'QLPM-Helper-UDP-In' -DisplayName 'QLPM Helper - Nhận trả lời dò máy GV khi ghép đôi (UDP)' -Group $FwGroup `
+        -Description 'QLPM: máy giáo viên trả lời gói dò phòng khi ghép đôi lần đầu. Do trình cài QLPM Học sinh tạo, gỡ cài đặt sẽ xóa.' `
+        -Direction Inbound -Action Allow -Protocol UDP -Program $HelperExe -Profile Any -RemoteAddress LocalSubnet, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 | Out-Null
     $profiles = (Get-NetConnectionProfile -ErrorAction SilentlyContinue | ForEach-Object { "$($_.InterfaceAlias): $($_.NetworkCategory)" }) -join ', '
     Add-Summary "Firewall: đã tạo luật cho Agent (mọi profile). Mạng hiện tại: $profiles"
 
@@ -170,7 +185,7 @@ function Install-Qlpm {
     # --- dò thử máy GV bằng chính Agent (đi qua đúng luật firewall của Agent) ---
     $out = Join-Path $env:TEMP ("qlpm-probe-{0}.txt" -f [guid]::NewGuid().ToString('N'))
     $p = Start-Process -FilePath $AgentExe -ArgumentList '--probe', '--timeout', '4', '--out', "`"$out`"" -PassThru -WindowStyle Hidden
-    if (-not $p.WaitForExit(20000)) { $p.Kill() }
+    if (-not $p.WaitForExit(45000)) { $p.Kill() }   # máy chưa ghép đôi: probe chờ Helper ghép (tối đa ~25 s)
     $res = if (Test-Path $out) { (Get-Content $out -Raw).Trim() } else { '' }
     Remove-Item $out -ErrorAction SilentlyContinue
     Write-Log "Probe: $res"
@@ -181,6 +196,11 @@ function Install-Qlpm {
             Add-Summary 'Kết nối thử: CHƯA thấy máy GV. Agent vẫn tự dò lại liên tục.'
             Add-Summary '  Kiểm tra: Console đang mở đúng phòng; máy GV cài bằng trình cài QLPM Giáo viên (để có luật firewall); hai máy cùng mạng nội bộ; Wi-Fi không bật cách ly máy khách (AP/client isolation). Máy HS ở Wi-Fi/VLAN khác máy GV: dùng student.json xuất từ Console bản mới (có sẵn IP máy GV), hoặc cài lại và điền địa chỉ IP máy GV.'
         }
+        '^ambiguous (.*)' {
+            Add-Summary "Kết nối thử: CÓ NHIỀU máy GV cùng mở phòng $RoomId ($($Matches[1])). Máy này KHÔNG tự ghép."
+            Add-Summary '  Đặt tên phòng khác nhau cho từng máy GV, hoặc cài lại và chọn đúng máy GV trong danh sách phòng.'
+        }
+        '^unpaired' { Add-Summary "Kết nối thử: chưa ghép đôi xong với máy GV ($res). Helper vẫn tự thử lại mỗi 10 giây." }
         default { Add-Summary "Kết nối thử: không chạy được ($res)." }
     }
 

@@ -699,7 +699,7 @@
                                         <ui:Button x:Name="ExportButton" DockPanel.Dock="Right" Icon="{ui:SymbolIcon Save24}" Content="Xuất student.json…"
                                                    Click="Export_Click" IsEnabled="False" ToolTip="Xuất file cấu hình để cài Agent lên máy học sinh"/>
                                         <TextBlock Style="{StaticResource HintText}" VerticalAlignment="Center" Margin="0,0,12,0"
-                                                   Text="File cấu hình cho bộ cài Agent trên máy học sinh: tên phòng, cổng, vân tay khóa GV."/>
+                                                   Text="Không bắt buộc: cài máy học sinh chỉ cần chọn tên phòng, máy tự ghép với máy này. Dùng student.json khi muốn cố định chắc chắn máy GV (nhiều phòng trùng tên, cài hàng loạt)."/>
                                     </DockPanel>
                                 </StackPanel>
                             </Border>

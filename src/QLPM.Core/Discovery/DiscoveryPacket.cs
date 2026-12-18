@@ -12,6 +12,8 @@ public sealed class DiscoveryPacket
     public const string DiscoverType = "discover";
     public const string TeacherType = "teacher";
     public const int MaxBytes = 1024;
+    /// <summary>Tên phòng trong gói hỏi khi muốn mọi Console trong mạng tự giới thiệu (liệt kê phòng).</summary>
+    public const string AnyRoom = "*";
 
     public string T { get; set; } = "";
     public int V { get; set; } = 1;

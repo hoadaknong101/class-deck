@@ -6,6 +6,11 @@ namespace QLPM.Core.Agent;
 public sealed class AgentOptions
 {
     public required StudentConfig Config { get; init; }
+    /// <summary>
+    /// Đọc lại student.json từ đĩa. Dùng khi máy chưa ghép đôi với GV (cài chỉ với tên phòng): Helper ghép xong ghi
+    /// vân tay vào file, Agent đọc lại rồi mới kết nối. Null = không đọc lại.
+    /// </summary>
+    public Func<StudentConfig?>? ReloadConfig { get; init; }
     public string MachineName { get; init; } = Environment.MachineName;
     public string UserName { get; init; } = Environment.UserDomainName + "\\" + Environment.UserName;
     public string AgentVersion { get; init; } = QlpmPaths.ProductVersion;

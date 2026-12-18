@@ -181,6 +181,7 @@ public sealed partial class AgentClient
     private async Task<IPEndPoint?> ResolveTeacherAsync(CancellationToken ct)
     {
         var cfg = _options.Config;
+        if (!cfg.IsPaired && !TryAdoptPairing(cfg)) return null;
         if (!string.IsNullOrWhiteSpace(cfg.TeacherHost))
         {
             if (IPAddress.TryParse(cfg.TeacherHost, out var ip)) return new IPEndPoint(ip, cfg.TeacherPort);
@@ -213,6 +214,33 @@ public sealed partial class AgentClient
 
     private IPAddress? _lastTeacher;
     private long _lastSweep = long.MinValue / 2;
+
+    private bool _unpairedLogged;
+
+    /// <summary>
+    /// Máy chưa ghép đôi (cài chỉ với tên phòng): Agent không tự tin máy GV nào. Helper (SYSTEM) ghép rồi ghi vân tay vào
+    /// student.json; ở đây chỉ đọc lại file và nhận vân tay khi file đã có, cùng phòng.
+    /// </summary>
+    private bool TryAdoptPairing(Config.StudentConfig cfg)
+    {
+        Config.StudentConfig? disk = null;
+        try { disk = _options.ReloadConfig?.Invoke(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException) { }
+        if (disk is { IsPaired: true } && string.Equals(disk.RoomId, cfg.RoomId, StringComparison.OrdinalIgnoreCase) && disk.Validate().Count == 0)
+        {
+            cfg.TeacherFingerprint = disk.TeacherFingerprint;
+            cfg.NextTeacherFingerprint = disk.NextTeacherFingerprint;
+            cfg.TeacherHints = disk.TeacherHints;
+            _log.LogInformation("Đã ghép đôi với máy GV phòng {Room}, vân tay {Fp}.", cfg.RoomId, Fingerprint.Pretty(cfg.TeacherFingerprint));
+            return true;
+        }
+        if (!_unpairedLogged)
+        {
+            _log.LogInformation("Chưa ghép đôi với máy GV phòng {Room}: chờ dịch vụ QLPM Helper tìm máy GV (Console mở đúng tên phòng).", cfg.RoomId);
+            _unpairedLogged = true;
+        }
+        return false;
+    }
 
     private bool ValidateTeacherCertificate(object sender, X509Certificate? certificate, X509Chain? chain, SslPolicyErrors errors)
     {

@@ -60,6 +60,25 @@ Console → unicast   {"t":"teacher","v":1,"room":"PHONG-TIN-1","port":47743,"fp
 - Gói trả lời **không được tin**. Agent bỏ gói nào sai phòng hoặc có `fp` khác vân tay đã pin, và ghi cảnh báo. Ngay cả gói khớp cũng chỉ cho Agent biết địa chỉ; danh tính GV vẫn được xác minh lại ở bước TLS.
 - Nếu `teacherHost` trong `student.json` khác rỗng, Agent bỏ qua bước dò và kết nối thẳng tới host đó.
 - Mỗi gói dài tối đa 1024 byte.
+- **Không khai báo `discoveryNetworks`** thì bước 4 quét dải /22 quanh IP của từng card thật của máy HS (vd. 192.168.1.20 → 192.168.0.0–192.168.3.255), tối đa 4 dải. Mọi lần quét đều bỏ mạng con của chính máy HS (broadcast đã phủ, và unicast tới cả mạng LAN sinh hàng trăm yêu cầu ARP). Socket dò tắt `SIO_UDP_CONNRESET` để lỗi ICMP từ các địa chỉ không ai nghe không làm hỏng vòng nhận.
+
+### 2a. Liệt kê phòng và ghép đôi lần đầu (cài máy HS không cần student.json, thêm ngày 2026-12-19)
+
+```
+Trình cài HS → broadcast  {"t":"discover","v":1,"room":"*"}
+Mọi Console → unicast     {"t":"teacher","v":1,"room":"<phòng của nó>","port":47743,"fp":"<64 hex>","name":"<tên GV>"}
+```
+
+- `room = "*"`: mọi Console trả lời bằng phòng của chính nó. Trình cài HS (`installer\scripts\find-rooms.ps1`) hiện danh sách phòng đang mở: chọn phòng thì điền luôn vân tay và IP máy GV (`teacherHints`). Trả lời chỉ chứa thông tin công khai.
+- Máy GV đang tắt: gõ tên phòng, để trống vân tay. `student.json` khi đó có `teacherFingerprint: ""` = **chưa ghép đôi**: máy không tin GV nào, Helper từ chối mọi lệnh ký (`not-configured`), Agent không kết nối và chỉ đọc lại `student.json` sau mỗi lần dò.
+- **Ghép đôi (trust on first use)** do Helper (SYSTEM) làm, mỗi 10 giây khi chưa ghép (`TeacherPairing`):
+  1. hỏi tên phòng (IP gợi ý + broadcast, không ai trả lời thì quét dải như bước 4), bỏ trả lời từ chính máy HS (loopback và mọi IP của máy, để học sinh không tự dựng Console giả trên máy mình);
+  2. đúng **một** vân tay trả lời, hỏi lại lần hai sau 1 giây vẫn đúng một vân tay đó (nhiều vân tay = trùng tên phòng hoặc có máy giả: **không ghép**, ghi cảnh báo);
+  3. kết nối TLS tới máy đó: SPKI của chứng chỉ phải đúng vân tay đã xưng;
+  4. ghi vân tay và IP máy GV vào `student.json` (file chỉ SYSTEM/Admin sửa được). Từ đó chỉ đổi được bằng đổi khóa đã ký (§ đổi khóa GV).
+- Máy HS mới vẫn phải được GV bấm **Duyệt máy** trên Console (xác thực máy, §7), nên máy lạ ghép được cũng chưa vào được phòng.
+- Console khi mở phòng hỏi thử tên phòng trong mạng; có máy GV khác cùng tên thì ghi cảnh báo để GV đổi tên (tên mặc định `PHONG-1` dễ trùng giữa các phòng).
+- **Rủi ro còn lại:** ghép lần đầu tin máy GV trả lời trong mạng. Kẻ gian mở Console cùng tên phòng trước khi GV thật mở (và GV thật chưa mở) có thể được ghép. Muốn chắc chắn: chọn phòng trong danh sách lúc cài (đối chiếu "mã" 8 ký tự với vân tay trên Console), hoặc cài bằng `student.json`.
 
 ## 3. Kênh TLS (TCP, cổng 47743)
 

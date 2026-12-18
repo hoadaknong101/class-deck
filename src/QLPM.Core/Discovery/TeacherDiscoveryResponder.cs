@@ -54,7 +54,10 @@ public sealed class TeacherDiscoveryResponder : IDisposable
             if (request is not { T: DiscoveryPacket.DiscoverType }) continue;
 
             var reply = _replyFactory();
-            if (!string.Equals(request.Room, reply.Room, StringComparison.OrdinalIgnoreCase)) continue;
+            // "*": trình cài máy HS hỏi "có những phòng nào" để HS chỉ cần chọn tên phòng. Trả lời chỉ chứa thông tin
+            // công khai (tên phòng, tên máy GV, vân tay khóa công khai, cổng).
+            if (request.Room != DiscoveryPacket.AnyRoom &&
+                !string.Equals(request.Room, reply.Room, StringComparison.OrdinalIgnoreCase)) continue;
 
             try
             {
