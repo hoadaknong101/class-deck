@@ -57,8 +57,11 @@ internal static class Probe
             }
             else
             {
-                endpoint = TeacherDiscovery.FindAsync(config.RoomId, config.TeacherFingerprint, config.DiscoveryPort,
-                    timeout, NullLogger.Instance, CancellationToken.None).GetAwaiter().GetResult();
+                endpoint = TeacherDiscovery.FindAsync(config.RoomId, config.TrustedTeacherFingerprints(), config.DiscoveryPort,
+                    timeout, NullLogger.Instance, CancellationToken.None, DiscoveryPlan.QuickTargets(config, null)).GetAwaiter().GetResult();
+                if (endpoint is null && DiscoveryPlan.SweepTargets(config) is { Count: > 0 } sweep)
+                    endpoint = TeacherDiscovery.FindAsync(config.RoomId, config.TrustedTeacherFingerprints(), config.DiscoveryPort,
+                        timeout, NullLogger.Instance, CancellationToken.None, sweep).GetAwaiter().GetResult();
             }
         }
         catch (SocketException) { endpoint = null; }

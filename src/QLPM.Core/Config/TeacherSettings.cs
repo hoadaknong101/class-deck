@@ -12,6 +12,11 @@ public sealed class TeacherSettings
     public string ListenAddress { get; set; } = "0.0.0.0";
     public int TlsPort { get; set; } = ProtocolConstants.DefaultTlsPort;
     public int DiscoveryPort { get; set; } = ProtocolConstants.DefaultDiscoveryPort;
+    /// <summary>
+    /// Dải mạng (CIDR) có máy GV, ghi vào student.json khi xuất để máy HS ở Wi-Fi/VLAN khác quét tìm GV khi IP máy GV đổi.
+    /// Rỗng = chỉ dùng IP hiện tại của máy GV và broadcast. Vd. ["192.168.0.0/22"].
+    /// </summary>
+    public List<string> DiscoveryNetworks { get; set; } = [];
     public int HeartbeatSeconds { get; set; } = ProtocolConstants.DefaultHeartbeatSeconds;
     /// <summary>Giao diện Console: "light", "dark" hoặc "system" (theo Windows).</summary>
     public string Theme { get; set; } = "system";

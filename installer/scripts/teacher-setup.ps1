@@ -11,6 +11,9 @@ param(
     [string]$AppDir = (Join-Path $env:ProgramFiles 'QLPM'),
     [int]$TlsPort = 47743,
     [int]$DiscoveryPort = 47744,
+    # Máy HS được kết nối tới: mạng con của máy này và các dải IP nội bộ (RFC 1918), để máy HS ở Wi-Fi/VLAN khác trong
+    # trường vẫn vào được. Chỉ cho mạng con: -RemoteAddress LocalSubnet
+    [string[]]$RemoteAddress = @('LocalSubnet', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16'),
     [string]$Summary,
     [string]$Log
 )
@@ -51,7 +54,7 @@ function Install-Qlpm {
     Remove-QlpmFirewall
     $common = @{
         Group = $FwGroup; Direction = 'Inbound'; Action = 'Allow'; Program = $ConsoleExe
-        Profile = 'Any'; RemoteAddress = 'LocalSubnet'
+        Profile = 'Any'; RemoteAddress = $RemoteAddress
     }
     New-NetFirewallRule @common -Name 'QLPM-Console-TCP-In' -DisplayName "QLPM Console - Kết nối máy học sinh (TCP $TlsPort)" `
         -Description 'QLPM: kênh TLS từ máy học sinh tới máy giáo viên. Do trình cài QLPM Giáo viên tạo, gỡ cài đặt sẽ xóa.' `
@@ -59,7 +62,7 @@ function Install-Qlpm {
     New-NetFirewallRule @common -Name 'QLPM-Console-UDP-In' -DisplayName "QLPM Console - Dò phòng (UDP $DiscoveryPort)" `
         -Description 'QLPM: máy học sinh broadcast tìm máy giáo viên. Do trình cài QLPM Giáo viên tạo, gỡ cài đặt sẽ xóa.' `
         -Protocol UDP -LocalPort $DiscoveryPort | Out-Null
-    Add-Summary "Firewall: mở TCP $TlsPort và UDP $DiscoveryPort cho Console, mọi profile (Domain, Private, Public), chỉ máy cùng subnet."
+    Add-Summary "Firewall: mở TCP $TlsPort và UDP $DiscoveryPort cho Console, mọi profile (Domain, Private, Public), nhận từ $($RemoteAddress -join , )."
 
     $profiles = Get-NetConnectionProfile -ErrorAction SilentlyContinue
     foreach ($p in $profiles) { Add-Summary "Mạng '$($p.InterfaceAlias)': $($p.NetworkCategory)" }

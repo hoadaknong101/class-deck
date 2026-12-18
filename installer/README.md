@@ -34,7 +34,7 @@ Cổng lấy từ code (`ProtocolConstants`, `TeacherServer`, `TeacherDiscovery`
 | GV | `QLPM-Console-UDP-In` "QLPM Console - Dò phòng (UDP 47744)" | UDP vào 47744 | `QLPM.Console.exe` |
 | HS | `QLPM-Agent-UDP-In` "QLPM Agent - Nhận trả lời dò máy GV (UDP)" | UDP vào, mọi cổng | `QLPM.Agent.exe` |
 
-- Áp cho cả ba profile Domain, Private, Public; chỉ nhận từ `LocalSubnet` (máy cùng mạng con). Nhóm firewall: "QLPM Giáo viên" / "QLPM Học sinh".
+- Áp cho cả ba profile Domain, Private, Public; chỉ nhận từ `LocalSubnet` và các dải IP nội bộ 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 (để máy HS ở Wi-Fi/VLAN khác vào được; chỉ muốn cùng mạng con thì chạy `teacher-setup.ps1 -RemoteAddress LocalSubnet`). Nhóm firewall: "QLPM Giáo viên" / "QLPM Học sinh".
 - Agent không mở cổng nghe. Luật của Agent cho gói trả lời dò phòng (unicast từ GV về cổng tạm) đi qua cả khi Group Policy tắt "unicast response to broadcast".
 - Wake-on-LAN (UDP 9) và kết nối TLS từ HS chỉ là chiều ra, không cần luật.
 - Trình cài xóa: luật cũ của chính nó, nhóm `QLPM` (tools\teacher-firewall.ps1), nhóm tạm `QLPM-Dev`, và **mọi luật CHẶN** gắn với `QLPM.Console.exe` / `QLPM.Agent.exe` / `QLPM.Helper.exe`. Windows tự tạo luật chặn khi ai đó bấm Hủy ở hộp thoại "Windows Defender Firewall has blocked some features", và luật chặn thắng luật cho phép.

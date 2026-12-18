@@ -37,7 +37,7 @@ Type: dirifempty; Name: "{app}\Console"
 Type: dirifempty; Name: "{app}"
 
 [Messages]
-WelcomeLabel2=Trình cài sẽ cài [name/ver] lên máy giáo viên.%n%nTrình cài cũng mở cổng tường lửa cho Console (TCP 47743, UDP 47744) ở mọi loại mạng, chỉ cho máy cùng mạng LAN, để máy học sinh tìm thấy máy này.%n%nPhần mềm đã kèm sẵn .NET, không cần cài thêm.
+WelcomeLabel2=Trình cài sẽ cài [name/ver] lên máy giáo viên.%n%nTrình cài cũng mở cổng tường lửa cho Console (TCP 47743, UDP 47744) ở mọi loại mạng, chỉ cho dải IP nội bộ (mạng LAN, kể cả Wi-Fi/VLAN khác trong trường), để máy học sinh tìm thấy máy này.%n%nPhần mềm đã kèm sẵn .NET, không cần cài thêm.
 FinishedLabel=Đã cài xong [name].%n%nMở Console, vào Cài đặt để đặt tên phòng và xuất file student.json, rồi dùng file đó khi cài QLPM Học sinh trên các máy học sinh.
 
 [Code]

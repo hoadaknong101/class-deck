@@ -188,9 +188,31 @@ public sealed partial class AgentClient
             return addresses.Length > 0 ? new IPEndPoint(addresses[0], cfg.TeacherPort) : null;
         }
 
-        return await TeacherDiscovery.FindAsync(cfg.RoomId, cfg.TrustedTeacherFingerprints(), cfg.DiscoveryPort,
-            _options.DiscoveryTimeout, _log, ct, _options.DiscoveryTargets, _options.DiscoveryBindAddress).ConfigureAwait(false);
+        if (_options.DiscoveryTargets is not null) // test
+            return await TeacherDiscovery.FindAsync(cfg.RoomId, cfg.TrustedTeacherFingerprints(), cfg.DiscoveryPort,
+                _options.DiscoveryTimeout, _log, ct, _options.DiscoveryTargets, _options.DiscoveryBindAddress).ConfigureAwait(false);
+
+        // Bước nhanh: IP GV lần trước, IP ghi trong student.json, broadcast. Không thấy thì quét các dải mạng khai báo
+        // (GV ở Wi-Fi/VLAN khác), tối đa mỗi phút một lần để không làm ồn mạng khi GV chưa mở phòng.
+        var found = await TeacherDiscovery.FindAsync(cfg.RoomId, cfg.TrustedTeacherFingerprints(), cfg.DiscoveryPort,
+            _options.DiscoveryTimeout, _log, ct, DiscoveryPlan.QuickTargets(cfg, _lastTeacher), _options.DiscoveryBindAddress).ConfigureAwait(false);
+        if (found is null && Environment.TickCount64 - _lastSweep >= 60_000)
+        {
+            var sweep = DiscoveryPlan.SweepTargets(cfg);
+            if (sweep.Count > 0)
+            {
+                _lastSweep = Environment.TickCount64;
+                _log.LogInformation("Dò GV ở {Count} địa chỉ trong các dải mạng khai báo.", sweep.Count);
+                found = await TeacherDiscovery.FindAsync(cfg.RoomId, cfg.TrustedTeacherFingerprints(), cfg.DiscoveryPort,
+                    _options.DiscoveryTimeout, _log, ct, sweep, _options.DiscoveryBindAddress).ConfigureAwait(false);
+            }
+        }
+        if (found is not null) _lastTeacher = found.Address;
+        return found;
     }
+
+    private IPAddress? _lastTeacher;
+    private long _lastSweep = long.MinValue / 2;
 
     private bool ValidateTeacherCertificate(object sender, X509Certificate? certificate, X509Chain? chain, SslPolicyErrors errors)
     {

@@ -1968,7 +1968,15 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
             TeacherHost = "",
             TeacherPort = _settings.TlsPort,
             DiscoveryPort = _settings.DiscoveryPort,
+            // Máy HS ở Wi-Fi/VLAN khác không nhận được broadcast: cho nó IP hiện tại của máy này để hỏi thẳng.
+            TeacherHints = QLPM.Core.Discovery.DiscoveryPlan.LocalTeacherHints() is { Count: > 0 } hints ? hints : null,
+            DiscoveryNetworks = _settings.DiscoveryNetworks is { Count: > 0 } nets ? [.. nets] : null,
         };
+        if (config.Validate() is { Count: > 0 } errors)
+        {
+            _logger.LogWarning("Cấu hình dò GV trong teacher.json có lỗi, bỏ qua dải mạng: {Errors}", string.Join(" ", errors));
+            config.DiscoveryNetworks = null;
+        }
         config.Save(path);
         _audit.Append("config.exported", new { room = config.RoomId, path });
         _logger.LogInformation("Đã xuất {Path}. Chép file này kèm bộ cài sang máy HS rồi chạy tools\\install-student.ps1.", path);

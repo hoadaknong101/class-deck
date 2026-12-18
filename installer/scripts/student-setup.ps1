@@ -13,6 +13,8 @@ param(
     [string]$RoomId,
     [string]$Fingerprint,
     [string]$TeacherHost = '',
+    # student.json Console xuất: lấy thêm teacherHints/discoveryNetworks (dò GV ở Wi-Fi/VLAN khác)
+    [string]$SourceConfig = '',
     [int]$TeacherPort = 47743,
     [int]$DiscoveryPort = 47744,
     [string]$Summary,
@@ -104,6 +106,18 @@ function Install-Qlpm {
             $cfg.previousTeacherFingerprint = $oldFp   # cài bằng student.json của khóa mới giữa lúc đổi khóa
         }
     }
+    # Dò GV qua mạng con: lấy từ file Console xuất, không có thì giữ của cấu hình đang dùng.
+    $src = $null
+    if ($SourceConfig -and (Test-Path -LiteralPath $SourceConfig)) {
+        try { $src = Get-Content -LiteralPath $SourceConfig -Raw -Encoding UTF8 | ConvertFrom-Json }
+        catch { Write-Log "Không đọc được $SourceConfig : $($_.Exception.Message)" }
+    }
+    foreach ($k in 'teacherHints', 'discoveryNetworks') {
+        $v = @()
+        if ($src -and $src.$k) { $v = @($src.$k) } elseif ($old -and $old.$k) { $v = @($old.$k) }
+        $v = @($v | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ -match '^[A-Za-z0-9.\-/:]{1,253}$' } | Select-Object -First 16)
+        if ($v.Count -gt 0) { $cfg[$k] = $v }
+    }
     $json = $cfg | ConvertTo-Json
     [IO.File]::WriteAllText($cfgPath, $json, (New-Object Text.UTF8Encoding($false)))
     Write-Log "Đã ghi student.json: phòng $RoomId, vân tay $fp, host '$TeacherHost'"
@@ -133,13 +147,13 @@ function Install-Qlpm {
         -Principal $principal -Settings $settings -Force | Out-Null
     Write-Log 'Đã tạo Scheduled Task.'
 
-    # --- Firewall: mọi profile (Domain, Private, Public), chỉ máy cùng subnet ---
+    # --- Firewall: mọi profile (Domain, Private, Public), chỉ dải IP nội bộ ---
     Remove-QlpmFirewall
     # Agent không mở cổng nghe nào. Luật này cho phép gói trả lời dò phòng (UDP unicast từ máy GV về cổng tạm của Agent)
     # kể cả khi chính sách nhóm tắt "unicast response to broadcast", và tránh hộp thoại hỏi firewall.
     New-NetFirewallRule -Name 'QLPM-Agent-UDP-In' -DisplayName 'QLPM Agent - Nhận trả lời dò máy GV (UDP)' -Group $FwGroup `
         -Description 'QLPM: máy giáo viên trả lời gói dò phòng. Do trình cài QLPM Học sinh tạo, gỡ cài đặt sẽ xóa.' `
-        -Direction Inbound -Action Allow -Protocol UDP -Program $AgentExe -Profile Any -RemoteAddress LocalSubnet | Out-Null
+        -Direction Inbound -Action Allow -Protocol UDP -Program $AgentExe -Profile Any -RemoteAddress LocalSubnet, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 | Out-Null
     $profiles = (Get-NetConnectionProfile -ErrorAction SilentlyContinue | ForEach-Object { "$($_.InterfaceAlias): $($_.NetworkCategory)" }) -join ', '
     Add-Summary "Firewall: đã tạo luật cho Agent (mọi profile). Mạng hiện tại: $profiles"
 
@@ -165,7 +179,7 @@ function Install-Qlpm {
         '^tcpfail (\S+)' { Add-Summary "Kết nối thử: thấy máy GV tại $($Matches[1]) nhưng không mở được cổng TLS. Kiểm tra firewall máy GV (cài lại bằng trình cài QLPM Giáo viên)." }
         '^notfound' {
             Add-Summary 'Kết nối thử: CHƯA thấy máy GV. Agent vẫn tự dò lại liên tục.'
-            Add-Summary '  Kiểm tra: Console đang mở đúng phòng; máy GV cài bằng trình cài QLPM Giáo viên (để có luật firewall); hai máy cùng mạng LAN/subnet; Wi-Fi không bật cách ly máy khách (AP/client isolation). Nếu mạng chặn broadcast, cài lại và điền địa chỉ IP máy GV.'
+            Add-Summary '  Kiểm tra: Console đang mở đúng phòng; máy GV cài bằng trình cài QLPM Giáo viên (để có luật firewall); hai máy cùng mạng nội bộ; Wi-Fi không bật cách ly máy khách (AP/client isolation). Máy HS ở Wi-Fi/VLAN khác máy GV: dùng student.json xuất từ Console bản mới (có sẵn IP máy GV), hoặc cài lại và điền địa chỉ IP máy GV.'
         }
         default { Add-Summary "Kết nối thử: không chạy được ($res)." }
     }

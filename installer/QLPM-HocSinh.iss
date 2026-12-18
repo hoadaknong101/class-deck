@@ -132,7 +132,7 @@ begin
 end;
 
 var
-  CfgRoom, CfgFp, CfgHost: String;
+  CfgRoom, CfgFp, CfgHost, CfgFile: String;
 
 { Nạp student.json vào CfgRoom/CfgFp/CfgHost và cổng. Trả False nếu không đọc được hoặc thiếu trường. }
 function LoadConfigFile(const FileName: String): Boolean;
@@ -152,6 +152,7 @@ begin
   if V <> '' then TeacherPort := StrToIntDef(V, 47743);
   V := JsonValue(Json, 'discoveryPort');
   if V <> '' then DiscoveryPort := StrToIntDef(V, 47744);
+  CfgFile := FileName;
   Result := True;
   Log('Đã đọc cấu hình từ ' + FileName);
 end;
@@ -325,7 +326,7 @@ begin
     + 'Máy giáo viên:' + NewLine + Space + HostText + NewLine + NewLine
     + 'Cài vào:' + NewLine + Space + ExpandConstant('{app}') + NewLine + NewLine
     + 'Sẽ tạo:' + NewLine + Space + 'Dịch vụ QLPM Helper (LocalSystem), tác vụ chạy QLPM Agent khi đăng nhập,' + NewLine
-    + Space + 'luật tường lửa cho Agent (mọi loại mạng, chỉ máy cùng mạng LAN).';
+    + Space + 'luật tường lửa cho Agent (mọi loại mạng, chỉ dải IP nội bộ).';
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
@@ -350,7 +351,7 @@ begin
     SummaryFile := ExpandConstant('{tmp}\ket-qua.txt');
     Code := RunSetupScript(ExpandConstant('{app}\uninstall\{#ProductSlug}\student-setup.ps1'),
       '-Action Install -AppDir ' + PsQuote(ExpandConstant('{app}'))
-      + ' -RoomId ' + PsQuote(CfgRoom) + ' -Fingerprint ' + PsQuote(CfgFp) + ' -TeacherHost ' + PsQuote(CfgHost)
+      + ' -RoomId ' + PsQuote(CfgRoom) + ' -Fingerprint ' + PsQuote(CfgFp) + ' -TeacherHost ' + PsQuote(CfgHost) + ' -SourceConfig ' + PsQuote(CfgFile)
       + ' -TeacherPort ' + IntToStr(TeacherPort) + ' -DiscoveryPort ' + IntToStr(DiscoveryPort)
       + ' -Summary ' + PsQuote(SummaryFile) + ' -Log ' + PsQuote(SetupLogPath()));
     ShowResult(ReadSummary(SummaryFile), Code = 0);

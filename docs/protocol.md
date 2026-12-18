@@ -47,6 +47,16 @@ Console → unicast   {"t":"teacher","v":1,"room":"PHONG-TIN-1","port":47743,"fp
 ```
 
 - Agent gửi gói dò tới 255.255.255.255, tới broadcast có hướng của từng card IPv4 đang bật, và tới 127.0.0.1.
+- **Khác mạng con (nhiều Wi-Fi/VLAN, thêm ngày 2026-12-18).** Broadcast không qua router, nên máy HS ở Wi-Fi/VLAN khác dải IP với máy GV không nhận được trả lời. Agent hỏi thêm bằng unicast, theo thứ tự:
+  1. IP GV lần trước tìm thấy (nhớ trong lúc Agent chạy);
+  2. `teacherHints` trong `student.json`: IP các card của máy GV lúc Console xuất file (card thật trước, card ảo Hyper-V/WSL sau, bỏ 169.254.x), tối đa 8 mục, có thể là tên máy;
+  3. broadcast như trên;
+  4. nếu vẫn không thấy: từng địa chỉ trong `discoveryNetworks` (CIDR, tiền tố 16–32, tổng tối đa 4096 địa chỉ ≈ 4 dải /22), nghỉ 5 ms sau mỗi 256 gói, tối đa mỗi phút một lượt. GV khai báo ở `teacher.json` → `discoveryNetworks`, Console chép vào `student.json` khi xuất.
+  
+  Mọi gói trả lời vẫn phải đúng phòng và đúng vân tay, nên hỏi thêm địa chỉ không làm giảm an toàn. Gói dò không đi qua NAT theo chiều vào: nếu mỗi Wi-Fi là một router riêng có NAT, máy HS phía sau NAT vẫn hỏi được máy GV ở mạng phía trên (gói trả lời đi ngược qua NAT), nhưng máy GV nằm sau NAT của router khác thì máy HS không tới được.
+- **Giới hạn:** `teacherHints` là IP lúc xuất file. Máy GV nhận IP mới qua DHCP thì gợi ý cũ hết đúng; khi đó chỉ còn broadcast (cùng mạng con) và `discoveryNetworks`. Cách chắc nhất là đặt IP cố định (DHCP reservation) cho máy GV trên router, hoặc điền IP máy GV ở trình cài HS (`teacherHost`).
+- **Tường lửa:** luật của Console (máy GV) và Agent (máy HS) nhận từ `LocalSubnet` và các dải nội bộ 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 (trước đây chỉ `LocalSubnet`, nên máy HS khác mạng con bị tường lửa máy GV chặn dù đã biết IP). Kết nối TLS vẫn cần xác thực máy (§7) và đúng vân tay GV.
+- **Router/Wi-Fi phải cho đi:** UDP 47744 và TCP 47743 giữa các mạng con. Wi-Fi khách (guest) và "AP/client isolation" thường chặn liên lạc giữa máy với nhau: QLPM không vượt qua được, phải tắt trên router.
 - Gói trả lời **không được tin**. Agent bỏ gói nào sai phòng hoặc có `fp` khác vân tay đã pin, và ghi cảnh báo. Ngay cả gói khớp cũng chỉ cho Agent biết địa chỉ; danh tính GV vẫn được xác minh lại ở bước TLS.
 - Nếu `teacherHost` trong `student.json` khác rỗng, Agent bỏ qua bước dò và kết nối thẳng tới host đó.
 - Mỗi gói dài tối đa 1024 byte.
