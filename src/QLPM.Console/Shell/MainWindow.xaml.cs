@@ -63,6 +63,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     private readonly QLPM.Core.Classroom.AssignmentBook _assignments;
     private readonly QLPM.Core.Classroom.QuizBook _quizzes;
     private readonly QLPM.Core.Classroom.LessonBoard _lessons = new();
+    /// <summary>Lớp học, học sinh (dùng chung mọi phòng) và thư viện đề thi.</summary>
+    private readonly QLPM.Core.Classroom.ClassBook _classBook = new(QLPM.Core.Classroom.ClassBook.DefaultPath);
+    private readonly QLPM.Core.Classroom.ExamLibrary _examLibrary = new(QLPM.Core.Classroom.ExamLibrary.DefaultFolder);
     private TeacherIdentity? _identity;
     private TeacherServer? _server;
     private MachineRoster? _roster;
@@ -472,7 +475,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         [
             ("room", RoomNav), ("give", GiveButton), ("submissions", SubmissionsButton), ("quiz", QuizButton),
             ("lesson", LessonButton), ("chat", ChatNav), ("web", WebButton), ("log", LogNav), ("settings", SettingsNav),
-            ("students", StudentsNav), ("devices", DevicesNav), ("repairs", RepairsNav), ("report", ReportNav),
+            ("students", StudentsNav), ("classes", ClassesNav), ("exams", ExamLibraryNav), ("devices", DevicesNav), ("repairs", RepairsNav), ("report", ReportNav),
         ];
         foreach (var (k, button) in nav) button.Tag = k == key ? "active" : null;
         if (key == "log")
@@ -1880,6 +1883,52 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
             new StudentsPage(_settings.RoomId, _studentList, () => _rows.Select(r => r.MachineName).ToList(), () => _settings.ClassName));
     }
 
+    // ───────────── Quản lý lớp học, thư viện đề thi ─────────────
+
+    private void ClassesNav_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectPage("classes")) return;
+        OpenPage("classes", "Quản lý lớp học", Wpf.Ui.Controls.SymbolRegular.PeopleCommunity24,
+            new QLPM.Console.Features.Classes.ClassesPage(_classBook, UseClassForRoom));
+    }
+
+    /// <summary>Chép lớp sang danh sách HS của phòng đang mở (trang Học sinh): giữ máy đã xếp của HS trùng mã/họ tên.</summary>
+    private string UseClassForRoom(QLPM.Core.Classroom.SchoolClass cls)
+    {
+        if (_studentList is null) return "Chưa mở phòng máy.";
+        var current = _studentList.All;
+        var old = current.Where(s => string.Equals(s.ClassName, cls.Name, StringComparison.OrdinalIgnoreCase)).ToList();
+        var entries = cls.Students.Select((s, i) =>
+        {
+            var match = old.FirstOrDefault(o => s.Code is { Length: > 0 } c && string.Equals(o.StudentCode, c, StringComparison.OrdinalIgnoreCase))
+                        ?? old.FirstOrDefault(o => string.Equals(o.FullName, s.FullName, StringComparison.CurrentCultureIgnoreCase));
+            return new StudentEntry(s.FullName, s.Code, cls.Name, match?.Machine, i + 1);
+        }).ToList();
+        _studentList.ReplaceAll(current.Where(s => !old.Contains(s)).Concat(entries));
+        int seated = entries.Count(e => e.Machine is not null);
+        if (string.IsNullOrWhiteSpace(_settings.ClassName)) // chưa ghi lớp đang dạy: lấy lớp này để tên HS hiện trên ô máy
+        {
+            ClassBox.Text = cls.Name;
+            ClassInfo_LostFocus(this, new RoutedEventArgs());
+        }
+        AnnotateAll();
+        return $"Đã chép {entries.Count} học sinh lớp {cls.Name} sang phòng {_settings.RoomId} ({seated} giữ máy đã xếp)." +
+               "\n\nXếp máy cho HS còn lại ở trang Học sinh (nút Xếp máy tự động). Tên HS hiện trên ô máy khi ô Lớp ở trang Phòng máy là \"" + cls.Name + "\".";
+    }
+
+    private void ExamLibraryNav_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectPage("exams")) return;
+        OpenPage("exams", "Thư viện đề thi", Wpf.Ui.Controls.SymbolRegular.Library24,
+            new QLPM.Console.Features.Exams.ExamLibraryPage(_examLibrary, () => _classBook.Grades, UseExamForQuiz));
+    }
+
+    /// <summary>"Dùng tổ chức thi": mở trang Thi với đề này.</summary>
+    private void UseExamForQuiz(QLPM.Core.Classroom.ExamPaper paper)
+    {
+        if (!SelectPage("quiz")) Quiz_Click(this, new RoutedEventArgs());
+        if (_pages.TryGetValue("quiz", out var open) && open.Page is QuizPage quiz) quiz.LoadExam(paper);
+    }
     private void DevicesNav_Click(object sender, RoutedEventArgs e) => OpenDevices();
 
     private void OpenDevices()

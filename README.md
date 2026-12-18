@@ -11,6 +11,8 @@ Giáo viên làm việc trên một cửa sổ Console:
 - Bật máy (Wake-on-LAN, kể cả qua VLAN), tắt, khởi động lại, đăng xuất. Lọc Internet, đóng trình duyệt, đổi IP/DNS, cài phần mềm từ xa.
 - Giao bài, thu bài, gửi tệp. Thi trắc nghiệm có chế độ thi nghiêm ngặt, bình chọn, bài giảng và game HTML, gọi học sinh ngẫu nhiên.
 - Quản lý học sinh theo lớp, thiết bị, sổ sửa chữa, nhiệt độ máy và gợi ý bảo trì. Nhập, xuất Excel và báo cáo.
+- Quản lý lớp học: lớp, khối, môn, năm học; học sinh (mã, họ tên, ngày sinh, giới tính); nhập danh sách xuất từ vnEdu (.xls) hoặc Excel, thêm nhanh nhiều học sinh, gộp hồ sơ trùng, chép một lớp sang phòng máy để xếp chỗ.
+- Thư viện đề thi: nhập đề từ Word (đáp án tô đỏ hoặc gạch chân, hoặc bảng đáp án cuối đề) và Excel (trang `CauHoi`), soạn đề 3 dạng câu (nhiều lựa chọn, đúng/sai, trả lời ngắn), xem trước và in, nhân bản, xuất Word/Excel/gói `.qlpmexam`, đưa đề sang trang Thi. File mẫu Word và Excel xuất ngay trong trang.
 - Trợ lý AI chạy bằng Ollama trên máy hoặc Amazon Bedrock: trò chuyện ngay trong cửa sổ chính, soạn bài giảng HTML từ tài liệu tải lên.
 
 Phần bảo mật:
@@ -96,6 +98,8 @@ Không cần admin và không mở cổng ra mạng. Mỗi lệnh chạy trong m
 | Log Console và Agent | `%LocalAppData%\QLPM\logs\` |
 | Cấu hình máy HS | `%ProgramData%\QLPM\student.json` (chỉ Admin và SYSTEM ghi được) |
 | Log Helper | `%ProgramData%\QLPM\logs\helper.log` và Event Log Application |
+| Lớp học, học sinh | `%LocalAppData%\QLPM\classes\classes.json` |
+| Đề thi (máy GV) | `C:\QLPM\Đề thi\*.qlpmexam`, đề đã xóa ở `C:\QLPM\Đề thi\Đã xóa` |
 | Bài nộp (máy GV) | `C:\QLPM\Bài nộp` |
 | Bài tập, tệp GV gửi (máy HS) | `C:\QLPM\Bài tập`, `C:\QLPM\Tệp từ giáo viên` |
 | Nhật ký cài đặt | `C:\Program Files\QLPM\uninstall\<giao-vien hoặc hoc-sinh>\cai-dat.log` |

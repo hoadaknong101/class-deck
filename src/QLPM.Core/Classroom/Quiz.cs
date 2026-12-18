@@ -89,6 +89,26 @@ public static partial class QuizText
 
     public sealed record ParseResult(List<QuizKeyQuestion> Questions, List<string> Errors);
 
+    /// <summary>Đề có đáp án → văn bản soạn đề (đọc lại bằng <see cref="Parse"/> ra đúng đề đó).</summary>
+    public static string Format(IReadOnlyList<QuizKeyQuestion> key)
+    {
+        var sb = new StringBuilder();
+        int n = 0;
+        foreach (var k in key)
+        {
+            n++;
+            sb.Append("Câu ").Append(n).Append(": ").Append(k.Question.Text.Trim());
+            sb.Append(" (").Append(k.Question.Points.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)).Append(" điểm)\n");
+            for (int i = 0; i < k.Question.Choices.Count; i++)
+            {
+                if (k.Correct.Contains(i)) sb.Append('*');
+                sb.Append((char)('A' + i)).Append(". ").Append(k.Question.Choices[i].Replace('\n', ' ')).Append('\n');
+            }
+            sb.Append('\n');
+        }
+        return sb.ToString();
+    }
+
     public static ParseResult Parse(string text, bool requireAnswers)
     {
         var questions = new List<QuizKeyQuestion>();

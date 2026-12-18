@@ -51,6 +51,17 @@ public partial class QuizPage : HostedPage
 
     private void OnResult(QuizRecord record, QuizResult result) => _dirty = true; // gom cập nhật mỗi giây
 
+    /// <summary>"Dùng tổ chức thi" từ Thư viện đề: điền tên, thời lượng, câu hỏi (đã chuyển sang dạng thi được).</summary>
+    public void LoadExam(ExamPaper paper)
+    {
+        var (key, warnings) = ExamLibrary.ToQuiz(paper);
+        ExamMode.IsChecked = true;
+        TitleInput.Text = paper.Title.Length > 100 ? paper.Title[..100] : paper.Title;
+        DurationInput.Text = paper.DurationMinutes.ToString();
+        QuizText.Text = QLPM.Core.Classroom.QuizText.Format(key);
+        ErrorText.Text = key.Count == 0 ? "Đề không có câu nào thi được trên máy học sinh ở bản này." : string.Join("\n", warnings);
+    }
+
     private bool Poll => PollMode.IsChecked == true;
 
     private void Mode_Changed(object sender, RoutedEventArgs e)
