@@ -2,6 +2,36 @@
 
 Tài liệu này mô tả đúng những gì code đang làm sau M0 và phần M1 đã xong. Code nằm ở `src/QLPM.Core`.
 
+## 0. Cổng mạng (đổi ngày 2026-12-13)
+
+| Cổng | Giao thức | Ai mở | Dùng cho | Cấu hình |
+| --- | --- | --- | --- | --- |
+| 47743 | TCP, nghe | Console (máy GV) | Kênh TLS Agent ↔ Console (§3) | `teacher.json` → `tlsPort`; `student.json` → `teacherPort` |
+| 47744 | UDP, nghe | Console (máy GV) | Trả lời gói dò phòng (§2) | `teacher.json` → `discoveryPort`; `student.json` → `discoveryPort` |
+| 47745 | UDP multicast `239.255.77.77` | Agent (máy HS) nhận | Chiếu H.264 (§13) | `teacher.json` → `multicastGroup`, `multicastPort` (Console gửi kèm trong lệnh chiếu) |
+| cổng tạm | UDP | Agent | Gửi gói dò, nhận trả lời | không |
+| 9 | UDP, chỉ gửi | Console, máy HS làm wake-proxy | Wake-on-LAN | không |
+| 11434 | TCP, chỉ kết nối ra `127.0.0.1` | Console | Ollama (trợ lý AI cục bộ), nếu bật | `teacher.json` → `ai` |
+
+Agent và Helper không nghe cổng TCP nào. Helper nói chuyện với Agent qua named pipe, không qua mạng. Bài giảng/game chạy trong WebView2 bằng tên miền ảo, không mở cổng.
+
+**Vì sao đổi khỏi 7443/7444/7445.** Bản 0.1.0 dùng TCP 7443, đúng cổng của NetClass/PN.ClassControl (phần mềm quản lý phòng máy mà QLPM tham khảo; cổng đọc từ `student.json` của họ). Hai chương trình cùng nghe 7443 trên một máy GV thì:
+
+- NetClass mở trước: Console QLPM không mở được cổng và báo lỗi.
+- QLPM mở trước, rồi mở NetClass: NetClass vẫn mở được, và QLPM đang chạy bình thường thì mất máy HS (Andy gặp ngày 2026-12-13). Windows cho chương trình mở sau nghe cùng cổng trên một IP cụ thể (vd. `192.168.1.10:7443`) khi QLPM nghe ở `0.0.0.0` mà không dùng `SO_EXCLUSIVEADDRUSE`, và địa chỉ cụ thể thắng địa chỉ chung: kết nối mới từ máy HS tới IP đó đi vào NetClass. Máy HS QLPM từ chối chứng chỉ NetClass (sai vân tay) nên không vào được phòng. Đây là suy luận khớp triệu chứng; kiểm chứng bằng `netstat -ano | findstr :7443` khi cả hai cùng chạy: sẽ thấy hai dòng LISTENING (`0.0.0.0:7443` của QLPM và `<IP>:7443` của NetClass).
+
+Cổng mới 47743–47745 không có trong danh sách cổng IANA/nmap, và nằm dưới dải cổng động của Windows (49152–65535). Không có cổng nào chắc chắn không ai dùng; vì vậy cổng nào cũng đổi được trong `teacher.json`.
+
+**Khi cổng đã có chương trình khác giữ**, Console không chen vào (không `SO_REUSEADDR`, không tắt chương trình kia). Nó dừng mở phòng và báo:
+
+- tên chương trình và PID đang giữ cổng (đọc bảng `GetExtendedTcpTable`/`GetExtendedUdpTable` của Windows), hoặc
+- cổng nằm trong dải Windows giữ riêng (`netsh int ipv4 show excludedportrange`; Hyper-V, WSL, Docker hay giữ các dải này), hoặc
+- Windows từ chối (`AccessDenied`),
+
+kèm cách sửa: đổi cổng trong `teacher.json`, xuất lại cấu hình máy HS, mở tường lửa cổng mới. Nếu UDP lỗi thì cổng TCP vừa mở được đóng lại ngay. Cả socket TCP lẫn UDP dò phòng đều mở độc quyền (`ExclusiveAddressUse`), nên chương trình mở sau không chen vào cổng của Console được nữa (nó sẽ báo lỗi, Console vẫn giữ máy HS). Ngoại lệ: socket độc quyền vừa đóng mà còn kết nối cũ (TIME_WAIT) thì Windows chặn bind độc quyền thêm vài phút. Khi bind độc quyền lỗi mà không có chương trình nào đang nghe cổng, Console mở lại kiểu thường và ghi cảnh báo vào nhật ký, để GV dừng rồi mở lại phòng không phải đợi.
+
+**Chuyển cấu hình cũ.** `teacher.json` có đúng `tlsPort` 7443 và `discoveryPort` 7444 được đổi sang 47743/47744 khi Console đọc; `multicastPort` 7445 đổi sang 47745. `student.json` có đúng cặp `teacherPort` 7443, `discoveryPort` 7444 cũng vậy (Agent, Helper và trình cài bản mới). Cổng GV đã tự đổi khác cặp cũ thì giữ nguyên. Máy HS còn chạy Agent bản 0.1.0 vẫn dò ở 7444 nên sẽ không thấy Console mới: cài lại bản mới cho máy HS. Trình cài GV tạo lại luật tường lửa theo cổng mới (luật cùng tên được thay).
+
 ## 1. Danh tính và gốc tin cậy
 
 - **Khóa GV**: một cặp khóa ECDSA P-256, bọc trong chứng chỉ X.509 tự ký (`CN=QLPM Teacher <máy>`, EKU serverAuth, hạn 10 năm). Khóa này dùng cho **cả** TLS server **lẫn** ký lệnh.
@@ -9,19 +39,29 @@ Tài liệu này mô tả đúng những gì code đang làm sau M0 và phần M
 - **Vân tay** = SHA-256 của SubjectPublicKeyInfo (khóa công khai), viết thành 64 ký tự hex in hoa. Vân tay được pin theo khóa, không theo chứng chỉ.
 - Máy HS pin vân tay này trong `student.json`. **Không có `roomKey`** hay bí mật dùng chung nào. File cũ có `roomKey` vẫn đọc được, nhưng trường đó bị bỏ qua.
 
-## 2. Dò GV (UDP, cổng 7444)
+## 2. Dò GV (UDP, cổng 47744)
 
 ```
 Agent → broadcast   {"t":"discover","v":1,"room":"PHONG-TIN-1"}
-Console → unicast   {"t":"teacher","v":1,"room":"PHONG-TIN-1","port":7443,"fp":"<64 hex>","name":"<tên GV>"}
+Console → unicast   {"t":"teacher","v":1,"room":"PHONG-TIN-1","port":47743,"fp":"<64 hex>","name":"<tên GV>"}
 ```
 
 - Agent gửi gói dò tới 255.255.255.255, tới broadcast có hướng của từng card IPv4 đang bật, và tới 127.0.0.1.
+- **Khác mạng con (nhiều Wi-Fi/VLAN, thêm ngày 2026-12-18).** Broadcast không qua router, nên máy HS ở Wi-Fi/VLAN khác dải IP với máy GV không nhận được trả lời. Agent hỏi thêm bằng unicast, theo thứ tự:
+  1. IP GV lần trước tìm thấy (nhớ trong lúc Agent chạy);
+  2. `teacherHints` trong `student.json`: IP các card của máy GV lúc Console xuất file (card thật trước, card ảo Hyper-V/WSL sau, bỏ 169.254.x), tối đa 8 mục, có thể là tên máy;
+  3. broadcast như trên;
+  4. nếu vẫn không thấy: từng địa chỉ trong `discoveryNetworks` (CIDR, tiền tố 16–32, tổng tối đa 4096 địa chỉ ≈ 4 dải /22), nghỉ 5 ms sau mỗi 256 gói, tối đa mỗi phút một lượt. GV khai báo ở `teacher.json` → `discoveryNetworks`, Console chép vào `student.json` khi xuất.
+  
+  Mọi gói trả lời vẫn phải đúng phòng và đúng vân tay, nên hỏi thêm địa chỉ không làm giảm an toàn. Gói dò không đi qua NAT theo chiều vào: nếu mỗi Wi-Fi là một router riêng có NAT, máy HS phía sau NAT vẫn hỏi được máy GV ở mạng phía trên (gói trả lời đi ngược qua NAT), nhưng máy GV nằm sau NAT của router khác thì máy HS không tới được.
+- **Giới hạn:** `teacherHints` là IP lúc xuất file. Máy GV nhận IP mới qua DHCP thì gợi ý cũ hết đúng; khi đó chỉ còn broadcast (cùng mạng con) và `discoveryNetworks`. Cách chắc nhất là đặt IP cố định (DHCP reservation) cho máy GV trên router, hoặc điền IP máy GV ở trình cài HS (`teacherHost`).
+- **Tường lửa:** luật của Console (máy GV) và Agent (máy HS) nhận từ `LocalSubnet` và các dải nội bộ 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 (trước đây chỉ `LocalSubnet`, nên máy HS khác mạng con bị tường lửa máy GV chặn dù đã biết IP). Kết nối TLS vẫn cần xác thực máy (§7) và đúng vân tay GV.
+- **Router/Wi-Fi phải cho đi:** UDP 47744 và TCP 47743 giữa các mạng con. Wi-Fi khách (guest) và "AP/client isolation" thường chặn liên lạc giữa máy với nhau: QLPM không vượt qua được, phải tắt trên router.
 - Gói trả lời **không được tin**. Agent bỏ gói nào sai phòng hoặc có `fp` khác vân tay đã pin, và ghi cảnh báo. Ngay cả gói khớp cũng chỉ cho Agent biết địa chỉ; danh tính GV vẫn được xác minh lại ở bước TLS.
 - Nếu `teacherHost` trong `student.json` khác rỗng, Agent bỏ qua bước dò và kết nối thẳng tới host đó.
 - Mỗi gói dài tối đa 1024 byte.
 
-## 3. Kênh TLS (TCP, cổng 7443)
+## 3. Kênh TLS (TCP, cổng 47743)
 
 - Agent luôn là bên kết nối tới Console. TLS 1.2 hoặc 1.3, SNI cố định là `qlpm-teacher`.
 - Agent chấp nhận chứng chỉ server **chỉ khi** SHA-256(SPKI) khớp vân tay đã pin. Chuỗi CA và tên máy không được xét.
@@ -289,7 +329,7 @@ Khóa đi trong lệnh đã ký, qua kênh TLS, nên chỉ máy đã xác thực
 
 **Nén:** Console nén **một lần** (Media Foundation, Baseline, độ trễ thấp, khung khóa mỗi 3 giây và khi có máy xin) rồi gửi một lần cho cả lớp. Bitrate theo mức chất lượng: thấp 1,5 Mbit/s, vừa 3 Mbit/s, cao 6 Mbit/s. Khung khóa mang kèm SPS/PPS. Màn hình đứng yên vẫn gửi khung nhịp mỗi 500 ms để máy mới vào có hình.
 
-**Gói multicast (UDP, mặc định `239.255.77.77:7445`, TTL 1):** mỗi khung cắt thành các gói ≤ 1200 byte. Phần đầu 24 byte (magic `QV`, phiên bản, cờ khung khóa, thẻ luồng 4 byte, số khung, chỉ số/tổng số mảnh, rộng/cao) không mã hóa nhưng là AAD của AES-GCM. Phần thân là mảnh khung đã mã hóa kèm tag 16 byte. Nonce = salt ‖ số khung ‖ chỉ số mảnh, không lặp trong một buổi. Gói sai khóa, bị sửa hay thuộc luồng khác đều bị bỏ.
+**Gói multicast (UDP, mặc định `239.255.77.77:47745`, TTL 1):** mỗi khung cắt thành các gói ≤ 1200 byte. Phần đầu 24 byte (magic `QV`, phiên bản, cờ khung khóa, thẻ luồng 4 byte, số khung, chỉ số/tổng số mảnh, rộng/cao) không mã hóa nhưng là AAD của AES-GCM. Phần thân là mảnh khung đã mã hóa kèm tag 16 byte. Nonce = salt ‖ số khung ‖ chỉ số mảnh, không lặp trong một buổi. Gói sai khóa, bị sửa hay thuộc luồng khác đều bị bỏ.
 
 **Dự phòng unicast:** Agent không nhận được khung multicast nào trong 3 giây (switch chặn, khác VLAN, IGMP snooping không có querier, tường lửa) thì gửi `present-fb { stream, unicast: true }`. Console chuyển máy đó sang nhận `vframe { stream, seq, key, w, h, data }` qua TLS: cùng khung đã nén, không nén lại. Máy chậm bị bỏ khung như §9.
 

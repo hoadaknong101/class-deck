@@ -94,17 +94,28 @@ public sealed class TeacherServer : IAsyncDisposable
     public void Start()
     {
         var bind = IPAddress.Parse(_settings.ListenAddress);
-        _listener = new TcpListener(bind, _settings.TlsPort);
-        _listener.Start();
+        var listener = StartTcpListener(bind, _settings.TlsPort);
 
-        _discovery = new TeacherDiscoveryResponder(bind, _settings.DiscoveryPort, () => new DiscoveryPacket
+        TeacherDiscoveryResponder discovery;
+        try
         {
-            T = DiscoveryPacket.TeacherType,
-            Room = _settings.RoomId,
-            Port = TlsPort,
-            Fp = _identity.Fingerprint,
-            Name = _settings.TeacherName,
-        }, _log);
+            discovery = new TeacherDiscoveryResponder(bind, _settings.DiscoveryPort, () => new DiscoveryPacket
+            {
+                T = DiscoveryPacket.TeacherType,
+                Room = _settings.RoomId,
+                Port = TlsPort,
+                Fp = _identity.Fingerprint,
+                Name = _settings.TeacherName,
+            }, _log);
+        }
+        catch (SocketException ex)
+        {
+            listener.Stop(); // không để TCP mở dở khi UDP lỗi
+            if (IsPortConflict(ex)) throw PortDiagnostics.Diagnose(ProtocolType.Udp, _settings.DiscoveryPort, ex, "discoveryPort");
+            throw;
+        }
+        _listener = listener;
+        _discovery = discovery;
 
         _loops.Add(Task.Run(() => AcceptLoopAsync(_cts.Token)));
         _loops.Add(Task.Run(() => _discovery.RunAsync(_cts.Token)));
@@ -113,6 +124,48 @@ public sealed class TeacherServer : IAsyncDisposable
         _log.LogInformation("Console nghe TLS {Address}:{Port}, discovery UDP {DPort}, phòng {Room}.",
             bind, TlsPort, DiscoveryPort, _settings.RoomId);
     }
+
+    /// <summary>
+    /// Mở cổng TCP ở chế độ độc quyền (SO_EXCLUSIVEADDRUSE). Không có nó, Windows cho chương trình mở sau nghe cùng cổng
+    /// trên một IP cụ thể (vd. 192.168.1.10:cổng) trong khi Console nghe 0.0.0.0: kết nối từ máy HS tới IP đó sẽ vào
+    /// chương trình kia, Console vẫn "đang chạy" nhưng mất máy. Không bật ReuseAddress: cổng đã có người giữ thì báo rõ,
+    /// không chen vào cổng của họ.
+    /// </summary>
+    private TcpListener StartTcpListener(IPAddress bind, int port)
+    {
+        var listener = new TcpListener(bind, port) { ExclusiveAddressUse = true };
+        try
+        {
+            listener.Start();
+            return listener;
+        }
+        catch (SocketException ex) when (IsPortConflict(ex))
+        {
+            listener.Stop();
+            // Không ai đang nghe cổng này: lỗi do kết nối cũ của chính Console (TIME_WAIT sau khi dừng phòng) chặn bind
+            // độc quyền. Mở lại kiểu thường để GV không phải đợi vài phút; chỉ trường hợp này mới mất bảo vệ độc quyền.
+            if (OperatingSystem.IsWindows() && port != 0 &&
+                PortDiagnostics.FindOwners(ProtocolType.Tcp, port).All(o => o.ProcessId == Environment.ProcessId))
+            {
+                var fallback = new TcpListener(bind, port);
+                try
+                {
+                    fallback.Start();
+                    _log.LogWarning("Cổng TCP {Port}: không mở độc quyền được (còn kết nối cũ), đã mở kiểu thường.", port);
+                    return fallback;
+                }
+                catch (SocketException ex2) when (IsPortConflict(ex2))
+                {
+                    fallback.Stop();
+                    throw PortDiagnostics.Diagnose(ProtocolType.Tcp, port, ex2, "tlsPort");
+                }
+            }
+            throw PortDiagnostics.Diagnose(ProtocolType.Tcp, port, ex, "tlsPort");
+        }
+    }
+
+    private static bool IsPortConflict(SocketException ex) =>
+        ex.SocketErrorCode is SocketError.AddressAlreadyInUse or SocketError.AccessDenied;
 
     /// <summary>Gửi một file tới máy HS thành các gói blob nối tiếp (TCP tự điều tiết tốc độ).</summary>
     public async Task<bool> SendFileAsync(string machineName, string transferId, string path, IProgress<long>? progress = null, CancellationToken ct = default)

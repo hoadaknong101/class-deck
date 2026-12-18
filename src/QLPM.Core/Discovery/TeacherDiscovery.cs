@@ -34,8 +34,11 @@ public static class TeacherDiscovery
         using var udp = new UdpClient(new IPEndPoint(bindAddress ?? IPAddress.Any, 0)) { EnableBroadcast = true };
         byte[] request = new DiscoveryPacket { T = DiscoveryPacket.DiscoverType, Room = roomId }.ToBytes();
 
+        var sent = 0;
         foreach (var target in targets ?? DefaultTargets(discoveryPort))
         {
+            // Quét cả dải mạng (hàng nghìn gói): nghỉ một chút sau mỗi 256 gói để không tràn bộ đệm card/Wi-Fi.
+            if (++sent % 256 == 0) await Task.Delay(5, ct).ConfigureAwait(false);
             try
             {
                 await udp.SendAsync(request, target, ct).ConfigureAwait(false);

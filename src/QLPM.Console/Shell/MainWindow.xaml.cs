@@ -317,15 +317,17 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         {
             server.Start();
         }
-        catch (SocketException ex)
+        catch (Exception ex) when (ex is SocketException or QLPM.Core.Net.PortUnavailableException)
         {
             await server.DisposeAsync();
             _roster = null;
             _rows.Clear();
             _rowsByMachine.Clear();
             RoomMap.Clear();
-            _logger.LogError("Không mở được cổng {Port}/{DPort}: {Message}", _settings.TlsPort, _settings.DiscoveryPort, ex.Message);
-            return $"Không mở được cổng TLS {_settings.TlsPort} hoặc UDP {_settings.DiscoveryPort} (có thể một Console khác đang chạy): {ex.Message}";
+            _logger.LogError("Không mở được cổng TCP {Port}/UDP {DPort}: {Message}", _settings.TlsPort, _settings.DiscoveryPort, ex.Message);
+            return ex is QLPM.Core.Net.PortUnavailableException
+                ? ex.Message
+                : $"Không mở được cổng TCP {_settings.TlsPort} hoặc UDP {_settings.DiscoveryPort}: {ex.Message}";
         }
 
         _server = server;
@@ -1966,7 +1968,15 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
             TeacherHost = "",
             TeacherPort = _settings.TlsPort,
             DiscoveryPort = _settings.DiscoveryPort,
+            // Máy HS ở Wi-Fi/VLAN khác không nhận được broadcast: cho nó IP hiện tại của máy này để hỏi thẳng.
+            TeacherHints = QLPM.Core.Discovery.DiscoveryPlan.LocalTeacherHints() is { Count: > 0 } hints ? hints : null,
+            DiscoveryNetworks = _settings.DiscoveryNetworks is { Count: > 0 } nets ? [.. nets] : null,
         };
+        if (config.Validate() is { Count: > 0 } errors)
+        {
+            _logger.LogWarning("Cấu hình dò GV trong teacher.json có lỗi, bỏ qua dải mạng: {Errors}", string.Join(" ", errors));
+            config.DiscoveryNetworks = null;
+        }
         config.Save(path);
         _audit.Append("config.exported", new { room = config.RoomId, path });
         _logger.LogInformation("Đã xuất {Path}. Chép file này kèm bộ cài sang máy HS rồi chạy tools\\install-student.ps1.", path);

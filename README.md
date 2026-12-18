@@ -55,7 +55,7 @@ Trình cài cần Inno Setup 6 (`winget install JRSoftware.InnoSetup --scope use
 
 Dùng hai trình cài trong `artifacts\installer`:
 
-1. Cài `QLPM-GiaoVien-Setup-0.1.0.exe` lên máy giáo viên. Trình cài mở cổng tường lửa TCP 7443 và UDP 7444.
+1. Cài `QLPM-GiaoVien-Setup-0.1.0.exe` lên máy giáo viên. Trình cài mở cổng tường lửa TCP 47743 và UDP 47744 (bản 0.1.0 dùng 7443/7444, trùng cổng của phần mềm quản lý phòng máy khác nên đã đổi).
 2. Mở Console, đặt tên phòng, vào Cài đặt bấm **Xuất student.json…**.
 3. Đặt `student.json` cạnh `QLPM-HocSinh-Setup-0.1.0.exe` rồi cài lên từng máy học sinh. Cài hàng loạt thì dùng `/VERYSILENT` (xem [installer/README.md](installer/README.md)).
 

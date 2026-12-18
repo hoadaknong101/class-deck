@@ -12,6 +12,11 @@ public sealed class TeacherSettings
     public string ListenAddress { get; set; } = "0.0.0.0";
     public int TlsPort { get; set; } = ProtocolConstants.DefaultTlsPort;
     public int DiscoveryPort { get; set; } = ProtocolConstants.DefaultDiscoveryPort;
+    /// <summary>
+    /// Dải mạng (CIDR) có máy GV, ghi vào student.json khi xuất để máy HS ở Wi-Fi/VLAN khác quét tìm GV khi IP máy GV đổi.
+    /// Rỗng = chỉ dùng IP hiện tại của máy GV và broadcast. Vd. ["192.168.0.0/22"].
+    /// </summary>
+    public List<string> DiscoveryNetworks { get; set; } = [];
     public int HeartbeatSeconds { get; set; } = ProtocolConstants.DefaultHeartbeatSeconds;
     /// <summary>Giao diện Console: "light", "dark" hoặc "system" (theo Windows).</summary>
     public string Theme { get; set; } = "system";
@@ -46,7 +51,7 @@ public sealed class TeacherSettings
     public string PresentCodec { get; set; } = "auto";
     /// <summary>Nhóm multicast cho H.264; rỗng = gửi từng máy qua TLS (khi switch không hỗ trợ IGMP).</summary>
     public string MulticastGroup { get; set; } = "239.255.77.77";
-    public int MulticastPort { get; set; } = 7445;
+    public int MulticastPort { get; set; } = ProtocolConstants.DefaultMulticastPort;
     /// <summary>TTL gói multicast: 1 = chỉ trong mạng LAN của phòng (không qua router).</summary>
     public int MulticastTtl { get; set; } = 1;
     /// <summary>
@@ -63,6 +68,27 @@ public sealed class TeacherSettings
         (ip.GetAddressBytes()[0] & 0xF0) == 0xE0 && MulticastPort is > 0 and < 65536
             ? new System.Net.IPEndPoint(ip, MulticastPort) : null;
 
+    /// <summary>
+    /// teacher.json của bản 0.1.0 lưu sẵn 7443/7444/7445, trùng cổng ứng dụng quản lý phòng máy khác. Đúng nguyên bộ
+    /// cổng cũ (tức là chưa ai đổi tay) thì chuyển sang cổng mới. true nếu đã đổi.
+    /// </summary>
+    public bool MigrateLegacyPorts()
+    {
+        var changed = false;
+        if (TlsPort == ProtocolConstants.LegacyTlsPort && DiscoveryPort == ProtocolConstants.LegacyDiscoveryPort)
+        {
+            TlsPort = ProtocolConstants.DefaultTlsPort;
+            DiscoveryPort = ProtocolConstants.DefaultDiscoveryPort;
+            changed = true;
+        }
+        if (MulticastPort == ProtocolConstants.LegacyMulticastPort)
+        {
+            MulticastPort = ProtocolConstants.DefaultMulticastPort;
+            changed = true;
+        }
+        return changed;
+    }
+
     public static string DefaultPath => Path.Combine(QlpmPaths.UserDataDir, "teacher.json");
 
     public static TeacherSettings LoadOrDefault(string path)
@@ -70,7 +96,11 @@ public sealed class TeacherSettings
         try
         {
             if (File.Exists(path))
-                return JsonSerializer.Deserialize<TeacherSettings>(File.ReadAllText(path), QlpmJson.Options) ?? new();
+            {
+                var loaded = JsonSerializer.Deserialize<TeacherSettings>(File.ReadAllText(path), QlpmJson.Options) ?? new();
+                loaded.MigrateLegacyPorts();
+                return loaded;
+            }
         }
         catch (JsonException)
         {

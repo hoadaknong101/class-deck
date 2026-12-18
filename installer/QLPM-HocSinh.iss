@@ -132,7 +132,7 @@ begin
 end;
 
 var
-  CfgRoom, CfgFp, CfgHost: String;
+  CfgRoom, CfgFp, CfgHost, CfgFile: String;
 
 { Nạp student.json vào CfgRoom/CfgFp/CfgHost và cổng. Trả False nếu không đọc được hoặc thiếu trường. }
 function LoadConfigFile(const FileName: String): Boolean;
@@ -149,9 +149,10 @@ begin
   CfgFp := NormalizeFp(JsonValue(Json, 'teacherFingerprint'));
   CfgHost := JsonValue(Json, 'teacherHost');
   V := JsonValue(Json, 'teacherPort');
-  if V <> '' then TeacherPort := StrToIntDef(V, 7443);
+  if V <> '' then TeacherPort := StrToIntDef(V, 47743);
   V := JsonValue(Json, 'discoveryPort');
-  if V <> '' then DiscoveryPort := StrToIntDef(V, 7444);
+  if V <> '' then DiscoveryPort := StrToIntDef(V, 47744);
+  CfgFile := FileName;
   Result := True;
   Log('Đã đọc cấu hình từ ' + FileName);
 end;
@@ -170,9 +171,16 @@ end;
 
 function InitializeSetup(): Boolean;
 begin
-  TeacherPort := 7443;
-  DiscoveryPort := 7444;
+  TeacherPort := 47743;
+  DiscoveryPort := 47744;
   LoadConfigFile(InitialConfigFile());
+  { Bản 0.1.0 dùng 7443/7444, trùng TCP 7443 của phần mềm quản lý phòng máy khác: nâng cấp thì chuyển sang cổng mới }
+  if (TeacherPort = 7443) and (DiscoveryPort = 7444) then
+  begin
+    TeacherPort := 47743;
+    DiscoveryPort := 47744;
+    Log('Chuyển cổng cũ 7443/7444 sang 47743/47744.');
+  end;
   if ExpandConstant('{param:ROOM|}') <> '' then CfgRoom := ExpandConstant('{param:ROOM|}');
   if ExpandConstant('{param:FP|}') <> '' then CfgFp := NormalizeFp(ExpandConstant('{param:FP|}'));
   if ExpandConstant('{param:HOST|}') <> '' then CfgHost := ExpandConstant('{param:HOST|}');
@@ -318,7 +326,7 @@ begin
     + 'Máy giáo viên:' + NewLine + Space + HostText + NewLine + NewLine
     + 'Cài vào:' + NewLine + Space + ExpandConstant('{app}') + NewLine + NewLine
     + 'Sẽ tạo:' + NewLine + Space + 'Dịch vụ QLPM Helper (LocalSystem), tác vụ chạy QLPM Agent khi đăng nhập,' + NewLine
-    + Space + 'luật tường lửa cho Agent (mọi loại mạng, chỉ máy cùng mạng LAN).';
+    + Space + 'luật tường lửa cho Agent (mọi loại mạng, chỉ dải IP nội bộ).';
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
@@ -343,7 +351,7 @@ begin
     SummaryFile := ExpandConstant('{tmp}\ket-qua.txt');
     Code := RunSetupScript(ExpandConstant('{app}\uninstall\{#ProductSlug}\student-setup.ps1'),
       '-Action Install -AppDir ' + PsQuote(ExpandConstant('{app}'))
-      + ' -RoomId ' + PsQuote(CfgRoom) + ' -Fingerprint ' + PsQuote(CfgFp) + ' -TeacherHost ' + PsQuote(CfgHost)
+      + ' -RoomId ' + PsQuote(CfgRoom) + ' -Fingerprint ' + PsQuote(CfgFp) + ' -TeacherHost ' + PsQuote(CfgHost) + ' -SourceConfig ' + PsQuote(CfgFile)
       + ' -TeacherPort ' + IntToStr(TeacherPort) + ' -DiscoveryPort ' + IntToStr(DiscoveryPort)
       + ' -Summary ' + PsQuote(SummaryFile) + ' -Log ' + PsQuote(SetupLogPath()));
     ShowResult(ReadSummary(SummaryFile), Code = 0);
