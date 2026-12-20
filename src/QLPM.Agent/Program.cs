@@ -62,6 +62,7 @@ internal static class Program
         builder.Services.AddSingleton(new AgentOptions
         {
             Config = config,
+            ReloadConfig = () => StudentConfig.Load(configPath),
             HelperPipeName = builder.Configuration["pipe"] ?? QlpmPaths.HelperPipeName,
             JournalPath = Path.Combine(QlpmPaths.UserDataDir, "monitoring.jsonl"),
         });

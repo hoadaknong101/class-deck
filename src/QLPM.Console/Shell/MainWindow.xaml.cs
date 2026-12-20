@@ -63,6 +63,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     private readonly QLPM.Core.Classroom.AssignmentBook _assignments;
     private readonly QLPM.Core.Classroom.QuizBook _quizzes;
     private readonly QLPM.Core.Classroom.LessonBoard _lessons = new();
+    /// <summary>Lớp học, học sinh (dùng chung mọi phòng) và thư viện đề thi.</summary>
+    private readonly QLPM.Core.Classroom.ClassBook _classBook = new(QLPM.Core.Classroom.ClassBook.DefaultPath);
+    private readonly QLPM.Core.Classroom.ExamLibrary _examLibrary = new(QLPM.Core.Classroom.ExamLibrary.DefaultFolder);
     private TeacherIdentity? _identity;
     private TeacherServer? _server;
     private MachineRoster? _roster;
@@ -317,15 +320,17 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         {
             server.Start();
         }
-        catch (SocketException ex)
+        catch (Exception ex) when (ex is SocketException or QLPM.Core.Net.PortUnavailableException)
         {
             await server.DisposeAsync();
             _roster = null;
             _rows.Clear();
             _rowsByMachine.Clear();
             RoomMap.Clear();
-            _logger.LogError("Không mở được cổng {Port}/{DPort}: {Message}", _settings.TlsPort, _settings.DiscoveryPort, ex.Message);
-            return $"Không mở được cổng TLS {_settings.TlsPort} hoặc UDP {_settings.DiscoveryPort} (có thể một Console khác đang chạy): {ex.Message}";
+            _logger.LogError("Không mở được cổng TCP {Port}/UDP {DPort}: {Message}", _settings.TlsPort, _settings.DiscoveryPort, ex.Message);
+            return ex is QLPM.Core.Net.PortUnavailableException
+                ? ex.Message
+                : $"Không mở được cổng TCP {_settings.TlsPort} hoặc UDP {_settings.DiscoveryPort}: {ex.Message}";
         }
 
         _server = server;
@@ -333,7 +338,27 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         StatusText.Text = $"Đang nghe {_settings.ListenAddress}:{server.TlsPort} (TLS), UDP {server.DiscoveryPort} — phòng {room}";
         UpdateCommandButtons();
         UpdateRotationUi();
+        _ = WarnDuplicateRoomAsync(room, server.DiscoveryPort);
         return null;
+    }
+
+    /// <summary>
+    /// Máy HS cài chỉ với tên phòng sẽ KHÔNG tự ghép khi có hai máy GV cùng mở một tên phòng. Hỏi thử trong mạng
+    /// ngay khi mở phòng để GV biết mà đổi tên phòng.
+    /// </summary>
+    private async Task WarnDuplicateRoomAsync(string room, int discoveryPort)
+    {
+        try
+        {
+            var seen = await QLPM.Core.Discovery.TeacherDiscovery.CollectAsync(room, discoveryPort, TimeSpan.FromSeconds(2),
+                Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance, CancellationToken.None);
+            var others = seen.Where(a => !Fingerprint.Matches(a.Fingerprint, _identity?.Fingerprint)).ToList();
+            if (others.Count == 0) return;
+            _logger.LogWarning("Trong mạng còn {Count} máy GV khác cũng mở phòng {Room}: {List}. Máy HS cài chỉ với tên phòng sẽ không " +
+                               "tự ghép được: đặt tên phòng khác (vd. PHONG-TIN-1, PHONG-TIN-2).",
+                others.Count, room, string.Join(", ", others.Select(a => $"{a.Name} ({a.Address})")));
+        }
+        catch (Exception ex) when (ex is SocketException or IOException) { }
     }
 
     // ───────────── Cập nhật lưới ─────────────
@@ -450,7 +475,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         [
             ("room", RoomNav), ("give", GiveButton), ("submissions", SubmissionsButton), ("quiz", QuizButton),
             ("lesson", LessonButton), ("chat", ChatNav), ("web", WebButton), ("log", LogNav), ("settings", SettingsNav),
-            ("students", StudentsNav), ("devices", DevicesNav), ("repairs", RepairsNav), ("report", ReportNav),
+            ("students", StudentsNav), ("classes", ClassesNav), ("exams", ExamLibraryNav), ("devices", DevicesNav), ("repairs", RepairsNav), ("report", ReportNav),
         ];
         foreach (var (k, button) in nav) button.Tag = k == key ? "active" : null;
         if (key == "log")
@@ -1858,6 +1883,52 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
             new StudentsPage(_settings.RoomId, _studentList, () => _rows.Select(r => r.MachineName).ToList(), () => _settings.ClassName));
     }
 
+    // ───────────── Quản lý lớp học, thư viện đề thi ─────────────
+
+    private void ClassesNav_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectPage("classes")) return;
+        OpenPage("classes", "Quản lý lớp học", Wpf.Ui.Controls.SymbolRegular.PeopleCommunity24,
+            new QLPM.Console.Features.Classes.ClassesPage(_classBook, UseClassForRoom));
+    }
+
+    /// <summary>Chép lớp sang danh sách HS của phòng đang mở (trang Học sinh): giữ máy đã xếp của HS trùng mã/họ tên.</summary>
+    private string UseClassForRoom(QLPM.Core.Classroom.SchoolClass cls)
+    {
+        if (_studentList is null) return "Chưa mở phòng máy.";
+        var current = _studentList.All;
+        var old = current.Where(s => string.Equals(s.ClassName, cls.Name, StringComparison.OrdinalIgnoreCase)).ToList();
+        var entries = cls.Students.Select((s, i) =>
+        {
+            var match = old.FirstOrDefault(o => s.Code is { Length: > 0 } c && string.Equals(o.StudentCode, c, StringComparison.OrdinalIgnoreCase))
+                        ?? old.FirstOrDefault(o => string.Equals(o.FullName, s.FullName, StringComparison.CurrentCultureIgnoreCase));
+            return new StudentEntry(s.FullName, s.Code, cls.Name, match?.Machine, i + 1);
+        }).ToList();
+        _studentList.ReplaceAll(current.Where(s => !old.Contains(s)).Concat(entries));
+        int seated = entries.Count(e => e.Machine is not null);
+        if (string.IsNullOrWhiteSpace(_settings.ClassName)) // chưa ghi lớp đang dạy: lấy lớp này để tên HS hiện trên ô máy
+        {
+            ClassBox.Text = cls.Name;
+            ClassInfo_LostFocus(this, new RoutedEventArgs());
+        }
+        AnnotateAll();
+        return $"Đã chép {entries.Count} học sinh lớp {cls.Name} sang phòng {_settings.RoomId} ({seated} giữ máy đã xếp)." +
+               "\n\nXếp máy cho HS còn lại ở trang Học sinh (nút Xếp máy tự động). Tên HS hiện trên ô máy khi ô Lớp ở trang Phòng máy là \"" + cls.Name + "\".";
+    }
+
+    private void ExamLibraryNav_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectPage("exams")) return;
+        OpenPage("exams", "Thư viện đề thi", Wpf.Ui.Controls.SymbolRegular.Library24,
+            new QLPM.Console.Features.Exams.ExamLibraryPage(_examLibrary, () => _classBook.Grades, UseExamForQuiz));
+    }
+
+    /// <summary>"Dùng tổ chức thi": mở trang Thi với đề này.</summary>
+    private void UseExamForQuiz(QLPM.Core.Classroom.ExamPaper paper)
+    {
+        if (!SelectPage("quiz")) Quiz_Click(this, new RoutedEventArgs());
+        if (_pages.TryGetValue("quiz", out var open) && open.Page is QuizPage quiz) quiz.LoadExam(paper);
+    }
     private void DevicesNav_Click(object sender, RoutedEventArgs e) => OpenDevices();
 
     private void OpenDevices()
@@ -1966,7 +2037,15 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
             TeacherHost = "",
             TeacherPort = _settings.TlsPort,
             DiscoveryPort = _settings.DiscoveryPort,
+            // Máy HS ở Wi-Fi/VLAN khác không nhận được broadcast: cho nó IP hiện tại của máy này để hỏi thẳng.
+            TeacherHints = QLPM.Core.Discovery.DiscoveryPlan.LocalTeacherHints() is { Count: > 0 } hints ? hints : null,
+            DiscoveryNetworks = _settings.DiscoveryNetworks is { Count: > 0 } nets ? [.. nets] : null,
         };
+        if (config.Validate() is { Count: > 0 } errors)
+        {
+            _logger.LogWarning("Cấu hình dò GV trong teacher.json có lỗi, bỏ qua dải mạng: {Errors}", string.Join(" ", errors));
+            config.DiscoveryNetworks = null;
+        }
         config.Save(path);
         _audit.Append("config.exported", new { room = config.RoomId, path });
         _logger.LogInformation("Đã xuất {Path}. Chép file này kèm bộ cài sang máy HS rồi chạy tools\\install-student.ps1.", path);

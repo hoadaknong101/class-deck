@@ -31,6 +31,7 @@ public sealed class HelperWorker(HelperOptions options, WebPolicyManager web, Wi
 
         if (LoadConfig() is null)
             log.LogWarning("Chưa có student.json hợp lệ; Helper sẽ từ chối mọi lệnh tới khi có.");
+        _ = Task.Run(() => PairLoopAsync(stoppingToken), CancellationToken.None);
 
         // Lọc web: áp lại nếu còn hạn thuê, gỡ nếu đã hết (vd. máy tắt giữa giờ). Sau đó kiểm tra hạn mỗi 5s.
         try { web.Restore(); }
@@ -141,6 +142,48 @@ public sealed class HelperWorker(HelperOptions options, WebPolicyManager web, Wi
                 log.LogError("Không ghi được student.json khi {What}: {Message}", what, ex.Message);
                 return "io-error";
             }
+        }
+    }
+
+    /// <summary>
+    /// Máy cài chỉ với tên phòng (student.json chưa có vân tay GV): định kỳ tìm máy GV duy nhất của phòng và ghi khóa của
+    /// nó vào student.json (xem <see cref="QLPM.Core.Discovery.TeacherPairing"/>). Đã ghép thì không làm gì nữa.
+    /// </summary>
+    private async Task PairLoopAsync(CancellationToken ct)
+    {
+        var pairing = new QLPM.Core.Discovery.TeacherPairing();
+        string? lastStatus = null;
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                if (LoadConfig() is { IsPaired: false } config)
+                {
+                    var result = await pairing.TryPairAsync(config, log, ct).ConfigureAwait(false);
+                    if (result.Ok)
+                    {
+                        string room = config.RoomId;
+                        string? error = UpdateConfig(c => QLPM.Core.Discovery.TeacherPairing.Apply(c, room, result.Teacher!), "ghép đôi máy GV");
+                        if (error is null)
+                            log.LogWarning("Đã ghép đôi với máy GV {Name} ({Address}) của phòng {Room}, vân tay {Fp}. Từ nay chỉ tin khóa này.",
+                                result.Teacher!.Name, result.Teacher.Address, room, Fingerprint.Pretty(result.Teacher.Fingerprint));
+                        else
+                            log.LogWarning("Không ghi được kết quả ghép đôi: {Error}", error);
+                    }
+                    else if (result.Status != lastStatus)
+                    {
+                        log.LogInformation("Chưa ghép đôi với máy GV phòng {Room}: {Status}.", config.RoomId, result.Status);
+                    }
+                    lastStatus = result.Status;
+                }
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
+            catch (Exception ex) when (ex is System.Net.Sockets.SocketException or IOException or InvalidOperationException)
+            {
+                log.LogInformation("Ghép đôi lỗi: {Message}", ex.Message);
+            }
+            try { await Task.Delay(TimeSpan.FromSeconds(10), ct).ConfigureAwait(false); }
+            catch (OperationCanceledException) { break; }
         }
     }
 

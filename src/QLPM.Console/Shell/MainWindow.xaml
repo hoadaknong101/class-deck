@@ -1,4 +1,4 @@
-﻿<ui:FluentWindow x:Class="QLPM.Console.Shell.MainWindow"
+<ui:FluentWindow x:Class="QLPM.Console.Shell.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
@@ -308,6 +308,13 @@
                                 <TextBlock Text="Thi / Bình chọn"/>
                             </StackPanel>
                         </Button>
+                        <Button x:Name="ExamLibraryNav" Style="{StaticResource NavItem}" Click="ExamLibraryNav_Click" AutomationProperties.Name="Thư viện đề thi"
+                                ToolTip="Đề kiểm tra: nhập Word/Excel, soạn, xem trước, nhân bản, dùng để tổ chức thi">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="Library24" Style="{StaticResource NavIcon}" Foreground="#4F46E5"/>
+                                <TextBlock Text="Thư viện đề thi"/>
+                            </StackPanel>
+                        </Button>
                         <Button x:Name="LessonButton" Style="{StaticResource NavItem}" Click="Lesson_Click" AutomationProperties.Name="Bài giảng / Game"
                                 ToolTip="Mở bài giảng hoặc game HTML trên các máy đang chọn (hoặc mọi máy trực tuyến)">
                             <StackPanel Orientation="Horizontal">
@@ -322,8 +329,15 @@
                                 <TextBlock Text="Trò chuyện với AI"/>
                             </StackPanel>
                         </Button>
+                        <Button x:Name="ClassesNav" Style="{StaticResource NavItem}" Click="ClassesNav_Click" AutomationProperties.Name="Quản lý lớp học"
+                                ToolTip="Lớp, khối, học sinh (nhập từ vnEdu/Excel), dùng chung cho mọi phòng máy">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="PeopleCommunity24" Style="{StaticResource NavIcon}" Foreground="#0891B2"/>
+                                <TextBlock Text="Quản lý lớp học"/>
+                            </StackPanel>
+                        </Button>
                         <Button x:Name="StudentsNav" Style="{StaticResource NavItem}" Click="StudentsNav_Click" AutomationProperties.Name="Học sinh"
-                                ToolTip="Danh sách học sinh theo lớp, gắn máy; nhập/xuất Excel">
+                                ToolTip="Xếp chỗ: học sinh của phòng này theo máy (tên hiện trên ô máy); nhập/xuất Excel">
                             <StackPanel Orientation="Horizontal">
                                 <ui:SymbolIcon Symbol="People24" Style="{StaticResource NavIcon}" Foreground="#0D9488"/>
                                 <TextBlock Text="Học sinh"/>
@@ -699,7 +713,7 @@
                                         <ui:Button x:Name="ExportButton" DockPanel.Dock="Right" Icon="{ui:SymbolIcon Save24}" Content="Xuất student.json…"
                                                    Click="Export_Click" IsEnabled="False" ToolTip="Xuất file cấu hình để cài Agent lên máy học sinh"/>
                                         <TextBlock Style="{StaticResource HintText}" VerticalAlignment="Center" Margin="0,0,12,0"
-                                                   Text="File cấu hình cho bộ cài Agent trên máy học sinh: tên phòng, cổng, vân tay khóa GV."/>
+                                                   Text="Không bắt buộc: cài máy học sinh chỉ cần chọn tên phòng, máy tự ghép với máy này. Dùng student.json khi muốn cố định chắc chắn máy GV (nhiều phòng trùng tên, cài hàng loạt)."/>
                                     </DockPanel>
                                 </StackPanel>
                             </Border>

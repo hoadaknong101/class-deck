@@ -8,6 +8,8 @@
 
   <ItemGroup>
     <PackageReference Include="ClosedXML" Version="0.105.0" />
+    <!-- Đọc file Excel 97-2003 (.xls) như file mẫu vnEdu. Giấy phép MIT. -->
+    <PackageReference Include="ExcelDataReader" Version="3.7.0" />
   </ItemGroup>
 
   <ItemGroup>

@@ -84,8 +84,10 @@ function RunSetupScript(const Script, Args: String): Integer;
 var
   Cmd: String;
 begin
-  Cmd := '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create([IO.File]::ReadAllText('
-    + PsQuote(Script) + '))) ' + Args + '; exit $LASTEXITCODE"';
+  { Script lỗi cú pháp thì [scriptblock]::Create ném lỗi và $LASTEXITCODE rỗng: trước đây thành mã 0 (coi như thành công,
+    trang kết quả trống). Bắt lỗi đó thành mã 98. }
+  Cmd := '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "try { $qlpmSb = [scriptblock]::Create([IO.File]::ReadAllText('
+    + PsQuote(Script) + ')) } catch { Write-Error $_; exit 98 }; & $qlpmSb ' + Args + '; exit $LASTEXITCODE"';
   Log('PowerShell: ' + Cmd);
   if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), Cmd, '', SW_HIDE,
               ewWaitUntilTerminated, Result) then
@@ -117,7 +119,10 @@ end;
 
 procedure ShowResult(const Text: String; Ok: Boolean);
 begin
-  if Ok then
+  if Trim(Text) = '' then
+    ResultPage.RichEditViewer.Lines.Text := 'Script cấu hình không trả kết quả, có thể chưa chạy xong hoặc bị lỗi.' + #13#10
+      + 'Tường lửa có thể chưa được mở. Nhật ký: ' + SetupLogPath()
+  else if Ok then
     ResultPage.RichEditViewer.Lines.Text := Text
   else
     ResultPage.RichEditViewer.Lines.Text := Text + #13#10 + 'Có lỗi khi cấu hình. Nhật ký: ' + SetupLogPath();

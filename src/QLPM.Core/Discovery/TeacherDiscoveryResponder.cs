@@ -15,7 +15,19 @@ public sealed class TeacherDiscoveryResponder : IDisposable
     {
         _replyFactory = replyFactory;
         _log = log;
-        _udp = new UdpClient(new IPEndPoint(bindAddress, port));
+        // Độc quyền: chương trình khác không chen vào nghe lén/giành gói dò phòng ở cổng này,
+        // và nếu cổng đã có người giữ thì Bind lỗi ngay (không âm thầm chia cổng).
+        _udp = new UdpClient(bindAddress.AddressFamily);
+        try
+        {
+            _udp.ExclusiveAddressUse = true;
+            _udp.Client.Bind(new IPEndPoint(bindAddress, port));
+        }
+        catch
+        {
+            _udp.Dispose();
+            throw;
+        }
     }
 
     public int LocalPort => ((IPEndPoint)_udp.Client.LocalEndPoint!).Port;
@@ -42,7 +54,10 @@ public sealed class TeacherDiscoveryResponder : IDisposable
             if (request is not { T: DiscoveryPacket.DiscoverType }) continue;
 
             var reply = _replyFactory();
-            if (!string.Equals(request.Room, reply.Room, StringComparison.OrdinalIgnoreCase)) continue;
+            // "*": trình cài máy HS hỏi "có những phòng nào" để HS chỉ cần chọn tên phòng. Trả lời chỉ chứa thông tin
+            // công khai (tên phòng, tên máy GV, vân tay khóa công khai, cổng).
+            if (request.Room != DiscoveryPacket.AnyRoom &&
+                !string.Equals(request.Room, reply.Room, StringComparison.OrdinalIgnoreCase)) continue;
 
             try
             {

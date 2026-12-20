@@ -1,0 +1,113 @@
+<ui:FluentWindow x:Class="QLPM.Console.Features.Exams.ExamEditorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        Title="Soạn đề" Width="1180" Height="780" MinWidth="900" MinHeight="560"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        FontSize="15" ExtendsContentIntoTitleBar="True" WindowBackdropType="Mica" WindowCornerPreference="Round">
+    <ui:FluentWindow.Resources>
+        <Style x:Key="FieldLabel" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,0,0,6"/>
+        </Style>
+    </ui:FluentWindow.Resources>
+    <DockPanel>
+        <ui:TitleBar DockPanel.Dock="Top" Title="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}"/>
+
+        <!-- Chân: lỗi + Lưu/Hủy -->
+        <Border DockPanel.Dock="Bottom" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Padding="20,12">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <ui:Button x:Name="SaveButton" Appearance="Primary" Icon="{ui:SymbolIcon Save24}" Content="Lưu vào thư viện" MinWidth="140" Click="Save_Click"/>
+                    <Button Content="Hủy" IsCancel="True" Style="{StaticResource DialogButton}"/>
+                </StackPanel>
+                <TextBlock x:Name="StatusText" Style="{StaticResource HintText}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+            </DockPanel>
+        </Border>
+
+        <Grid Margin="20,8,20,12">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition/>
+            </Grid.RowDefinitions>
+
+            <!-- Thông tin đề -->
+            <Grid Grid.Row="0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition/>
+                    <ColumnDefinition Width="16"/>
+                    <ColumnDefinition Width="180"/>
+                    <ColumnDefinition Width="16"/>
+                    <ColumnDefinition Width="120"/>
+                    <ColumnDefinition Width="16"/>
+                    <ColumnDefinition Width="130"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                    <TextBlock Text="Tên đề" Style="{StaticResource FieldLabel}"/>
+                    <ui:TextBox x:Name="TitleBox" MaxLength="150" PlaceholderText="Ví dụ: Kiểm tra giữa kỳ I – Tin học 8" AutomationProperties.Name="Tên đề"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Text="Môn học" Style="{StaticResource FieldLabel}"/>
+                    <ComboBox x:Name="SubjectBox" IsEditable="True" AutomationProperties.Name="Môn học"/>
+                </StackPanel>
+                <StackPanel Grid.Column="4">
+                    <TextBlock Text="Khối / Lớp" Style="{StaticResource FieldLabel}"/>
+                    <ComboBox x:Name="GradeBox" IsEditable="True" AutomationProperties.Name="Khối hoặc lớp"/>
+                </StackPanel>
+                <StackPanel Grid.Column="6">
+                    <TextBlock Text="Thời lượng (phút)" Style="{StaticResource FieldLabel}"/>
+                    <ui:TextBox x:Name="DurationBox" MaxLength="3" Text="45" AutomationProperties.Name="Thời lượng (phút)"/>
+                </StackPanel>
+            </Grid>
+
+            <!-- Chèn mẫu câu -->
+            <WrapPanel Grid.Row="1" Margin="0,14,0,8">
+                <TextBlock Text="Câu hỏi" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                <ui:Button Icon="{ui:SymbolIcon TextBulletListLtr24}" Content="Chèn phần" Tag="part" Click="Insert_Click" Margin="0,0,6,0"/>
+                <ui:Button Icon="{ui:SymbolIcon CheckboxChecked24}" Content="Câu nhiều lựa chọn" Tag="choice" Click="Insert_Click" Margin="0,0,6,0"/>
+                <ui:Button Icon="{ui:SymbolIcon CheckmarkCircle24}" Content="Câu Đúng/Sai" Tag="truefalse" Click="Insert_Click" Margin="0,0,6,0"/>
+                <ui:Button Icon="{ui:SymbolIcon TextEditStyle24}" Content="Câu trả lời ngắn" Tag="short" Click="Insert_Click" Margin="0,0,6,0"/>
+            </WrapPanel>
+
+            <Grid Grid.Row="2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="3*"/>
+                    <ColumnDefinition Width="16"/>
+                    <ColumnDefinition Width="2*"/>
+                </Grid.ColumnDefinitions>
+                <DockPanel Grid.Column="0">
+                    <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource HintText}" Margin="0,8,0,0"
+                               Text="Mỗi câu bắt đầu bằng &quot;Câu N.&quot;. Nhiều lựa chọn: A. B. C. D., thêm * trước đáp án đúng. Đúng/Sai: a) b) c) d), * trước ý ĐÚNG. Trả lời ngắn: dòng &quot;Trả lời: …&quot; (nhiều đáp án cách bằng ;). &quot;(0,5 điểm)&quot; sau câu hỏi để đặt điểm; &quot;Lời giải: …&quot; tùy chọn."/>
+                    <TextBox x:Name="Editor" AcceptsReturn="True" AcceptsTab="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                             FontFamily="Consolas" FontSize="14" TextChanged="Editor_TextChanged" AutomationProperties.Name="Nội dung đề"/>
+                </DockPanel>
+                <Border Grid.Column="2" Style="{StaticResource SettingsCard}" Margin="0" Padding="14,12">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" x:Name="SummaryText" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                        <TextBlock DockPanel.Dock="Top" x:Name="ErrorText" Style="{StaticResource ErrorText}" MaxHeight="120" Margin="0,0,0,8"/>
+                        <ListBox x:Name="PreviewList" AutomationProperties.Name="Câu hỏi đã đọc" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                    <Setter Property="Padding" Value="8,6"/>
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel>
+                                        <TextBlock TextWrapping="Wrap">
+                                            <Run Text="{Binding Head, Mode=OneWay}" FontWeight="SemiBold"/>
+                                            <Run Text="{Binding Text, Mode=OneWay}"/>
+                                        </TextBlock>
+                                        <TextBlock Text="{Binding Detail}" Style="{StaticResource HintText}" FontSize="12" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                </Border>
+            </Grid>
+        </Grid>
+    </DockPanel>
+</ui:FluentWindow>
