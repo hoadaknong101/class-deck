@@ -12,27 +12,30 @@ namespace QLPM.Console.Features.Classes;
 
 /// <summary>
 /// Quản lý lớp học (dùng chung mọi phòng máy): thêm/sửa/xóa lớp và khối, nhập danh sách từ vnEdu/Excel, thêm/sửa/xóa học sinh,
-/// thêm nhanh nhiều HS, gộp hồ sơ trùng, xuất Excel, chép lớp sang danh sách xếp máy của phòng.
+/// thêm nhanh nhiều HS, gộp hồ sơ trùng, xuất Excel, xếp máy cho học sinh của lớp trong phòng đang mở (thay trang Học sinh cũ).
 /// </summary>
 public partial class ClassesPage : HostedPage
 {
     private const string All = "Tất cả";
     private readonly ClassBook _book;
-    /// <summary>Chép lớp sang danh sách HS của phòng đang mở; trả thông báo. Null khi chưa mở phòng.</summary>
-    private readonly Func<SchoolClass, string>? _useForRoom;
+    /// <summary>Phòng đang mở (để xếp máy); null khi chưa mở phòng.</summary>
+    private readonly Func<IRoomSeating?> _seating;
     private string? _grade; // null = tất cả khối
     private bool _updating;
 
     public sealed record ClassItem(string? Id, string Title, string Meta, string CountText);
     public sealed record GradeChip(string? Grade, string Label, bool IsSelected);
     public sealed record StudentRow(int Number, string ClassId, string StudentId, string? Code, string FullName, string? BirthDate, string? Gender,
-        string Grade, string ClassName, string Subject, string SchoolYear);
+        string Grade, string ClassName, string Subject, string SchoolYear, string? Machine)
+    {
+        public string GradeText => "Khối " + Grade;
+    }
 
-    public ClassesPage(ClassBook book, Func<SchoolClass, string>? useForRoom)
+    public ClassesPage(ClassBook book, Func<IRoomSeating?> seating)
     {
         InitializeComponent();
         _book = book;
-        _useForRoom = useForRoom;
+        _seating = seating;
         GenderFilter.Items.Add(All);
         GenderFilter.Items.Add(Genders.Male);
         GenderFilter.Items.Add(Genders.Female);
@@ -89,7 +92,7 @@ public partial class ClassesPage : HostedPage
 
             var students = visible.SelectMany(c => c.Students).ToList();
             StatClasses.Text = visible.Count.ToString();
-            StatGrades.Text = _book.Grades.Count.ToString();
+            StatGrades.Text = visible.Select(c => c.Grade).Distinct(StringComparer.OrdinalIgnoreCase).Count().ToString(); // khối có lớp
             StatStudents.Text = students.Count.ToString();
             StatGender.Text = $"Nam: {students.Count(s => s.Gender == Genders.Male)} • Nữ: {students.Count(s => s.Gender == Genders.Female)}";
         }
@@ -116,15 +119,18 @@ public partial class ClassesPage : HostedPage
         var classes = _book.Classes.Where(Matches).Where(c => SelectedClassId is null || c.Id == SelectedClassId).ToList();
         string q = SearchBox.Text.Trim();
         var rows = new List<StudentRow>();
+        var seating = _seating();
+        var room = seating?.Entries ?? [];
         foreach (var c in classes)
         {
+            var seats = seating is null ? null : ClassSeating.SeatsOf(c, room);
             int n = 0;
             foreach (var s in c.Students)
             {
                 n++;
                 if (Gender is { } g && s.Gender != g) continue;
                 if (q.Length > 0 && !(s.FullName.Contains(q, StringComparison.CurrentCultureIgnoreCase) || (s.Code?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false))) continue;
-                rows.Add(new StudentRow(n, c.Id, s.Id, s.Code, s.FullName, s.BirthDate, s.Gender, c.Grade, c.Name, c.Subject, c.SchoolYear));
+                rows.Add(new StudentRow(n, c.Id, s.Id, s.Code, s.FullName, s.BirthDate, s.Gender, c.Grade, c.Name, c.Subject, c.SchoolYear, seats?.GetValueOrDefault(s.Id)));
             }
         }
         Grid.ItemsSource = rows;
@@ -135,8 +141,20 @@ public partial class ClassesPage : HostedPage
         AddStudentButton.IsEnabled = QuickAddButton.IsEnabled = _book.Classes.Count > 0;
         MergeButton.IsEnabled = classes.Count > 0;
         ExportButton.IsEnabled = hasClass;
-        UseForRoomButton.IsEnabled = hasClass && _useForRoom is not null;
-        UseForRoomButton.ToolTip = _useForRoom is null ? "Mở phòng máy trước" : UseForRoomButton.ToolTip;
+        MachineColumn.Visibility = seating is null ? Visibility.Collapsed : Visibility.Visible;
+        if (seating is null)
+            SeatHint.Text = "Xếp máy: mở một phòng máy trước (trang Phòng máy) để gắn học sinh với máy.";
+        else if (one is null)
+            SeatHint.Text = $"Xếp máy cho phòng {seating.RoomId}: chọn một lớp ở danh sách bên trái.";
+        else
+        {
+            int seated = rows.Count(r => r.Machine is not null);
+            bool teaching = string.Equals(seating.TeachingClass, one.Name, StringComparison.OrdinalIgnoreCase);
+            SeatHint.Text = $"Phòng {seating.RoomId} ({seating.Machines.Count} máy): {seated}/{one.Students.Count} học sinh lớp {one.Name} đã có máy. " +
+                            (teaching ? "Đang dạy lớp này: tên học sinh hiện trên ô máy." : $"Lớp đang dạy: {(seating.TeachingClass is { Length: > 0 } t ? t : "chưa đặt")}.");
+            TeachButton.Content = teaching ? "Đang dạy lớp này ✓" : "Đặt là lớp đang dạy";
+        }
+        SeatAutoButton.IsEnabled = TeachButton.IsEnabled = seating is not null && hasClass;
         UpdateRowButtons();
     }
 
@@ -145,7 +163,13 @@ public partial class ClassesPage : HostedPage
         int n = Grid.SelectedItems.Count;
         EditStudentButton.IsEnabled = n == 1;
         DeleteStudentButton.IsEnabled = n > 0;
+        bool seatable = _seating() is not null && CurrentClass is not null;
+        SeatEditButton.IsEnabled = seatable && n == 1;
+        SeatClearButton.IsEnabled = seatable;
     }
+
+    /// <summary>Phòng đổi (mở phòng khác, chỗ ngồi đổi ở nơi khác): hiện lại cột Máy.</summary>
+    public void RefreshSeating() => Dispatcher.BeginInvoke(ShowStudents);
 
     private void Filter_Changed(object sender, SelectionChangedEventArgs e)
     {
@@ -378,10 +402,76 @@ public partial class ClassesPage : HostedPage
         }
     }
 
-    private void UseForRoom_Click(object sender, RoutedEventArgs e)
+    // ───────────── Xếp máy (phòng đang mở) ─────────────
+
+    private void SaveSeats(IRoomSeating seating, SchoolClass c, IReadOnlyDictionary<string, string> seats)
     {
-        if (CurrentClass is { } c && _useForRoom is not null)
-            MessageBox.Show(OwnerWindow!, _useForRoom(c), "Dùng cho phòng máy", MessageBoxButton.OK, MessageBoxImage.Information);
+        try { seating.Save(ClassSeating.Replace(seating.Entries, c, seats)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Warn("Không lưu được chỗ ngồi: " + ex.Message); }
+        ShowStudents();
+    }
+
+    private void SeatAuto_Click(object sender, RoutedEventArgs e)
+    {
+        if (_seating() is not { } seating || CurrentClass is not { } c) return;
+        if (seating.Machines.Count == 0) { Warn($"Phòng {seating.RoomId} chưa có máy nào trong danh sách."); return; }
+        var seats = ClassSeating.SeatsOf(c, seating.Entries);
+        var next = ClassSeating.AutoAssign(c, seats, seating.Machines);
+        int added = next.Count - seats.Count;
+        if (added == 0 && seats.Count == c.Students.Count && c.Students.Count > 0)
+        {
+            MessageBox.Show(OwnerWindow!, "Học sinh nào cũng đã có máy.", "Xếp máy", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        SaveSeats(seating, c, next);
+        int left = c.Students.Count - next.Count;
+        if (left > 0) Warn($"Đã xếp {added} học sinh. Còn {left} học sinh chưa có máy vì phòng hết máy trống.");
+    }
+
+    private void SeatEdit_Click(object sender, RoutedEventArgs e)
+    {
+        if (_seating() is not { } seating || CurrentClass is not { } c || Grid.SelectedItem is not StudentRow row) return;
+        var seats = ClassSeating.SeatsOf(c, seating.Entries);
+        var names = c.Students.ToDictionary(s => s.Id, s => s.FullName);
+        const string None = "(không xếp máy)";
+        var items = new List<string> { None };
+        items.AddRange(seating.Machines.Select(m =>
+            seats.FirstOrDefault(kv => string.Equals(kv.Value, m, StringComparison.OrdinalIgnoreCase)).Key is { } who && who != row.StudentId
+                ? $"{m}  –  {names.GetValueOrDefault(who)}" : m));
+        var f = new FormDialog(OwnerWindow, $"Chọn máy cho {row.FullName}", "Lưu");
+        string current = row.Machine ?? None;
+        var box = f.AddCombo($"Máy trong phòng {seating.RoomId}", items, items.FirstOrDefault(i => i == current || i.StartsWith(current + "  –", StringComparison.Ordinal)) ?? None, editable: false);
+        f.AddText("Máy đã có bạn khác của lớp thì hai em đổi chỗ cho nhau.", hint: true);
+        string? chosen = null;
+        f.Validate = () =>
+        {
+            chosen = box.SelectedItem is string s && s != None ? s.Split("  –")[0] : null;
+            return null;
+        };
+        if (f.ShowDialog() != true) return;
+        SaveSeats(seating, c, ClassSeating.Move(seats, row.StudentId, chosen));
+    }
+
+    private void SeatClear_Click(object sender, RoutedEventArgs e)
+    {
+        if (_seating() is not { } seating || CurrentClass is not { } c) return;
+        var seats = ClassSeating.SeatsOf(c, seating.Entries);
+        var selected = Grid.SelectedItems.OfType<StudentRow>().Select(r => r.StudentId).ToList();
+        string who = selected.Count == 0 ? $"cả lớp {c.Name}" : selected.Count == 1 ? "học sinh đang chọn" : $"{selected.Count} học sinh đang chọn";
+        if (MessageBox.Show(OwnerWindow!, $"Bỏ máy đã xếp của {who} (phòng {seating.RoomId})?", "Bỏ xếp máy",
+                MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        if (selected.Count == 0) seats.Clear();
+        else foreach (var id in selected) seats.Remove(id);
+        SaveSeats(seating, c, seats);
+    }
+
+    private void Teach_Click(object sender, RoutedEventArgs e)
+    {
+        if (_seating() is not { } seating || CurrentClass is not { } c) return;
+        // lớp này phải có mặt trong danh sách của phòng thì tên HS mới hiện trên ô máy
+        SaveSeats(seating, c, ClassSeating.SeatsOf(c, seating.Entries));
+        seating.SetTeachingClass(c.Name);
+        ShowStudents();
     }
 
     // ───────────── Học sinh ─────────────

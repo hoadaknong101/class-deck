@@ -19,6 +19,29 @@
                 </DataTrigger>
             </Style.Triggers>
         </Style>
+        <!-- Tooltip của menu bên trái: thẻ màu nhấn, chữ to, hiện bên phải mục menu (rõ khi menu thu gọn chỉ còn icon) -->
+        <Style x:Key="NavToolTip" TargetType="ToolTip">
+            <Setter Property="Placement" Value="Right"/>
+            <Setter Property="HorizontalOffset" Value="10"/>
+            <Setter Property="HasDropShadow" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToolTip">
+                        <Grid Margin="0,4,12,14">
+                            <!-- mũi nhọn chỉ về mục menu -->
+                            <Path Data="M 0,6 L 7,0 L 7,12 Z" Fill="{DynamicResource AccentFillColorDefaultBrush}" HorizontalAlignment="Left"
+                                  VerticalAlignment="Top" Margin="-6,13,0,0"/>
+                            <Border Background="{DynamicResource AccentFillColorDefaultBrush}" CornerRadius="8" Padding="14,9" MaxWidth="340">
+                                <Border.Effect>
+                                    <DropShadowEffect BlurRadius="14" ShadowDepth="3" Opacity="0.28" Direction="270"/>
+                                </Border.Effect>
+                                <ContentPresenter/>
+                            </Border>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style x:Key="NavIcon" TargetType="ui:SymbolIcon">
             <Setter Property="Filled" Value="True"/>
             <Setter Property="FontSize" Value="20"/>
@@ -254,12 +277,12 @@
         <!-- ═════ Thân: menu bên trái + trang đang mở ═════ -->
         <Grid Grid.Row="2" Margin="12,0,12,12">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="264"/>
+                <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="12"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <Border Grid.Column="0" CornerRadius="8" Padding="6,0,6,6"
+            <Border x:Name="Sidebar" Grid.Column="0" Width="264" CornerRadius="8" Padding="6,0,6,6" ClipToBounds="True"
                     Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                     BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
                 <DockPanel>
@@ -275,8 +298,18 @@
                         </Button>
                     </StackPanel>
 
-                    <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel>
+                    <!-- Thu gọn / mở rộng menu (nhớ cho lần sau) -->
+                    <Button x:Name="SidebarToggle" DockPanel.Dock="Top" Style="{StaticResource NavItem}" Click="SidebarToggle_Click" Margin="0,6,0,0"
+                            AutomationProperties.Name="Thu gọn menu" ToolTip="Chỉ hiện icon, rê chuột vào icon để xem tên mục">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon x:Name="SidebarToggleIcon" Symbol="PanelLeftContract24" Style="{StaticResource NavIcon}" Filled="False"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                            <TextBlock Text="Thu gọn menu" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                        </StackPanel>
+                    </Button>
+
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel x:Name="NavPanel">
                         <TextBlock Text="TỔNG QUAN" Style="{StaticResource SectionHeader}"/>
                         <Button x:Name="RoomNav" Style="{StaticResource NavItem}" Click="RoomNav_Click" Tag="active" AutomationProperties.Name="Phòng máy"
                                 ToolTip="Lưới màn hình và danh sách các máy trong phòng">
@@ -334,13 +367,6 @@
                             <StackPanel Orientation="Horizontal">
                                 <ui:SymbolIcon Symbol="PeopleCommunity24" Style="{StaticResource NavIcon}" Foreground="#0891B2"/>
                                 <TextBlock Text="Quản lý lớp học"/>
-                            </StackPanel>
-                        </Button>
-                        <Button x:Name="StudentsNav" Style="{StaticResource NavItem}" Click="StudentsNav_Click" AutomationProperties.Name="Học sinh"
-                                ToolTip="Xếp chỗ: học sinh của phòng này theo máy (tên hiện trên ô máy); nhập/xuất Excel">
-                            <StackPanel Orientation="Horizontal">
-                                <ui:SymbolIcon Symbol="People24" Style="{StaticResource NavIcon}" Foreground="#0D9488"/>
-                                <TextBlock Text="Học sinh"/>
                             </StackPanel>
                         </Button>
 
