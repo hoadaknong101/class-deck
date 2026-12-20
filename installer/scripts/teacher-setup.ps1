@@ -62,7 +62,7 @@ function Install-Qlpm {
     New-NetFirewallRule @common -Name 'QLPM-Console-UDP-In' -DisplayName "QLPM Console - Dò phòng (UDP $DiscoveryPort)" `
         -Description 'QLPM: máy học sinh broadcast tìm máy giáo viên. Do trình cài QLPM Giáo viên tạo, gỡ cài đặt sẽ xóa.' `
         -Protocol UDP -LocalPort $DiscoveryPort | Out-Null
-    Add-Summary "Firewall: mở TCP $TlsPort và UDP $DiscoveryPort cho Console, mọi profile (Domain, Private, Public), nhận từ $($RemoteAddress -join , )."
+    Add-Summary "Firewall: mở TCP $TlsPort và UDP $DiscoveryPort cho Console, mọi profile (Domain, Private, Public), nhận từ $($RemoteAddress -join ', ')."
 
     $profiles = Get-NetConnectionProfile -ErrorAction SilentlyContinue
     foreach ($p in $profiles) { Add-Summary "Mạng '$($p.InterfaceAlias)': $($p.NetworkCategory)" }

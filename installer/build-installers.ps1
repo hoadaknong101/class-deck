@@ -29,6 +29,14 @@ if (-not $iscc) { throw 'Không thấy Inno Setup 6. Cài: winget install JRSoft
 $version = ($props.Project.PropertyGroup | ForEach-Object { $_.Version } | Where-Object { $_ } | Select-Object -First 1)
 if (-not $version) { $version = '0.1.0' }
 
+# Script cài lỗi cú pháp thì trình cài vẫn build được nhưng không cấu hình gì: chặn ngay ở đây.
+$parseErrors = foreach ($ps in Get-ChildItem (Join-Path $PSScriptRoot 'scripts') -Filter *.ps1) {
+    $errs = $null
+    [void][System.Management.Automation.Language.Parser]::ParseFile($ps.FullName, [ref]$null, [ref]$errs)
+    foreach ($e in $errs) { "$($ps.Name):$($e.Extent.StartLineNumber): $($e.Message)" }
+}
+if ($parseErrors) { throw "Script cài đặt lỗi cú pháp:`n$($parseErrors -join "`n")" }
+
 if (-not $SkipPublish) {
     Get-Process QLPM.Console, QLPM.Agent -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$root\artifacts\*" } | Stop-Process -Force
     $buildArgs = @{}
