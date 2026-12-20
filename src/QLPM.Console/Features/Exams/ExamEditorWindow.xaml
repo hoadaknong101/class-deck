@@ -2,46 +2,84 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-        Title="Soạn đề" Width="1180" Height="780" MinWidth="900" MinHeight="560"
-        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Title="Soạn đề" Width="1280" Height="860" MinWidth="1000" MinHeight="620"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" PreviewKeyDown="Window_PreviewKeyDown"
         FontSize="15" ExtendsContentIntoTitleBar="True" WindowBackdropType="Mica" WindowCornerPreference="Round">
     <ui:FluentWindow.Resources>
         <Style x:Key="FieldLabel" TargetType="TextBlock">
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Margin" Value="0,0,0,6"/>
         </Style>
+        <Style x:Key="InlineLabel" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="0,0,8,0"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
+        </Style>
+        <Style x:Key="SmallButton" TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
+            <Setter Property="Padding" Value="10,5"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Margin" Value="6,0,0,0"/>
+        </Style>
+        <Style x:Key="ListButton" TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="Padding" Value="6,6"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Margin" Value="2,0"/>
+        </Style>
     </ui:FluentWindow.Resources>
     <DockPanel>
         <ui:TitleBar DockPanel.Dock="Top" Title="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}"/>
 
-        <!-- Chân: lỗi + Lưu/Hủy -->
+        <!-- Chân: trạng thái + Lưu/Đóng -->
         <Border DockPanel.Dock="Bottom" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Padding="20,12">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <ui:Button x:Name="SaveButton" Appearance="Primary" Icon="{ui:SymbolIcon Save24}" Content="Lưu vào thư viện" MinWidth="140" Click="Save_Click"/>
-                    <Button Content="Hủy" IsCancel="True" Style="{StaticResource DialogButton}"/>
+                    <ui:Button x:Name="SaveButton" Appearance="Primary" Icon="{ui:SymbolIcon Save24}" Content="Lưu vào thư viện" MinWidth="150" Click="Save_Click"/>
+                    <Button Content="Đóng" IsCancel="True" Style="{StaticResource DialogButton}"/>
                 </StackPanel>
-                <TextBlock x:Name="StatusText" Style="{StaticResource HintText}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                <TextBlock x:Name="StatusText" Style="{StaticResource HintText}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"/>
             </DockPanel>
         </Border>
 
-        <Grid Margin="20,8,20,12">
+        <Grid Margin="20,4,20,12">
             <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition/>
             </Grid.RowDefinitions>
 
+            <!-- Thanh lệnh -->
+            <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="Cách soạn" Style="{StaticResource InlineLabel}"/>
+                    <RadioButton x:Name="FormMode" Content="Biểu mẫu" Style="{StaticResource ThemeChoice}" IsChecked="True" Checked="Mode_Checked" GroupName="mode"/>
+                    <RadioButton x:Name="TextMode" Content="Văn bản" Style="{StaticResource ThemeChoice}" Checked="Mode_Checked" GroupName="mode"
+                                 ToolTip="Gõ cả đề dạng chữ (Câu 1. … A. B. C. D., * trước đáp án đúng)"/>
+                </StackPanel>
+                <WrapPanel>
+                    <ui:Button Icon="{ui:SymbolIcon DocumentArrowLeft24}" Content="Nhập từ Word / Excel…" Click="Import_Click" Margin="0,0,8,4"
+                               ToolTip="Thêm câu hỏi từ file Word / Excel vào cuối đề đang soạn"/>
+                    <ui:Button Icon="{ui:SymbolIcon TextNumberListLtr24}" Content="Dán chuỗi đáp án…" Click="AnswerString_Click" Margin="0,0,8,4"
+                               ToolTip="Đặt đáp án cho nhiều câu một lần, ví dụ: 1B 2C 3ĐSĐS 4 2048"/>
+                    <ui:Button Icon="{ui:SymbolIcon Eye24}" Content="Xem trước đề" Click="PreviewPaper_Click" Margin="0,0,8,4"/>
+                    <ui:Button Icon="{ui:SymbolIcon Archive24}" Content="Xuất gói đề…" Click="ExportPackage_Click" Margin="0,0,8,4"
+                               ToolTip="Lưu đề thành tệp .qlpmexam để chép sang máy khác"/>
+                </WrapPanel>
+            </DockPanel>
+
             <!-- Thông tin đề -->
-            <Grid Grid.Row="0">
+            <Grid Grid.Row="1">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition/>
-                    <ColumnDefinition Width="16"/>
-                    <ColumnDefinition Width="180"/>
-                    <ColumnDefinition Width="16"/>
+                    <ColumnDefinition Width="14"/>
+                    <ColumnDefinition Width="170"/>
+                    <ColumnDefinition Width="14"/>
+                    <ColumnDefinition Width="110"/>
+                    <ColumnDefinition Width="14"/>
                     <ColumnDefinition Width="120"/>
-                    <ColumnDefinition Width="16"/>
-                    <ColumnDefinition Width="130"/>
+                    <ColumnDefinition Width="14"/>
+                    <ColumnDefinition Width="300"/>
                 </Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0">
                     <TextBlock Text="Tên đề" Style="{StaticResource FieldLabel}"/>
@@ -56,37 +94,58 @@
                     <ComboBox x:Name="GradeBox" IsEditable="True" AutomationProperties.Name="Khối hoặc lớp"/>
                 </StackPanel>
                 <StackPanel Grid.Column="6">
-                    <TextBlock Text="Thời lượng (phút)" Style="{StaticResource FieldLabel}"/>
-                    <ui:TextBox x:Name="DurationBox" MaxLength="3" Text="45" AutomationProperties.Name="Thời lượng (phút)"/>
+                    <TextBlock Text="Thời gian (phút)" Style="{StaticResource FieldLabel}"/>
+                    <ui:TextBox x:Name="DurationBox" MaxLength="3" Text="45" AutomationProperties.Name="Thời gian (phút)"/>
+                </StackPanel>
+                <StackPanel Grid.Column="8">
+                    <TextBlock Text="Chấm câu Đúng/Sai" Style="{StaticResource FieldLabel}"/>
+                    <ComboBox x:Name="ScoringBox" AutomationProperties.Name="Cách chấm câu Đúng/Sai"/>
                 </StackPanel>
             </Grid>
 
-            <!-- Chèn mẫu câu -->
-            <WrapPanel Grid.Row="1" Margin="0,14,0,8">
-                <TextBlock Text="Câu hỏi" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,16,0"/>
-                <ui:Button Icon="{ui:SymbolIcon TextBulletListLtr24}" Content="Chèn phần" Tag="part" Click="Insert_Click" Margin="0,0,6,0"/>
-                <ui:Button Icon="{ui:SymbolIcon CheckboxChecked24}" Content="Câu nhiều lựa chọn" Tag="choice" Click="Insert_Click" Margin="0,0,6,0"/>
-                <ui:Button Icon="{ui:SymbolIcon CheckmarkCircle24}" Content="Câu Đúng/Sai" Tag="truefalse" Click="Insert_Click" Margin="0,0,6,0"/>
-                <ui:Button Icon="{ui:SymbolIcon TextEditStyle24}" Content="Câu trả lời ngắn" Tag="short" Click="Insert_Click" Margin="0,0,6,0"/>
-            </WrapPanel>
-
-            <Grid Grid.Row="2">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="3*"/>
-                    <ColumnDefinition Width="16"/>
-                    <ColumnDefinition Width="2*"/>
-                </Grid.ColumnDefinitions>
-                <DockPanel Grid.Column="0">
-                    <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource HintText}" Margin="0,8,0,0"
-                               Text="Mỗi câu bắt đầu bằng &quot;Câu N.&quot;. Nhiều lựa chọn: A. B. C. D., thêm * trước đáp án đúng. Đúng/Sai: a) b) c) d), * trước ý ĐÚNG. Trả lời ngắn: dòng &quot;Trả lời: …&quot; (nhiều đáp án cách bằng ;). &quot;(0,5 điểm)&quot; sau câu hỏi để đặt điểm; &quot;Lời giải: …&quot; tùy chọn."/>
-                    <TextBox x:Name="Editor" AcceptsReturn="True" AcceptsTab="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
-                             FontFamily="Consolas" FontSize="14" TextChanged="Editor_TextChanged" AutomationProperties.Name="Nội dung đề"/>
+            <!-- Dòng tổng -->
+            <Border Grid.Row="2" Margin="0,12,0,10" Padding="14,9" CornerRadius="6" Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+                <DockPanel>
+                    <TextBlock x:Name="WarnText" DockPanel.Dock="Right" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="#C2410C" Margin="12,0,0,0"/>
+                    <ui:SymbolIcon Symbol="DataBarVertical24" Filled="True" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Margin="0,0,10,0"/>
+                    <TextBlock x:Name="SummaryText" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
                 </DockPanel>
-                <Border Grid.Column="2" Style="{StaticResource SettingsCard}" Margin="0" Padding="14,12">
+            </Border>
+
+            <!-- ═════ Biểu mẫu: danh sách câu + câu đang sửa ═════ -->
+            <Grid x:Name="FormPanel" Grid.Row="3">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="430"/>
+                    <ColumnDefinition Width="14"/>
+                    <ColumnDefinition/>
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0" Style="{StaticResource SettingsCard}" Margin="0" Padding="12,12,12,10">
                     <DockPanel>
-                        <TextBlock DockPanel.Dock="Top" x:Name="SummaryText" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8"/>
-                        <TextBlock DockPanel.Dock="Top" x:Name="ErrorText" Style="{StaticResource ErrorText}" MaxHeight="120" Margin="0,0,0,8"/>
-                        <ListBox x:Name="PreviewList" AutomationProperties.Name="Câu hỏi đã đọc" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <DockPanel DockPanel.Dock="Top" Margin="2,0,0,8">
+                            <TextBlock x:Name="ListCount" DockPanel.Dock="Right" Style="{StaticResource HintText}" VerticalAlignment="Center"/>
+                            <TextBlock Text="Danh sách câu hỏi" Style="{StaticResource CardTitle}" Margin="0"/>
+                        </DockPanel>
+                        <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                            <UniformGrid Columns="3" Margin="0,0,0,6">
+                                <ui:Button Style="{StaticResource ListButton}" Icon="{ui:SymbolIcon Add24}" Content="Nhiều lựa chọn" Tag="choice" Click="Add_Click"/>
+                                <ui:Button Style="{StaticResource ListButton}" Icon="{ui:SymbolIcon Add24}" Content="Đúng / Sai" Tag="truefalse" Click="Add_Click"/>
+                                <ui:Button Style="{StaticResource ListButton}" Icon="{ui:SymbolIcon Add24}" Content="Trả lời ngắn" Tag="short" Click="Add_Click"/>
+                            </UniformGrid>
+                            <UniformGrid Columns="4">
+                                <ui:Button x:Name="UpButton" Style="{StaticResource ListButton}" Icon="{ui:SymbolIcon ArrowUp24}" Content="Lên" Click="Up_Click"/>
+                                <ui:Button x:Name="DownButton" Style="{StaticResource ListButton}" Icon="{ui:SymbolIcon ArrowDown24}" Content="Xuống" Click="Down_Click"/>
+                                <ui:Button x:Name="CopyButton" Style="{StaticResource ListButton}" Icon="{ui:SymbolIcon Copy24}" Content="Nhân bản" Click="Copy_Click"/>
+                                <ui:Button x:Name="RemoveButton" Icon="{ui:SymbolIcon Delete24}" Content="Xóa" Click="Remove_Click"
+                                           HorizontalAlignment="Stretch" Padding="6,6" FontSize="13" Margin="2,0">
+                                    <ui:Button.Style>
+                                        <Style TargetType="ui:Button" BasedOn="{StaticResource DangerButton}"/>
+                                    </ui:Button.Style>
+                                </ui:Button>
+                            </UniformGrid>
+                        </StackPanel>
+                        <ListBox x:Name="QuestionList" SelectionMode="Extended" SelectionChanged="QuestionList_Changed" AutomationProperties.Name="Danh sách câu hỏi"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                             <ListBox.ItemContainerStyle>
                                 <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
                                     <Setter Property="Padding" Value="8,6"/>
@@ -96,18 +155,114 @@
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
                                     <StackPanel>
-                                        <TextBlock TextWrapping="Wrap">
-                                            <Run Text="{Binding Head, Mode=OneWay}" FontWeight="SemiBold"/>
-                                            <Run Text="{Binding Text, Mode=OneWay}"/>
-                                        </TextBlock>
-                                        <TextBlock Text="{Binding Detail}" Style="{StaticResource HintText}" FontSize="12" Margin="0,2,0,0"/>
+                                        <TextBlock Text="{Binding Part}" Visibility="{Binding PartVisibility}" FontSize="12" FontWeight="SemiBold" Opacity="0.75"
+                                                   TextTrimming="CharacterEllipsis" Margin="0,0,0,3"/>
+                                        <DockPanel>
+                                            <Border DockPanel.Dock="Right" CornerRadius="4" Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Top" Background="{Binding BadgeBrush}">
+                                                <TextBlock Text="{Binding Badge}" FontSize="11" FontWeight="SemiBold" Foreground="White"/>
+                                            </Border>
+                                            <TextBlock TextTrimming="CharacterEllipsis">
+                                                <Run Text="{Binding Head, Mode=OneWay}" FontWeight="SemiBold"/>
+                                                <Run Text="{Binding Snippet, Mode=OneWay}"/>
+                                            </TextBlock>
+                                        </DockPanel>
+                                        <TextBlock Text="{Binding Detail}" FontSize="12" Opacity="0.8" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
                                     </StackPanel>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
                     </DockPanel>
                 </Border>
+
+                <Border Grid.Column="2" Style="{StaticResource SettingsCard}" Margin="0" Padding="18,14,18,14">
+                    <Grid>
+                        <TextBlock x:Name="NoQuestionText" Style="{StaticResource HintText}" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"
+                                   Text="Chưa có câu hỏi.&#x0a;Bấm một nút &quot;+&quot; bên trái để thêm câu, hoặc Nhập từ Word / Excel."/>
+                        <ScrollViewer x:Name="QuestionForm" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel Margin="0,0,6,0">
+                                <!-- thuộc tính câu -->
+                                <WrapPanel>
+                                    <TextBlock x:Name="QuestionHead" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,18,8"/>
+                                    <TextBlock Text="Dạng câu" Style="{StaticResource InlineLabel}" Margin="0,0,8,8"/>
+                                    <ComboBox x:Name="KindBox" Width="170" SelectionChanged="Kind_Changed" Margin="0,0,16,8" AutomationProperties.Name="Dạng câu"/>
+                                    <TextBlock Text="Mức độ" Style="{StaticResource InlineLabel}" Margin="0,0,8,8"/>
+                                    <ComboBox x:Name="LevelBox" Width="150" SelectionChanged="Field_Changed" Margin="0,0,16,8" AutomationProperties.Name="Mức độ"/>
+                                    <TextBlock Text="Điểm" Style="{StaticResource InlineLabel}" Margin="0,0,8,8"/>
+                                    <ui:TextBox x:Name="PointsBox" Width="80" MaxLength="6" TextChanged="Field_Changed" Margin="0,0,16,8" AutomationProperties.Name="Điểm của câu"/>
+                                    <CheckBox x:Name="ShuffleBox" Content="Cho phép đảo phương án" Click="Field_Changed" Margin="0,0,16,8"
+                                              ToolTip="Bỏ chọn cho câu có phương án kiểu &quot;Cả A và B&quot; để thứ tự không bị đảo khi thi"/>
+                                </WrapPanel>
+                                <Grid Margin="0,2,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition/>
+                                        <ColumnDefinition Width="14"/>
+                                        <ColumnDefinition/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Phần" Style="{StaticResource FieldLabel}"/>
+                                        <ComboBox x:Name="PartBox" IsEditable="True" AutomationProperties.Name="Phần của đề"
+                                                  LostFocus="Field_Changed" SelectionChanged="Field_Changed"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Chuyên đề" Style="{StaticResource FieldLabel}"/>
+                                        <ComboBox x:Name="TopicBox" IsEditable="True" AutomationProperties.Name="Chuyên đề"
+                                                  LostFocus="Field_Changed" SelectionChanged="Field_Changed"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <!-- nội dung câu hỏi + ảnh -->
+                                <DockPanel Margin="0,16,0,6">
+                                    <WrapPanel DockPanel.Dock="Right" x:Name="TextTools">
+                                        <ui:Button Style="{StaticResource SmallButton}" Icon="{ui:SymbolIcon Eye24}" Content="Xem trước câu này" Click="PreviewQuestion_Click"/>
+                                        <ui:Button Style="{StaticResource SmallButton}" Icon="{ui:SymbolIcon ClipboardPaste24}" Content="Dán ảnh (Ctrl+V)" Click="PasteImage_Click"
+                                                   ToolTip="Dán ảnh chụp màn hình đang có trong bộ nhớ tạm"/>
+                                        <ui:Button Style="{StaticResource SmallButton}" Icon="{ui:SymbolIcon Image24}" Content="Chọn ảnh…" Click="PickImage_Click"/>
+                                        <ui:Button x:Name="RemoveImageButton" Style="{StaticResource SmallButton}" Icon="{ui:SymbolIcon ImageOff24}" Content="Xóa ảnh" Click="RemoveImage_Click"/>
+                                    </WrapPanel>
+                                    <TextBlock Text="Nội dung câu hỏi" Style="{StaticResource FieldLabel}" VerticalAlignment="Center" Margin="0"/>
+                                </DockPanel>
+                                <TextBox x:Name="QuestionText" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="84" MaxHeight="220" VerticalScrollBarVisibility="Auto"
+                                         MaxLength="2000" TextChanged="Field_Changed" AutomationProperties.Name="Nội dung câu hỏi"/>
+                                <Border x:Name="ImageFrame" Margin="0,8,0,0" Padding="6" CornerRadius="6" HorizontalAlignment="Left"
+                                        BorderThickness="1" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+                                    <StackPanel>
+                                        <Image x:Name="ImageView" MaxHeight="220" MaxWidth="560" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left"
+                                               RenderOptions.BitmapScalingMode="HighQuality"/>
+                                        <TextBlock x:Name="ImageInfo" Style="{StaticResource HintText}" FontSize="12" Margin="0,4,0,0"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- phương án / ý / đáp án -->
+                                <Border Margin="0,16,0,0" Padding="14,12" CornerRadius="6" Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+                                    <StackPanel>
+                                        <TextBlock x:Name="OptionsHint" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                                        <StackPanel x:Name="OptionsPanel"/>
+                                        <WrapPanel x:Name="OptionTools" Margin="0,6,0,0">
+                                            <ui:Button x:Name="AddOptionButton" Style="{StaticResource SmallButton}" Icon="{ui:SymbolIcon Add24}" Content="Thêm phương án" Click="AddOption_Click" Margin="0,0,12,0"/>
+                                            <CheckBox x:Name="MultiBox" Content="Nhiều đáp án đúng" Click="Multi_Click" VerticalAlignment="Center"/>
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- lời giải -->
+                                <TextBlock Text="Lời giải / hướng dẫn (tùy chọn)" Style="{StaticResource FieldLabel}" Margin="0,16,0,6"/>
+                                <TextBox x:Name="ExplanationBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="60" MaxHeight="160" VerticalScrollBarVisibility="Auto"
+                                         MaxLength="4000" TextChanged="Field_Changed" AutomationProperties.Name="Lời giải"/>
+                                <TextBlock x:Name="QuestionError" Style="{StaticResource ErrorText}" Margin="0,10,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                </Border>
             </Grid>
+
+            <!-- ═════ Văn bản ═════ -->
+            <DockPanel x:Name="TextPanel" Grid.Row="3" Visibility="Collapsed">
+                <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource HintText}" Margin="0,8,0,0" TextWrapping="Wrap"
+                           Text="Mỗi câu bắt đầu bằng &quot;Câu N.&quot;. Nhiều lựa chọn: A. B. C. D., thêm * trước đáp án đúng. Đúng/Sai: a) b) c) d), * trước ý ĐÚNG. Trả lời ngắn: dòng &quot;Trả lời: …&quot; (nhiều đáp án cách bằng ;). &quot;(0,5 điểm)&quot; sau câu hỏi để đặt điểm; &quot;Lời giải: …&quot; tùy chọn. Ảnh, chuyên đề, mức độ của câu được giữ nguyên."/>
+                <TextBlock DockPanel.Dock="Bottom" x:Name="TextErrors" Style="{StaticResource ErrorText}" MaxHeight="100" Margin="0,8,0,0" TextWrapping="Wrap"/>
+                <TextBox x:Name="Editor" AcceptsReturn="True" AcceptsTab="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                         FontFamily="Consolas" FontSize="14" TextChanged="Editor_TextChanged" AutomationProperties.Name="Nội dung đề dạng văn bản"/>
+            </DockPanel>
         </Grid>
     </DockPanel>
 </ui:FluentWindow>

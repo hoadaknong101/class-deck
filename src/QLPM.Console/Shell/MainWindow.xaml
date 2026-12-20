@@ -341,13 +341,6 @@
                                 <TextBlock Text="Thi / Bình chọn"/>
                             </StackPanel>
                         </Button>
-                        <Button x:Name="ExamLibraryNav" Style="{StaticResource NavItem}" Click="ExamLibraryNav_Click" AutomationProperties.Name="Thư viện đề thi"
-                                ToolTip="Đề kiểm tra: nhập Word/Excel, soạn, xem trước, nhân bản, dùng để tổ chức thi">
-                            <StackPanel Orientation="Horizontal">
-                                <ui:SymbolIcon Symbol="Library24" Style="{StaticResource NavIcon}" Foreground="#4F46E5"/>
-                                <TextBlock Text="Thư viện đề thi"/>
-                            </StackPanel>
-                        </Button>
                         <Button x:Name="LessonButton" Style="{StaticResource NavItem}" Click="Lesson_Click" AutomationProperties.Name="Bài giảng / Game"
                                 ToolTip="Mở bài giảng hoặc game HTML trên các máy đang chọn (hoặc mọi máy trực tuyến)">
                             <StackPanel Orientation="Horizontal">
@@ -367,6 +360,13 @@
                             <StackPanel Orientation="Horizontal">
                                 <ui:SymbolIcon Symbol="PeopleCommunity24" Style="{StaticResource NavIcon}" Foreground="#0891B2"/>
                                 <TextBlock Text="Quản lý lớp học"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="ExamLibraryNav" Style="{StaticResource NavItem}" Click="ExamLibraryNav_Click" AutomationProperties.Name="Thư viện đề thi"
+                                ToolTip="Đề kiểm tra: nhập Word/Excel, soạn, xem trước, nhân bản, dùng để tổ chức thi">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="Library24" Style="{StaticResource NavIcon}" Foreground="#4F46E5"/>
+                                <TextBlock Text="Thư viện đề thi"/>
                             </StackPanel>
                         </Button>
 

@@ -22,6 +22,27 @@ public static class ExamQuestionKinds
     };
 }
 
+/// <summary>Cách chấm câu Đúng/Sai (nhiều ý).</summary>
+public static class TrueFalseScoring
+{
+    /// <summary>Bậc thang theo chương trình GDPT 2018 (câu 4 ý, 1 điểm): đúng 1 ý 0,1; 2 ý 0,25; 3 ý 0,5; 4 ý 1 (nhân theo điểm của câu).</summary>
+    public const string Ladder = "ladder";
+    /// <summary>Chia đều điểm của câu cho các ý.</summary>
+    public const string Even = "even";
+
+    public static string Label(string mode) => mode == Even ? "Chia đều điểm cho từng ý" : "Bậc thang GDPT 2018 (0,1 – 0,25 – 0,5 – 1)";
+
+    /// <summary>Điểm câu Đúng/Sai khi đúng <paramref name="right"/> trên <paramref name="count"/> ý.</summary>
+    public static double Score(string mode, int right, int count, double points)
+    {
+        if (count <= 0 || right <= 0) return 0;
+        if (right >= count) return points;
+        if (mode == Even || count != 4) return Math.Round(points * right / count, 2);
+        double[] ladder = [0, 0.1, 0.25, 0.5, 1];
+        return Math.Round(points * ladder[right], 2);
+    }
+}
+
 /// <summary>Một câu trong đề (có đáp án; chỉ nằm ở máy GV).</summary>
 public sealed class ExamQuestion
 {
@@ -42,11 +63,35 @@ public sealed class ExamQuestion
     /// <summary>Ảnh minh họa của câu (PNG/JPEG/GIF/BMP, tối đa 2 MB), lưu trong tệp đề.</summary>
     public byte[]? Image { get; set; }
     public double Points { get; set; } = 0.25;
+    /// <summary>Cho phép đảo thứ tự phương án khi thi (tắt cho câu kiểu "Cả A và B đều đúng").</summary>
+    public bool Shuffle { get; set; } = true;
 
     /// <summary>Điểm mặc định theo cấu trúc đề 2025 (thang 10): nhiều lựa chọn 0,25; Đúng/Sai 1; trả lời ngắn 0,25.</summary>
     public static double DefaultPoints(string kind) => kind == ExamQuestionKinds.TrueFalse ? 1 : 0.25;
     /// <summary>Phần của đề ("PHẦN I. …"): trộn câu chỉ trong cùng phần.</summary>
     public string? Part { get; set; }
+
+    /// <summary>Mức độ nhận thức (mã lưu trong đề → tên hiện).</summary>
+    public static readonly IReadOnlyList<(string Code, string Name)> Levels =
+        [("NB", "Nhận biết"), ("TH", "Thông hiểu"), ("VD", "Vận dụng"), ("VDC", "Vận dụng cao")];
+
+    /// <summary>Mã mức độ từ chữ người dùng nhập ("Nhận biết", "nb", "VD cao"…); không nhận ra thì null.</summary>
+    public static string? NormalizeLevel(string? s)
+    {
+        if (string.IsNullOrWhiteSpace(s)) return null;
+        string v = s.Trim();
+        foreach (var (code, name) in Levels)
+            if (string.Equals(v, code, StringComparison.OrdinalIgnoreCase) || string.Equals(v, name, StringComparison.CurrentCultureIgnoreCase)) return code;
+        string k = new string(v.Where(char.IsLetter).ToArray()).ToUpperInvariant();
+        return k switch
+        {
+            "NB" or "NHẬNBIẾT" or "NHANBIET" or "BIẾT" => "NB",
+            "TH" or "THÔNGHIỂU" or "THONGHIEU" or "HIỂU" => "TH",
+            "VD" or "VẬNDỤNG" or "VANDUNG" => "VD",
+            "VDC" or "VẬNDỤNGCAO" or "VANDUNGCAO" or "VDCAO" => "VDC",
+            _ => v.Length <= 10 ? v : null,
+        };
+    }
 
     public ExamQuestion Clone()
     {
@@ -71,6 +116,8 @@ public sealed class ExamPaper
     public string Grade { get; set; } = "";
     public int DurationMinutes { get; set; } = 45;
     public string? Note { get; set; }
+    /// <summary>Cách chấm câu Đúng/Sai: <see cref="TrueFalseScoring"/>.</summary>
+    public string TrueFalseScoring { get; set; } = Classroom.TrueFalseScoring.Ladder;
     public List<ExamQuestion> Questions { get; set; } = [];
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
@@ -79,6 +126,19 @@ public sealed class ExamPaper
     [JsonIgnore] public string? FilePath { get; set; }
 
     public double MaxScore => Math.Round(Questions.Sum(q => q.Points), 2);
+
+    /// <summary>"Tổng: 5 câu (2 TN • 1 Đ/S • 2 TLN) · 2 điểm → quy về thang 10".</summary>
+    public static string Summary(IReadOnlyList<ExamQuestion> questions)
+    {
+        var kinds = new[] { (ExamQuestionKinds.Choice, "TN"), (ExamQuestionKinds.TrueFalse, "Đ/S"), (ExamQuestionKinds.ShortAnswer, "TLN") }
+            .Select(k => (questions.Count(q => q.Kind == k.Item1), k.Item2)).Where(x => x.Item1 > 0).Select(x => $"{x.Item1} {x.Item2}");
+        double max = Math.Round(questions.Sum(q => q.Points), 2);
+        string scale = max <= 0 ? "" : Math.Abs(max - 10) < 0.001 ? " · đúng thang 10" : $" · gốc {ExamText.FormatPoints(max)} đ → quy về thang 10 (× {ExamText.FormatPoints(Math.Round(10 / max, 3))})";
+        return $"Tổng: {questions.Count} câu" + (questions.Count > 0 ? $" ({string.Join(" • ", kinds)})" : "") + scale;
+    }
+
+    /// <summary>Điểm quy về thang 10 (làm tròn 2 chữ số).</summary>
+    public static double ToScale10(double score, double max) => max <= 0 ? 0 : Math.Round(score * 10 / max, 2);
     public int Count(string kind) => Questions.Count(q => q.Kind == kind);
 
     public List<string> Validate()
@@ -200,7 +260,48 @@ public sealed class ExamLibrary
         if (File.Exists(target))
             target = Path.Combine(trash, $"{Path.GetFileNameWithoutExtension(path)} {_time.GetLocalNow():yyyyMMdd-HHmmss}{ExamPaper.FileExtension}");
         File.Move(path, target);
+        try { File.SetLastWriteTime(target, _time.GetLocalNow().DateTime); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
+
+    /// <summary>Đề trong thùng rác (thư mục "Đã xóa"), mới xóa trước. Đề hỏng được bỏ qua.</summary>
+    public List<(ExamPaper Paper, DateTime DeletedAt)> LoadTrash()
+    {
+        string trash = Path.Combine(Folder, TrashFolder);
+        var result = new List<(ExamPaper, DateTime)>();
+        if (!Directory.Exists(trash)) return result;
+        foreach (var file in Directory.EnumerateFiles(trash, "*" + ExamPaper.FileExtension))
+        {
+            ExamPaper? p = null;
+            try { p = ExamPaper.FromJson(File.ReadAllText(file)); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            if (p is null) continue;
+            p.FilePath = file;
+            DateTime at;
+            try { at = File.GetLastWriteTime(file) > File.GetCreationTime(file) ? File.GetLastWriteTime(file) : File.GetCreationTime(file); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { at = default; }
+            result.Add((p, at));
+        }
+        return result.OrderByDescending(x => x.Item2).Select(x => (x.Item1, x.Item2)).ToList();
+    }
+
+    /// <summary>Lấy đề từ thùng rác về thư viện (trùng tên tệp thì thêm số).</summary>
+    public void Restore(ExamPaper trashed)
+    {
+        if (trashed.FilePath is not { } path || !File.Exists(path) || !IsInTrash(path)) return;
+        Directory.CreateDirectory(Folder);
+        string target = UniquePath(SafeFileName(trashed.Title));
+        File.Move(path, target);
+        trashed.FilePath = target;
+    }
+
+    /// <summary>Xóa hẳn một đề trong thùng rác (không lấy lại được).</summary>
+    public void Purge(ExamPaper trashed)
+    {
+        if (trashed.FilePath is { } path && File.Exists(path) && IsInTrash(path)) File.Delete(path);
+    }
+
+    private bool IsInTrash(string path) =>
+        string.Equals(Path.GetDirectoryName(Path.GetFullPath(path)), Path.GetFullPath(Path.Combine(Folder, TrashFolder)), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Đọc gói đề (.qlpmexam) từ nơi khác; trả đề (chưa lưu, Id mới) hoặc lỗi.</summary>
     public static (ExamPaper? Paper, string? Error) ReadPackage(string path)
@@ -388,6 +489,76 @@ public static partial class ExamText
             else if (!(char.IsWhiteSpace(ch) || ch is ',' or ';' or '-' or '/' or '.')) return null;
         }
         return idx.Count == 0 ? null : idx.Order().ToList();
+    }
+
+    [GeneratedRegex(@"(?:Câu|Cau|C)?\s*(\d{1,3})\s*[\.\):\-–]?\s*([^\s,;]+)", RegexOptions.IgnoreCase)]
+    private static partial Regex NumberedAnswer();
+
+    /// <summary>
+    /// Dán chuỗi đáp án cho nhiều câu: "1B 2C 3ĐSĐS 4.2048", "Câu 1: B; Câu 2: C", hoặc không đánh số "B C ĐSĐS 2048"
+    /// (lần lượt theo câu), hoặc liền "BCADB" (lần lượt các câu nhiều lựa chọn). Trả số câu đã đặt và lỗi.
+    /// </summary>
+    public static (int Applied, List<string> Errors) ApplyAnswerString(IReadOnlyList<ExamQuestion> questions, string text)
+    {
+        var errors = new List<string>();
+        int applied = 0;
+        text = text.Trim();
+        if (text.Length == 0) return (0, ["Chưa nhập chuỗi đáp án."]);
+        if (text.Length > 5000) return (0, ["Chuỗi đáp án dài quá 5000 ký tự."]);
+
+        bool Apply(int index, string value)
+        {
+            if (index < 0 || index >= questions.Count) { errors.Add($"Câu {index + 1}: đề không có câu này."); return false; }
+            var q = questions[index];
+            switch (q.Kind)
+            {
+                case ExamQuestionKinds.TrueFalse:
+                    if (ParseTrueFalseKey(value, q.Choices.Count) is not { } tf) { errors.Add($"Câu {index + 1}: \"{value}\" phải là {q.Choices.Count} chữ Đ/S."); return false; }
+                    q.Correct = tf;
+                    break;
+                case ExamQuestionKinds.ShortAnswer:
+                    if (value.Length > 200) { errors.Add($"Câu {index + 1}: đáp án dài quá 200 ký tự."); return false; }
+                    q.Answer = value;
+                    break;
+                default:
+                    if (ParseChoiceKey(value, q.Choices.Count) is not { } ch) { errors.Add($"Câu {index + 1}: \"{value}\" không phải phương án A–{(char)('A' + Math.Max(0, q.Choices.Count - 1))}."); return false; }
+                    q.Correct = ch;
+                    break;
+            }
+            applied++;
+            return true;
+        }
+
+        // liền một khối chữ A–H: lần lượt các câu nhiều lựa chọn
+        if (Regex.IsMatch(text, @"^[A-Ha-h]+$") && text.Length > 1)
+        {
+            var choiceIdx = questions.Select((q, i) => (q, i)).Where(x => x.q.Kind == ExamQuestionKinds.Choice).Select(x => x.i).ToList();
+            for (int k = 0; k < text.Length; k++)
+            {
+                if (k >= choiceIdx.Count) { errors.Add($"Chuỗi có {text.Length} chữ nhưng đề chỉ có {choiceIdx.Count} câu nhiều lựa chọn."); break; }
+                Apply(choiceIdx[k], text[k].ToString());
+            }
+            return (applied, errors);
+        }
+
+        var tokens = text.Split([' ', '\t', '\n', '\r', ',', ';'], StringSplitOptions.RemoveEmptyEntries);
+        bool numbered = tokens.Length > 0 && tokens.All(t => Regex.IsMatch(t, @"^(?:Câu|Cau|C)?\d") || Regex.IsMatch(t, @"^(?:Câu|Cau)$", RegexOptions.IgnoreCase))
+                        || Regex.IsMatch(text, @"^\s*(?:Câu|Cau)?\s*\d+\s*[\.\):\-–]", RegexOptions.IgnoreCase);
+        if (numbered)
+        {
+            foreach (Match m in NumberedAnswer().Matches(text))
+                Apply(int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) - 1, m.Groups[2].Value);
+        }
+        else
+        {
+            for (int k = 0; k < tokens.Length; k++)
+            {
+                if (k >= questions.Count) { errors.Add($"Có {tokens.Length} đáp án nhưng đề chỉ có {questions.Count} câu."); break; }
+                Apply(k, tokens[k]);
+            }
+        }
+        if (applied == 0 && errors.Count == 0) errors.Add("Không đọc được đáp án nào.");
+        return (applied, errors);
     }
 
     /// <param name="requireAnswers">false: nhận cả câu chưa có đáp án (đáp án điền sau, vd. từ bảng đáp án cuối file Word).</param>
