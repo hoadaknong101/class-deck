@@ -111,6 +111,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         ClassBox.Text = _settings.ClassName;
         ToolBarCollapse.IsExpanded = !_settings.ToolbarCollapsed;
         ToolBarCollapse.Toggled += expanded => SaveSetting(s => s.ToolbarCollapsed = !expanded);
+        InitSidebar();
+        ApplySidebar(_settings.SidebarCollapsed, animate: false);
         CodeBox.Text = _settings.AssignmentCode;
         foreach (ComboBoxItem item in QualityBox.Items)
             if ((string)item.Tag == _settings.ThumbQuality) QualityBox.SelectedItem = item;
@@ -475,7 +477,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         [
             ("room", RoomNav), ("give", GiveButton), ("submissions", SubmissionsButton), ("quiz", QuizButton),
             ("lesson", LessonButton), ("chat", ChatNav), ("web", WebButton), ("log", LogNav), ("settings", SettingsNav),
-            ("students", StudentsNav), ("classes", ClassesNav), ("exams", ExamLibraryNav), ("devices", DevicesNav), ("repairs", RepairsNav), ("report", ReportNav),
+            ("classes", ClassesNav), ("exams", ExamLibraryNav), ("devices", DevicesNav), ("repairs", RepairsNav), ("report", ReportNav),
         ];
         foreach (var (k, button) in nav) button.Tag = k == key ? "active" : null;
         if (key == "log")
@@ -1847,20 +1849,28 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         _studentList = new StudentList(StudentList.PathForRoom(room));
         _repairs.Changed += OnRecordsChanged;
         _studentList.Changed += OnRecordsChanged;
+        ImportRoomStudents(room);
         AnnotateAll();
+        RefreshClassesPage();
+    }
+
+    private void RefreshClassesPage()
+    {
+        if (_pages.TryGetValue("classes", out var open) && open.Page is QLPM.Console.Features.Classes.ClassesPage page) page.RefreshSeating();
     }
 
     private void CloseRoomRecords()
     {
-        foreach (var key in new[] { "students", "devices", "repairs", "report" }) ClosePage(key); // trang của phòng cũ
+        foreach (var key in new[] { "devices", "repairs", "report" }) ClosePage(key); // trang của phòng cũ
         if (_repairs is not null) _repairs.Changed -= OnRecordsChanged;
         if (_studentList is not null) _studentList.Changed -= OnRecordsChanged;
         _inventory = null;
         _repairs = null;
         _studentList = null;
+        RefreshClassesPage();
     }
 
-    private void OnRecordsChanged() => Dispatcher.BeginInvoke(AnnotateAll);
+    private void OnRecordsChanged() => Dispatcher.BeginInvoke(() => { AnnotateAll(); RefreshClassesPage(); });
 
     private void AnnotateAll()
     {
@@ -1875,47 +1885,54 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         row.RepairNote = open.Count == 0 ? null : string.Join("; ", open.Select(e => e.Issue));
     }
 
-    private void StudentsNav_Click(object sender, RoutedEventArgs e)
-    {
-        if (_studentList is null) return;
-        if (SelectPage("students")) return;
-        OpenPage("students", "Học sinh", Wpf.Ui.Controls.SymbolRegular.People24,
-            new StudentsPage(_settings.RoomId, _studentList, () => _rows.Select(r => r.MachineName).ToList(), () => _settings.ClassName));
-    }
-
-    // ───────────── Quản lý lớp học, thư viện đề thi ─────────────
+    // ───────────── Quản lý lớp học (kèm xếp máy cho phòng đang mở), thư viện đề thi ─────────────
 
     private void ClassesNav_Click(object sender, RoutedEventArgs e)
     {
         if (SelectPage("classes")) return;
         OpenPage("classes", "Quản lý lớp học", Wpf.Ui.Controls.SymbolRegular.PeopleCommunity24,
-            new QLPM.Console.Features.Classes.ClassesPage(_classBook, UseClassForRoom));
+            new QLPM.Console.Features.Classes.ClassesPage(_classBook, () => _studentList is null ? null : new RoomSeating(this)));
     }
 
-    /// <summary>Chép lớp sang danh sách HS của phòng đang mở (trang Học sinh): giữ máy đã xếp của HS trùng mã/họ tên.</summary>
-    private string UseClassForRoom(QLPM.Core.Classroom.SchoolClass cls)
+    /// <summary>Phòng đang mở, cho trang Quản lý lớp học xếp máy (danh sách HS của phòng + ô Lớp đang dạy).</summary>
+    private sealed class RoomSeating(MainWindow w) : QLPM.Console.Features.Classes.IRoomSeating
     {
-        if (_studentList is null) return "Chưa mở phòng máy.";
-        var current = _studentList.All;
-        var old = current.Where(s => string.Equals(s.ClassName, cls.Name, StringComparison.OrdinalIgnoreCase)).ToList();
-        var entries = cls.Students.Select((s, i) =>
+        public string RoomId => w._settings.RoomId;
+        public IReadOnlyList<string> Machines =>
+            w._rows.Select(r => r.MachineName).Distinct(StringComparer.OrdinalIgnoreCase)
+                .Order(Comparer<string>.Create(QLPM.Core.Classroom.ClassBook.NaturalCompare)).ToList();
+        public IReadOnlyList<StudentEntry> Entries => w._studentList?.All ?? [];
+        public void Save(IReadOnlyList<StudentEntry> entries) => w._studentList?.ReplaceAll(entries);
+        public string TeachingClass => w._settings.ClassName ?? "";
+        public void SetTeachingClass(string className)
         {
-            var match = old.FirstOrDefault(o => s.Code is { Length: > 0 } c && string.Equals(o.StudentCode, c, StringComparison.OrdinalIgnoreCase))
-                        ?? old.FirstOrDefault(o => string.Equals(o.FullName, s.FullName, StringComparison.CurrentCultureIgnoreCase));
-            return new StudentEntry(s.FullName, s.Code, cls.Name, match?.Machine, i + 1);
-        }).ToList();
-        _studentList.ReplaceAll(current.Where(s => !old.Contains(s)).Concat(entries));
-        int seated = entries.Count(e => e.Machine is not null);
-        if (string.IsNullOrWhiteSpace(_settings.ClassName)) // chưa ghi lớp đang dạy: lấy lớp này để tên HS hiện trên ô máy
-        {
-            ClassBox.Text = cls.Name;
-            ClassInfo_LostFocus(this, new RoutedEventArgs());
+            w.ClassBox.Text = className;
+            w.ClassInfo_LostFocus(w, new RoutedEventArgs());
         }
-        AnnotateAll();
-        return $"Đã chép {entries.Count} học sinh lớp {cls.Name} sang phòng {_settings.RoomId} ({seated} giữ máy đã xếp)." +
-               "\n\nXếp máy cho HS còn lại ở trang Học sinh (nút Xếp máy tự động). Tên HS hiện trên ô máy khi ô Lớp ở trang Phòng máy là \"" + cls.Name + "\".";
     }
 
+    /// <summary>
+    /// Trang Học sinh cũ đã bỏ: lần đầu mở mỗi phòng, lớp có trong danh sách HS của phòng mà sổ lớp chưa có thì chuyển thành lớp
+    /// ở Quản lý lớp học (giữ họ tên, mã; chỗ ngồi vẫn khớp theo tên lớp).
+    /// </summary>
+    private void ImportRoomStudents(string room)
+    {
+        if (_studentList is null || _settings.RoomStudentsImported.Contains(room, StringComparer.OrdinalIgnoreCase)) return;
+        try
+        {
+            var classes = QLPM.Core.Classroom.ClassSeating.FromRoom(_studentList.All, _classBook.Classes, room,
+                QLPM.Core.Classroom.ClassBook.CurrentSchoolYear(DateTime.Now));
+            if (classes.Any(c => c.Grade == QLPM.Core.Classroom.ClassSeating.OtherGrade)) _classBook.AddGrade(QLPM.Core.Classroom.ClassSeating.OtherGrade);
+            foreach (var c in classes)
+                if (_classBook.SaveClass(c) is { } error) _logger.LogWarning("Không chuyển được lớp {Class} của phòng {Room}: {Error}", c.Name, room, error);
+                else _logger.LogInformation("Đã chuyển {Count} học sinh lớp {Class} (phòng {Room}) sang Quản lý lớp học", c.Students.Count, c.Name, room);
+            SaveSetting(s => s.RoomStudentsImported.Add(room));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "Không chuyển được danh sách học sinh phòng {Room}", room);
+        }
+    }
     private void ExamLibraryNav_Click(object sender, RoutedEventArgs e)
     {
         if (SelectPage("exams")) return;

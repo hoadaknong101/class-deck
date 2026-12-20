@@ -92,7 +92,8 @@ public sealed class ClassBook
         _path = path;
         _time = time ?? TimeProvider.System;
         _data = RoomFiles.Load<Data>(path) ?? new Data();
-        _data.Grades = _data.Grades.Where(g => !string.IsNullOrWhiteSpace(g)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        _data.Grades = _data.Grades.Select(NormalizeGrade).Where(g => g.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        foreach (var c in _data.Classes) c.Grade = NormalizeGrade(c.Grade);
         _data.Classes = _data.Classes.Where(c => c.Validate() is null).ToList();
     }
 
@@ -126,7 +127,7 @@ public sealed class ClassBook
 
     public string? AddGrade(string grade)
     {
-        grade = Collapse(grade);
+        grade = NormalizeGrade(grade);
         if (grade.Length is 0 or > 20) return "Tên khối từ 1 đến 20 ký tự.";
         lock (_lock)
         {
@@ -303,6 +304,15 @@ public sealed class ClassBook
         s.Length == 9 && s[4] == '-' && int.TryParse(s[..4], out int a) && int.TryParse(s[5..], out int b) && b == a + 1 && a is >= 2000 and <= 2100;
 
     /// <summary>Khối từ tên lớp: "7" → "7", "10A1" → "10", "6/2" → "6". Không có số đứng đầu thì null.</summary>
+    /// <summary>Tên khối không kèm chữ "Khối" (chip và cột Khối tự thêm): "Khối 1", "khoi 10", "K7" → "1", "10", "7".</summary>
+    public static string NormalizeGrade(string? grade)
+    {
+        string g = Collapse(grade ?? "");
+        foreach (var prefix in new[] { "khối", "khoi", "khôi", "khối:" })
+            if (g.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) { g = g[prefix.Length..].TrimStart(' ', ':', '-'); break; }
+        if (g.Length > 1 && (g[0] is 'K' or 'k') && char.IsDigit(g[1])) g = g[1..];
+        return g.Trim();
+    }
     public static string? GradeFromClassName(string name)
     {
         string digits = new(name.Trim().TakeWhile(char.IsDigit).ToArray());
@@ -327,6 +337,7 @@ public sealed class ClassBook
     {
         var x = c.Clone();
         x.Name = Collapse(x.Name);
+        x.Grade = NormalizeGrade(x.Grade);
         x.Grade = Collapse(x.Grade);
         x.Subject = Collapse(x.Subject);
         x.SchoolYear = x.SchoolYear.Replace(" ", "").Replace('–', '-').Replace('/', '-');

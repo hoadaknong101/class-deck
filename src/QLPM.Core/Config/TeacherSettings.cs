@@ -38,6 +38,10 @@ public sealed class TeacherSettings
     public bool ToolbarCollapsed { get; set; }
     /// <summary>Thanh công cụ cửa sổ điều khiển máy HS đang thu gọn (nhớ cho lần sau).</summary>
     public bool ControlToolbarCollapsed { get; set; }
+    /// <summary>Menu bên trái đang thu gọn (chỉ hiện icon).</summary>
+    public bool SidebarCollapsed { get; set; }
+    /// <summary>Phòng đã chuyển danh sách học sinh (trang Học sinh cũ) sang Quản lý lớp học.</summary>
+    public List<string> RoomStudentsImported { get; set; } = [];
     /// <summary>Màn hình máy GV chiếu lần trước (id thiết bị, vd. \\.\DISPLAY2); rỗng = màn hình chính.</summary>
     public string PresentDisplay { get; set; } = "";
     /// <summary>
