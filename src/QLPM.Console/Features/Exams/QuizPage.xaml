@@ -67,6 +67,10 @@
                             </StackPanel>
                         </Grid>
 
+                        <TextBlock Text="Làm bài trên" Style="{StaticResource FieldLabel}"/>
+                        <ComboBox x:Name="TargetBox" AutomationProperties.Name="Máy làm bài"
+                                  ToolTip="Chọn một lớp để chỉ các máy đã xếp chỗ cho học sinh lớp đó (ở Quản lý lớp học) nhận bài"/>
+
                         <StackPanel x:Name="ExamOptions">
                             <TextBlock Text="Tùy chọn" Style="{StaticResource FieldLabel}"/>
                             <WrapPanel>
@@ -85,10 +89,23 @@
                         </StackPanel>
 
                         <DockPanel Margin="0,16,0,6">
-                            <ui:Button DockPanel.Dock="Right" Icon="{ui:SymbolIcon FolderOpen24}" Content="Mở file .txt…" Click="Open_Click"
+                            <ui:Button x:Name="OpenButton" DockPanel.Dock="Right" Icon="{ui:SymbolIcon FolderOpen24}" Content="Mở file .txt…" Click="Open_Click"
                                        VerticalAlignment="Bottom"/>
                             <TextBlock Text="Câu hỏi" FontWeight="SemiBold" VerticalAlignment="Bottom" Margin="0,0,0,2"/>
                         </DockPanel>
+                        <!-- Đề lấy từ Thư viện đề thi: thi đủ dạng câu, ảnh, công thức -->
+                        <Border x:Name="LoadedPanel" Visibility="Collapsed" CornerRadius="8" Padding="14,10" Margin="0,0,0,8" BorderThickness="1"
+                                Background="{DynamicResource SubtleFillColorSecondaryBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+                            <DockPanel>
+                                <ui:Button DockPanel.Dock="Right" Icon="{ui:SymbolIcon Dismiss24}" Content="Bỏ đề này" Click="Unload_Click" VerticalAlignment="Center"
+                                           ToolTip="Quay lại soạn câu hỏi bằng văn bản"/>
+                                <ui:SymbolIcon Symbol="Library24" Filled="True" FontSize="26" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock x:Name="LoadedTitle" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="LoadedInfo" Style="{StaticResource HintText}" FontSize="13" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
                     </StackPanel>
                     <TextBlock x:Name="FormatHint" DockPanel.Dock="Bottom" Style="{StaticResource FieldHint}"
                                Text="Mỗi câu gồm một dòng câu hỏi rồi các dòng A. B. C. …  Thêm * trước đáp án đúng; ghi &quot;(2 điểm)&quot; sau câu hỏi để đặt điểm."/>

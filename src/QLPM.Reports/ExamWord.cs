@@ -268,7 +268,9 @@ public static partial class ExamWord
                 var q = questions[n - 1];
                 switch (q.Kind)
                 {
-                    case ExamQuestionKinds.Choice:
+                    case ExamQuestionKinds.Fill or ExamQuestionKinds.Order or ExamQuestionKinds.Match or ExamQuestionKinds.Group:
+                        break; // đáp án nằm trong câu
+                    case ExamQuestionKinds.Choice or ExamQuestionKinds.Multi:
                         if (ExamText.ParseChoiceKey(a, q.Choices.Count) is { } key) Set(q, key, n, warnings);
                         else warnings.Add($"Bảng đáp án, câu {n}: \"{a}\" không khớp phương án nào.");
                         break;
@@ -301,9 +303,16 @@ public static partial class ExamWord
     /// Xuất đề ra .docx. <paramref name="markAnswers"/>: tô đỏ + gạch chân đáp án (bản GV, nhập lại được);
     /// <paramref name="keyTable"/>: thêm "BẢNG ĐÁP ÁN" cuối đề. Đề null = file mẫu có hướng dẫn.
     /// </summary>
-    public static void Export(string path, ExamPaper? paper, bool markAnswers = true, bool keyTable = false)
+    /// <summary>
+    /// Vẽ công thức LaTeX thành ảnh PNG (vẽ ở 2× để nét). Console gán khi khởi động (WpfMath cần WPF); null thì công thức ghi nguyên văn $…$.
+    /// </summary>
+    public static Func<string, byte[]?>? MathRenderer { get; set; }
+
+    /// <param name="code">Mã đề (in ở đầu đề), null nếu không trộn.</param>
+    public static void Export(string path, ExamPaper? paper, bool markAnswers = true, bool keyTable = false, string? code = null)
     {
         bool template = paper is null;
+        uint drawingId = 1000;
         paper ??= ExamExcel.SamplePaper();
         using var doc = WordprocessingDocument.Create(path, WordprocessingDocumentType.Document);
         var main = doc.AddMainDocumentPart();
@@ -313,6 +322,7 @@ public static partial class ExamWord
         body.Append(Para(paper.Title.ToUpper(CultureInfo.GetCultureInfo("vi-VN")), bold: true, size: 28, center: true));
         string meta = $"Môn: {paper.Subject}" + (paper.Grade.Length > 0 ? $" - Lớp {paper.Grade}" : "") + $" | Thời gian: {paper.DurationMinutes} phút";
         body.Append(Para(meta, center: true, italic: true));
+        if (code is { Length: > 0 }) body.Append(Para($"Mã đề: {code}", bold: true, center: true));
         if (template)
         {
             body.Append(Para("Hướng dẫn: mỗi câu bắt đầu bằng \"Câu N.\"; phương án A. B. C. D. (để trên một dòng cách nhau bằng Tab cũng được); " +
@@ -329,11 +339,19 @@ public static partial class ExamWord
             part = q.Part;
             var head = new Paragraph(new ParagraphProperties(new SpacingBetweenLines { Before = "120", After = "40" }));
             head.Append(MakeRun($"Câu {n}. ", bold: true));
-            head.Append(MakeRun(q.Text.Replace('\n', ' ')));
+            string stem = q.Text.Replace('\n', ' ');
+            if (q.Kind == ExamQuestionKinds.Fill && !markAnswers)
+            {
+                int blank = 0;
+                stem = ExamText.BlankPattern().Replace(stem, _ => $"……({++blank})……");
+            }
+            AppendRich(head, main, stem, ref drawingId);
             if (Math.Abs(q.Points - ExamQuestion.DefaultPoints(q.Kind)) > 0.0001) head.Append(MakeRun($" ({ExamText.FormatPoints(q.Points)} điểm)", italic: true));
             body.Append(head);
             if (q.Image is { } img && ExamText.IsImage(img)) body.Append(ImageParagraph(main, img, n));
-            if (q.Kind == ExamQuestionKinds.Choice)
+            if (q.Kind == ExamQuestionKinds.Multi && markAnswers && q.Correct.Count < 2) body.Append(Para("Dạng: nhiều đáp án", italic: true, size: 20));
+            if (q.Kind == ExamQuestionKinds.Multi && !markAnswers) body.Append(Para("(Có thể có nhiều đáp án đúng)", italic: true, size: 22));
+            if (ExamQuestionKinds.IsChoiceLike(q.Kind))
             {
                 // phương án ngắn: cả 4 trên một dòng (cách bằng Tab) như đề giấy; dài thì mỗi phương án một dòng
                 bool oneLine = q.Choices.All(c => c.Length <= 18) && q.Choices.Count <= 4;
@@ -343,14 +361,26 @@ public static partial class ExamWord
                     bool right = markAnswers && q.Correct.Contains(i);
                     if (!oneLine && i > 0) { body.Append(line); line = new Paragraph(); }
                     if (oneLine && i > 0) line.Append(new Run(new TabChar()), new Run(new TabChar()));
-                    line.Append(MakeRun($"{(char)('A' + i)}. {q.Choices[i]}", red: right));
+                    AppendRich(line, main, $"{(char)('A' + i)}. {q.Choices[i]}", ref drawingId, red: right);
                 }
                 body.Append(line);
             }
             else if (q.Kind == ExamQuestionKinds.TrueFalse)
             {
                 for (int i = 0; i < q.Choices.Count; i++)
-                    body.Append(new Paragraph(MakeRun($"{(char)('a' + i)}) {q.Choices[i]}", red: markAnswers && q.Correct.Contains(i))));
+                {
+                    var statement = new Paragraph();
+                    AppendRich(statement, main, $"{(char)('a' + i)}) {q.Choices[i]}", ref drawingId, red: markAnswers && q.Correct.Contains(i));
+                    body.Append(statement);
+                }
+            }
+            else if (q.Kind == ExamQuestionKinds.Fill)
+            {
+                // bản GV giữ [[đáp án]] trong câu (nhập lại được); bản HS là chỗ chấm
+            }
+            else if (q.Kind is ExamQuestionKinds.Order or ExamQuestionKinds.Match or ExamQuestionKinds.Group)
+            {
+                AppendItems(body, main, q, n, markAnswers, ref drawingId);
             }
             else if (markAnswers)
             {
@@ -360,7 +390,12 @@ public static partial class ExamWord
             {
                 body.Append(Para("Trả lời: ……………………"));
             }
-            if (markAnswers && q.Explanation is { Length: > 0 } ex) body.Append(new Paragraph(MakeRun("Lời giải: ", italic: true), MakeRun(ex, italic: true)));
+            if (markAnswers && q.Explanation is { Length: > 0 } ex)
+            {
+                var explain = new Paragraph(MakeRun("Lời giải: ", italic: true));
+                AppendRich(explain, main, ex, ref drawingId, italic: true);
+                body.Append(explain);
+            }
         }
 
         if (keyTable && paper.Questions.Count > 0)
@@ -380,12 +415,7 @@ public static partial class ExamWord
                 {
                     var q = paper.Questions[i];
                     nums.Append(Cell((i + 1).ToString(CultureInfo.InvariantCulture), true));
-                    keys.Append(Cell(q.Kind switch
-                    {
-                        ExamQuestionKinds.TrueFalse => string.Concat(q.Choices.Select((_, k) => q.Correct.Contains(k) ? "Đ" : "S")),
-                        ExamQuestionKinds.ShortAnswer => q.Answer ?? "",
-                        _ => string.Concat(q.Correct.Order().Select(k => (char)('A' + k))),
-                    }, false));
+                    keys.Append(Cell(KeyText(q, i + 1), false));
                 }
                 table.Append(nums, keys);
             }
@@ -394,6 +424,128 @@ public static partial class ExamWord
         body.Append(new SectionProperties(new PageMargin { Top = 1134, Bottom = 1134, Left = 1418, Right = 1134 }));
         main.Document.Save();
     }
+
+    /// <summary>Bảng đáp án các mã đề: mỗi dòng một câu, mỗi cột một mã đề (in cho GV chấm / đối chiếu).</summary>
+    public static void ExportKeyTable(string path, string title, IReadOnlyList<(string Code, ExamPaper Paper)> variants)
+    {
+        using var doc = WordprocessingDocument.Create(path, WordprocessingDocumentType.Document);
+        var main = doc.AddMainDocumentPart();
+        var body = new Body();
+        main.Document = new Document(body);
+        body.Append(Para("BẢNG ĐÁP ÁN CÁC MÃ ĐỀ", bold: true, size: 28, center: true));
+        body.Append(Para(title, center: true, italic: true));
+        int rows = variants.Count == 0 ? 0 : variants.Max(v => v.Paper.Questions.Count);
+        // nhiều mã đề: chia thành từng bảng tối đa 8 mã cho vừa khổ giấy
+        for (int start = 0; start < variants.Count; start += 8)
+        {
+            var group = variants.Skip(start).Take(8).ToList();
+            var table = new Table(new TableProperties(
+                new TableBorders(new TopBorder { Val = BorderValues.Single, Size = 4 }, new BottomBorder { Val = BorderValues.Single, Size = 4 },
+                    new LeftBorder { Val = BorderValues.Single, Size = 4 }, new RightBorder { Val = BorderValues.Single, Size = 4 },
+                    new InsideHorizontalBorder { Val = BorderValues.Single, Size = 4 }, new InsideVerticalBorder { Val = BorderValues.Single, Size = 4 }),
+                new TableWidth { Type = TableWidthUnitValues.Pct, Width = "5000" }));
+            var head = new TableRow(Cell("Câu", true));
+            foreach (var v in group) head.Append(Cell("Mã " + v.Code, true));
+            table.Append(head);
+            for (int i = 0; i < rows; i++)
+            {
+                var row = new TableRow(Cell((i + 1).ToString(CultureInfo.InvariantCulture), true));
+                foreach (var v in group) row.Append(Cell(i < v.Paper.Questions.Count ? KeyText(v.Paper.Questions[i], i + 1) : "", false));
+                table.Append(row);
+            }
+            body.Append(new Paragraph(), table);
+        }
+        body.Append(new SectionProperties(new PageMargin { Top = 1134, Bottom = 1134, Left = 1418, Right = 1134 }));
+        main.Document.Save();
+    }
+
+    /// <summary>
+    /// Sắp xếp / nối cột / phân loại. Bản có đáp án ghi theo định dạng nhập lại được ("Dạng: …", "- trái = phải");
+    /// bản cho HS: sắp xếp in các mục đã xáo (cố định theo câu), nối cột in hai cột, phân loại in các nhóm và các mục, kèm dòng trả lời.
+    /// </summary>
+    private static void AppendItems(Body body, MainDocumentPart main, ExamQuestion q, int n, bool markAnswers, ref uint drawingIdRef)
+    {
+        uint drawingId = drawingIdRef;
+        try { AppendItemsCore(); }
+        finally { drawingIdRef = drawingId; }
+
+        void AppendItemsCore()
+        {
+        string Opt(int j) => j >= 0 && j < q.Options.Count ? q.Options[j] : "";
+        void Line(string text, bool red = false, int indent = 360)
+        {
+            var p = new Paragraph(new ParagraphProperties(new Indentation { Left = indent.ToString(CultureInfo.InvariantCulture) }));
+            AppendRich(p, main, text, ref drawingId, red: red);
+            body.Append(p);
+        }
+        if (markAnswers)
+        {
+            switch (q.Kind)
+            {
+                case ExamQuestionKinds.Order:
+                    body.Append(Para("Dạng: sắp xếp", italic: true, size: 20));
+                    foreach (var c in q.Choices) Line("- " + c, red: true);
+                    break;
+                case ExamQuestionKinds.Match:
+                    body.Append(Para("Dạng: nối cột", italic: true, size: 20));
+                    for (int i = 0; i < q.Choices.Count; i++) Line($"- {q.Choices[i]} = {Opt(q.Correct.ElementAtOrDefault(i))}", red: true);
+                    for (int j = 0; j < q.Options.Count; j++) if (!q.Correct.Contains(j)) Line("- = " + q.Options[j]);
+                    break;
+                default:
+                    body.Append(Para("Dạng: phân loại", italic: true, size: 20));
+                    body.Append(Para("Nhóm: " + string.Join(" | ", q.Options)));
+                    for (int i = 0; i < q.Choices.Count; i++) Line($"- {q.Choices[i]} = {Opt(q.Correct.ElementAtOrDefault(i))}", red: true);
+                    break;
+            }
+            return;
+        }
+        switch (q.Kind)
+        {
+            case ExamQuestionKinds.Order:
+            {
+                var order = PrintOrder(q, n);
+                for (int k = 0; k < order.Count; k++) Line($"{(char)('a' + k)}) {q.Choices[order[k]]}");
+                body.Append(Para("Thứ tự đúng: ……………………"));
+                break;
+            }
+            case ExamQuestionKinds.Match:
+            {
+                var table = new Table(new TableProperties(new TableWidth { Type = TableWidthUnitValues.Pct, Width = "5000" }));
+                int rows = Math.Max(q.Choices.Count, q.Options.Count);
+                for (int i = 0; i < rows; i++)
+                    table.Append(new TableRow(Cell(i < q.Choices.Count ? $"{i + 1}. {q.Choices[i]}" : "", false), Cell(i < q.Options.Count ? $"{(char)('a' + i)}. {q.Options[i]}" : "", false)));
+                body.Append(table);
+                body.Append(Para("Trả lời: " + string.Join("   ", q.Choices.Select((_, i) => $"{i + 1} – …"))));
+                break;
+            }
+            default:
+                body.Append(Para("Các nhóm: " + string.Join(";   ", q.Options.Select((o, j) => $"({j + 1}) {o}"))));
+                for (int i = 0; i < q.Choices.Count; i++) Line($"{i + 1}. {q.Choices[i]}  → nhóm: ……");
+                break;
+        }
+        }
+    }
+
+    /// <summary>Thứ tự in các mục câu sắp xếp trên đề HS (cố định theo câu để bảng đáp án khớp).</summary>
+    private static List<int> PrintOrder(ExamQuestion q, int n)
+    {
+        var rng = new Random(n * 7919 + q.Choices.Count);
+        var order = Enumerable.Range(0, q.Choices.Count).OrderBy(_ => rng.Next()).ToList();
+        if (order.Count > 1 && order.Select((v, i) => v == i).All(x => x)) order.Reverse();
+        return order;
+    }
+
+    /// <summary>Đáp án ngắn trong bảng đáp án (khớp với đề in cho HS).</summary>
+    public static string KeyText(ExamQuestion q, int n) => q.Kind switch
+    {
+        ExamQuestionKinds.TrueFalse => string.Concat(q.Choices.Select((_, k) => q.Correct.Contains(k) ? "Đ" : "S")),
+        ExamQuestionKinds.ShortAnswer => q.Answer ?? "",
+        ExamQuestionKinds.Fill => string.Join(" | ", ExamText.Blanks(q.Text)),
+        ExamQuestionKinds.Order => PrintOrder(q, n) is var order ? string.Concat(Enumerable.Range(0, q.Choices.Count).Select(j => (char)('a' + order.IndexOf(j)))) : "",
+        ExamQuestionKinds.Match => string.Join(" ", q.Correct.Select((c, i) => $"{i + 1}{(char)('a' + c)}")),
+        ExamQuestionKinds.Group => string.Join(" ", q.Correct.Select((c, i) => $"{i + 1}→{c + 1}")),
+        _ => string.Concat(q.Correct.Order().Select(k => (char)('A' + k))),
+    };
 
     private static TableCell Cell(string text, bool bold) =>
         new(new Paragraph(new ParagraphProperties(new Justification { Val = JustificationValues.Center }), MakeRun(text, bold: bold)));
@@ -414,6 +566,43 @@ public static partial class ExamWord
         if (red) { rp.Append(new Color { Val = "FF0000" }); rp.Append(new Underline { Val = UnderlineValues.Single }); }
         rp.Append(new FontSize { Val = (size > 0 ? size : 26).ToString(CultureInfo.InvariantCulture) });
         return new Run(rp, new Text(text) { Space = SpaceProcessingModeValues.Preserve });
+    }
+
+    /// <summary>Chữ có công thức $…$: chữ thành Run, công thức thành ảnh nằm trong dòng (không vẽ được thì ghi nguyên văn).</summary>
+    private static void AppendRich(Paragraph para, MainDocumentPart main, string text, ref uint drawingId, bool bold = false, bool italic = false, bool red = false)
+    {
+        if (MathRenderer is null || !ExamMath.HasMath(text)) { para.Append(MakeRun(ExamMath.HasMath(text) ? text : text.Replace("\\$", "$"), bold, italic, red)); return; }
+        foreach (var s in ExamMath.Split(text))
+        {
+            byte[]? png = s.IsMath ? MathRenderer(s.Text) : null;
+            if (png is null) { para.Append(MakeRun(s.IsMath ? $"${s.Text}$" : s.Text, bold, italic, red)); continue; }
+            if (s.IsDisplay) para.Append(new Run(new Break()));
+            para.Append(InlineImageRun(main, png, ++drawingId, halfSize: true));
+            if (s.IsDisplay) para.Append(new Run(new Break()));
+        }
+    }
+
+    /// <summary>Ảnh nằm trong dòng chữ. <paramref name="halfSize"/>: ảnh vẽ ở 2× nên hiển thị một nửa số điểm ảnh.</summary>
+    private static Run InlineImageRun(MainDocumentPart main, byte[] image, uint id, bool halfSize)
+    {
+        var part = main.AddImagePart(ImagePartType.Png);
+        using (var ms = new MemoryStream(image)) part.FeedData(ms);
+        string rid = main.GetIdOfPart(part);
+        (int w, int h) = ImageSize(image);
+        const long emuPerPx = 9525, maxW = 5400000;
+        long cx = Math.Max(1, w) * emuPerPx / (halfSize ? 2 : 1), cy = Math.Max(1, h) * emuPerPx / (halfSize ? 2 : 1);
+        if (cx > maxW) { cy = cy * maxW / cx; cx = maxW; }
+        return new Run(new Drawing(new DW.Inline(
+            new DW.Extent { Cx = cx, Cy = cy },
+            new DW.DocProperties { Id = id, Name = $"Cong thuc {id}" },
+            new A.Graphic(new A.GraphicData(
+                new PIC.Picture(
+                    new PIC.NonVisualPictureProperties(new PIC.NonVisualDrawingProperties { Id = 0U, Name = $"ct{id}" }, new PIC.NonVisualPictureDrawingProperties()),
+                    new PIC.BlipFill(new A.Blip { Embed = rid }, new A.Stretch(new A.FillRectangle())),
+                    new PIC.ShapeProperties(new A.Transform2D(new A.Offset { X = 0, Y = 0 }, new A.Extents { Cx = cx, Cy = cy }),
+                        new A.PresetGeometry(new A.AdjustValueList()) { Preset = A.ShapeTypeValues.Rectangle })))
+            { Uri = "http://schemas.openxmlformats.org/drawingml/2006/picture" }))
+        { DistanceFromTop = 0U, DistanceFromBottom = 0U, DistanceFromLeft = 0U, DistanceFromRight = 0U }));
     }
 
     private static Paragraph ImageParagraph(MainDocumentPart main, byte[] image, int n)

@@ -42,6 +42,12 @@ public partial class ExamImportWindow : Wpf.Ui.Controls.FluentWindow
     /// <summary>Đề đã lưu vào thư viện (null nếu Hủy).</summary>
     public ExamPaper? Saved { get; private set; }
 
+    /// <summary>Mở từ trình soạn đề: không lưu vào thư viện, trả các câu đã nhận dạng qua <see cref="Imported"/>.</summary>
+    public bool AddToEditor { get; init; }
+
+    /// <summary>Đề đã nhận dạng (khi <see cref="AddToEditor"/>).</summary>
+    public ExamPaper? Imported { get; private set; }
+
     // ───────────── Nạp file ─────────────
 
     private void Pick_Click(object sender, RoutedEventArgs e)
@@ -81,33 +87,10 @@ public partial class ExamImportWindow : Wpf.Ui.Controls.FluentWindow
             return;
         var cursor = System.Windows.Input.Mouse.OverrideCursor;
         System.Windows.Input.Mouse.OverrideCursor = System.Windows.Input.Cursors.Wait;
-        string? error = null;
-        ExamPaper? paper = null;
-        List<string> warnings = [];
-        try
-        {
-            string ext = Path.GetExtension(path).ToLowerInvariant();
-            if (ext is ".xlsx" or ".xls")
-            {
-                var r = ExamExcel.Import(path);
-                (paper, warnings, error) = (r.Paper, r.Warnings, r.Error);
-            }
-            else
-            {
-                string? docx = ext == ".doc" ? ConvertDoc(path, out error) : path;
-                if (docx is not null)
-                {
-                    var r = ExamWord.Import(docx);
-                    if (ext == ".doc") TryDelete(docx);
-                    (paper, warnings, error) = (r.Paper, r.Warnings, r.Error);
-                    if (paper is not null && paper.Title == Path.GetFileNameWithoutExtension(docx)) paper.Title = Path.GetFileNameWithoutExtension(path);
-                }
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
-        {
-            error = "Không đọc được file (file có đang mở và bị khóa không?): " + ex.Message;
-        }
+        ExamPaper? paper;
+        List<string> warnings;
+        string? error;
+        try { (paper, warnings, error) = ReadFile(path); }
         finally { System.Windows.Input.Mouse.OverrideCursor = cursor; }
 
         _path = path;
@@ -133,6 +116,31 @@ public partial class ExamImportWindow : Wpf.Ui.Controls.FluentWindow
         WarningText.Visibility = general.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         Scroller.ScrollToTop();
         Refresh();
+    }
+
+    /// <summary>Đọc một file đề Word (.docx/.doc) hoặc Excel (.xlsx/.xls) thành đề (chưa lưu) + lưu ý, hoặc lỗi.</summary>
+    public static (ExamPaper? Paper, List<string> Warnings, string? Error) ReadFile(string path)
+    {
+        try
+        {
+            string ext = Path.GetExtension(path).ToLowerInvariant();
+            if (ext is ".xlsx" or ".xls")
+            {
+                var r = ExamExcel.Import(path);
+                return (r.Paper, r.Warnings, r.Error);
+            }
+            string? convertError = null;
+            string? docx = ext == ".doc" ? ConvertDoc(path, out convertError) : path;
+            if (docx is null) return (null, [], convertError);
+            var w = ExamWord.Import(docx);
+            if (ext == ".doc") TryDelete(docx);
+            if (w.Paper is not null && w.Paper.Title == Path.GetFileNameWithoutExtension(docx)) w.Paper.Title = Path.GetFileNameWithoutExtension(path);
+            return (w.Paper, w.Warnings, w.Error);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            return (null, [], "Không đọc được file (file có đang mở và bị khóa không?): " + ex.Message);
+        }
     }
 
     /// <summary>.doc (Word 97-2003): nhờ Microsoft Word trên máy chuyển sang .docx tạm.</summary>
@@ -260,15 +268,16 @@ public partial class ExamImportWindow : Wpf.Ui.Controls.FluentWindow
         int n = _items.Count, ok = _items.Count(i => i.Error is null);
         StatQuestions.Text = n == 0 ? "–" : n.ToString();
         StatAnswered.Text = n == 0 ? "–" : ok.ToString();
-        StatKinds.Text = n == 0 ? "" : string.Join(" · ", new[] { (ExamQuestionKinds.Choice, "TN"), (ExamQuestionKinds.TrueFalse, "Đ/S"), (ExamQuestionKinds.ShortAnswer, "TLN") }
-            .Select(k => (_items.Count(i => i.Question.Kind == k.Item1), k.Item2)).Where(x => x.Item1 > 0).Select(x => $"{x.Item2} {x.Item1}"));
+        StatKinds.Text = n == 0 ? "" : string.Join(" · ", ExamQuestionKinds.All
+            .Select(k => (_items.Count(i => i.Question.Kind == k), ExamQuestionKinds.Short(k))).Where(x => x.Item1 > 0).Select(x => $"{x.Item2} {x.Item1}"));
         StatMissing.Text = n == 0 ? "" : ok == n ? "đủ đáp án" : $"{n - ok} câu cần sửa";
         StatMissing.Foreground = ok == n ? (Brush)FindResource("TextFillColorSecondaryBrush") : Brushes.Firebrick;
         StatHint.Text = _path is null ? "Chờ nạp file đề" : $"Tổng {ExamText.FormatPoints(Math.Round(_items.Sum(i => i.Question.Points), 2))} điểm";
         EmptyPanel.Visibility = n == 0 ? Visibility.Visible : Visibility.Collapsed;
         PreviewButton.IsEnabled = EditorButton.IsEnabled = n > 0;
-        SaveButton.Content = $"Lưu thành đề mới ({n} câu)";
-        SaveButton.IsEnabled = n > 0 && ok == n && TitleBox.Text.Trim().Length > 0;
+        SaveButton.Content = AddToEditor ? $"Thêm {n} câu vào đề đang soạn" : $"Lưu thành đề mới ({n} câu)";
+        SaveButton.IsEnabled = n > 0 && (AddToEditor || ok == n && TitleBox.Text.Trim().Length > 0);
+        EditorButton.Visibility = AddToEditor ? Visibility.Collapsed : Visibility.Visible;
         StatusText.Text = n == 0 ? "" : ok < n ? $"Còn {n - ok} câu chưa có đáp án hoặc chưa hợp lệ (đánh dấu đỏ)." :
             TitleBox.Text.Trim().Length == 0 ? "Nhập tên đề để lưu." : "Đã kiểm tra xong, có thể lưu.";
     }
@@ -302,6 +311,12 @@ public partial class ExamImportWindow : Wpf.Ui.Controls.FluentWindow
 
     private void Save_Click(object sender, RoutedEventArgs e)
     {
+        if (AddToEditor)
+        {
+            Imported = Current();
+            DialogResult = true;
+            return;
+        }
         var p = Current();
         string? error;
         try { error = _library.Save(p); }

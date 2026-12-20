@@ -90,19 +90,34 @@ public sealed class ExamPreviewWindow : Wpf.Ui.Controls.FluentWindow
             part = q.Part;
             var head = new Paragraph { Margin = new Thickness(0, 8, 0, 2) };
             head.Inlines.Add(new Bold(new Run($"Câu {n}. ")));
-            head.Inlines.Add(new Run(q.Text));
+            if (q.Kind == ExamQuestionKinds.Fill)
+            {
+                // chỗ trống: bản HS là "……(1)……", bản có đáp án hiện đáp án tô màu
+                var segments = ExamText.BlankPattern().Split(q.Text);
+                for (int s = 0; s < segments.Length; s++)
+                {
+                    if (s % 2 == 0) { QLPM.Maths.MathText.AddInlines(head.Inlines, segments[s], 17, Brushes.Black); continue; }
+                    head.Inlines.Add(key ? new Bold(new Underline(new Run(" " + segments[s].Replace(";", " / ") + " "))) { Foreground = KeyBrush } : new Run($"……({s / 2 + 1})……"));
+                }
+            }
+            else QLPM.Maths.MathText.AddInlines(head.Inlines, q.Text, 17, Brushes.Black);
             if (Math.Abs(q.Points - ExamQuestion.DefaultPoints(q.Kind)) > 0.0001) head.Inlines.Add(new Italic(new Run($" ({ExamText.FormatPoints(q.Points)} điểm)")));
             doc.Blocks.Add(head);
             if (q.Image is { } bytes && Decode(bytes) is { } image)
                 doc.Blocks.Add(new BlockUIContainer(new Image { Source = image, MaxWidth = Math.Min(image.PixelWidth, 520), Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Left }) { Margin = new Thickness(24, 4, 0, 4) });
-            for (int i = 0; i < q.Choices.Count; i++)
+            if (q.Kind is ExamQuestionKinds.Order or ExamQuestionKinds.Match or ExamQuestionKinds.Group) AddItems(doc, q, key);
+            for (int i = 0; i < q.Choices.Count && q.Kind is not (ExamQuestionKinds.Order or ExamQuestionKinds.Match or ExamQuestionKinds.Group); i++)
             {
                 bool right = key && q.Correct.Contains(i);
                 string label = q.Kind == ExamQuestionKinds.TrueFalse ? $"{(char)('a' + i)}) " : $"{(char)('A' + i)}. ";
                 var p = new Paragraph { Margin = new Thickness(24, 0, 0, 0) };
-                Inline body = new Run(label + q.Choices[i]);
-                if (right) body = new Bold(body) { Foreground = KeyBrush };
-                p.Inlines.Add(body);
+                if (right)
+                {
+                    var bold = new Bold { Foreground = KeyBrush };
+                    QLPM.Maths.MathText.AddInlines(bold.Inlines, label + q.Choices[i], 17, KeyBrush);
+                    p.Inlines.Add(bold);
+                }
+                else QLPM.Maths.MathText.AddInlines(p.Inlines, label + q.Choices[i], 17, Brushes.Black);
                 if (key && q.Kind == ExamQuestionKinds.TrueFalse) p.Inlines.Add(new Bold(new Run(q.Correct.Contains(i) ? "   (Đúng)" : "   (Sai)")) { Foreground = right ? KeyBrush : MutedBrush });
                 doc.Blocks.Add(p);
             }
@@ -114,9 +129,63 @@ public sealed class ExamPreviewWindow : Wpf.Ui.Controls.FluentWindow
                 doc.Blocks.Add(p);
             }
             if (key && q.Explanation is { Length: > 0 } ex)
-                doc.Blocks.Add(new Paragraph(new Italic(new Run("Lời giải: " + ex))) { Margin = new Thickness(24, 2, 0, 0), Foreground = MutedBrush });
+            {
+                var italic = new Italic();
+                QLPM.Maths.MathText.AddInlines(italic.Inlines, "Lời giải: " + ex, 17, MutedBrush);
+                doc.Blocks.Add(new Paragraph(italic) { Margin = new Thickness(24, 2, 0, 0), Foreground = MutedBrush });
+            }
         }
         return doc;
+    }
+
+    /// <summary>Sắp xếp (bản HS xáo trộn, bản đáp án đúng thứ tự), nối cột (hai cột), phân loại (các nhóm và các mục).</summary>
+    private static void AddItems(FlowDocument doc, ExamQuestion q, bool key)
+    {
+        Paragraph Line(string text, Brush brush, bool bold = false)
+        {
+            var p = new Paragraph { Margin = new Thickness(24, 0, 0, 0) };
+            Span target = bold ? new Bold { Foreground = brush } : new Span { Foreground = brush };
+            QLPM.Maths.MathText.AddInlines(target.Inlines, text, 17, brush);
+            p.Inlines.Add(target);
+            return p;
+        }
+        string Opt(int j) => j >= 0 && j < q.Options.Count ? q.Options[j] : "?";
+        switch (q.Kind)
+        {
+            case ExamQuestionKinds.Order:
+                if (key) for (int i = 0; i < q.Choices.Count; i++) doc.Blocks.Add(Line($"{i + 1}. {q.Choices[i]}", KeyBrush, true));
+                else
+                {
+                    var rng = new Random(q.Text.Length * 31 + q.Choices.Count);
+                    var order = Enumerable.Range(0, q.Choices.Count).OrderBy(_ => rng.Next()).ToList();
+                    for (int k = 0; k < order.Count; k++) doc.Blocks.Add(Line($"{(char)('a' + k)}) {q.Choices[order[k]]}", Brushes.Black));
+                    doc.Blocks.Add(Line("Thứ tự đúng: ……………………", Brushes.Black));
+                }
+                break;
+            case ExamQuestionKinds.Match:
+            {
+                var table = new Table { CellSpacing = 0, Margin = new Thickness(24, 4, 0, 4) };
+                table.Columns.Add(new TableColumn());
+                table.Columns.Add(new TableColumn());
+                var group = new TableRowGroup();
+                for (int i = 0; i < Math.Max(q.Choices.Count, q.Options.Count); i++)
+                {
+                    var row = new TableRow();
+                    string left = i < q.Choices.Count ? $"{i + 1}. {q.Choices[i]}" + (key ? $"  → {(char)('a' + q.Correct.ElementAtOrDefault(i))}" : "") : "";
+                    row.Cells.Add(new TableCell(Line(left, key && i < q.Choices.Count ? KeyBrush : Brushes.Black)) { Padding = new Thickness(0, 2, 12, 2) });
+                    row.Cells.Add(new TableCell(Line(i < q.Options.Count ? $"{(char)('a' + i)}. {q.Options[i]}" : "", Brushes.Black)) { Padding = new Thickness(0, 2, 0, 2) });
+                    group.Rows.Add(row);
+                }
+                table.RowGroups.Add(group);
+                doc.Blocks.Add(table);
+                break;
+            }
+            default:
+                doc.Blocks.Add(Line("Các nhóm: " + string.Join(";  ", q.Options.Select((o, j) => $"({j + 1}) {o}")), Brushes.Black, true));
+                for (int i = 0; i < q.Choices.Count; i++)
+                    doc.Blocks.Add(Line($"{i + 1}. {q.Choices[i]}  → " + (key ? Opt(q.Correct.ElementAtOrDefault(i)) : "nhóm ……"), key ? KeyBrush : Brushes.Black));
+                break;
+        }
     }
 
     private void Render() => _viewer.Document = Build(_showKey.IsChecked == true);

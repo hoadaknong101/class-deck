@@ -925,6 +925,28 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
 
     public StudentRow? RowFor(string machine) => _rowsByMachine.GetValueOrDefault(machine);
 
+    public IReadOnlyList<(string ClassName, IReadOnlyList<string> Machines)> ClassTargets()
+    {
+        if (_studentList is null) return [];
+        var online = _rows.Where(r => r.Online).Select(r => r.MachineName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return _studentList.All.Where(s => s is { ClassName.Length: > 0, Machine.Length: > 0 })
+            .GroupBy(s => s.ClassName!, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(g => g.Key, Comparer<string>.Create(QLPM.Core.Classroom.ClassBook.NaturalCompare))
+            .Select(g => (g.Key, (IReadOnlyList<string>)g.Select(s => s.Machine!).Where(online.Contains).Distinct(StringComparer.OrdinalIgnoreCase).ToList()))
+            .ToList();
+    }
+
+    public IReadOnlyList<string> MachinesWithout(IEnumerable<string> machines, string cap)
+    {
+        var students = _server?.Students ?? [];
+        return machines.Where(m => students.FirstOrDefault(s => string.Equals(s.MachineName, m, StringComparison.OrdinalIgnoreCase)) is not { } s || !s.Supports(cap)).ToList();
+    }
+
+    public void NoteMachine(string machine, string text)
+    {
+        if (_rowsByMachine.TryGetValue(machine, out var row)) row.LastResult = text;
+    }
+
     public void ControlMachine(string machine)
     {
         if (!_rowsByMachine.TryGetValue(machine, out var row)) return;
@@ -1937,7 +1959,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     {
         if (SelectPage("exams")) return;
         OpenPage("exams", "Thư viện đề thi", Wpf.Ui.Controls.SymbolRegular.Library24,
-            new QLPM.Console.Features.Exams.ExamLibraryPage(_examLibrary, () => _classBook.Grades, UseExamForQuiz));
+            new QLPM.Console.Features.Exams.ExamLibraryPage(_examLibrary, () => _classBook.Grades, UseExamForQuiz, _ai, OpenAiSettings));
     }
 
     /// <summary>"Dùng tổ chức thi": mở trang Thi với đề này.</summary>

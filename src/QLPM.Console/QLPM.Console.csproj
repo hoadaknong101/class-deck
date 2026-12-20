@@ -17,12 +17,18 @@
 
   <ItemGroup>
     <PackageReference Include="WPF-UI" Version="4.3.0" />
+    <PackageReference Include="WpfMath" Version="2.1.0" />
     <ProjectReference Include="..\QLPM.Core\QLPM.Core.csproj" />
     <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.15" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\QLPM.Reports\QLPM.Reports.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Vẽ công thức $…$ (dùng chung Console / máy HS) -->
+    <Compile Include="..\Shared\MathText.cs" Link="Common\MathText.cs" />
   </ItemGroup>
 
 </Project>

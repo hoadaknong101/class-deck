@@ -770,7 +770,7 @@ public sealed partial class AgentClient
         catch (Exception) { return false; }
     });
 
-    private IReadOnlyList<string> Caps() => _options.Caps ?? (CanDecodeH264.Value ? [AgentCaps.H264, AgentCaps.Multicast] : []);
+    private IReadOnlyList<string> Caps() => _options.Caps ?? (CanDecodeH264.Value ? [AgentCaps.H264, AgentCaps.Multicast, AgentCaps.RichQuiz] : [AgentCaps.RichQuiz]);
 
     private IPAddress? _localAddress;
     private Media.VideoViewer? _viewer;

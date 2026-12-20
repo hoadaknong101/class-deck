@@ -14,6 +14,8 @@ public sealed class QuizSession(QuizStartArgs args, DateTimeOffset startedAt)
     public DateTimeOffset StartedAt { get; } = startedAt;
     public DateTimeOffset? EndsAt => Args.Mode == QuizModes.Exam ? StartedAt.AddMinutes(Args.DurationMinutes) : null;
     public Dictionary<string, List<int>> Answers { get; set; } = new(StringComparer.Ordinal);
+    /// <summary>Câu trả lời ngắn HS đã gõ, theo mã câu.</summary>
+    public Dictionary<string, string> Texts { get; set; } = new(StringComparer.Ordinal);
     public bool Submitted { get; set; }
 }
 
@@ -95,19 +97,21 @@ public sealed partial class AgentClient
     }
 
     /// <summary>HS chọn đáp án: lưu tạm trên máy GV (mất điện giữa giờ vẫn còn).</summary>
-    public void SaveQuizAnswers(string quizId, string studentName, Dictionary<string, List<int>> answers)
+    public void SaveQuizAnswers(string quizId, string studentName, Dictionary<string, List<int>> answers, Dictionary<string, string>? texts = null)
     {
         if (!_quizzes.TryGetValue(quizId, out var session) || session.Submitted) return;
         session.Answers = answers;
+        if (texts is not null) session.Texts = texts;
         if (!string.IsNullOrWhiteSpace(studentName)) StudentName = studentName.Trim();
         var connection = _connection;
         if (connection is null) return;
-        _ = connection.SendAsync(new QuizAnswerMessage(quizId, StudentName, answers, Final: false), CancellationToken.None)
+        _ = connection.SendAsync(new QuizAnswerMessage(quizId, StudentName, answers, Final: false, TextsOrNull(session)), CancellationToken.None)
             .ContinueWith(_ => { }, TaskScheduler.Default);
     }
 
     /// <summary>Nộp bài thi. <paramref name="answers"/> null = dùng câu trả lời đã lưu. Mất mạng thì giữ lại và gửi khi kết nối lại.</summary>
-    public async Task<QuizOutcome> SubmitQuizAsync(string quizId, string studentName, Dictionary<string, List<int>>? answers, CancellationToken ct)
+    public async Task<QuizOutcome> SubmitQuizAsync(string quizId, string studentName, Dictionary<string, List<int>>? answers, CancellationToken ct,
+        Dictionary<string, string>? texts = null)
     {
         if (!_quizzes.TryGetValue(quizId, out var session))
             return new QuizOutcome(new QuizSession(new QuizStartArgs(quizId, "?", []), _time.GetUtcNow()), false, "unknown-quiz", null, null);
@@ -116,13 +120,16 @@ public sealed partial class AgentClient
             if (session.Submitted) return new QuizOutcome(session, false, "already-submitted", null, null);
             session.Submitted = true;
             if (answers is not null) session.Answers = answers;
+            if (texts is not null) session.Texts = texts;
         }
         if (!string.IsNullOrWhiteSpace(studentName)) StudentName = studentName.Trim();
-        var message = new QuizAnswerMessage(quizId, StudentName, session.Answers, Final: true);
+        var message = new QuizAnswerMessage(quizId, StudentName, session.Answers, Final: true, TextsOrNull(session));
         var outcome = await SendFinalAsync(session, message, ct).ConfigureAwait(false);
         QuizFinished?.Invoke(outcome);
         return outcome;
     }
+
+    private static Dictionary<string, string>? TextsOrNull(QuizSession s) => s.Texts.Count > 0 ? s.Texts : null;
 
     private async Task<QuizOutcome> SendFinalAsync(QuizSession session, QuizAnswerMessage message, CancellationToken ct)
     {

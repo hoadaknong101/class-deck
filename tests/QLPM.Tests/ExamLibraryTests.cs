@@ -111,7 +111,7 @@ public class ExamLibraryTests : IDisposable
     public void ToQuiz_Splits_TrueFalse_And_Drops_Short_Answers()
     {
         var paper = new ExamPaper { Title = "T", Questions = ExamText.Parse(Sample).Questions };
-        var (key, warnings) = ExamLibrary.ToQuiz(paper);
+        var (key, warnings) = ExamLibrary.ToQuiz(paper, legacy: true); // máy HS bản cũ
         Assert.Equal(2 + 4, key.Count);
         Assert.Equal(["Đúng", "Sai"], key[2].Question.Choices);
         Assert.Equal([0], key[2].Correct);

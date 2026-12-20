@@ -3,97 +3,244 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         xmlns:local="clr-namespace:QLPM.Console.Shell">
-    <!-- Thư viện đề thi: nhập Word/Excel/gói đề, soạn, xem trước, nhân bản, xuất, xóa, đưa sang trang Thi -->
+    <!-- Thư viện đề thi: thống kê, bộ lọc (môn, khối, chuyên đề, mức độ, dạng câu), danh sách đề + xem nhanh, nhập/soạn/xuất/xóa, đưa sang trang Thi -->
+    <local:HostedPage.Resources>
+        <Style x:Key="StatValue" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="22"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style x:Key="FilterLabel" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="0,0,8,8"/>
+        </Style>
+        <Style x:Key="FilterBox" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+            <Setter Property="Width" Value="160"/>
+            <Setter Property="Margin" Value="0,0,12,8"/>
+        </Style>
+    </local:HostedPage.Resources>
+
     <DockPanel>
-        <!-- ═════ Nhập / soạn ═════ -->
+        <!-- ═════ Thống kê ═════ -->
+        <UniformGrid DockPanel.Dock="Top" Columns="4" Margin="0,0,0,10">
+            <Border Style="{StaticResource SettingsCard}" Margin="0,0,10,0">
+                <DockPanel>
+                    <Border Style="{StaticResource ToolIconTile}" Background="#E0F2FE" Width="44" Height="44" Margin="0,0,14,0">
+                        <ui:SymbolIcon Symbol="Library24" Filled="True" FontSize="24" Foreground="#0284C7"/>
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Tổng số đề" Style="{StaticResource HintText}"/>
+                        <TextBlock x:Name="StatPapers" Text="0" Style="{StaticResource StatValue}"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+            <Border Style="{StaticResource SettingsCard}" Margin="0,0,10,0">
+                <DockPanel>
+                    <Border Style="{StaticResource ToolIconTile}" Background="#EDE9FE" Width="44" Height="44" Margin="0,0,14,0">
+                        <ui:SymbolIcon Symbol="QuestionCircle24" Filled="True" FontSize="24" Foreground="#7C3AED"/>
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Tổng số câu hỏi" Style="{StaticResource HintText}"/>
+                        <TextBlock x:Name="StatQuestions" Text="0" Style="{StaticResource StatValue}"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+            <Border Style="{StaticResource SettingsCard}" Margin="0,0,10,0">
+                <DockPanel>
+                    <Border Style="{StaticResource ToolIconTile}" Background="#DCFCE7" Width="44" Height="44" Margin="0,0,14,0">
+                        <ui:SymbolIcon Symbol="BookOpen24" Filled="True" FontSize="24" Foreground="#16A34A"/>
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Số môn học" Style="{StaticResource HintText}"/>
+                        <TextBlock x:Name="StatSubjects" Text="0" Style="{StaticResource StatValue}"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+            <Border Style="{StaticResource SettingsCard}" Margin="0">
+                <DockPanel>
+                    <Border Style="{StaticResource ToolIconTile}" Background="#FEF3C7" Width="44" Height="44" Margin="0,0,14,0">
+                        <ui:SymbolIcon Symbol="ChartMultiple24" Filled="True" FontSize="24" Foreground="#D97706"/>
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Câu theo mức độ (NB • TH • VD • VDC)" Style="{StaticResource HintText}"/>
+                        <TextBlock x:Name="StatLevels" Text="0 • 0 • 0 • 0" FontSize="18" FontWeight="SemiBold" Margin="0,3,0,0"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+        </UniformGrid>
+
+        <!-- ═════ Bộ lọc ═════ -->
         <Border DockPanel.Dock="Top" Style="{StaticResource SettingsCard}" Padding="18,14,18,8">
-            <WrapPanel>
-                <ui:Button Appearance="Primary" Icon="{ui:SymbolIcon DocumentArrowLeft24}" Content="Nhập đề từ Word…" Click="ImportWord_Click" Margin="0,0,8,6"
-                           ToolTip="Đề Word (.docx; .doc cần Microsoft Word để chuyển): đáp án tô đỏ / gạch chân, hoặc bảng đáp án cuối đề"/>
-                <ui:Button Icon="{ui:SymbolIcon DocumentText24}" Content="Xuất Word mẫu…" Click="WordTemplate_Click" Margin="0,0,16,6"/>
-                <ui:Button Icon="{ui:SymbolIcon DocumentAdd24}" Content="Soạn đề mới" Click="New_Click" Margin="0,0,16,6"/>
-                <ui:Button Icon="{ui:SymbolIcon DocumentTable24}" Content="Nhập từ Excel…" Click="ImportExcel_Click" Margin="0,0,8,6"
-                           ToolTip="Trang CauHoi: Loại câu (TN/DS/TLN), Nội dung, Phương án A–D, Đáp án đúng, Điểm riêng, Giải thích, Tệp ảnh"/>
-                <ui:Button Icon="{ui:SymbolIcon TableSimple24}" Content="Xuất Excel mẫu…" Click="ExcelTemplate_Click" Margin="0,0,16,6"/>
-                <ui:Button Icon="{ui:SymbolIcon Archive24}" Content="Nạp gói đề (.qlpmexam)…" Click="ImportPackage_Click" Margin="0,0,8,6"
-                           ToolTip="Gói đề xuất từ QLPM trên máy khác"/>
-                <ui:Button Icon="{ui:SymbolIcon FolderOpen24}" Content="Mở thư mục Đề thi" Click="OpenFolder_Click" Margin="0,0,8,6"/>
-            </WrapPanel>
-        </Border>
-
-        <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource HintText}" Margin="2,8,0,0"
-                   Text="Mẹo: kéo-thả tệp Word (.docx), Excel (.xlsx) hoặc gói đề (.qlpmexam) vào bảng để nạp ngay. Nháy đúp một đề để sửa. Đề xóa được chuyển vào thư mục &quot;Đã xóa&quot; trong thư mục Đề thi."/>
-
-        <Border Style="{StaticResource SettingsCard}" Margin="0" Padding="18,14,18,14">
             <DockPanel>
-                <!-- ═════ Tìm, lọc, thao tác ═════ -->
-                <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-                    <ui:TextBox x:Name="SearchBox" Width="220" PlaceholderText="Tìm đề" Icon="{ui:SymbolIcon Search24}" TextChanged="Filter_Changed"
-                                Margin="0,0,12,6" AutomationProperties.Name="Tìm đề"/>
-                    <TextBlock Text="Môn" VerticalAlignment="Center" Margin="0,0,8,6"/>
-                    <ComboBox x:Name="SubjectFilter" Width="150" SelectionChanged="Filter_Changed" Margin="0,0,16,6" AutomationProperties.Name="Lọc theo môn"/>
-                    <CheckBox x:Name="CheckAll" Content="Chọn tất cả" Click="CheckAll_Click" MinWidth="0" Margin="0,0,12,6" VerticalAlignment="Center"/>
-                    <TextBlock x:Name="TotalText" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Margin="0,0,20,6"/>
-                    <ui:Button x:Name="PreviewButton" Icon="{ui:SymbolIcon Eye24}" Content="Xem trước" Click="Preview_Click" Margin="0,0,6,6"/>
-                    <ui:Button x:Name="EditButton" Icon="{ui:SymbolIcon Edit24}" Content="Sửa đề" Click="Edit_Click" Margin="0,0,6,6"/>
-                    <ui:Button x:Name="DuplicateButton" Icon="{ui:SymbolIcon Copy24}" Content="Nhân bản" Click="Duplicate_Click" Margin="0,0,6,6"/>
-                    <ui:Button x:Name="ExportButton" Icon="{ui:SymbolIcon ArrowExportLtr24}" Content="Xuất…" Click="Export_Click" Margin="0,0,6,6"
-                               ToolTip="Xuất đề ra Word (đề in / có đáp án), Excel hoặc gói đề để chép sang máy khác">
-                        <ui:Button.ContextMenu>
-                            <ContextMenu>
-                                <MenuItem Header="Word – đề in cho học sinh (không đáp án)" Tag="word-plain" Click="ExportItem_Click"/>
-                                <MenuItem Header="Word – bản giáo viên (tô đáp án, bảng đáp án)" Tag="word-key" Click="ExportItem_Click"/>
-                                <MenuItem Header="Excel (mẫu soạn đề, nhập lại được)" Tag="excel" Click="ExportItem_Click"/>
-                                <MenuItem Header="Gói đề .qlpmexam (chép sang máy khác)" Tag="package" Click="ExportItem_Click"/>
-                            </ContextMenu>
-                        </ui:Button.ContextMenu>
-                    </ui:Button>
-                    <ui:Button x:Name="UseButton" Appearance="Primary" Icon="{ui:SymbolIcon ClipboardTask24}" Content="Tổ chức thi" Click="Use_Click" Margin="0,0,6,6"
-                               ToolTip="Mở trang Thi với đề này (tên, thời lượng, câu hỏi điền sẵn)"/>
-                    <ui:Button x:Name="DeleteButton" Appearance="Danger" Icon="{ui:SymbolIcon Delete24}" Content="Xóa đề" Click="Delete_Click" Margin="0,0,0,6"/>
-                </WrapPanel>
-
-                <Grid>
-                    <DataGrid x:Name="Grid" AutoGenerateColumns="False" HeadersVisibility="Column" CanUserAddRows="False" CanUserDeleteRows="False"
-                              SelectionMode="Extended" AllowDrop="True" Drop="Grid_Drop" DragOver="Grid_DragOver" MouseDoubleClick="Grid_DoubleClick"
-                              SelectionChanged="Grid_SelectionChanged" AutomationProperties.Name="Danh sách đề">
-                        <DataGrid.Columns>
-                            <DataGridTemplateColumn Width="44" CanUserResize="False">
-                                <DataGridTemplateColumn.CellTemplate>
-                                    <DataTemplate>
-                                        <CheckBox IsChecked="{Binding IsChecked, UpdateSourceTrigger=PropertyChanged}" MinWidth="0" Padding="0"
-                                                  HorizontalAlignment="Center" Click="RowCheck_Click" AutomationProperties.Name="Chọn đề"/>
-                                    </DataTemplate>
-                                </DataGridTemplateColumn.CellTemplate>
-                            </DataGridTemplateColumn>
-                            <DataGridTextColumn Header="Tên đề" Binding="{Binding Title}" Width="*" MinWidth="240" IsReadOnly="True">
-                                <DataGridTextColumn.ElementStyle>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="FontWeight" Value="SemiBold"/>
-                                        <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
-                                    </Style>
-                                </DataGridTextColumn.ElementStyle>
-                            </DataGridTextColumn>
-                            <DataGridTextColumn Header="Môn học" Binding="{Binding Subject}" Width="110" IsReadOnly="True"/>
-                            <DataGridTextColumn Header="Khối / Lớp" Binding="{Binding Grade}" Width="90" IsReadOnly="True"/>
-                            <DataGridTextColumn Header="Số câu" Binding="{Binding Count}" Width="190" IsReadOnly="True"/>
-                            <DataGridTextColumn Header="Thời lượng" Binding="{Binding Duration}" Width="95" IsReadOnly="True"/>
-                            <DataGridTextColumn Header="Cập nhật" Binding="{Binding Updated}" Width="130" IsReadOnly="True"/>
-                            <DataGridTextColumn Header="Tệp lưu trữ" Binding="{Binding File}" Width="200" IsReadOnly="True">
-                                <DataGridTextColumn.ElementStyle>
-                                    <Style TargetType="TextBlock" BasedOn="{StaticResource HintText}">
-                                        <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
-                                        <Setter Property="TextWrapping" Value="NoWrap"/>
-                                    </Style>
-                                </DataGridTextColumn.ElementStyle>
-                            </DataGridTextColumn>
-                        </DataGrid.Columns>
-                    </DataGrid>
-                    <TextBlock x:Name="EmptyText" Style="{StaticResource HintText}" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"
-                               IsHitTestVisible="False" Visibility="Collapsed"
-                               Text="Thư viện chưa có đề.&#x0a;Bấm Soạn đề mới, Nhập đề từ Word / Excel, hoặc kéo-thả tệp đề vào đây."/>
-                </Grid>
+                <ui:Button DockPanel.Dock="Right" VerticalAlignment="Top" Icon="{ui:SymbolIcon ArrowReset24}" Content="Đặt lại lọc" Click="ResetFilter_Click"/>
+                <StackPanel>
+                    <WrapPanel>
+                        <ui:TextBox x:Name="SearchBox" Width="220" PlaceholderText="Tìm tên đề / nội dung câu" Icon="{ui:SymbolIcon Search24}" TextChanged="Filter_Changed"
+                                    Margin="0,0,12,8" AutomationProperties.Name="Tìm đề"/>
+                        <ComboBox x:Name="SubjectFilter" Style="{StaticResource FilterBox}" SelectionChanged="Filter_Changed" AutomationProperties.Name="Lọc theo môn"/>
+                        <ComboBox x:Name="TopicFilter" Style="{StaticResource FilterBox}" Width="200" SelectionChanged="Filter_Changed" AutomationProperties.Name="Lọc theo chuyên đề"/>
+                        <ComboBox x:Name="LevelFilter" Style="{StaticResource FilterBox}" Width="160" SelectionChanged="Filter_Changed" AutomationProperties.Name="Lọc theo mức độ"/>
+                        <ComboBox x:Name="KindFilter" Style="{StaticResource FilterBox}" Width="170" SelectionChanged="Filter_Changed" AutomationProperties.Name="Lọc theo dạng câu"/>
+                    </WrapPanel>
+                    <ItemsControl x:Name="GradeChips">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <RadioButton GroupName="ExamGrade" Style="{StaticResource ThemeChoice}" Padding="14,5" Margin="0,0,6,6"
+                                             IsChecked="{Binding IsSelected, Mode=OneWay}" Tag="{Binding Grade}" Checked="Grade_Checked">
+                                    <TextBlock Text="{Binding Label}"/>
+                                </RadioButton>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
             </DockPanel>
         </Border>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition/>
+                <ColumnDefinition Width="10"/>
+                <ColumnDefinition Width="430"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- ═════ Danh sách đề ═════ -->
+            <Border Grid.Column="0" Style="{StaticResource SettingsCard}" Margin="0" Padding="18,14,18,12">
+                <DockPanel>
+                    <!-- nhập / soạn -->
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <ui:Button Appearance="Primary" Icon="{ui:SymbolIcon DocumentAdd24}" Content="Soạn đề mới" Click="New_Click" Margin="0,0,8,6"/>
+                        <ui:Button x:Name="AutoButton" Icon="{ui:SymbolIcon Wand24}" Content="Tạo đề tự động" Click="Auto_Click" Margin="0,0,8,6">
+                            <ui:Button.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="Đề ngẫu nhiên từ câu hỏi trong thư viện…" Click="RandomExam_Click"/>
+                                    <MenuItem Header="Đề từ ảnh chụp đề giấy (AI)…" Click="AiExam_Click"/>
+                                </ContextMenu>
+                            </ui:Button.ContextMenu>
+                        </ui:Button>
+                        <ui:Button Icon="{ui:SymbolIcon DocumentArrowLeft24}" Content="Nhập từ Word / Excel…" Click="ImportFiles_Click" Margin="0,0,8,6"
+                                   ToolTip="Chọn một hoặc nhiều file Word (.docx, .doc) / Excel (.xlsx, .xls) theo mẫu"/>
+                        <ui:Button x:Name="TemplateButton" Icon="{ui:SymbolIcon ArrowDownload24}" Content="File mẫu" Click="Template_Click" Margin="0,0,8,6">
+                            <ui:Button.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="File Word mẫu (.docx)" Click="WordTemplate_Click"/>
+                                    <MenuItem Header="File Excel mẫu (.xlsx)" Click="ExcelTemplate_Click"/>
+                                </ContextMenu>
+                            </ui:Button.ContextMenu>
+                        </ui:Button>
+                        <ui:Button Icon="{ui:SymbolIcon Archive24}" Content="Nạp gói đề…" Click="ImportPackage_Click" Margin="0,0,8,6"
+                                   ToolTip="Gói đề (.qlpmexam) xuất từ QLPM trên máy khác"/>
+                        <ui:Button x:Name="MoreButton" Icon="{ui:SymbolIcon MoreHorizontal24}" Content="Khác" Click="More_Click" Margin="0,0,8,6">
+                            <ui:Button.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem x:Name="TrashMenu" Header="Thùng rác (đề đã xóa)…" Click="Trash_Click"/>
+                                    <MenuItem Header="Mở thư mục Đề thi" Click="OpenFolder_Click"/>
+                                </ContextMenu>
+                            </ui:Button.ContextMenu>
+                        </ui:Button>
+                    </WrapPanel>
+
+                    <!-- thao tác với đề đang chọn -->
+                    <WrapPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                        <CheckBox x:Name="CheckAll" Content="Chọn tất cả" Click="CheckAll_Click" MinWidth="0" Margin="0,0,12,6" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="TotalText" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Margin="0,0,16,6"/>
+                        <ui:Button x:Name="EditButton" Icon="{ui:SymbolIcon Edit24}" Content="Sửa đề" Click="Edit_Click" Margin="0,0,6,6"/>
+                        <ui:Button x:Name="DuplicateButton" Icon="{ui:SymbolIcon Copy24}" Content="Nhân bản" Click="Duplicate_Click" Margin="0,0,6,6"/>
+                        <ui:Button x:Name="ExportButton" Icon="{ui:SymbolIcon ArrowExportLtr24}" Content="Xuất…" Click="Export_Click" Margin="0,0,6,6"
+                                   ToolTip="Xuất đề ra Word (đề in / có đáp án), Excel hoặc gói đề để chép sang máy khác">
+                            <ui:Button.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="Word – đề in cho học sinh (không đáp án)" Tag="word-plain" Click="ExportItem_Click"/>
+                                    <MenuItem Header="Word – bản giáo viên (tô đáp án, bảng đáp án)" Tag="word-key" Click="ExportItem_Click"/>
+                                    <MenuItem Header="Excel (mẫu soạn đề, nhập lại được)" Tag="excel" Click="ExportItem_Click"/>
+                                    <MenuItem Header="Gói đề .qlpmexam (chép sang máy khác)" Tag="package" Click="ExportItem_Click"/>
+                                </ContextMenu>
+                            </ui:Button.ContextMenu>
+                        </ui:Button>
+                        <ui:Button x:Name="CodesButton" Icon="{ui:SymbolIcon ArrowShuffle24}" Content="Trộn mã đề…" Click="Codes_Click" Margin="0,0,6,6"
+                           ToolTip="Tạo nhiều mã đề (đảo câu, đảo phương án), xuất Word từng mã và bảng đáp án"/>
+                <ui:Button x:Name="DeleteButton" Style="{StaticResource DangerButton}" Icon="{ui:SymbolIcon Delete24}" Content="Xóa đề" Click="Delete_Click" Margin="0,0,6,6"/>
+                    </WrapPanel>
+
+                    <Grid>
+                        <DataGrid x:Name="Grid" AutoGenerateColumns="False" HeadersVisibility="Column" CanUserAddRows="False" CanUserDeleteRows="False"
+                                  SelectionMode="Extended" AllowDrop="True" Drop="Grid_Drop" DragOver="Grid_DragOver" MouseDoubleClick="Grid_DoubleClick"
+                                  SelectionChanged="Grid_SelectionChanged" AutomationProperties.Name="Danh sách đề">
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Width="44" CanUserResize="False">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <CheckBox IsChecked="{Binding IsChecked, UpdateSourceTrigger=PropertyChanged}" MinWidth="0" Padding="0"
+                                                      HorizontalAlignment="Center" Click="RowCheck_Click" AutomationProperties.Name="Chọn đề"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Tên đề" Binding="{Binding Title}" Width="*" MinWidth="220" IsReadOnly="True">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="FontWeight" Value="SemiBold"/>
+                                            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="Môn" Binding="{Binding Subject}" Width="105" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Khối" Binding="{Binding Grade}" Width="65" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Số câu" Binding="{Binding Count}" Width="190" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="NB · TH · VD · VDC" Binding="{Binding Levels}" Width="150" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Thời gian" Binding="{Binding Duration}" Width="100" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Cập nhật" Binding="{Binding Updated}" Width="145" IsReadOnly="True"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock x:Name="EmptyText" Style="{StaticResource HintText}" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"
+                                   IsHitTestVisible="False" Visibility="Collapsed"
+                                   Text="Thư viện chưa có đề.&#x0a;Bấm Soạn đề mới, Nhập từ Word / Excel, hoặc kéo-thả tệp đề vào đây."/>
+                    </Grid>
+                </DockPanel>
+            </Border>
+
+            <!-- ═════ Xem nhanh ═════ -->
+            <Border Grid.Column="2" Style="{StaticResource SettingsCard}" Margin="0" Padding="18,14,18,12">
+                <Grid>
+                    <TextBlock x:Name="QuickEmpty" Style="{StaticResource HintText}" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"
+                               Text="Chọn một đề để xem nhanh câu hỏi và đáp án."/>
+                    <DockPanel x:Name="QuickPanel" Visibility="Collapsed">
+                        <StackPanel DockPanel.Dock="Top">
+                            <TextBlock x:Name="QuickTitle" Style="{StaticResource CardTitle}" TextWrapping="Wrap" Margin="0,0,0,4"/>
+                            <TextBlock x:Name="QuickMeta" Style="{StaticResource HintText}" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="QuickWarn" FontWeight="SemiBold" Foreground="#C2410C" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                        </StackPanel>
+                        <WrapPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                            <ui:Button x:Name="UseButton" Appearance="Primary" Icon="{ui:SymbolIcon ClipboardTask24}" Content="Tổ chức thi" Click="Use_Click" Margin="0,0,6,6"
+                                       ToolTip="Mở trang Thi với đề này (tên, thời lượng, câu hỏi điền sẵn)"/>
+                            <ui:Button x:Name="PreviewButton" Icon="{ui:SymbolIcon Eye24}" Content="Xem trước / in" Click="Preview_Click" Margin="0,0,6,6"/>
+                        </WrapPanel>
+                        <ListBox x:Name="QuickList" Margin="0,10,0,0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Câu hỏi của đề"
+                                 MouseDoubleClick="QuickList_DoubleClick">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                    <Setter Property="Padding" Value="8,7"/>
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Part}" Visibility="{Binding PartVisibility}" FontSize="12" FontWeight="SemiBold" Opacity="0.75" Margin="0,0,0,3"/>
+                                        <TextBlock TextWrapping="Wrap" MaxHeight="64" TextTrimming="CharacterEllipsis">
+                                            <Run Text="{Binding Head, Mode=OneWay}" FontWeight="SemiBold"/>
+                                            <Run Text="{Binding Text, Mode=OneWay}"/>
+                                        </TextBlock>
+                                        <Image Source="{Binding Thumb}" Visibility="{Binding ThumbVisibility}" MaxHeight="70" HorizontalAlignment="Left" Margin="0,4,0,0"/>
+                                        <TextBlock Text="{Binding Answer}" FontSize="12" FontWeight="SemiBold" Foreground="{Binding AnswerBrush}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                        <TextBlock Text="{Binding Detail}" FontSize="12" Opacity="0.75" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                </Grid>
+            </Border>
+        </Grid>
     </DockPanel>
 </local:HostedPage>
