@@ -112,20 +112,38 @@ public sealed record DeployArgs(
 
 /// <summary>
 /// Agent ghép các gói blob thành file tạm trong thư mục tạm của người dùng. Chỉ nhận gói nối tiếp đúng offset,
-/// tổng ≤ 1 GiB, tối đa 2 file đang nhận; file bị xóa sau khi Helper cài xong hoặc khi mất kết nối.
+/// tổng ≤ 1 GiB, tối đa <c>maxOpen</c> file đang nhận; file bị xóa sau khi Helper cài xong hoặc khi mất kết nối.
 /// Agent không cần tin nội dung: Helper sẽ băm lại và so với SHA-256 trong lệnh ký.
+/// <para>
+/// Một bài giao/bài nộp gửi hết các file trước rồi mới gửi lệnh, nên <c>maxOpen</c> phải ≥ số file của một bài
+/// (<see cref="Classroom.AssignmentLimits.MaxFiles"/>). File nhận dở bị bỏ rơi (bên gửi lỗi giữa chừng) được dọn khi
+/// không có gói mới quá <see cref="IdleTimeout"/>, để không chiếm chỗ mãi.
+/// </para>
 /// </summary>
 public sealed class TransferStore : IDisposable
 {
-    private const int MaxOpen = 2;
+    /// <summary>Đủ cho một bài 20 file và vài file dư lúc nộp lại.</summary>
+    public const int DefaultMaxOpen = Classroom.AssignmentLimits.MaxFiles + 4;
+    public static readonly TimeSpan IdleTimeout = TimeSpan.FromMinutes(2);
     private readonly string _dir;
-    private readonly Dictionary<string, (FileStream Stream, long Total)> _open = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Entry> _open = new(StringComparer.Ordinal);
     private readonly object _lock = new();
     private readonly long _maxSize;
+    private readonly int _maxOpen;
+    private readonly TimeProvider _time;
 
-    public TransferStore(string? dir = null, long maxSize = DeployArgs.MaxSize)
+    private sealed class Entry(FileStream stream, long total)
+    {
+        public FileStream Stream { get; } = stream;
+        public long Total { get; } = total;
+        public DateTimeOffset LastWrite { get; set; }
+    }
+
+    public TransferStore(string? dir = null, long maxSize = DeployArgs.MaxSize, int maxOpen = DefaultMaxOpen, TimeProvider? time = null)
     {
         _maxSize = maxSize;
+        _maxOpen = maxOpen;
+        _time = time ?? TimeProvider.System;
         _dir = dir ?? Path.Combine(Path.GetTempPath(), "QLPM-transfers");
         Directory.CreateDirectory(_dir);
     }
@@ -142,11 +160,13 @@ public sealed class TransferStore : IDisposable
             if (!_open.TryGetValue(transferId, out var entry))
             {
                 if (offset != 0) return "bad-offset";
-                if (_open.Count >= MaxOpen) return "too-many-transfers";
-                entry = (new FileStream(PathOf(transferId), FileMode.Create, FileAccess.Write, FileShare.Read), total);
+                if (_open.Count >= _maxOpen) DropIdle();
+                if (_open.Count >= _maxOpen) return "too-many-transfers";
+                entry = new Entry(new FileStream(PathOf(transferId), FileMode.Create, FileAccess.Write, FileShare.Read), total);
                 _open[transferId] = entry;
             }
             if (entry.Total != total || offset != entry.Stream.Position || offset + data.Length > total) return "bad-offset";
+            entry.LastWrite = _time.GetUtcNow();
             entry.Stream.Write(data);
             if (entry.Stream.Position == total) entry.Stream.Flush();
             return null;
@@ -168,6 +188,33 @@ public sealed class TransferStore : IDisposable
     }
 
     public void Delete(string transferId) => TryDelete(PathOf(transferId));
+
+    /// <summary>Bỏ một file đang nhận dở (vd. bài nộp bị từ chối giữa chừng) để trả chỗ.</summary>
+    public void Abort(string transferId)
+    {
+        if (!Protocol.StreamIds.IsValid(transferId)) return;
+        lock (_lock)
+        {
+            if (!_open.Remove(transferId, out var entry)) return;
+            entry.Stream.Dispose();
+            TryDelete(PathOf(transferId));
+        }
+    }
+
+    /// <summary>Số file đang nhận dở (test/chẩn đoán).</summary>
+    public int OpenCount { get { lock (_lock) return _open.Count; } }
+
+    // Gọi trong _lock.
+    private void DropIdle()
+    {
+        foreach (var (id, entry) in _open.ToList())
+        {
+            if (_time.GetUtcNow() - entry.LastWrite < IdleTimeout) continue;
+            entry.Stream.Dispose();
+            TryDelete(PathOf(id));
+            _open.Remove(id);
+        }
+    }
 
     /// <summary>File rỗng (0 byte) không có gói blob nào: tạo sẵn để Complete trả đường dẫn.</summary>
     public string? CompleteEmpty(string transferId)
