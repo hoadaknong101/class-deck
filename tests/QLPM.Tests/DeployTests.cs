@@ -209,7 +209,7 @@ public sealed class DeployTests : IDisposable
     [Fact]
     public void TransferStore_Limits_Open_Transfers_And_Aborts()
     {
-        using var store = new TransferStore(Path.Combine(_dir, "transfers2"));
+        using var store = new TransferStore(Path.Combine(_dir, "transfers2"), maxOpen: 2); // giới hạn mặc định đã nâng (PR #5); thử với 2
         string a = StreamIds.New(), b = StreamIds.New();
         Assert.Null(store.Write(a, 0, 10, [1]));
         Assert.Null(store.Write(b, 0, 10, [1]));
