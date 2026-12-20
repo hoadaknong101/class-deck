@@ -50,7 +50,7 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
             ScoringBox.Items.Add(new ComboBoxItem { Content = TrueFalseScoring.Label(mode), Tag = mode });
         ScoringBox.SelectedIndex = paper.TrueFalseScoring == TrueFalseScoring.Even ? 1 : 0;
 
-        foreach (var k in new[] { ExamQuestionKinds.Choice, ExamQuestionKinds.TrueFalse, ExamQuestionKinds.ShortAnswer })
+        foreach (var k in ExamQuestionKinds.All)
             KindBox.Items.Add(new ComboBoxItem { Content = ExamQuestionKinds.Label(k), Tag = k });
         LevelBox.Items.Add(new ComboBoxItem { Content = "(không ghi)", Tag = null });
         foreach (var (code, name) in ExamQuestion.Levels) LevelBox.Items.Add(new ComboBoxItem { Content = name, Tag = code });
@@ -101,14 +101,15 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
         }.Where(s => !string.IsNullOrWhiteSpace(s)));
         public string? Error => ExamText.CheckQuestion(Q, requireAnswer: true) ?? MathError;
         /// <summary>Công thức không vẽ được (sai cú pháp LaTeX).</summary>
-        private string? MathError => (QLPM.Maths.MathText.TextError(Q.Text) ?? Q.Choices.Select(QLPM.Maths.MathText.TextError).FirstOrDefault(e => e is not null)
+        private string? MathError => (QLPM.Maths.MathText.TextError(Q.Text) ?? Q.Choices.Concat(Q.Options).Select(QLPM.Maths.MathText.TextError).FirstOrDefault(e => e is not null)
                                       ?? QLPM.Maths.MathText.TextError(Q.Explanation)) is { } e ? "có " + e + "." : null;
         public bool MissingAnswer => ExamText.CheckQuestion(Q, requireAnswer: false) is null && MathError is null && ExamText.CheckQuestion(Q, requireAnswer: true) is not null;
         public string Badge => Error is null ? Shorten(Q.Kind switch
         {
             ExamQuestionKinds.TrueFalse => string.Concat(Enumerable.Range(0, Q.Choices.Count).Select(i => Q.Correct.Contains(i) ? "Đ" : "S")),
             ExamQuestionKinds.ShortAnswer => Q.Answer ?? "",
-            _ => string.Concat(Q.Correct.Select(i => (char)('A' + i))),
+            ExamQuestionKinds.Choice or ExamQuestionKinds.Multi => string.Concat(Q.Correct.Select(i => (char)('A' + i))),
+            _ => ExamQuestionKinds.Short(Q.Kind) + " ✓",
         }) : MissingAnswer ? "Thiếu đáp án" : "Cần sửa";
         public Brush BadgeBrush => Error is null ? Ok : MissingAnswer ? Missing : Bad;
 
@@ -187,12 +188,46 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
         Dispatcher.BeginInvoke(() => QuestionText.Focus(), DispatcherPriority.Input);
     }
 
-    private static ExamQuestion NewQuestion(string kind) => new()
+    private void AddOther_Click(object sender, RoutedEventArgs e)
     {
-        Kind = kind,
-        Choices = kind == ExamQuestionKinds.ShortAnswer ? [] : ["", "", "", ""],
-        Points = ExamQuestion.DefaultPoints(kind),
-    };
+        if (AddOtherButton.ContextMenu is not { } menu) return;
+        menu.PlacementTarget = AddOtherButton;
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Top;
+        menu.IsOpen = true;
+    }
+
+    private static ExamQuestion NewQuestion(string kind)
+    {
+        var q = new ExamQuestion { Kind = kind, Points = ExamQuestion.DefaultPoints(kind) };
+        SetupKind(q);
+        return q;
+    }
+
+    /// <summary>Dòng trống mặc định khi tạo câu / đổi dạng câu.</summary>
+    private static void SetupKind(ExamQuestion q)
+    {
+        switch (q.Kind)
+        {
+            case ExamQuestionKinds.ShortAnswer or ExamQuestionKinds.Fill:
+                q.Choices = [];
+                q.Options = [];
+                break;
+            case ExamQuestionKinds.Match:
+                while (q.Choices.Count < 3) q.Choices.Add("");
+                q.Options = q.Choices.Select(_ => "").ToList();
+                q.Correct = Enumerable.Range(0, q.Choices.Count).ToList();
+                break;
+            case ExamQuestionKinds.Group:
+                while (q.Choices.Count < 4) q.Choices.Add("");
+                q.Options = ["", ""];
+                q.Correct = [];
+                break;
+            default:
+                while (q.Choices.Count < (q.Kind == ExamQuestionKinds.Order ? 3 : 4)) q.Choices.Add("");
+                q.Options = [];
+                break;
+        }
+    }
 
     private void Up_Click(object sender, RoutedEventArgs e) => Move(-1);
     private void Down_Click(object sender, RoutedEventArgs e) => Move(1);
@@ -251,7 +286,7 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
             LevelBox.SelectedItem = LevelBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (i.Tag as string) == q.Level) ?? LevelBox.Items[0];
             PointsBox.Text = ExamText.FormatPoints(q.Points);
             ShuffleBox.IsChecked = q.Shuffle;
-            ShuffleBox.IsEnabled = q.Kind != ExamQuestionKinds.ShortAnswer;
+            ShuffleBox.IsEnabled = ExamQuestionKinds.IsChoiceLike(q.Kind);
             PartBox.Text = q.Part ?? "";
             TopicBox.Text = q.Topic ?? "";
             QuestionText.Text = q.Text;
@@ -298,6 +333,24 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
                 OptionsPanel.Children.Add(box);
                 break;
             }
+            case ExamQuestionKinds.Fill:
+                BuildFill(q);
+                break;
+            case ExamQuestionKinds.Order:
+                BuildOrder(q);
+                break;
+            case ExamQuestionKinds.Match:
+            case ExamQuestionKinds.Group:
+                BuildMapping(q);
+                break;
+            case ExamQuestionKinds.Multi:
+                OptionsHint.Text = "Đánh dấu TẤT CẢ các đáp án đúng (học sinh phải chọn đủ và đúng mới được điểm)";
+                OptionTools.Visibility = Visibility.Visible;
+                AddOptionButton.Content = "Thêm phương án";
+                AddOptionButton.IsEnabled = q.Choices.Count < ExamPaper.MaxChoices;
+                MultiBox.Visibility = Visibility.Collapsed;
+                for (int i = 0; i < q.Choices.Count; i++) OptionsPanel.Children.Add(ChoiceRow(q, i, true));
+                break;
             case ExamQuestionKinds.TrueFalse:
             {
                 OptionsHint.Text = "Ghi từng ý a), b), c)… và chọn Đúng hoặc Sai cho mỗi ý";
@@ -324,6 +377,180 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
     }
 
     private ExamQuestion? _multiFor;
+
+    // ───────────── Dạng câu mới: điền khuyết, sắp xếp, nối cột, phân loại ─────────────
+
+    private Wpf.Ui.Controls.Button SmallAction(string text, Wpf.Ui.Controls.SymbolRegular icon, Action click, bool enabled = true)
+    {
+        var b = new Wpf.Ui.Controls.Button
+        {
+            Content = text, Icon = new Wpf.Ui.Controls.SymbolIcon(icon), Margin = new Thickness(0, 4, 8, 4), Padding = new Thickness(10, 5, 10, 5), IsEnabled = enabled,
+        };
+        b.Click += (_, _) => click();
+        return b;
+    }
+
+    private Wpf.Ui.Controls.TextBox ListText(List<string> list, int i, string name, string placeholder)
+    {
+        var box = new Wpf.Ui.Controls.TextBox { Text = list[i], MaxLength = 500, TextWrapping = TextWrapping.Wrap, PlaceholderText = placeholder };
+        System.Windows.Automation.AutomationProperties.SetName(box, name);
+        box.TextChanged += (_, _) => { if (!_loading && i < list.Count) { list[i] = box.Text; Changed(); } };
+        return box;
+    }
+
+    private UIElement RemoveRowButton(bool enabled, string what, Action remove)
+    {
+        var button = new Wpf.Ui.Controls.Button
+        {
+            Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.Dismiss24), Margin = new Thickness(6, 0, 0, 0), Padding = new Thickness(8, 6, 8, 6),
+            ToolTip = "Bỏ " + what, IsEnabled = enabled, Appearance = Wpf.Ui.Controls.ControlAppearance.Transparent,
+        };
+        button.Click += (_, _) => { remove(); BuildOptions(); Changed(); };
+        return button;
+    }
+
+    private static TextBlock SectionTitle(string text) => new() { Text = text, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 10, 0, 6) };
+
+    /// <summary>Điền khuyết: chỗ trống viết trong nội dung câu là [[đáp án]]; nút "Chèn chỗ trống" bọc chữ đang chọn.</summary>
+    private void BuildFill(ExamQuestion q)
+    {
+        OptionsHint.Text = "Viết chỗ trống ngay trong nội dung câu dạng [[đáp án]] – vd. \"Thủ đô của Việt Nam là [[Hà Nội]]\". Nhiều đáp án chấp nhận: [[2,5;2.5]]";
+        OptionTools.Visibility = Visibility.Collapsed;
+        OptionsPanel.Children.Add(SmallAction("Chèn chỗ trống vào nội dung", Wpf.Ui.Controls.SymbolRegular.TextboxAlignBottom24, () =>
+        {
+            int at = QuestionText.SelectionStart, len = QuestionText.SelectionLength;
+            string sel = QuestionText.SelectedText.Trim();
+            string blank = "[[" + (sel.Length > 0 ? sel : "đáp án") + "]]";
+            QuestionText.Text = QuestionText.Text[..at] + blank + QuestionText.Text[(at + len)..];
+            QuestionText.Focus();
+            QuestionText.Select(at + 2, blank.Length - 4);
+        }));
+        var blanks = ExamText.Blanks(q.Text);
+        if (blanks.Count == 0)
+        {
+            OptionsPanel.Children.Add(new TextBlock { Text = "Chưa có chỗ trống nào. Bôi đen chữ cần ẩn trong nội dung rồi bấm nút trên.", Opacity = 0.7, TextWrapping = TextWrapping.Wrap });
+            return;
+        }
+        for (int i = 0; i < blanks.Count; i++)
+            OptionsPanel.Children.Add(new TextBlock
+            {
+                Text = $"Chỗ trống {i + 1}:  {blanks[i].Replace(";", "  hoặc  ")}", Margin = new Thickness(0, 3, 0, 3),
+                Foreground = (Brush)FindResource("SystemFillColorSuccessBrush"), FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap,
+            });
+    }
+
+    /// <summary>Sắp xếp: nhập các mục theo đúng thứ tự (có nút lên / xuống); máy HS nhận thứ tự xáo trộn.</summary>
+    private void BuildOrder(ExamQuestion q)
+    {
+        OptionsHint.Text = "Nhập các mục theo ĐÚNG thứ tự từ trên xuống. Khi thi, máy học sinh nhận các mục đã xáo trộn và phải sắp lại.";
+        OptionTools.Visibility = Visibility.Collapsed;
+        for (int i = 0; i < q.Choices.Count; i++)
+        {
+            int at = i;
+            var grid = OptionGrid(out var first);
+            first.Width = new GridLength(40);
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.Children.Add(new TextBlock { Text = $"{i + 1}.", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
+            var text = ListText(q.Choices, i, $"Mục thứ {i + 1}", $"Mục thứ {i + 1}");
+            Grid.SetColumn(text, 1);
+            grid.Children.Add(text);
+            var moves = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(6, 0, 0, 0) };
+            foreach (var (glyph, dir) in new[] { (Wpf.Ui.Controls.SymbolRegular.ArrowUp24, -1), (Wpf.Ui.Controls.SymbolRegular.ArrowDown24, 1) })
+            {
+                var b = new Wpf.Ui.Controls.Button
+                {
+                    Icon = new Wpf.Ui.Controls.SymbolIcon(glyph), Padding = new Thickness(8, 6, 8, 6), Appearance = Wpf.Ui.Controls.ControlAppearance.Transparent,
+                    IsEnabled = at + dir >= 0 && at + dir < q.Choices.Count, ToolTip = dir < 0 ? "Lên" : "Xuống",
+                };
+                b.Click += (_, _) => { (q.Choices[at], q.Choices[at + dir]) = (q.Choices[at + dir], q.Choices[at]); BuildOptions(); Changed(); };
+                moves.Children.Add(b);
+            }
+            Grid.SetColumn(moves, 2);
+            grid.Children.Add(moves);
+            var remove = RemoveRowButton(q.Choices.Count > 2, $"mục {i + 1}", () => q.Choices.RemoveAt(at));
+            Grid.SetColumn(remove, 3);
+            grid.Children.Add(remove);
+            OptionsPanel.Children.Add(grid);
+        }
+        OptionsPanel.Children.Add(SmallAction("Thêm mục", Wpf.Ui.Controls.SymbolRegular.Add24, () => { q.Choices.Add(""); BuildOptions(); Changed(); },
+            q.Choices.Count < ExamPaper.MaxChoices));
+    }
+
+    /// <summary>
+    /// Nối cột: cột trái (mỗi dòng chọn dòng nối ở cột phải) và cột phải (có thể thừa dòng gây nhiễu).
+    /// Phân loại: các nhóm, rồi các mục (mỗi mục chọn nhóm).
+    /// </summary>
+    private void BuildMapping(ExamQuestion q)
+    {
+        bool match = q.Kind == ExamQuestionKinds.Match;
+        int maxItems = match ? ExamPaper.MaxChoices : ExamText.MaxGroupItems, maxOptions = match ? ExamPaper.MaxChoices : ExamText.MaxGroups;
+        OptionsHint.Text = match
+            ? "Nhập cột phải trước, rồi với mỗi dòng cột trái chọn dòng nối đúng. Cột phải có thể thừa dòng để gây nhiễu; máy HS nhận cột phải đã xáo."
+            : "Nhập tên các nhóm, rồi nhập từng mục và chọn nhóm đúng của mục đó.";
+        OptionTools.Visibility = Visibility.Collapsed;
+        while (q.Correct.Count < q.Choices.Count) q.Correct.Add(-1);
+        if (q.Correct.Count > q.Choices.Count) q.Correct = q.Correct.Take(q.Choices.Count).ToList();
+
+        OptionsPanel.Children.Add(SectionTitle(match ? "Cột phải" : "Các nhóm"));
+        for (int j = 0; j < q.Options.Count; j++)
+        {
+            int at = j;
+            var grid = OptionGrid(out var first);
+            first.Width = new GridLength(40);
+            grid.Children.Add(new TextBlock { Text = match ? $"{(char)('a' + j)}." : $"{j + 1}.", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
+            var text = ListText(q.Options, j, match ? $"Cột phải dòng {(char)('a' + j)}" : $"Tên nhóm {j + 1}", match ? "Nội dung cột phải" : "Tên nhóm");
+            Grid.SetColumn(text, 1);
+            grid.Children.Add(text);
+            var remove = RemoveRowButton(q.Options.Count > 2, match ? $"dòng {(char)('a' + j)}" : $"nhóm {j + 1}", () =>
+            {
+                q.Options.RemoveAt(at);
+                q.Correct = q.Correct.Select(c => c == at ? -1 : c > at ? c - 1 : c).ToList();
+            });
+            Grid.SetColumn(remove, 2);
+            grid.Children.Add(remove);
+            OptionsPanel.Children.Add(grid);
+        }
+        OptionsPanel.Children.Add(SmallAction(match ? "Thêm dòng cột phải" : "Thêm nhóm", Wpf.Ui.Controls.SymbolRegular.Add24,
+            () => { q.Options.Add(""); BuildOptions(); Changed(); }, q.Options.Count < maxOptions));
+
+        OptionsPanel.Children.Add(SectionTitle(match ? "Cột trái và dòng nối đúng" : "Các mục và nhóm đúng"));
+        for (int i = 0; i < q.Choices.Count; i++)
+        {
+            int at = i;
+            var grid = OptionGrid(out var first);
+            first.Width = new GridLength(40);
+            grid.ColumnDefinitions.Insert(2, new ColumnDefinition { Width = GridLength.Auto });
+            grid.Children.Add(new TextBlock { Text = $"{i + 1}.", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
+            var text = ListText(q.Choices, i, match ? $"Cột trái dòng {i + 1}" : $"Mục {i + 1}", match ? "Nội dung cột trái" : "Mục cần phân loại");
+            Grid.SetColumn(text, 1);
+            grid.Children.Add(text);
+            var combo = new ComboBox { MinWidth = match ? 110 : 170, MaxWidth = 260, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            combo.Items.Add(new ComboBoxItem { Content = match ? "→ nối với…" : "→ nhóm…", Tag = -1 });
+            for (int j = 0; j < q.Options.Count; j++)
+                combo.Items.Add(new ComboBoxItem
+                {
+                    Content = match ? $"→ {(char)('a' + j)}. {Cut(q.Options[j])}" : $"→ {(q.Options[j].Trim().Length > 0 ? Cut(q.Options[j]) : $"Nhóm {j + 1}")}", Tag = j,
+                });
+            combo.SelectedIndex = q.Correct[i] >= 0 && q.Correct[i] < q.Options.Count ? q.Correct[i] + 1 : 0;
+            combo.SelectionChanged += (_, _) =>
+            {
+                if (_loading || at >= q.Correct.Count) return;
+                q.Correct[at] = (combo.SelectedItem as ComboBoxItem)?.Tag is int j ? j : -1;
+                Changed();
+            };
+            System.Windows.Automation.AutomationProperties.SetName(combo, match ? $"Dòng nối của dòng {i + 1}" : $"Nhóm của mục {i + 1}");
+            Grid.SetColumn(combo, 2);
+            grid.Children.Add(combo);
+            var remove = RemoveRowButton(q.Choices.Count > 2, match ? $"dòng {i + 1}" : $"mục {i + 1}", () => { q.Choices.RemoveAt(at); q.Correct.RemoveAt(at); });
+            Grid.SetColumn(remove, 3);
+            grid.Children.Add(remove);
+            OptionsPanel.Children.Add(grid);
+        }
+        OptionsPanel.Children.Add(SmallAction(match ? "Thêm dòng cột trái" : "Thêm mục", Wpf.Ui.Controls.SymbolRegular.Add24,
+            () => { q.Choices.Add(""); q.Correct.Add(-1); BuildOptions(); Changed(); }, q.Choices.Count < maxItems));
+    }
+
+    private static string Cut(string s) => s.Length > 24 ? s[..23] + "…" : s;
 
     private Grid OptionGrid(out ColumnDefinition first)
     {
@@ -498,7 +725,9 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
     {
         if (_loading || _current is null) return;
         var q = _current.Q;
+        bool blanksChanged = q.Kind == ExamQuestionKinds.Fill && !ExamText.Blanks(q.Text).SequenceEqual(ExamText.Blanks(QuestionText.Text));
         q.Text = QuestionText.Text;
+        if (blanksChanged) BuildOptions();
         q.Explanation = ExplanationBox.Text.Trim().Length == 0 ? null : ExplanationBox.Text.Trim();
         q.Level = (LevelBox.SelectedItem as ComboBoxItem)?.Tag as string;
         if (TryPoints(PointsBox.Text, out double p)) q.Points = p;
@@ -536,17 +765,12 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
         if (Math.Abs(q.Points - ExamQuestion.DefaultPoints(q.Kind)) < 0.0001) q.Points = ExamQuestion.DefaultPoints(kind);
         string old = q.Kind;
         q.Kind = kind;
-        q.Correct = [];
-        if (kind == ExamQuestionKinds.ShortAnswer)
-        {
-            // giữ nội dung phương án cũ làm đáp án nếu câu cũ chỉ có đúng một đáp án
-            q.Choices = [];
-        }
-        else
-        {
-            while (q.Choices.Count < 4) q.Choices.Add("");
-            if (old == ExamQuestionKinds.ShortAnswer) q.Answer = null;
-        }
+        // nhiều lựa chọn ↔ nhiều đáp án đúng: giữ phương án và đáp án
+        bool keep = ExamQuestionKinds.IsChoiceLike(old) && ExamQuestionKinds.IsChoiceLike(kind);
+        if (!keep) q.Correct = [];
+        else if (kind == ExamQuestionKinds.Choice && q.Correct.Count > 1) q.Correct = [q.Correct[0]];
+        if (old is ExamQuestionKinds.Match or ExamQuestionKinds.Group || kind is ExamQuestionKinds.Match or ExamQuestionKinds.Group) q.Options = [];
+        SetupKind(q);
         if (kind != ExamQuestionKinds.ShortAnswer) q.Answer = null;
         ShowCurrent();
         Changed();

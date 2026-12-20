@@ -10,13 +10,31 @@ namespace QLPM.Core.Classroom;
 /// <see cref="Kind"/> null = nhiều lựa chọn như bản cũ; "truefalse": <see cref="Choices"/> là các ý, HS chọn Đúng/Sai từng ý
 /// (mã hóa trong câu trả lời: <see cref="QuizKinds.TrueFalseAnswer"/>); "short": không có lựa chọn, HS gõ câu trả lời.
 /// Nội dung, lựa chọn có thể chứa công thức $…$ / $$…$$ (LaTeX, chỉ để hiển thị). <see cref="Image"/>: ảnh PNG/JPEG/GIF/BMP base64.
+/// "fill": nội dung có các chỗ trống <see cref="QuizKinds.BlankToken"/>, HS gõ từng chỗ (gửi trong Texts, mỗi chỗ một dòng).
+/// "order": <see cref="Choices"/> là các mục đã xáo, HS sắp lại (câu trả lời = chỉ số các mục theo thứ tự HS xếp).
+/// "match": Choices là cột trái, <see cref="Options"/> cột phải; "group": Choices là các mục, Options là các nhóm
+/// (câu trả lời: với mỗi dòng trái / mục, chỉ số trong Options hoặc -1 nếu chưa chọn).
 /// Máy HS cần khả năng <see cref="Protocol.AgentCaps.RichQuiz"/> mới hiểu các trường thêm này.
 /// </summary>
 public sealed record QuizQuestion(string Id, string Text, List<string> Choices, bool Multiple = false, double Points = 1,
-    string? Kind = null, string? Image = null, string? Part = null)
+    string? Kind = null, string? Image = null, string? Part = null, List<string>? Options = null)
 {
     public bool IsTrueFalse => Kind == QuizKinds.TrueFalse;
     public bool IsShort => Kind == QuizKinds.Short;
+    public bool IsFill => Kind == QuizKinds.Fill;
+    public bool IsOrder => Kind == QuizKinds.Order;
+    /// <summary>Nối cột hoặc phân loại: mỗi dòng chọn một mục trong <see cref="Options"/>.</summary>
+    public bool IsMapping => Kind is QuizKinds.Match or QuizKinds.Group;
+    /// <summary>Câu trả lời bằng chữ (Texts) thay vì chỉ số.</summary>
+    public bool IsText => Kind is QuizKinds.Short or QuizKinds.Fill;
+    /// <summary>Số chỗ trống của câu điền khuyết.</summary>
+    public int BlankCount => IsFill ? CountBlanks(Text) : 0;
+    public static int CountBlanks(string text)
+    {
+        int n = 0;
+        for (int i = text.IndexOf(QuizKinds.BlankToken, StringComparison.Ordinal); i >= 0; i = text.IndexOf(QuizKinds.BlankToken, i + 1, StringComparison.Ordinal)) n++;
+        return n;
+    }
     /// <summary>Có dùng thứ bản Agent cũ không hiểu (dạng câu mới, ảnh, công thức).</summary>
     public bool NeedsRichQuiz => Kind is not (null or QuizKinds.Choice) || Image is not null || ExamMath.HasMath(Text) || Choices.Any(ExamMath.HasMath);
 }
@@ -29,7 +47,12 @@ public sealed record QuizKeyQuestion(QuizQuestion Question, List<int> Correct, s
 
 public static class QuizKinds
 {
-    public const string Choice = "choice", TrueFalse = "truefalse", Short = "short";
+    public const string Choice = "choice", TrueFalse = "truefalse", Short = "short", Fill = "fill", Order = "order", Match = "match", Group = "group";
+
+    /// <summary>Chỗ trống trong nội dung câu điền khuyết gửi tới máy HS.</summary>
+    public const string BlankToken = "[[_]]";
+
+    public static bool IsValid(string? kind) => kind is null or Choice or TrueFalse or Short or Fill or Order or Match or Group;
 
     /// <summary>Câu Đúng/Sai: ý i chọn Đúng ghi 2i, chọn Sai ghi 2i+1.</summary>
     public static int TrueFalseAnswer(int statement, bool isTrue) => statement * 2 + (isTrue ? 0 : 1);
@@ -77,11 +100,16 @@ public sealed record QuizStartArgs(
         {
             if (q is null || string.IsNullOrWhiteSpace(q.Id) || q.Id.Length > 16 || !ids.Add(q.Id)) return "bad-question-id";
             if (string.IsNullOrWhiteSpace(q.Text) || q.Text.Length > 2000) return "bad-question-text";
-            if (q.Kind is not (null or QuizKinds.Choice or QuizKinds.TrueFalse or QuizKinds.Short)) return "bad-kind";
+            if (!QuizKinds.IsValid(q.Kind)) return "bad-kind";
             if (Mode == QuizModes.Poll && q.Kind is not (null or QuizKinds.Choice)) return "bad-kind";
-            if (q.IsShort ? q.Choices is not { Count: 0 }
-                : q.Choices is not { Count: >= 2 } || q.Choices.Count > MaxChoices || q.Choices.Any(c => string.IsNullOrWhiteSpace(c) || c.Length > 500))
+            int maxChoices = q.Kind == QuizKinds.Group ? ExamText.MaxGroupItems : MaxChoices;
+            if (q.IsText ? q.Choices is not { Count: 0 }
+                : q.Choices is not { Count: >= 2 } || q.Choices.Count > maxChoices || q.Choices.Any(c => string.IsNullOrWhiteSpace(c) || c.Length > 500))
                 return "bad-choices";
+            if (q.IsFill && q.BlankCount is < 1 or > ExamText.MaxBlanks) return "bad-choices";
+            if (q.IsMapping ? q.Options is not { Count: >= 2 } || q.Options.Count > MaxChoices || q.Options.Any(c => string.IsNullOrWhiteSpace(c) || c.Length > 500)
+                : q.Options is { Count: > 0 })
+                return "bad-options";
             if (q.Points is < 0 or > 100 || double.IsNaN(q.Points)) return "bad-points";
             if ((q.Part?.Length ?? 0) > 200) return "bad-part";
             if (q.Image is not null)
@@ -89,7 +117,7 @@ public sealed record QuizStartArgs(
                 if (q.Image.Length > QuizKinds.MaxImageChars || !IsImage(q.Image)) return "bad-image";
                 images += q.Image.Length;
             }
-            if (ExamMath.Check(q.Text) is not null || q.Choices.Any(c => ExamMath.Check(c) is not null)) return "bad-math";
+            if (ExamMath.Check(q.Text) is not null || q.Choices.Concat(q.Options ?? []).Any(c => ExamMath.Check(c) is not null)) return "bad-math";
         }
         if (images > QuizKinds.MaxTotalImageChars) return "too-many-images";
         return null;
@@ -256,7 +284,21 @@ public static class QuizScoring
             if (texts is null || !texts.TryGetValue(q.Id, out var text) || !ShortMatches(k.Answer, text)) return (0, false);
             return (q.Points, true);
         }
+        if (q.IsFill)
+        {
+            // từng chỗ trống so với đáp án của chỗ đó; điểm chia đều cho các chỗ
+            var accepted = (k.Answer ?? "").Split('\n');
+            var typed = texts is not null && texts.TryGetValue(q.Id, out var t) ? t.Split('\n') : [];
+            int right = Enumerable.Range(0, accepted.Length).Count(i => i < typed.Length && ShortMatches(accepted[i], typed[i]));
+            return (accepted.Length == 0 ? 0 : Math.Round(q.Points * right / accepted.Length, 2), right == accepted.Length && right > 0);
+        }
         if (answers is null || !answers.TryGetValue(q.Id, out var given) || given is null) return (0, false);
+        if (q.IsOrder) return given.SequenceEqual(k.Correct) ? (q.Points, true) : (0, false);
+        if (q.IsMapping)
+        {
+            int right = Enumerable.Range(0, k.Correct.Count).Count(i => i < given.Count && given[i] == k.Correct[i]);
+            return (k.Correct.Count == 0 ? 0 : Math.Round(q.Points * right / k.Correct.Count, 2), right == k.Correct.Count && right > 0);
+        }
         if (q.IsTrueFalse)
         {
             int right = Enumerable.Range(0, q.Choices.Count).Count(i => given.Contains(QuizKinds.TrueFalseAnswer(i, k.Correct.Contains(i))));
@@ -289,7 +331,20 @@ public static class QuizScoring
         if (answers is null) return clean;
         foreach (var q in questions)
         {
-            if (q.IsShort || !answers.TryGetValue(q.Id, out var given) || given is null) continue;
+            if (q.IsText || !answers.TryGetValue(q.Id, out var given) || given is null) continue;
+            if (q.IsOrder)
+            {
+                // phải là hoán vị đủ các mục
+                if (given.Count == q.Choices.Count && given.OrderBy(i => i).SequenceEqual(Enumerable.Range(0, q.Choices.Count))) clean[q.Id] = [.. given];
+                continue;
+            }
+            if (q.IsMapping)
+            {
+                int options = q.Options?.Count ?? 0;
+                var map = Enumerable.Range(0, q.Choices.Count).Select(i => i < given.Count && given[i] >= 0 && given[i] < options ? given[i] : -1).ToList();
+                if (map.Any(i => i >= 0)) clean[q.Id] = map;
+                continue;
+            }
             if (q.IsTrueFalse)
             {
                 var tf = given.Where(i => i >= 0 && i < q.Choices.Count * 2).Distinct().GroupBy(i => i / 2).Select(g => g.Min()).OrderBy(i => i).ToList();
@@ -310,7 +365,15 @@ public static class QuizScoring
         if (texts is null) return clean;
         foreach (var q in questions)
         {
-            if (!q.IsShort || !texts.TryGetValue(q.Id, out var t) || string.IsNullOrWhiteSpace(t)) continue;
+            if (!q.IsText || !texts.TryGetValue(q.Id, out var t) || string.IsNullOrWhiteSpace(t)) continue;
+            if (q.IsFill)
+            {
+                // mỗi chỗ trống một dòng, giữ vị trí (chỗ bỏ trống là dòng rỗng)
+                var parts = t.Replace("\r\n", "\n").Split('\n').Take(q.BlankCount)
+                    .Select(x => x.Trim() is var v && v.Length > QuizKinds.MaxShortAnswer ? v[..QuizKinds.MaxShortAnswer] : x.Trim()).ToList();
+                if (parts.Any(x => x.Length > 0)) clean[q.Id] = string.Join("\n", parts);
+                continue;
+            }
             t = t.Trim().ReplaceLineEndings(" ");
             clean[q.Id] = t.Length > QuizKinds.MaxShortAnswer ? t[..QuizKinds.MaxShortAnswer] : t;
         }
@@ -319,13 +382,16 @@ public static class QuizScoring
 
     /// <summary>Số câu đã làm (câu Đúng/Sai: có ít nhất một ý).</summary>
     public static int Answered(IReadOnlyDictionary<string, List<int>>? answers, IReadOnlyDictionary<string, string>? texts) =>
-        (answers?.Count(a => a.Value.Count > 0) ?? 0) + (texts?.Count(t => t.Value.Length > 0) ?? 0);
+        (answers?.Count(a => a.Value.Any(i => i >= 0)) ?? 0) + (texts?.Count(t => t.Value.Trim().Length > 0) ?? 0);
 
     /// <summary>Câu trả lời của một câu để hiện / xuất: "B", "ĐSĐ–", hoặc chữ HS gõ.</summary>
     public static string AnswerText(QuizQuestion q, IReadOnlyDictionary<string, List<int>>? answers, IReadOnlyDictionary<string, string>? texts)
     {
         if (q.IsShort) return texts?.GetValueOrDefault(q.Id) ?? "";
+        if (q.IsFill) return (texts?.GetValueOrDefault(q.Id) ?? "").Replace("\n", " | ");
         if (answers is null || !answers.TryGetValue(q.Id, out var a)) return "";
+        if (q.IsOrder) return string.Join(" → ", a.Select(i => i >= 0 && i < q.Choices.Count ? q.Choices[i] : "?"));
+        if (q.IsMapping) return string.Join(", ", a.Select((v, i) => $"{i + 1}–{(v < 0 ? "?" : ((char)('a' + v)).ToString())}"));
         if (q.IsTrueFalse)
             return string.Concat(Enumerable.Range(0, q.Choices.Count).Select(i => a.Contains(i * 2) ? 'Đ' : a.Contains(i * 2 + 1) ? 'S' : '–'));
         return string.Concat(a.Select(i => (char)('A' + i)));

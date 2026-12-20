@@ -40,8 +40,8 @@ public partial class ExamLibraryPage : HostedPage
         {
             get
             {
-                var parts = new[] { (ExamQuestionKinds.Choice, "TN"), (ExamQuestionKinds.TrueFalse, "Đ/S"), (ExamQuestionKinds.ShortAnswer, "TLN") }
-                    .Select(k => (Paper.Count(k.Item1), k.Item2)).Where(x => x.Item1 > 0).Select(x => $"{x.Item2} {x.Item1}");
+                var parts = ExamQuestionKinds.All
+                    .Select(k => (Paper.Count(k), ExamQuestionKinds.Short(k))).Where(x => x.Item1 > 0).Select(x => $"{x.Item2} {x.Item1}");
                 return $"{Paper.Questions.Count} ({string.Join(", ", parts)})";
             }
         }
@@ -121,7 +121,7 @@ public partial class ExamLibraryPage : HostedPage
         Fill(TopicFilter, "Mọi chuyên đề", _rows.SelectMany(r => r.Paper.Questions).Select(q => q.Topic).Where(t => !string.IsNullOrWhiteSpace(t)).Distinct(cmp).Order(cmp)
             .Select(t => (t!, (object?)t)));
         Fill(LevelFilter, "Mọi mức độ", ExamQuestion.Levels.Select(l => (l.Name, (object?)l.Code)));
-        Fill(KindFilter, "Mọi dạng câu", new[] { ExamQuestionKinds.Choice, ExamQuestionKinds.TrueFalse, ExamQuestionKinds.ShortAnswer }.Select(k => (ExamQuestionKinds.Label(k), (object?)k)));
+        Fill(KindFilter, "Mọi dạng câu", ExamQuestionKinds.All.Select(k => (ExamQuestionKinds.Label(k), (object?)k)));
         _filling = false;
     }
 

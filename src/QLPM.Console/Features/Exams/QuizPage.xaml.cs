@@ -150,7 +150,7 @@ public partial class QuizPage : HostedPage
             (key, w) = ExamLibrary.ToQuiz(paper, ExamImages.Shrink);
             warnings.AddRange(w);
             // câu không cho đảo phương án: xáo phương án tắt cho cả bài nếu có câu như vậy (máy HS xáo theo cả bài)
-            if (ShuffleC.IsChecked == true && paper.Questions.Any(q => !q.Shuffle && q.Kind == ExamQuestionKinds.Choice))
+            if (ShuffleC.IsChecked == true && paper.Questions.Any(q => !q.Shuffle && ExamQuestionKinds.IsChoiceLike(q.Kind)))
                 warnings.Add("Có câu không cho đảo phương án nên bài này giữ nguyên thứ tự phương án.");
         }
         else
@@ -160,7 +160,7 @@ public partial class QuizPage : HostedPage
             if (Poll && parsed.Questions.Count != 1) { ErrorText.Text = "Bình chọn chỉ có một câu."; return; }
             key = parsed.Questions;
         }
-        bool shuffleChoices = ShuffleC.IsChecked == true && !(_loaded?.Questions.Any(q => !q.Shuffle && q.Kind == ExamQuestionKinds.Choice) ?? false);
+        bool shuffleChoices = ShuffleC.IsChecked == true && !(_loaded?.Questions.Any(q => !q.Shuffle && ExamQuestionKinds.IsChoiceLike(q.Kind)) ?? false);
         int duration = int.TryParse(DurationInput.Text.Trim(), out int d) ? d : -1;
         var args = new QuizStartArgs(StreamIds.New(), TitleInput.Text.Trim(), key.Select(q => q.Question).ToList(),
             Poll ? QuizModes.Poll : QuizModes.Exam, Poll ? 0 : duration, ShuffleQ.IsChecked == true, shuffleChoices, ShowScore.IsChecked == true,

@@ -268,8 +268,8 @@ public partial class ExamImportWindow : Wpf.Ui.Controls.FluentWindow
         int n = _items.Count, ok = _items.Count(i => i.Error is null);
         StatQuestions.Text = n == 0 ? "–" : n.ToString();
         StatAnswered.Text = n == 0 ? "–" : ok.ToString();
-        StatKinds.Text = n == 0 ? "" : string.Join(" · ", new[] { (ExamQuestionKinds.Choice, "TN"), (ExamQuestionKinds.TrueFalse, "Đ/S"), (ExamQuestionKinds.ShortAnswer, "TLN") }
-            .Select(k => (_items.Count(i => i.Question.Kind == k.Item1), k.Item2)).Where(x => x.Item1 > 0).Select(x => $"{x.Item2} {x.Item1}"));
+        StatKinds.Text = n == 0 ? "" : string.Join(" · ", ExamQuestionKinds.All
+            .Select(k => (_items.Count(i => i.Question.Kind == k), ExamQuestionKinds.Short(k))).Where(x => x.Item1 > 0).Select(x => $"{x.Item2} {x.Item1}"));
         StatMissing.Text = n == 0 ? "" : ok == n ? "đủ đáp án" : $"{n - ok} câu cần sửa";
         StatMissing.Foreground = ok == n ? (Brush)FindResource("TextFillColorSecondaryBrush") : Brushes.Firebrick;
         StatHint.Text = _path is null ? "Chờ nạp file đề" : $"Tổng {ExamText.FormatPoints(Math.Round(_items.Sum(i => i.Question.Points), 2))} điểm";

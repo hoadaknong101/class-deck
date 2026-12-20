@@ -255,7 +255,19 @@ public partial class QuizMonitorWindow : FluentWindow
             int correct = poll ? 0 : answers.Count(r => QuizScoring.ScoreOne(key, r.Answers, r.Texts).Full);
             int top = tally[q].Length == 0 ? 0 : tally[q].Max();
             List<ChoiceStat> choices;
-            if (key.Question.IsShort)
+            if (key.Question.IsFill || key.Question.IsOrder || key.Question.IsMapping)
+            {
+                // dạng mới: số HS làm đúng hoàn toàn / một phần / sai
+                var scores = answers.Select(r => QuizScoring.ScoreOne(key, r.Answers, r.Texts)).ToList();
+                int full = scores.Count(s => s.Full), some = scores.Count(s => !s.Full && s.Score > 0);
+                choices =
+                [
+                    new ChoiceStat("✓", "Đúng hoàn toàn", full, answered, true, true, false),
+                    new ChoiceStat("½", "Đúng một phần", some, answered, false, true, false),
+                    new ChoiceStat("✗", "Sai", answered - full - some, answered, false, true, false),
+                ];
+            }
+            else if (key.Question.IsShort)
             {
                 // trả lời ngắn: các câu trả lời hay gặp nhất
                 choices = answers.Select(r => r.Texts![qid]).GroupBy(QuizScoring.NormalizeShort).OrderByDescending(g => g.Count()).Take(6)

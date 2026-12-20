@@ -44,7 +44,7 @@ public static class ExamVariants
         if (shuffleChoices)
             foreach (var q in copy.Questions)
             {
-                if (q.Kind != ExamQuestionKinds.Choice || !q.Shuffle || q.Choices.Count < 2) continue;
+                if (!ExamQuestionKinds.IsChoiceLike(q.Kind) || !q.Shuffle || q.Choices.Count < 2) continue;
                 var order = Enumerable.Range(0, q.Choices.Count).OrderBy(_ => rng.Next()).ToList();
                 q.Choices = order.Select(i => q.Choices[i]).ToList();
                 q.Correct = q.Correct.Select(c => order.IndexOf(c)).Where(c => c >= 0).Order().ToList();
@@ -57,7 +57,8 @@ public static class ExamVariants
     {
         ExamQuestionKinds.TrueFalse => string.Concat(q.Choices.Select((_, k) => q.Correct.Contains(k) ? "Đ" : "S")),
         ExamQuestionKinds.ShortAnswer => q.Answer ?? "",
-        _ => string.Concat(q.Correct.Order().Select(k => (char)('A' + k))),
+        ExamQuestionKinds.Choice or ExamQuestionKinds.Multi => string.Concat(q.Correct.Order().Select(k => (char)('A' + k))),
+        _ => ExamText.AnswerText(q),
     };
 
     // ───────────── Đề ngẫu nhiên ─────────────
@@ -117,8 +118,15 @@ public static class ExamVariants
                 shortages.Add($"{ExamQuestionKinds.Label(slot.Kind)}{level}: cần {slot.Count}, chỉ có {candidates.Count}");
             }
         }
-        string[] order = [ExamQuestionKinds.Choice, ExamQuestionKinds.TrueFalse, ExamQuestionKinds.ShortAnswer];
-        string[] parts = ["PHẦN I. Trắc nghiệm nhiều phương án lựa chọn", "PHẦN II. Trắc nghiệm đúng sai", "PHẦN III. Trắc nghiệm trả lời ngắn"];
+        string[] order = [.. ExamQuestionKinds.All];
+        string[] roman = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"];
+        string PartName(int index, string kind) => kind switch
+        {
+            ExamQuestionKinds.Choice => "Trắc nghiệm nhiều phương án lựa chọn",
+            ExamQuestionKinds.TrueFalse => "Trắc nghiệm đúng sai",
+            ExamQuestionKinds.ShortAnswer => "Trắc nghiệm trả lời ngắn",
+            _ => ExamQuestionKinds.Label(kind),
+        } is var name ? $"PHẦN {roman[index]}. {name}" : "";
         var paper = template.Clone();
         paper.Id = ClassBook.NewId();
         paper.FilePath = null;
@@ -130,7 +138,7 @@ public static class ExamVariants
             .Select(q =>
             {
                 var c = q.Clone();
-                c.Part = kinds.Count > 1 ? parts[Array.IndexOf(order, q.Kind)] : null;
+                c.Part = kinds.Count > 1 ? PartName(kinds.IndexOf(q.Kind), q.Kind) : null;
                 return c;
             }).ToList();
         return new RandomResult(paper, shortages);

@@ -127,10 +127,23 @@
                             <TextBlock Text="Danh sách câu hỏi" Style="{StaticResource CardTitle}" Margin="0"/>
                         </DockPanel>
                         <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
-                            <UniformGrid Columns="3" Margin="0,0,0,6">
-                                <ui:Button Style="{StaticResource ListButton}" Icon="{ui:SymbolIcon Add24}" Content="Nhiều lựa chọn" Tag="choice" Click="Add_Click"/>
+                            <UniformGrid Columns="4" Margin="0,0,0,6">
+                                <ui:Button Style="{StaticResource ListButton}" Icon="{ui:SymbolIcon Add24}" Content="Trắc nghiệm" Tag="choice" Click="Add_Click"
+                                           ToolTip="Thêm câu nhiều lựa chọn (một đáp án đúng)"/>
                                 <ui:Button Style="{StaticResource ListButton}" Icon="{ui:SymbolIcon Add24}" Content="Đúng / Sai" Tag="truefalse" Click="Add_Click"/>
                                 <ui:Button Style="{StaticResource ListButton}" Icon="{ui:SymbolIcon Add24}" Content="Trả lời ngắn" Tag="short" Click="Add_Click"/>
+                                <ui:Button x:Name="AddOtherButton" Style="{StaticResource ListButton}" Icon="{ui:SymbolIcon ChevronDown24}" Content="Dạng khác" Click="AddOther_Click"
+                                           ToolTip="Nhiều đáp án đúng, điền khuyết, sắp xếp, nối cột, phân loại">
+                                    <ui:Button.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="Nhiều đáp án đúng" Tag="multi" Click="Add_Click"/>
+                                            <MenuItem Header="Điền khuyết" Tag="fill" Click="Add_Click"/>
+                                            <MenuItem Header="Sắp xếp thứ tự" Tag="order" Click="Add_Click"/>
+                                            <MenuItem Header="Nối cột" Tag="match" Click="Add_Click"/>
+                                            <MenuItem Header="Phân loại" Tag="group" Click="Add_Click"/>
+                                        </ContextMenu>
+                                    </ui:Button.ContextMenu>
+                                </ui:Button>
                             </UniformGrid>
                             <UniformGrid Columns="4">
                                 <ui:Button x:Name="UpButton" Style="{StaticResource ListButton}" Icon="{ui:SymbolIcon ArrowUp24}" Content="Lên" Click="Up_Click"/>

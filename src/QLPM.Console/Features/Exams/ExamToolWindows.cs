@@ -219,7 +219,7 @@ public sealed class ExamCodesWindow : ExamToolWindow
 /// </summary>
 public sealed class RandomExamWindow : ExamToolWindow
 {
-    private static readonly string[] Kinds = [ExamQuestionKinds.Choice, ExamQuestionKinds.TrueFalse, ExamQuestionKinds.ShortAnswer];
+    private static readonly string[] Kinds = [.. ExamQuestionKinds.All];
     private static readonly string?[] LevelCodes = [.. ExamQuestion.Levels.Select(l => (string?)l.Code), null];
 
     private readonly IReadOnlyList<ExamPaper> _papers;
@@ -232,8 +232,8 @@ public sealed class RandomExamWindow : ExamToolWindow
         SelectionMode = SelectionMode.Multiple, MaxHeight = 140, BorderThickness = new Thickness(0),
         ItemsPanel = new ItemsPanelTemplate(new FrameworkElementFactory(typeof(WrapPanel))),
     };
-    private readonly TextBox[,] _cells = new TextBox[3, 5];
-    private readonly TextBlock[,] _have = new TextBlock[3, 5];
+    private readonly TextBox[,] _cells = new TextBox[Kinds.Length, 5];
+    private readonly TextBlock[,] _have = new TextBlock[Kinds.Length, 5];
     private readonly TextBlock _total = new() { FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 10, 0, 0) };
     private List<ExamQuestion> _pool = [];
 
@@ -277,7 +277,7 @@ public sealed class RandomExamWindow : ExamToolWindow
         var matrix = new Grid { Margin = new Thickness(0, 4, 0, 0) };
         matrix.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(150) });
         for (int c = 0; c < 5; c++) matrix.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        for (int r = 0; r <= 3; r++) matrix.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        for (int r = 0; r <= Kinds.Length; r++) matrix.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         string[] heads = [.. ExamQuestion.Levels.Select(l => l.Name), "Mức bất kỳ"];
         for (int c = 0; c < 5; c++)
         {
@@ -285,7 +285,7 @@ public sealed class RandomExamWindow : ExamToolWindow
             Grid.SetColumn(h, c + 1);
             matrix.Children.Add(h);
         }
-        for (int r = 0; r < 3; r++)
+        for (int r = 0; r < Kinds.Length; r++)
         {
             var name = new TextBlock { Text = ExamQuestionKinds.Label(Kinds[r]), VerticalAlignment = VerticalAlignment.Center };
             Grid.SetRow(name, r + 1);
@@ -350,7 +350,7 @@ public sealed class RandomExamWindow : ExamToolWindow
     private void RefreshCounts()
     {
         _pool = ExamVariants.Pool(_papers, CurrentFilter(true));
-        for (int r = 0; r < 3; r++)
+        for (int r = 0; r < Kinds.Length; r++)
             for (int c = 0; c < 5; c++)
                 _have[r, c].Text = "/ " + ExamVariants.Available(_pool, Kinds[r], LevelCodes[c]);
         UpdateTotal();
@@ -359,7 +359,7 @@ public sealed class RandomExamWindow : ExamToolWindow
     private List<ExamVariants.Slot> Slots()
     {
         var slots = new List<ExamVariants.Slot>();
-        for (int r = 0; r < 3; r++)
+        for (int r = 0; r < Kinds.Length; r++)
             for (int c = 0; c < 5; c++)
                 if (ReadInt(_cells[r, c], 0, ExamPaper.MaxQuestions) is { } n && n > 0) slots.Add(new(Kinds[r], LevelCodes[c], n));
         return slots;
@@ -370,7 +370,7 @@ public sealed class RandomExamWindow : ExamToolWindow
         var slots = Slots();
         int count = slots.Sum(s => s.Count);
         double points = slots.Sum(s => s.Count * ExamQuestion.DefaultPoints(s.Kind));
-        for (int r = 0; r < 3; r++)
+        for (int r = 0; r < Kinds.Length; r++)
             for (int c = 0; c < 5; c++)
             {
                 bool over = (ReadInt(_cells[r, c], 0, ExamPaper.MaxQuestions) ?? 0) > ExamVariants.Available(_pool, Kinds[r], LevelCodes[c]);

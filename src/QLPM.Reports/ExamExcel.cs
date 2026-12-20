@@ -124,7 +124,12 @@ public static partial class ExamExcel
             }
             switch (kind)
             {
-                case ExamQuestionKinds.Choice:
+                case ExamQuestionKinds.Fill:
+                    break;
+                case ExamQuestionKinds.Order or ExamQuestionKinds.Match or ExamQuestionKinds.Group:
+                    ExamText.ApplyItems(q, options);
+                    break;
+                case ExamQuestionKinds.Choice or ExamQuestionKinds.Multi:
                     q.Choices = options;
                     if (ExamText.ParseChoiceKey(answer, options.Count) is { } key) q.Correct = key;
                     else { warnings.Add($"Dòng {lineNo}: đáp án \"{answer}\" không khớp phương án A–{(char)('A' + Math.Max(options.Count - 1, 0))}; bỏ câu này."); continue; }
@@ -168,6 +173,11 @@ public static partial class ExamExcel
         if (k is "tn" or "tracnghiem" or "nhieulựachon" or "nlc" or "mc" or "choice" or "nhieuluachon") return ExamQuestionKinds.Choice;
         if (k is "ds" or "dungsai" or "tf" or "truefalse") return ExamQuestionKinds.TrueFalse;
         if (k is "tln" or "traloingan" or "tl" or "short" or "tlngan") return ExamQuestionKinds.ShortAnswer;
+        if (k is "nda" or "nhieudapan" or "nhieudapandung" or "multi") return ExamQuestionKinds.Multi;
+        if (k is "dk" or "dienkhuyet" or "fill") return ExamQuestionKinds.Fill;
+        if (k is "sx" or "sapxep" or "sapxepthutu" or "order") return ExamQuestionKinds.Order;
+        if (k is "nc" or "noicot" or "match") return ExamQuestionKinds.Match;
+        if (k is "pl" or "phanloai" or "group") return ExamQuestionKinds.Group;
         if (options == 0) return ExamQuestionKinds.ShortAnswer;
         if (ExamText.ParseTrueFalseKey(answer, options) is not null && answer.Length >= options) return ExamQuestionKinds.TrueFalse;
         return ExamQuestionKinds.Choice;
@@ -177,13 +187,19 @@ public static partial class ExamExcel
     {
         ExamQuestionKinds.TrueFalse => "PHẦN II. Câu trắc nghiệm đúng sai",
         ExamQuestionKinds.ShortAnswer => "PHẦN III. Câu trắc nghiệm trả lời ngắn",
-        _ => "PHẦN I. Câu trắc nghiệm nhiều phương án lựa chọn",
+        ExamQuestionKinds.Choice or ExamQuestionKinds.Multi => "PHẦN I. Câu trắc nghiệm nhiều phương án lựa chọn",
+        _ => "Câu " + ExamQuestionKinds.Label(kind).ToLower(CultureInfo.GetCultureInfo("vi-VN")),
     };
 
     private static string KindCode(string kind) => kind switch
     {
         ExamQuestionKinds.TrueFalse => "DS",
         ExamQuestionKinds.ShortAnswer => "TLN",
+        ExamQuestionKinds.Multi => "NDA",
+        ExamQuestionKinds.Fill => "DK",
+        ExamQuestionKinds.Order => "SX",
+        ExamQuestionKinds.Match => "NC",
+        ExamQuestionKinds.Group => "PL",
         _ => "TN",
     };
 
@@ -192,7 +208,7 @@ public static partial class ExamExcel
 
     public static readonly string[] Headers =
     [
-        "STT", "Loại câu (TN / DS / TLN)", "Nội dung câu hỏi", "Phương án A / Ý a", "Phương án B / Ý b", "Phương án C / Ý c", "Phương án D / Ý d",
+        "STT", "Loại câu (TN / DS / TLN / NDA / DK / SX / NC / PL)", "Nội dung câu hỏi", "Phương án A / Ý a", "Phương án B / Ý b", "Phương án C / Ý c", "Phương án D / Ý d",
         "Đáp án đúng", "Chuyên đề", "Mức độ (NB/TH/VD/VDC)", "Điểm riêng", "Giải thích", "Tệp ảnh",
     ];
 
@@ -231,11 +247,18 @@ public static partial class ExamExcel
             row[0] = i + 1;
             row[1] = KindCode(q.Kind);
             row[2] = q.Text;
-            for (int k = 0; k < 4; k++) row[3 + k] = k < q.Choices.Count ? q.Choices[k] : null;
+            var cells = q.Kind switch
+            {
+                ExamQuestionKinds.Match or ExamQuestionKinds.Group => q.Choices.Select((c, k) => $"{c} = {(k < q.Correct.Count && q.Correct[k] >= 0 && q.Correct[k] < q.Options.Count ? q.Options[q.Correct[k]] : "")}")
+                    .Concat(q.Kind == ExamQuestionKinds.Match ? q.Options.Where((_, j) => !q.Correct.Contains(j)).Select(o => "= " + o) : []).ToList(),
+                _ => q.Choices,
+            };
+            for (int k = 0; k < 4; k++) row[3 + k] = k < cells.Count ? cells[k] : null;
             row[7] = q.Kind switch
             {
                 ExamQuestionKinds.TrueFalse => string.Concat(q.Choices.Select((_, k) => q.Correct.Contains(k) ? "Đ" : "S")),
                 ExamQuestionKinds.ShortAnswer => q.Answer,
+                ExamQuestionKinds.Fill or ExamQuestionKinds.Order or ExamQuestionKinds.Match or ExamQuestionKinds.Group => null,
                 _ => string.Concat(q.Correct.Order().Select(k => (char)('A' + k))),
             };
             row[8] = q.Topic;
@@ -249,8 +272,8 @@ public static partial class ExamExcel
         ws.Column(8).Style.NumberFormat.Format = "@"; // "ĐSĐS", "1024" giữ dạng chữ
         ws.Column(3).Width = 50;
         ws.Column(3).Style.Alignment.WrapText = true;
-        if (paper.Questions.Any(q => q.Choices.Count > 4))
-            ws.Cell(rows.Count + 6, 1).Value = "Lưu ý: câu có hơn 4 phương án chỉ xuất 4 phương án đầu.";
+        if (paper.Questions.Any(q => q.Choices.Count + (q.Kind == ExamQuestionKinds.Match ? q.Options.Count - q.Correct.Distinct().Count() : 0) > 4))
+            ws.Cell(rows.Count + 6, 1).Value = "Lưu ý: câu có hơn 4 phương án / mục chỉ xuất 4 dòng đầu (dùng Xuất gói đề hoặc Word để giữ đủ).";
 
         if (template)
         {
@@ -263,7 +286,10 @@ public static partial class ExamExcel
                 "• Mỗi câu một dòng trong bảng. Cột nhận theo TÊN, có thể đổi thứ tự hoặc bỏ cột không dùng.",
                 "• Loại câu: TN = nhiều phương án (A–D), DS = đúng/sai 4 ý a–d, TLN = trả lời ngắn.",
                 "• Đáp án đúng: TN ghi chữ cái (B; nhiều đáp án: A,C). DS ghi 4 ký tự Đ/S theo ý a–d (ĐSĐS hoặc Đ-S-Đ-S). TLN ghi đáp án (2048, -1,5); nhiều đáp án chấp nhận cách nhau bằng dấu ;",
+                "• Dạng câu thêm: NDA = nhiều đáp án đúng (Đáp án: A,C). DK = điền khuyết: viết chỗ trống trong nội dung là [[đáp án]], vd. \"Thủ đô Việt Nam là [[Hà Nội]]\".",
+                "  SX = sắp xếp: ghi các mục vào cột phương án theo ĐÚNG thứ tự. NC = nối cột: mỗi ô phương án ghi \"trái = phải\". PL = phân loại: mỗi ô ghi \"mục = nhóm\".",
                 "• Điểm riêng: để trống thì TN 0,25 – DS 1 – TLN 0,25 điểm.",
+                "  Điền khuyết, sắp xếp, nối cột, phân loại mặc định 0,5 điểm.",
                 "• Mức độ: NB (nhận biết), TH (thông hiểu), VD (vận dụng), VDC (vận dụng cao). Chuyên đề, Giải thích: tùy chọn.",
                 "• Tệp ảnh: tên file ảnh (PNG/JPG, tối đa 2 MB) đặt cùng thư mục với file Excel này.",
                 "• Lưu file rồi bấm \"Nhập từ Excel\" trong Thư viện đề thi, hoặc kéo-thả file vào bảng đề.",
