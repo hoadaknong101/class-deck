@@ -111,6 +111,14 @@
                     <!-- nhập / soạn -->
                     <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                         <ui:Button Appearance="Primary" Icon="{ui:SymbolIcon DocumentAdd24}" Content="Soạn đề mới" Click="New_Click" Margin="0,0,8,6"/>
+                        <ui:Button x:Name="AutoButton" Icon="{ui:SymbolIcon Wand24}" Content="Tạo đề tự động" Click="Auto_Click" Margin="0,0,8,6">
+                            <ui:Button.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="Đề ngẫu nhiên từ câu hỏi trong thư viện…" Click="RandomExam_Click"/>
+                                    <MenuItem Header="Đề từ ảnh chụp đề giấy (AI)…" Click="AiExam_Click"/>
+                                </ContextMenu>
+                            </ui:Button.ContextMenu>
+                        </ui:Button>
                         <ui:Button Icon="{ui:SymbolIcon DocumentArrowLeft24}" Content="Nhập từ Word / Excel…" Click="ImportFiles_Click" Margin="0,0,8,6"
                                    ToolTip="Chọn một hoặc nhiều file Word (.docx, .doc) / Excel (.xlsx, .xls) theo mẫu"/>
                         <ui:Button x:Name="TemplateButton" Icon="{ui:SymbolIcon ArrowDownload24}" Content="File mẫu" Click="Template_Click" Margin="0,0,8,6">
@@ -150,7 +158,9 @@
                                 </ContextMenu>
                             </ui:Button.ContextMenu>
                         </ui:Button>
-                        <ui:Button x:Name="DeleteButton" Style="{StaticResource DangerButton}" Icon="{ui:SymbolIcon Delete24}" Content="Xóa đề" Click="Delete_Click" Margin="0,0,6,6"/>
+                        <ui:Button x:Name="CodesButton" Icon="{ui:SymbolIcon ArrowShuffle24}" Content="Trộn mã đề…" Click="Codes_Click" Margin="0,0,6,6"
+                           ToolTip="Tạo nhiều mã đề (đảo câu, đảo phương án), xuất Word từng mã và bảng đáp án"/>
+                <ui:Button x:Name="DeleteButton" Style="{StaticResource DangerButton}" Icon="{ui:SymbolIcon Delete24}" Content="Xóa đề" Click="Delete_Click" Margin="0,0,6,6"/>
                     </WrapPanel>
 
                     <Grid>

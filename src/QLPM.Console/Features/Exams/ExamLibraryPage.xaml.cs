@@ -21,6 +21,8 @@ public partial class ExamLibraryPage : HostedPage
     private readonly ExamLibrary _library;
     private readonly Func<IReadOnlyList<string>> _grades;
     private readonly Action<ExamPaper>? _useForExam;
+    private readonly QLPM.Console.Features.Ai.AiService? _ai;
+    private readonly Action? _openAiSettings;
     private List<ExamRow> _rows = [];
     private FileSystemWatcher? _watcher;
     private string? _grade;
@@ -56,9 +58,12 @@ public partial class ExamLibraryPage : HostedPage
     public sealed record QuickItem(string Head, string Text, string? Part, Visibility PartVisibility, ImageSource? Thumb, Visibility ThumbVisibility,
         string Answer, Brush AnswerBrush, string Detail);
 
-    public ExamLibraryPage(ExamLibrary library, Func<IReadOnlyList<string>> grades, Action<ExamPaper>? useForExam)
+    public ExamLibraryPage(ExamLibrary library, Func<IReadOnlyList<string>> grades, Action<ExamPaper>? useForExam,
+        QLPM.Console.Features.Ai.AiService? ai = null, Action? openAiSettings = null)
     {
         InitializeComponent();
+        _ai = ai;
+        _openAiSettings = openAiSettings;
         _library = library;
         _grades = grades;
         _useForExam = useForExam;
@@ -177,7 +182,7 @@ public partial class ExamLibraryPage : HostedPage
     private void UpdateButtons()
     {
         var sel = Selected;
-        PreviewButton.IsEnabled = EditButton.IsEnabled = DuplicateButton.IsEnabled = ExportButton.IsEnabled = sel.Count == 1;
+        PreviewButton.IsEnabled = EditButton.IsEnabled = DuplicateButton.IsEnabled = ExportButton.IsEnabled = CodesButton.IsEnabled = sel.Count == 1;
         UseButton.IsEnabled = sel.Count == 1 && _useForExam is not null;
         DeleteButton.IsEnabled = sel.Count > 0;
         var visible = Visible.ToList();
@@ -319,6 +324,29 @@ public partial class ExamLibraryPage : HostedPage
         foreach (var r in sel)
             if (Try(() => { _library.Delete(r.Paper); return null; }) is { } error) { Warn(error); break; }
         Reload(null);
+    }
+
+    // ───────────── Tạo đề tự động, trộn mã đề ─────────────
+
+    private void Auto_Click(object sender, RoutedEventArgs e) => OpenMenu(AutoButton);
+
+    private void RandomExam_Click(object sender, RoutedEventArgs e)
+    {
+        if (_rows.Count == 0) { Warn("Thư viện chưa có đề nào để lấy câu hỏi."); return; }
+        var window = new RandomExamWindow(_rows.Select(r => r.Paper).ToList(), Pick(SubjectFilter), _grade) { Owner = OwnerWindow };
+        if (window.ShowDialog() == true && window.Result is { } paper) OpenEditor(paper, window.Warnings);
+    }
+
+    private void AiExam_Click(object sender, RoutedEventArgs e)
+    {
+        if (_ai is null) return;
+        var window = new AiExamWindow(_ai, Subjects, _grades(), Pick(SubjectFilter) ?? Subjects.FirstOrDefault(), _grade, _openAiSettings) { Owner = OwnerWindow };
+        if (window.ShowDialog() == true && window.Result is { } paper) OpenEditor(paper, window.Warnings);
+    }
+
+    private void Codes_Click(object sender, RoutedEventArgs e)
+    {
+        if (One is { } row) new ExamCodesWindow(row.Paper) { Owner = OwnerWindow }.ShowDialog();
     }
 
     private void Use_Click(object sender, RoutedEventArgs e)

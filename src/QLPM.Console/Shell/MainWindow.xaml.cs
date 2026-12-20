@@ -1959,7 +1959,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     {
         if (SelectPage("exams")) return;
         OpenPage("exams", "Thư viện đề thi", Wpf.Ui.Controls.SymbolRegular.Library24,
-            new QLPM.Console.Features.Exams.ExamLibraryPage(_examLibrary, () => _classBook.Grades, UseExamForQuiz));
+            new QLPM.Console.Features.Exams.ExamLibraryPage(_examLibrary, () => _classBook.Grades, UseExamForQuiz, _ai, OpenAiSettings));
     }
 
     /// <summary>"Dùng tổ chức thi": mở trang Thi với đề này.</summary>

@@ -306,7 +306,8 @@ public static partial class ExamWord
     /// </summary>
     public static Func<string, byte[]?>? MathRenderer { get; set; }
 
-    public static void Export(string path, ExamPaper? paper, bool markAnswers = true, bool keyTable = false)
+    /// <param name="code">Mã đề (in ở đầu đề), null nếu không trộn.</param>
+    public static void Export(string path, ExamPaper? paper, bool markAnswers = true, bool keyTable = false, string? code = null)
     {
         bool template = paper is null;
         uint drawingId = 1000;
@@ -319,6 +320,7 @@ public static partial class ExamWord
         body.Append(Para(paper.Title.ToUpper(CultureInfo.GetCultureInfo("vi-VN")), bold: true, size: 28, center: true));
         string meta = $"Môn: {paper.Subject}" + (paper.Grade.Length > 0 ? $" - Lớp {paper.Grade}" : "") + $" | Thời gian: {paper.DurationMinutes} phút";
         body.Append(Para(meta, center: true, italic: true));
+        if (code is { Length: > 0 }) body.Append(Para($"Mã đề: {code}", bold: true, center: true));
         if (template)
         {
             body.Append(Para("Hướng dẫn: mỗi câu bắt đầu bằng \"Câu N.\"; phương án A. B. C. D. (để trên một dòng cách nhau bằng Tab cũng được); " +
@@ -405,6 +407,40 @@ public static partial class ExamWord
                 table.Append(nums, keys);
             }
             body.Append(table);
+        }
+        body.Append(new SectionProperties(new PageMargin { Top = 1134, Bottom = 1134, Left = 1418, Right = 1134 }));
+        main.Document.Save();
+    }
+
+    /// <summary>Bảng đáp án các mã đề: mỗi dòng một câu, mỗi cột một mã đề (in cho GV chấm / đối chiếu).</summary>
+    public static void ExportKeyTable(string path, string title, IReadOnlyList<(string Code, ExamPaper Paper)> variants)
+    {
+        using var doc = WordprocessingDocument.Create(path, WordprocessingDocumentType.Document);
+        var main = doc.AddMainDocumentPart();
+        var body = new Body();
+        main.Document = new Document(body);
+        body.Append(Para("BẢNG ĐÁP ÁN CÁC MÃ ĐỀ", bold: true, size: 28, center: true));
+        body.Append(Para(title, center: true, italic: true));
+        int rows = variants.Count == 0 ? 0 : variants.Max(v => v.Paper.Questions.Count);
+        // nhiều mã đề: chia thành từng bảng tối đa 8 mã cho vừa khổ giấy
+        for (int start = 0; start < variants.Count; start += 8)
+        {
+            var group = variants.Skip(start).Take(8).ToList();
+            var table = new Table(new TableProperties(
+                new TableBorders(new TopBorder { Val = BorderValues.Single, Size = 4 }, new BottomBorder { Val = BorderValues.Single, Size = 4 },
+                    new LeftBorder { Val = BorderValues.Single, Size = 4 }, new RightBorder { Val = BorderValues.Single, Size = 4 },
+                    new InsideHorizontalBorder { Val = BorderValues.Single, Size = 4 }, new InsideVerticalBorder { Val = BorderValues.Single, Size = 4 }),
+                new TableWidth { Type = TableWidthUnitValues.Pct, Width = "5000" }));
+            var head = new TableRow(Cell("Câu", true));
+            foreach (var v in group) head.Append(Cell("Mã " + v.Code, true));
+            table.Append(head);
+            for (int i = 0; i < rows; i++)
+            {
+                var row = new TableRow(Cell((i + 1).ToString(CultureInfo.InvariantCulture), true));
+                foreach (var v in group) row.Append(Cell(i < v.Paper.Questions.Count ? ExamVariants.Key(v.Paper.Questions[i]) : "", false));
+                table.Append(row);
+            }
+            body.Append(new Paragraph(), table);
         }
         body.Append(new SectionProperties(new PageMargin { Top = 1134, Bottom = 1134, Left = 1418, Right = 1134 }));
         main.Document.Save();
