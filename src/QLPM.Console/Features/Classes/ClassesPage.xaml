@@ -170,7 +170,7 @@
                         <ui:Button x:Name="EditStudentButton" Icon="{ui:SymbolIcon Edit24}" Content="Sửa thông tin" Click="EditStudent_Click" Margin="0,0,8,6"/>
                         <ui:Button x:Name="MergeButton" Icon="{ui:SymbolIcon PeopleSwap24}" Content="Gộp hồ sơ trùng" Click="Merge_Click" Margin="0,0,8,6"
                                    ToolTip="Gộp học sinh trùng mã, hoặc trùng họ tên và ngày sinh, trong cùng lớp"/>
-                        <ui:Button x:Name="DeleteStudentButton" Appearance="Danger" Icon="{ui:SymbolIcon Delete24}" Content="Xóa học sinh" Click="DeleteStudent_Click" Margin="0,0,16,6"/>
+                        <ui:Button x:Name="DeleteStudentButton" Style="{StaticResource DangerButton}" Icon="{ui:SymbolIcon Delete24}" Content="Xóa học sinh" Click="DeleteStudent_Click" Margin="0,0,16,6"/>
                         <ui:Button x:Name="ExportButton" Icon="{ui:SymbolIcon DocumentTable24}" Content="Xuất Excel…" Click="Export_Click" Margin="0,0,8,6"/>
                     </WrapPanel>
                     <!-- Xếp máy theo phòng đang mở (thay trang Học sinh cũ) -->

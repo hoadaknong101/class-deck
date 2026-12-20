@@ -50,7 +50,7 @@
                     </ui:Button>
                     <ui:Button x:Name="UseButton" Appearance="Primary" Icon="{ui:SymbolIcon ClipboardTask24}" Content="Tổ chức thi" Click="Use_Click" Margin="0,0,6,6"
                                ToolTip="Mở trang Thi với đề này (tên, thời lượng, câu hỏi điền sẵn)"/>
-                    <ui:Button x:Name="DeleteButton" Appearance="Danger" Icon="{ui:SymbolIcon Delete24}" Content="Xóa đề" Click="Delete_Click" Margin="0,0,0,6"/>
+                    <ui:Button x:Name="DeleteButton" Style="{StaticResource DangerButton}" Icon="{ui:SymbolIcon Delete24}" Content="Xóa đề" Click="Delete_Click" Margin="0,0,0,6"/>
                 </WrapPanel>
 
                 <Grid>

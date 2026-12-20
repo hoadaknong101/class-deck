@@ -475,6 +475,16 @@
             </Style>
 
             <!-- Hàng nút OK/Hủy cuối hộp thoại -->
+            <!-- Nút xóa: nền đỏ, chữ + icon trắng như nút màu nhấn (Danger mặc định của WPF-UI chữ tối, khó đọc) -->
+            <Style x:Key="DangerButton" TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
+                <Setter Property="Appearance" Value="Danger"/>
+                <Style.Triggers>
+                    <Trigger Property="IsEnabled" Value="True">
+                        <Setter Property="Foreground" Value="White"/>
+                        <Setter Property="PressedForeground" Value="#E6FFFFFF"/>
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
             <Style x:Key="DialogButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                 <Setter Property="MinWidth" Value="96"/>
                 <Setter Property="Margin" Value="8,0,0,0"/>
