@@ -17,7 +17,8 @@ public delegate Task<PipeResponse> HelperCommandHandler(CommandBody command, str
 /// </summary>
 public sealed class HelperPipeServer
 {
-    private const int MaxRequestBytes = 512 * 1024;
+    // Lệnh quiz.start (thi nghiêm ngặt) được chuyển nguyên văn để Helper kiểm chữ ký; đề có ảnh lên tới vài MB.
+    private const int MaxRequestBytes = FrameIO.MaxFrameBytes;
     private const int MaxInstances = 8;
 
     private readonly string _pipeName;

@@ -90,7 +90,7 @@ public sealed class ExamPreviewWindow : Wpf.Ui.Controls.FluentWindow
             part = q.Part;
             var head = new Paragraph { Margin = new Thickness(0, 8, 0, 2) };
             head.Inlines.Add(new Bold(new Run($"Câu {n}. ")));
-            head.Inlines.Add(new Run(q.Text));
+            QLPM.Maths.MathText.AddInlines(head.Inlines, q.Text, 17, Brushes.Black);
             if (Math.Abs(q.Points - ExamQuestion.DefaultPoints(q.Kind)) > 0.0001) head.Inlines.Add(new Italic(new Run($" ({ExamText.FormatPoints(q.Points)} điểm)")));
             doc.Blocks.Add(head);
             if (q.Image is { } bytes && Decode(bytes) is { } image)
@@ -100,9 +100,13 @@ public sealed class ExamPreviewWindow : Wpf.Ui.Controls.FluentWindow
                 bool right = key && q.Correct.Contains(i);
                 string label = q.Kind == ExamQuestionKinds.TrueFalse ? $"{(char)('a' + i)}) " : $"{(char)('A' + i)}. ";
                 var p = new Paragraph { Margin = new Thickness(24, 0, 0, 0) };
-                Inline body = new Run(label + q.Choices[i]);
-                if (right) body = new Bold(body) { Foreground = KeyBrush };
-                p.Inlines.Add(body);
+                if (right)
+                {
+                    var bold = new Bold { Foreground = KeyBrush };
+                    QLPM.Maths.MathText.AddInlines(bold.Inlines, label + q.Choices[i], 17, KeyBrush);
+                    p.Inlines.Add(bold);
+                }
+                else QLPM.Maths.MathText.AddInlines(p.Inlines, label + q.Choices[i], 17, Brushes.Black);
                 if (key && q.Kind == ExamQuestionKinds.TrueFalse) p.Inlines.Add(new Bold(new Run(q.Correct.Contains(i) ? "   (Đúng)" : "   (Sai)")) { Foreground = right ? KeyBrush : MutedBrush });
                 doc.Blocks.Add(p);
             }
@@ -114,7 +118,11 @@ public sealed class ExamPreviewWindow : Wpf.Ui.Controls.FluentWindow
                 doc.Blocks.Add(p);
             }
             if (key && q.Explanation is { Length: > 0 } ex)
-                doc.Blocks.Add(new Paragraph(new Italic(new Run("Lời giải: " + ex))) { Margin = new Thickness(24, 2, 0, 0), Foreground = MutedBrush });
+            {
+                var italic = new Italic();
+                QLPM.Maths.MathText.AddInlines(italic.Inlines, "Lời giải: " + ex, 17, MutedBrush);
+                doc.Blocks.Add(new Paragraph(italic) { Margin = new Thickness(24, 2, 0, 0), Foreground = MutedBrush });
+            }
         }
         return doc;
     }

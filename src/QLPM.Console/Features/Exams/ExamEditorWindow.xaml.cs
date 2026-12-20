@@ -29,6 +29,7 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
     private readonly ObservableCollection<QuestionItem> _items = [];
     private readonly DispatcherTimer _parseTimer = new() { Interval = TimeSpan.FromMilliseconds(350) };
     private QuestionItem? _current;
+    private TextBox? _lastBox;
     private bool _loading, _switching;
 
     public ExamEditorWindow(ExamLibrary library, ExamPaper paper, IEnumerable<string> subjects, IEnumerable<string> grades, IReadOnlyList<string>? importWarnings = null)
@@ -66,6 +67,11 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
             StatusText.Text = $"Khi nhập có {importWarnings.Count} lưu ý: " + string.Join(" · ", importWarnings.Take(3)) + (importWarnings.Count > 3 ? " …" : "");
         else StatusText.Text = "Sửa trong biểu mẫu được áp dụng ngay vào đề đang soạn; bấm Lưu vào thư viện để ghi lại.";
         Loaded += (_, _) => (string.IsNullOrWhiteSpace(TitleBox.Text) ? (UIElement)TitleBox : QuestionList).Focus();
+        // ô chữ vừa soạn trong biểu mẫu câu: nơi chèn công thức
+        AddHandler(Keyboard.GotKeyboardFocusEvent, new KeyboardFocusChangedEventHandler((_, e) =>
+        {
+            if (e.NewFocus is TextBox box && IsInForm(box)) _lastBox = box;
+        }));
     }
 
     /// <summary>Đề đã lưu (null nếu Đóng mà không lưu).</summary>
@@ -93,8 +99,11 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
             ExamQuestionKinds.Label(Q.Kind), ExamText.FormatPoints(Q.Points) + " đ",
             ExamQuestion.Levels.FirstOrDefault(l => l.Code == Q.Level).Name ?? Q.Level, Q.Topic, Q.Image is null ? null : "có ảnh",
         }.Where(s => !string.IsNullOrWhiteSpace(s)));
-        public string? Error => ExamText.CheckQuestion(Q, requireAnswer: true);
-        public bool MissingAnswer => ExamText.CheckQuestion(Q, requireAnswer: false) is null && Error is not null;
+        public string? Error => ExamText.CheckQuestion(Q, requireAnswer: true) ?? MathError;
+        /// <summary>Công thức không vẽ được (sai cú pháp LaTeX).</summary>
+        private string? MathError => (QLPM.Maths.MathText.TextError(Q.Text) ?? Q.Choices.Select(QLPM.Maths.MathText.TextError).FirstOrDefault(e => e is not null)
+                                      ?? QLPM.Maths.MathText.TextError(Q.Explanation)) is { } e ? "có " + e + "." : null;
+        public bool MissingAnswer => ExamText.CheckQuestion(Q, requireAnswer: false) is null && MathError is null && ExamText.CheckQuestion(Q, requireAnswer: true) is not null;
         public string Badge => Error is null ? Shorten(Q.Kind switch
         {
             ExamQuestionKinds.TrueFalse => string.Concat(Enumerable.Range(0, Q.Choices.Count).Select(i => Q.Correct.Contains(i) ? "Đ" : "S")),
@@ -252,6 +261,7 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
         }
         finally { _loading = false; }
         ShowError();
+        ShowMath();
     }
 
     private void ShowImage()
@@ -429,12 +439,59 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
         Changed();
     }
 
-    /// <summary>Câu đang sửa đã đổi: cập nhật dòng ở danh sách, dòng tổng, lỗi.</summary>
+    /// <summary>Câu đang sửa đã đổi: cập nhật dòng ở danh sách, dòng tổng, lỗi, xem trước công thức.</summary>
     private void Changed()
     {
         _current?.Raise();
         UpdateSummary();
         ShowError();
+        ShowMath();
+    }
+
+    private bool IsInForm(DependencyObject d)
+    {
+        for (var x = d; x is not null; x = VisualTreeHelper.GetParent(x))
+            if (ReferenceEquals(x, QuestionForm)) return true;
+        return false;
+    }
+
+    /// <summary>Vẽ công thức của câu đang sửa (nội dung, phương án, lời giải) ngay dưới ô nội dung.</summary>
+    private void ShowMath()
+    {
+        MathPreview.Children.Clear();
+        var q = _current?.Q;
+        if (q is null) { MathPreviewBox.Visibility = Visibility.Collapsed; return; }
+        var lines = new List<string>();
+        if (ExamMath.HasMath(q.Text)) lines.Add(q.Text);
+        for (int i = 0; i < q.Choices.Count; i++)
+            if (ExamMath.HasMath(q.Choices[i])) lines.Add((q.Kind == ExamQuestionKinds.TrueFalse ? $"{(char)('a' + i)}) " : $"{(char)('A' + i)}. ") + q.Choices[i]);
+        if (ExamMath.HasMath(q.Explanation)) lines.Add("Lời giải: " + q.Explanation);
+        if (ExamMath.HasMath(q.Answer)) lines.Add("Đáp án: " + q.Answer);
+        foreach (var line in lines)
+        {
+            var block = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 16, Margin = new Thickness(0, 2, 0, 2) };
+            QLPM.Maths.MathText.Fill(block, line);
+            MathPreview.Children.Add(block);
+        }
+        MathPreviewBox.Visibility = lines.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void Formula_Click(object sender, RoutedEventArgs e)
+    {
+        if (_current is null) return;
+        var target = _lastBox is not null && IsInForm(_lastBox) && _lastBox.IsEnabled ? _lastBox : QuestionText;
+        string selected = target.SelectedText;
+        var window = new FormulaWindow(selected.Contains('$') ? selected : null) { Owner = this };
+        if (window.ShowDialog() != true || window.Result is not { } formula) return;
+        int at = target.SelectionStart, length = target.SelectionLength;
+        string text = target.Text;
+        string before = text[..at], after = text[(at + length)..];
+        string pad = before.Length > 0 && !char.IsWhiteSpace(before[^1]) ? " " : "";
+        string tail = after.Length > 0 && !char.IsWhiteSpace(after[0]) ? " " : "";
+        if (text.Length + pad.Length + formula.Length + tail.Length - length > target.MaxLength && target.MaxLength > 0) { Warn("Ô này không đủ chỗ cho công thức."); return; }
+        target.Text = before + pad + formula + tail + after;
+        target.CaretIndex = before.Length + pad.Length + formula.Length;
+        target.Focus();
     }
 
     private void Field_Changed(object sender, RoutedEventArgs e)

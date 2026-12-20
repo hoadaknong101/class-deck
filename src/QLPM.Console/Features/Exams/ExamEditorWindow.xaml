@@ -213,6 +213,8 @@
                                 <!-- nội dung câu hỏi + ảnh -->
                                 <DockPanel Margin="0,16,0,6">
                                     <WrapPanel DockPanel.Dock="Right" x:Name="TextTools">
+                                        <ui:Button Style="{StaticResource SmallButton}" Icon="{ui:SymbolIcon MathFormula24}" Content="Công thức…" Click="Formula_Click"
+                                                   ToolTip="Chèn công thức (LaTeX) vào ô đang soạn: nội dung câu, phương án hoặc lời giải"/>
                                         <ui:Button Style="{StaticResource SmallButton}" Icon="{ui:SymbolIcon Eye24}" Content="Xem trước câu này" Click="PreviewQuestion_Click"/>
                                         <ui:Button Style="{StaticResource SmallButton}" Icon="{ui:SymbolIcon ClipboardPaste24}" Content="Dán ảnh (Ctrl+V)" Click="PasteImage_Click"
                                                    ToolTip="Dán ảnh chụp màn hình đang có trong bộ nhớ tạm"/>
@@ -223,6 +225,14 @@
                                 </DockPanel>
                                 <TextBox x:Name="QuestionText" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="84" MaxHeight="220" VerticalScrollBarVisibility="Auto"
                                          MaxLength="2000" TextChanged="Field_Changed" AutomationProperties.Name="Nội dung câu hỏi"/>
+                                <!-- câu có công thức: xem ngay công thức đã vẽ -->
+                                <Border x:Name="MathPreviewBox" Visibility="Collapsed" Margin="0,8,0,0" Padding="12,8" CornerRadius="6" BorderThickness="1"
+                                        Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+                                    <StackPanel>
+                                        <TextBlock Text="Công thức hiển thị như sau" Style="{StaticResource HintText}" FontSize="12" Margin="0,0,0,4"/>
+                                        <StackPanel x:Name="MathPreview"/>
+                                    </StackPanel>
+                                </Border>
                                 <Border x:Name="ImageFrame" Margin="0,8,0,0" Padding="6" CornerRadius="6" HorizontalAlignment="Left"
                                         BorderThickness="1" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
                                     <StackPanel>

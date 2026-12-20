@@ -301,9 +301,15 @@ public static partial class ExamWord
     /// Xuất đề ra .docx. <paramref name="markAnswers"/>: tô đỏ + gạch chân đáp án (bản GV, nhập lại được);
     /// <paramref name="keyTable"/>: thêm "BẢNG ĐÁP ÁN" cuối đề. Đề null = file mẫu có hướng dẫn.
     /// </summary>
+    /// <summary>
+    /// Vẽ công thức LaTeX thành ảnh PNG (vẽ ở 2× để nét). Console gán khi khởi động (WpfMath cần WPF); null thì công thức ghi nguyên văn $…$.
+    /// </summary>
+    public static Func<string, byte[]?>? MathRenderer { get; set; }
+
     public static void Export(string path, ExamPaper? paper, bool markAnswers = true, bool keyTable = false)
     {
         bool template = paper is null;
+        uint drawingId = 1000;
         paper ??= ExamExcel.SamplePaper();
         using var doc = WordprocessingDocument.Create(path, WordprocessingDocumentType.Document);
         var main = doc.AddMainDocumentPart();
@@ -329,7 +335,7 @@ public static partial class ExamWord
             part = q.Part;
             var head = new Paragraph(new ParagraphProperties(new SpacingBetweenLines { Before = "120", After = "40" }));
             head.Append(MakeRun($"Câu {n}. ", bold: true));
-            head.Append(MakeRun(q.Text.Replace('\n', ' ')));
+            AppendRich(head, main, q.Text.Replace('\n', ' '), ref drawingId);
             if (Math.Abs(q.Points - ExamQuestion.DefaultPoints(q.Kind)) > 0.0001) head.Append(MakeRun($" ({ExamText.FormatPoints(q.Points)} điểm)", italic: true));
             body.Append(head);
             if (q.Image is { } img && ExamText.IsImage(img)) body.Append(ImageParagraph(main, img, n));
@@ -343,14 +349,18 @@ public static partial class ExamWord
                     bool right = markAnswers && q.Correct.Contains(i);
                     if (!oneLine && i > 0) { body.Append(line); line = new Paragraph(); }
                     if (oneLine && i > 0) line.Append(new Run(new TabChar()), new Run(new TabChar()));
-                    line.Append(MakeRun($"{(char)('A' + i)}. {q.Choices[i]}", red: right));
+                    AppendRich(line, main, $"{(char)('A' + i)}. {q.Choices[i]}", ref drawingId, red: right);
                 }
                 body.Append(line);
             }
             else if (q.Kind == ExamQuestionKinds.TrueFalse)
             {
                 for (int i = 0; i < q.Choices.Count; i++)
-                    body.Append(new Paragraph(MakeRun($"{(char)('a' + i)}) {q.Choices[i]}", red: markAnswers && q.Correct.Contains(i))));
+                {
+                    var statement = new Paragraph();
+                    AppendRich(statement, main, $"{(char)('a' + i)}) {q.Choices[i]}", ref drawingId, red: markAnswers && q.Correct.Contains(i));
+                    body.Append(statement);
+                }
             }
             else if (markAnswers)
             {
@@ -360,7 +370,12 @@ public static partial class ExamWord
             {
                 body.Append(Para("Trả lời: ……………………"));
             }
-            if (markAnswers && q.Explanation is { Length: > 0 } ex) body.Append(new Paragraph(MakeRun("Lời giải: ", italic: true), MakeRun(ex, italic: true)));
+            if (markAnswers && q.Explanation is { Length: > 0 } ex)
+            {
+                var explain = new Paragraph(MakeRun("Lời giải: ", italic: true));
+                AppendRich(explain, main, ex, ref drawingId, italic: true);
+                body.Append(explain);
+            }
         }
 
         if (keyTable && paper.Questions.Count > 0)
@@ -414,6 +429,43 @@ public static partial class ExamWord
         if (red) { rp.Append(new Color { Val = "FF0000" }); rp.Append(new Underline { Val = UnderlineValues.Single }); }
         rp.Append(new FontSize { Val = (size > 0 ? size : 26).ToString(CultureInfo.InvariantCulture) });
         return new Run(rp, new Text(text) { Space = SpaceProcessingModeValues.Preserve });
+    }
+
+    /// <summary>Chữ có công thức $…$: chữ thành Run, công thức thành ảnh nằm trong dòng (không vẽ được thì ghi nguyên văn).</summary>
+    private static void AppendRich(Paragraph para, MainDocumentPart main, string text, ref uint drawingId, bool bold = false, bool italic = false, bool red = false)
+    {
+        if (MathRenderer is null || !ExamMath.HasMath(text)) { para.Append(MakeRun(ExamMath.HasMath(text) ? text : text.Replace("\\$", "$"), bold, italic, red)); return; }
+        foreach (var s in ExamMath.Split(text))
+        {
+            byte[]? png = s.IsMath ? MathRenderer(s.Text) : null;
+            if (png is null) { para.Append(MakeRun(s.IsMath ? $"${s.Text}$" : s.Text, bold, italic, red)); continue; }
+            if (s.IsDisplay) para.Append(new Run(new Break()));
+            para.Append(InlineImageRun(main, png, ++drawingId, halfSize: true));
+            if (s.IsDisplay) para.Append(new Run(new Break()));
+        }
+    }
+
+    /// <summary>Ảnh nằm trong dòng chữ. <paramref name="halfSize"/>: ảnh vẽ ở 2× nên hiển thị một nửa số điểm ảnh.</summary>
+    private static Run InlineImageRun(MainDocumentPart main, byte[] image, uint id, bool halfSize)
+    {
+        var part = main.AddImagePart(ImagePartType.Png);
+        using (var ms = new MemoryStream(image)) part.FeedData(ms);
+        string rid = main.GetIdOfPart(part);
+        (int w, int h) = ImageSize(image);
+        const long emuPerPx = 9525, maxW = 5400000;
+        long cx = Math.Max(1, w) * emuPerPx / (halfSize ? 2 : 1), cy = Math.Max(1, h) * emuPerPx / (halfSize ? 2 : 1);
+        if (cx > maxW) { cy = cy * maxW / cx; cx = maxW; }
+        return new Run(new Drawing(new DW.Inline(
+            new DW.Extent { Cx = cx, Cy = cy },
+            new DW.DocProperties { Id = id, Name = $"Cong thuc {id}" },
+            new A.Graphic(new A.GraphicData(
+                new PIC.Picture(
+                    new PIC.NonVisualPictureProperties(new PIC.NonVisualDrawingProperties { Id = 0U, Name = $"ct{id}" }, new PIC.NonVisualPictureDrawingProperties()),
+                    new PIC.BlipFill(new A.Blip { Embed = rid }, new A.Stretch(new A.FillRectangle())),
+                    new PIC.ShapeProperties(new A.Transform2D(new A.Offset { X = 0, Y = 0 }, new A.Extents { Cx = cx, Cy = cy }),
+                        new A.PresetGeometry(new A.AdjustValueList()) { Preset = A.ShapeTypeValues.Rectangle })))
+            { Uri = "http://schemas.openxmlformats.org/drawingml/2006/picture" }))
+        { DistanceFromTop = 0U, DistanceFromBottom = 0U, DistanceFromLeft = 0U, DistanceFromRight = 0U }));
     }
 
     private static Paragraph ImageParagraph(MainDocumentPart main, byte[] image, int n)

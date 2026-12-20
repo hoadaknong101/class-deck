@@ -334,20 +334,32 @@ public sealed class ExamLibrary
     }
 
     /// <summary>
-    /// Chuyển đề sang bài thi chạy được ngay (trang Thi): câu nhiều lựa chọn giữ nguyên; mỗi ý Đúng/Sai thành một câu hai lựa chọn
-    /// "Đúng"/"Sai" (điểm chia đều cho các ý). Câu trả lời ngắn chưa thi được trên máy HS: bỏ và báo.
+    /// Chuyển đề sang bài thi chạy trên máy HS: giữ nguyên ba dạng câu (nhiều lựa chọn, Đúng/Sai chấm theo cách của đề, trả lời ngắn),
+    /// ảnh (thu nhỏ bằng <paramref name="shrinkImage"/> cho vừa một lệnh), phần, công thức.
+    /// <paramref name="legacy"/>: cho máy bản cũ: tách mỗi ý Đúng/Sai thành một câu hai lựa chọn, bỏ câu trả lời ngắn và ảnh.
     /// </summary>
-    public static (List<QuizKeyQuestion> Key, List<string> Warnings) ToQuiz(ExamPaper paper)
+    public static (List<QuizKeyQuestion> Key, List<string> Warnings) ToQuiz(ExamPaper paper, Func<byte[], int, byte[]?>? shrinkImage = null, bool legacy = false)
     {
         var key = new List<QuizKeyQuestion>();
         var warnings = new List<string>();
-        int n = 0, skipped = 0;
+        int n = 0, skipped = 0, droppedImages = 0;
+        int images = legacy ? 0 : paper.Questions.Count(q => q.Image is not null);
+        // ảnh: chia đều ngân sách của lệnh (base64 dài hơn ảnh gốc 4/3)
+        int budget = images == 0 ? 0 : Math.Min(QuizKinds.MaxImageChars, QuizKinds.MaxTotalImageChars / images) * 3 / 4 - 64;
         foreach (var q in paper.Questions)
         {
             n++;
+            string? image = null;
+            if (!legacy && q.Image is { } raw)
+            {
+                byte[]? fit = raw.Length <= budget ? raw : shrinkImage?.Invoke(raw, budget);
+                if (fit is not null && fit.Length <= budget) image = Convert.ToBase64String(fit);
+                else droppedImages++;
+            }
+            string? part = q.Part is { Length: > 200 } p ? p[..200] : q.Part;
             switch (q.Kind)
             {
-                case ExamQuestionKinds.TrueFalse:
+                case ExamQuestionKinds.TrueFalse when legacy:
                     double each = q.Choices.Count == 0 ? 0 : Math.Round(q.Points / q.Choices.Count, 2);
                     for (int i = 0; i < q.Choices.Count; i++)
                     {
@@ -357,18 +369,28 @@ public sealed class ExamLibrary
                             [q.Correct.Contains(i) ? 0 : 1]));
                     }
                     break;
-                case ExamQuestionKinds.ShortAnswer:
+                case ExamQuestionKinds.TrueFalse:
+                    key.Add(new QuizKeyQuestion(new QuizQuestion($"q{n}", q.Text, [.. q.Choices], false, q.Points, QuizKinds.TrueFalse, image, part),
+                        [.. q.Correct], null, paper.TrueFalseScoring));
+                    break;
+                case ExamQuestionKinds.ShortAnswer when legacy:
                     skipped++;
                     break;
+                case ExamQuestionKinds.ShortAnswer:
+                    key.Add(new QuizKeyQuestion(new QuizQuestion($"q{n}", q.Text, [], false, q.Points, QuizKinds.Short, image, part), [], q.Answer));
+                    break;
                 default:
-                    key.Add(new QuizKeyQuestion(new QuizQuestion($"q{n}", q.Text, [.. q.Choices], q.Correct.Count > 1, q.Points), [.. q.Correct]));
+                    key.Add(new QuizKeyQuestion(new QuizQuestion($"q{n}", q.Text, [.. q.Choices], q.Correct.Count > 1, q.Points,
+                        legacy ? null : QuizKinds.Choice, image, legacy ? null : part), [.. q.Correct]));
                     break;
             }
         }
-        if (paper.Count(ExamQuestionKinds.TrueFalse) > 0)
+        if (legacy && paper.Count(ExamQuestionKinds.TrueFalse) > 0)
             warnings.Add("Câu Đúng/Sai được tách thành từng ý (chọn Đúng hoặc Sai), điểm của câu chia đều cho các ý.");
         if (skipped > 0)
-            warnings.Add($"{skipped} câu trả lời ngắn chưa thi được trên máy học sinh ở bản này nên đã bỏ khỏi bài thi.");
+            warnings.Add($"{skipped} câu trả lời ngắn không thi được trên máy bản cũ nên đã bỏ.");
+        if (droppedImages > 0)
+            warnings.Add($"{droppedImages} ảnh quá lớn, không thu nhỏ vừa lệnh gửi đề nên máy học sinh sẽ không thấy ảnh đó.");
         return (key, warnings);
     }
 }
@@ -454,6 +476,7 @@ public static partial class ExamText
 
     private static string? CheckExtras(ExamQuestion q)
     {
+        if ((ExamMath.Check(q.Text) ?? q.Choices.Select(ExamMath.Check).FirstOrDefault(e => e is not null) ?? ExamMath.Check(q.Explanation)) is { } math) return math + ".";
         if ((q.Explanation?.Length ?? 0) > 4000) return "lời giải dài quá 4000 ký tự.";
         if ((q.Topic?.Length ?? 0) > 100 || (q.Level?.Length ?? 0) > 10) return "chuyên đề hoặc mức độ quá dài.";
         if (q.Image is { } img && (img.Length > MaxImageBytes || !IsImage(img))) return "ảnh không phải PNG/JPEG/GIF/BMP hoặc lớn hơn 2 MB.";

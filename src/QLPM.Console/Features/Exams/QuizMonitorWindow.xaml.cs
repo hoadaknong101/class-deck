@@ -89,7 +89,7 @@ public partial class QuizMonitorWindow : FluentWindow
                     .Where(e => string.Equals(e.Machine, m, StringComparison.OrdinalIgnoreCase) && ExamEventKinds.IsViolation(e.Kind))
                     .TakeLast(8).Select(e => $"{e.At.ToLocalTime():HH:mm:ss}  {e.Text}"));
             card.Student = r is { StudentName.Length: > 0 } ? r.StudentName : row?.StudentName ?? (row?.UserName is { Length: > 0 } u ? u : "—");
-            int answered = r?.Answers.Count ?? 0;
+            int answered = r?.AnsweredCount ?? 0;
             card.Progress = total == 0 ? 0 : (double)answered / total;
             card.AnsweredText = poll ? (answered > 0 ? "đã chọn" : "") : $"{answered}/{total} câu";
             if (r is { Final: true })
@@ -250,12 +250,29 @@ public partial class QuizMonitorWindow : FluentWindow
         {
             var key = record.Key[q];
             var qid = key.Question.Id;
-            var answers = record.Results.Values.Where(r => r.Answers.ContainsKey(qid)).ToList();
+            var answers = record.Results.Values.Where(r => r.Answers.ContainsKey(qid) || r.Texts?.ContainsKey(qid) == true).ToList();
             int answered = answers.Count;
-            int correct = poll ? 0 : answers.Count(r => r.Answers[qid].OrderBy(i => i).SequenceEqual(key.Correct.OrderBy(i => i)));
+            int correct = poll ? 0 : answers.Count(r => QuizScoring.ScoreOne(key, r.Answers, r.Texts).Full);
             int top = tally[q].Length == 0 ? 0 : tally[q].Max();
-            var choices = key.Question.Choices.Select((text, c) => new ChoiceStat(((char)('A' + c)).ToString(), text.Replace('\n', ' '),
-                tally[q][c], answered, key.Correct.Contains(c), !poll, top > 0 && tally[q][c] == top)).ToList();
+            List<ChoiceStat> choices;
+            if (key.Question.IsShort)
+            {
+                // trả lời ngắn: các câu trả lời hay gặp nhất
+                choices = answers.Select(r => r.Texts![qid]).GroupBy(QuizScoring.NormalizeShort).OrderByDescending(g => g.Count()).Take(6)
+                    .Select((g, i) => new ChoiceStat((i + 1).ToString(), g.First(), g.Count(), answered, QuizScoring.ShortMatches(key.Answer, g.Key), true, i == 0)).ToList();
+            }
+            else if (key.Question.IsTrueFalse)
+            {
+                // Đúng/Sai: mỗi ý, số HS chọn đúng ý đó
+                choices = key.Question.Choices.Select((text, c) =>
+                {
+                    int right = answers.Count(r => r.Answers.TryGetValue(qid, out var a) && a.Contains(QuizKinds.TrueFalseAnswer(c, key.Correct.Contains(c))));
+                    return new ChoiceStat(((char)('a' + c)).ToString(), $"{text.Replace('\n', ' ')} ({(key.Correct.Contains(c) ? "Đúng" : "Sai")})", right, answered, true, true, false);
+                }).ToList();
+            }
+            else
+                choices = key.Question.Choices.Select((text, c) => new ChoiceStat(((char)('A' + c)).ToString(), text.Replace('\n', ' '),
+                    tally[q][c], answered, key.Correct.Contains(c), !poll, top > 0 && tally[q][c] == top)).ToList();
             stats.Add(new QuestionStat(poll ? "Câu hỏi" : $"Câu {q + 1}", key.Question.Text.Replace('\n', ' '), !poll,
                 answered == 0 ? 0 : (double)correct / answered, answered, choices));
         }

@@ -62,6 +62,37 @@ public static class ExamImages
         }
     }
 
+    /// <summary>
+    /// Thu nhỏ ảnh cho vừa <paramref name="maxBytes"/> (gửi đề tới máy HS): PNG nếu vừa, không thì JPEG với cạnh dài 1280 → 480 px.
+    /// </summary>
+    public static byte[]? Shrink(byte[] bytes, int maxBytes)
+    {
+        if (bytes.Length <= maxBytes) return bytes;
+        var source = ToSource(bytes);
+        if (source is null) return null;
+        try
+        {
+            foreach (int side in new[] { 1280, 1024, 800, 640, 480 })
+            {
+                double scale = Math.Min(1, (double)side / Math.Max(source.PixelWidth, source.PixelHeight));
+                BitmapSource scaled = scale < 1 ? new TransformedBitmap(source, new ScaleTransform(scale, scale)) : source;
+                byte[] png = Save(new PngBitmapEncoder(), scaled);
+                if (png.Length <= maxBytes) return png;
+                var opaque = ToOpaque(scaled);
+                foreach (int quality in new[] { 85, 70, 55 })
+                {
+                    byte[] jpg = Save(new JpegBitmapEncoder { QualityLevel = quality }, opaque);
+                    if (jpg.Length <= maxBytes) return jpg;
+                }
+            }
+            return null;
+        }
+        catch (Exception ex) when (ex is NotSupportedException or InvalidOperationException or ArgumentException or IOException)
+        {
+            return null;
+        }
+    }
+
     private static byte[] Save(BitmapEncoder encoder, BitmapSource source)
     {
         encoder.Frames.Add(BitmapFrame.Create(source));

@@ -17,6 +17,7 @@
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.15" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
     <PackageReference Include="WPF-UI" Version="4.3.0" />
+    <PackageReference Include="WpfMath" Version="2.1.0" />
   </ItemGroup>
 
   <ItemGroup>
@@ -28,6 +29,11 @@
 
   <ItemGroup>
     <ProjectReference Include="..\QLPM.Core\QLPM.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Vẽ công thức $…$ (dùng chung Console / máy HS) -->
+    <Compile Include="..\Shared\MathText.cs" Link="Common\MathText.cs" />
   </ItemGroup>
 
 </Project>

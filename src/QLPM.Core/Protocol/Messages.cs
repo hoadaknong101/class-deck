@@ -48,6 +48,8 @@ public static class AgentCaps
     public const string H264 = "h264";
     /// <summary>Nhận được luồng chiếu qua multicast UDP.</summary>
     public const string Multicast = "mcast";
+    /// <summary>Thi đề đủ dạng: Đúng/Sai, trả lời ngắn, ảnh, công thức (bản 0.2). Máy chưa có thì phải cài lại bản Học sinh mới.</summary>
+    public const string RichQuiz = "quiz2";
 }
 
 /// <summary>

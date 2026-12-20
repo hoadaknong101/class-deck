@@ -5,11 +5,39 @@ using QLPM.Core.Protocol;
 
 namespace QLPM.Core.Classroom;
 
-/// <summary>Câu hỏi gửi tới máy HS: KHÔNG có đáp án (đáp án chỉ ở máy GV, chấm trên Console).</summary>
-public sealed record QuizQuestion(string Id, string Text, List<string> Choices, bool Multiple = false, double Points = 1);
+/// <summary>
+/// Câu hỏi gửi tới máy HS: KHÔNG có đáp án (đáp án chỉ ở máy GV, chấm trên Console).
+/// <see cref="Kind"/> null = nhiều lựa chọn như bản cũ; "truefalse": <see cref="Choices"/> là các ý, HS chọn Đúng/Sai từng ý
+/// (mã hóa trong câu trả lời: <see cref="QuizKinds.TrueFalseAnswer"/>); "short": không có lựa chọn, HS gõ câu trả lời.
+/// Nội dung, lựa chọn có thể chứa công thức $…$ / $$…$$ (LaTeX, chỉ để hiển thị). <see cref="Image"/>: ảnh PNG/JPEG/GIF/BMP base64.
+/// Máy HS cần khả năng <see cref="Protocol.AgentCaps.RichQuiz"/> mới hiểu các trường thêm này.
+/// </summary>
+public sealed record QuizQuestion(string Id, string Text, List<string> Choices, bool Multiple = false, double Points = 1,
+    string? Kind = null, string? Image = null, string? Part = null)
+{
+    public bool IsTrueFalse => Kind == QuizKinds.TrueFalse;
+    public bool IsShort => Kind == QuizKinds.Short;
+    /// <summary>Có dùng thứ bản Agent cũ không hiểu (dạng câu mới, ảnh, công thức).</summary>
+    public bool NeedsRichQuiz => Kind is not (null or QuizKinds.Choice) || Image is not null || ExamMath.HasMath(Text) || Choices.Any(ExamMath.HasMath);
+}
 
-/// <summary>Câu hỏi kèm đáp án (chỉ trên máy GV).</summary>
-public sealed record QuizKeyQuestion(QuizQuestion Question, List<int> Correct);
+/// <summary>
+/// Câu hỏi kèm đáp án (chỉ trên máy GV). Đúng/Sai: <see cref="Correct"/> là các ý ĐÚNG, chấm theo <see cref="TrueFalseScoring"/>.
+/// Trả lời ngắn: <see cref="Answer"/> là các đáp án chấp nhận, cách nhau bằng dấu ;
+/// </summary>
+public sealed record QuizKeyQuestion(QuizQuestion Question, List<int> Correct, string? Answer = null, string? TrueFalseScoring = null);
+
+public static class QuizKinds
+{
+    public const string Choice = "choice", TrueFalse = "truefalse", Short = "short";
+
+    /// <summary>Câu Đúng/Sai: ý i chọn Đúng ghi 2i, chọn Sai ghi 2i+1.</summary>
+    public static int TrueFalseAnswer(int statement, bool isTrue) => statement * 2 + (isTrue ? 0 : 1);
+
+    public const int MaxShortAnswer = 200;
+    /// <summary>Ảnh mỗi câu (base64) và cả đề: lệnh quiz.start đi trong một khung tối đa 4 MB, thân lệnh lại được base64 khi ký.</summary>
+    public const int MaxImageChars = 600_000, MaxTotalImageChars = 2_300_000;
+}
 
 public static class QuizModes
 {
@@ -44,14 +72,34 @@ public sealed record QuizStartArgs(
         if (Mode == QuizModes.Exam && DurationMinutes is < 1 or > 300) return "bad-duration";
         if (Lockdown is not null && (Mode != QuizModes.Exam || Lockdown.Validate() is not null)) return "bad-lockdown";
         var ids = new HashSet<string>(StringComparer.Ordinal);
+        long images = 0;
         foreach (var q in Questions)
         {
             if (q is null || string.IsNullOrWhiteSpace(q.Id) || q.Id.Length > 16 || !ids.Add(q.Id)) return "bad-question-id";
             if (string.IsNullOrWhiteSpace(q.Text) || q.Text.Length > 2000) return "bad-question-text";
-            if (q.Choices is not { Count: >= 2 } || q.Choices.Count > MaxChoices || q.Choices.Any(c => string.IsNullOrWhiteSpace(c) || c.Length > 500)) return "bad-choices";
+            if (q.Kind is not (null or QuizKinds.Choice or QuizKinds.TrueFalse or QuizKinds.Short)) return "bad-kind";
+            if (Mode == QuizModes.Poll && q.Kind is not (null or QuizKinds.Choice)) return "bad-kind";
+            if (q.IsShort ? q.Choices is not { Count: 0 }
+                : q.Choices is not { Count: >= 2 } || q.Choices.Count > MaxChoices || q.Choices.Any(c => string.IsNullOrWhiteSpace(c) || c.Length > 500))
+                return "bad-choices";
             if (q.Points is < 0 or > 100 || double.IsNaN(q.Points)) return "bad-points";
+            if ((q.Part?.Length ?? 0) > 200) return "bad-part";
+            if (q.Image is not null)
+            {
+                if (q.Image.Length > QuizKinds.MaxImageChars || !IsImage(q.Image)) return "bad-image";
+                images += q.Image.Length;
+            }
+            if (ExamMath.Check(q.Text) is not null || q.Choices.Any(c => ExamMath.Check(c) is not null)) return "bad-math";
         }
+        if (images > QuizKinds.MaxTotalImageChars) return "too-many-images";
         return null;
+    }
+
+    private static bool IsImage(string base64)
+    {
+        var bytes = new byte[12];
+        if (base64.Length < 16 || !Convert.TryFromBase64String(base64[..16], bytes, out int n) || n < 8) return false;
+        return ExamText.IsImage(bytes);
     }
 }
 
@@ -62,7 +110,9 @@ public sealed record QuizStopArgs(string Id);
 /// Agent → Console: câu trả lời (chỉ số lựa chọn THEO THỨ TỰ GỐC, không theo thứ tự đã xáo trên máy HS).
 /// Gửi mỗi khi HS chọn (lưu tạm) và lần cuối với <see cref="Final"/> khi nộp/hết giờ.
 /// </summary>
-public sealed record QuizAnswerMessage(string QuizId, string StudentName, Dictionary<string, List<int>> Answers, bool Final) : Message;
+public sealed record QuizAnswerMessage(string QuizId, string StudentName, Dictionary<string, List<int>> Answers, bool Final,
+    /// <summary>Câu trả lời ngắn (theo mã câu). Agent cũ: null.</summary>
+    Dictionary<string, string>? Texts = null) : Message;
 
 /// <summary>Console → Agent sau bài nộp cuối: đã nhận, kèm điểm nếu GV cho xem.</summary>
 public sealed record QuizAckMessage(string QuizId, bool Ok, string? Error = null, double? Score = null, double? MaxScore = null) : Message;
@@ -176,44 +226,117 @@ public static partial class QuizText
     }
 }
 
-/// <summary>Chấm điểm: câu chọn một/nhiều đáp án, đúng hoàn toàn mới được điểm.</summary>
+/// <summary>
+/// Chấm điểm. Nhiều lựa chọn: đúng hoàn toàn mới được điểm. Đúng/Sai: theo số ý đúng (bậc thang hoặc chia đều, GV chọn khi soạn đề).
+/// Trả lời ngắn: so với từng đáp án chấp nhận, không phân biệt hoa/thường, bỏ khoảng trắng thừa, 2,5 = 2.5.
+/// </summary>
 public static class QuizScoring
 {
-    public static (double Score, double Max, int Correct) Score(IReadOnlyList<QuizKeyQuestion> key, IReadOnlyDictionary<string, List<int>>? answers)
+    public static (double Score, double Max, int Correct) Score(IReadOnlyList<QuizKeyQuestion> key, IReadOnlyDictionary<string, List<int>>? answers,
+        IReadOnlyDictionary<string, string>? texts = null)
     {
         double score = 0, max = 0;
         int correct = 0;
         foreach (var k in key)
         {
+            var (got, full) = ScoreOne(k, answers, texts);
             max += k.Question.Points;
-            if (answers is null || !answers.TryGetValue(k.Question.Id, out var given) || given is null) continue;
-            if (given.Distinct().OrderBy(i => i).SequenceEqual(k.Correct.OrderBy(i => i)))
-            {
-                score += k.Question.Points;
-                correct++;
-            }
+            score += got;
+            if (full) correct++;
         }
         return (Math.Round(score, 2), max, correct);
     }
 
-    /// <summary>Bỏ câu lạ, chỉ số ngoài phạm vi, chọn nhiều ở câu một đáp án.</summary>
+    /// <summary>Điểm một câu và câu đó có đúng hoàn toàn không.</summary>
+    public static (double Score, bool Full) ScoreOne(QuizKeyQuestion k, IReadOnlyDictionary<string, List<int>>? answers, IReadOnlyDictionary<string, string>? texts)
+    {
+        var q = k.Question;
+        if (q.IsShort)
+        {
+            if (texts is null || !texts.TryGetValue(q.Id, out var text) || !ShortMatches(k.Answer, text)) return (0, false);
+            return (q.Points, true);
+        }
+        if (answers is null || !answers.TryGetValue(q.Id, out var given) || given is null) return (0, false);
+        if (q.IsTrueFalse)
+        {
+            int right = Enumerable.Range(0, q.Choices.Count).Count(i => given.Contains(QuizKinds.TrueFalseAnswer(i, k.Correct.Contains(i))));
+            return (TrueFalseScoring.Score(k.TrueFalseScoring ?? Classroom.TrueFalseScoring.Ladder, right, q.Choices.Count, q.Points), right == q.Choices.Count);
+        }
+        return given.Distinct().OrderBy(i => i).SequenceEqual(k.Correct.OrderBy(i => i)) ? (q.Points, true) : (0, false);
+    }
+
+    /// <summary>Chuẩn hóa câu trả lời ngắn: bỏ khoảng trắng thừa, chữ thường, dấu phẩy thập phân thành dấu chấm.</summary>
+    public static string NormalizeShort(string? s)
+    {
+        if (string.IsNullOrWhiteSpace(s)) return "";
+        string t = string.Join(' ', s.Trim().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).ToLowerInvariant().Normalize(NormalizationForm.FormC);
+        return Regex.Replace(t, @"(?<=\d),(?=\d)", ".");
+    }
+
+    public static bool ShortMatches(string? accepted, string? given)
+    {
+        string g = NormalizeShort(given);
+        if (g.Length == 0 || string.IsNullOrWhiteSpace(accepted)) return false;
+        return accepted.Split(';').Select(NormalizeShort).Where(a => a.Length > 0).Any(a => a == g);
+    }
+
+    /// <summary>
+    /// Bỏ câu lạ, chỉ số ngoài phạm vi, chọn nhiều ở câu một đáp án; câu Đúng/Sai mỗi ý giữ một lựa chọn.
+    /// </summary>
     public static Dictionary<string, List<int>> Sanitize(IReadOnlyList<QuizQuestion> questions, Dictionary<string, List<int>>? answers)
     {
         var clean = new Dictionary<string, List<int>>(StringComparer.Ordinal);
         if (answers is null) return clean;
         foreach (var q in questions)
         {
-            if (!answers.TryGetValue(q.Id, out var given) || given is null) continue;
+            if (q.IsShort || !answers.TryGetValue(q.Id, out var given) || given is null) continue;
+            if (q.IsTrueFalse)
+            {
+                var tf = given.Where(i => i >= 0 && i < q.Choices.Count * 2).Distinct().GroupBy(i => i / 2).Select(g => g.Min()).OrderBy(i => i).ToList();
+                if (tf.Count > 0) clean[q.Id] = tf;
+                continue;
+            }
             var valid = given.Where(i => i >= 0 && i < q.Choices.Count).Distinct().OrderBy(i => i).ToList();
             if (valid.Count == 0 || (!q.Multiple && valid.Count > 1)) continue;
             clean[q.Id] = valid;
         }
         return clean;
     }
+
+    /// <summary>Câu trả lời ngắn: chỉ câu "short" có trong đề, cắt còn 200 ký tự.</summary>
+    public static Dictionary<string, string> SanitizeTexts(IReadOnlyList<QuizQuestion> questions, Dictionary<string, string>? texts)
+    {
+        var clean = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (texts is null) return clean;
+        foreach (var q in questions)
+        {
+            if (!q.IsShort || !texts.TryGetValue(q.Id, out var t) || string.IsNullOrWhiteSpace(t)) continue;
+            t = t.Trim().ReplaceLineEndings(" ");
+            clean[q.Id] = t.Length > QuizKinds.MaxShortAnswer ? t[..QuizKinds.MaxShortAnswer] : t;
+        }
+        return clean;
+    }
+
+    /// <summary>Số câu đã làm (câu Đúng/Sai: có ít nhất một ý).</summary>
+    public static int Answered(IReadOnlyDictionary<string, List<int>>? answers, IReadOnlyDictionary<string, string>? texts) =>
+        (answers?.Count(a => a.Value.Count > 0) ?? 0) + (texts?.Count(t => t.Value.Length > 0) ?? 0);
+
+    /// <summary>Câu trả lời của một câu để hiện / xuất: "B", "ĐSĐ–", hoặc chữ HS gõ.</summary>
+    public static string AnswerText(QuizQuestion q, IReadOnlyDictionary<string, List<int>>? answers, IReadOnlyDictionary<string, string>? texts)
+    {
+        if (q.IsShort) return texts?.GetValueOrDefault(q.Id) ?? "";
+        if (answers is null || !answers.TryGetValue(q.Id, out var a)) return "";
+        if (q.IsTrueFalse)
+            return string.Concat(Enumerable.Range(0, q.Choices.Count).Select(i => a.Contains(i * 2) ? 'Đ' : a.Contains(i * 2 + 1) ? 'S' : '–'));
+        return string.Concat(a.Select(i => (char)('A' + i)));
+    }
 }
 
 public sealed record QuizResult(string Machine, string StudentName, Dictionary<string, List<int>> Answers, bool Final,
-    DateTimeOffset UpdatedAt, double? Score, double Max, int Correct);
+    DateTimeOffset UpdatedAt, double? Score, double Max, int Correct, Dictionary<string, string>? Texts = null)
+{
+    public int AnsweredCount => QuizScoring.Answered(Answers, Texts);
+}
 
 public sealed class QuizRecord
 {
@@ -291,6 +414,7 @@ public sealed class QuizBook
         if (record is null) return message.Final ? new QuizAckMessage(message.QuizId, false, "unknown-quiz") : null;
         var questions = record.Key.Select(k => k.Question).ToList();
         var answers = QuizScoring.Sanitize(questions, message.Answers);
+        var texts = QuizScoring.SanitizeTexts(questions, message.Texts);
         string name = (message.StudentName ?? "").Trim();
         if (name.Length > 80) name = name[..80];
         QuizResult result;
@@ -301,8 +425,8 @@ public sealed class QuizBook
             // GV đã kết thúc: chỉ nhận bản nộp cuối (máy HS tự nộp khi nhận quiz.stop), không nhận lưu tạm
             if (record.StoppedAt is { } stopped && !message.Final && _time.GetUtcNow() > stopped) return null;
             bool scored = record.Args.Mode == QuizModes.Exam;
-            var (score, max, correct) = scored ? QuizScoring.Score(record.Key, answers) : (0, 0, 0);
-            result = new QuizResult(machine, name, answers, message.Final, _time.GetUtcNow(), scored ? score : null, max, correct);
+            var (score, max, correct) = scored ? QuizScoring.Score(record.Key, answers, texts) : (0, 0, 0);
+            result = new QuizResult(machine, name, answers, message.Final, _time.GetUtcNow(), scored ? score : null, max, correct, texts.Count > 0 ? texts : null);
             record.Results[machine] = result;
             if (message.Final) Save(record);
         }
@@ -370,10 +494,7 @@ public sealed class QuizBook
                   .Where(e => string.Equals(e.Machine, m, StringComparison.OrdinalIgnoreCase) && ExamEventKinds.IsViolation(e.Kind))
                   .GroupBy(e => ExamEventKinds.Describe(e.Kind, e.Detail)).Select(g => $"{g.Key} ×{g.Sum(e => e.Count)}"))));
             foreach (var k in record.Key)
-            {
-                string answer = r is not null && r.Answers.TryGetValue(k.Question.Id, out var a) ? string.Concat(a.Select(i => (char)('A' + i))) : "";
-                sb.Append(',').Append(answer);
-            }
+                sb.Append(',').Append(r is null ? "" : Cell(QuizScoring.AnswerText(k.Question, r.Answers, r.Texts)));
             sb.Append('\n');
         }
         return sb.ToString();
