@@ -390,6 +390,10 @@ public sealed partial class AgentClient
                 {
                     ReceiveQuizLobby(lobby);
                 }
+                else if (message is Classroom.QuizReviewMessage review)
+                {
+                    ReceiveQuizReview(review);
+                }
                 else if (message is InputMessage input)
                 {
                     HandleInput(input); // xử lý ngay trên vòng nhận để giữ đúng thứ tự sự kiện
@@ -513,6 +517,7 @@ public sealed partial class AgentClient
                     CommandTypes.QuizStop => StopQuiz(body, message.Command),
                     CommandTypes.QuizLobby => OpenQuizLobby(body),
                     CommandTypes.QuizExtend => ExtendQuiz(body),
+                    CommandTypes.QuizPause => PauseQuiz(body),
                     CommandTypes.LessonOpen => OpenLesson(body),
                     CommandTypes.LessonClose => CloseLesson(body),
                     CommandTypes.FilesPush => PushFiles(body),

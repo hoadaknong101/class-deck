@@ -36,8 +36,19 @@
                        Icon="{ui:SymbolIcon Send24}" Click="Submit_Click"/>
         </Border>
 
-        <ScrollViewer VerticalScrollBarVisibility="Auto">
-            <StackPanel x:Name="QuestionPanel" Margin="24,16,24,16" MaxWidth="1100" HorizontalAlignment="Stretch"/>
-        </ScrollViewer>
+        <Grid>
+            <ScrollViewer x:Name="QuestionScroll" VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="QuestionPanel" Margin="24,16,24,16" MaxWidth="1100" HorizontalAlignment="Stretch"/>
+            </ScrollViewer>
+            <!-- GV tạm dừng: che đề, đồng hồ đứng -->
+            <Border x:Name="PauseOverlay" Visibility="Collapsed" Background="#E6FFFFFF">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <ui:SymbolIcon Symbol="PauseCircle24" Filled="True" FontSize="72" Foreground="#D97706" HorizontalAlignment="Center"/>
+                    <TextBlock Text="Giáo viên đang tạm dừng bài thi" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,12,0,4"/>
+                    <TextBlock Text="Đồng hồ đã dừng, không mất thời gian làm bài. Bài làm của em vẫn được giữ nguyên." Style="{StaticResource HintText}"
+                               FontSize="15" HorizontalAlignment="Center"/>
+                </StackPanel>
+            </Border>
+        </Grid>
     </DockPanel>
 </ui:FluentWindow>

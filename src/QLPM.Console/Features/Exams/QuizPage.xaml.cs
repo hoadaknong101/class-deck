@@ -59,6 +59,11 @@ public partial class QuizPage : HostedPage
         Task<int> BeginQuizAsync(QuizRecord record);
         Task<bool> ExtendQuizAsync(QuizRecord record, int minutes);
         Task CancelSessionAsync(QuizRecord record);
+        Task<bool> PauseQuizAsync(QuizRecord record, bool paused);
+        /// <summary>Gửi điểm / bài chữa tới các máy đã nộp; trả số máy nhận.</summary>
+        Task<int> PublishQuizAsync(QuizRecord record, string mode);
+        /// <summary>Đưa một máy vào ca: gán tên (null: HS tự chọn), vào trễ / vào lại / đổi máy. Trả lỗi hoặc null.</summary>
+        Task<string?> AssignAndStartAsync(QuizRecord record, string machine, string? name);
     }
 
     /// <summary>Cửa sổ theo dõi đang mở, theo mã bài (mỗi bài một cửa sổ).</summary>
@@ -193,7 +198,7 @@ public partial class QuizPage : HostedPage
     private List<string> Roster()
     {
         if (Class is not { } cls) return [];
-        var done = RunId is { } run ? _book.DoneNames(run) : [];
+        var done = RunId is { } run && AllowRetakeCheck.IsChecked != true ? _book.DoneNames(run) : [];
         return cls.Students.Select(s => QuizNames.Clean(s.FullName)).Where(n => n.Length > 0 && !done.Contains(QuizNames.Key(n)))
             .Distinct(StringComparer.CurrentCultureIgnoreCase).ToList();
     }
@@ -289,9 +294,13 @@ public partial class QuizPage : HostedPage
         if (ShuffleC.IsChecked == true && keepChoices)
             warnings.Add("Có câu không cho đảo phương án nên bài này giữ nguyên thứ tự phương án.");
         string title = paper.Title.Length > 100 ? paper.Title[..100] : paper.Title;
+        bool keys = KeysCheck.IsChecked == true, closeApps = CloseAppsCheck.IsChecked == true, blockWeb = BlockWebCheck.IsChecked == true;
         var args = new QuizStartArgs(StreamIds.New(), title, key.Select(q => q.Question).ToList(), QuizModes.Exam, duration,
             ShuffleQ.IsChecked == true, ShuffleC.IsChecked == true && !keepChoices, ShowScore.IsChecked == true,
-            StrictCheck.IsChecked == true ? new ExamLockdown(BlockWeb: BlockWebCheck.IsChecked == true) : null);
+            keys || closeApps || blockWeb ? new ExamLockdown(BlockKeys: keys, CloseApps: closeApps, BlockWeb: blockWeb) : null,
+            NoCapture: NoCaptureCheck.IsChecked == true);
+        if (!int.TryParse(LateLimitInput.Text.Trim(), out int lateLimit) || lateLimit is < 0 or > 300) { ShowError("Giới hạn vào trễ: 0–300 phút."); return; }
+        var options = Options(lateLimit);
         if (args.Validate() is { } error)
         {
             ShowError(error switch
@@ -342,7 +351,12 @@ public partial class QuizPage : HostedPage
 
         int session = NextSession;
         string who = cls is null ? "học sinh tự gõ họ tên" : $"{roster.Count} tên của lớp {cls.Name}" + (allowOther ? " (HS ngoài danh sách được tự gõ tên)" : "");
-        string strict = args.Lockdown is { } l ? "\n• Thi nghiêm ngặt" + (l.BlockWeb ? ", ngắt Internet cả phòng khi bắt đầu" : "") : "";
+        string strict = args.Lockdown is { } l
+            ? "\n• Chống gian lận: " + string.Join(", ", new[] { l.BlockKeys ? "khóa phím chuyển cửa sổ" : null, l.CloseApps ? "đóng trình duyệt, chat" : null,
+                  l.BlockWeb ? "ngắt Internet cả phòng khi bắt đầu" : null }.Where(x => x is not null))
+            : "";
+        if (args.NoCapture) strict += "\n• Chống quay/chụp màn hình: ảnh màn hình GV xem từ máy HS cũng đen phần đề thi";
+        strict += "\n• Mã đề: " + ((ComboBoxItem)VariantBox.SelectedItem).Content;
         string notes = warnings.Count > 0 ? "\n\nLưu ý:\n• " + string.Join("\n• ", warnings) : "";
         if (MessageBox.Show(OwnerWindow!, $"Mở ca {session}: \"{title}\" ({key.Count} câu, {duration} phút) trên {machines.Count} máy?\n\n" +
                 $"• Màn hình học sinh hiện {who} để chọn.\n• Chưa tính giờ: bấm [Bắt đầu tính giờ] khi các em đã chọn tên.{strict}{notes}",
@@ -351,7 +365,7 @@ public partial class QuizPage : HostedPage
         OpenSessionButton.IsEnabled = false;
         try
         {
-            var record = _book.OpenSession(args, key, RunId, cls?.Id, cls?.Name, paper.Id, roster, allowOther, machines);
+            var record = _book.OpenSession(args, key, RunId, cls?.Id, cls?.Name, paper.Id, roster, allowOther, machines, options);
             var lobby = new QuizLobbyArgs(args.Id, title, cls?.Name, roster, allowOther, duration, key.Count, record.Session);
             int ok = await _host.OpenLobbyAsync(record, lobby);
             if (ok == 0)
@@ -388,12 +402,12 @@ public partial class QuizPage : HostedPage
         Refresh();
     }
 
-    private async void Late_Click(object sender, RoutedEventArgs e)
+    private void Late_Click(object sender, RoutedEventArgs e)
     {
-        if (Current is not { InLobby: false, StoppedAt: null } record) return;
-        LateButton.IsEnabled = false;
-        int ok = await _host.BeginQuizAsync(record);
-        Log($"Đưa thêm {ok} học sinh vào thi (thời gian còn lại của ca)");
+        if (Current is not { StoppedAt: null } record) return;
+        var window = new AdmitWindow(_book, _host, record) { Owner = OwnerWindow };
+        window.ShowDialog();
+        foreach (var line in window.Done) Log(line);
         Refresh();
     }
 
@@ -430,6 +444,65 @@ public partial class QuizPage : HostedPage
         _log.Clear();
         FillRuns();
         Refresh();
+    }
+
+    private static string TagOf(ComboBox box) => (box.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
+
+    private QuizSessionOptions Options(int lateLimit)
+    {
+        string v = TagOf(VariantBox);
+        return new QuizSessionOptions(
+            VariantMode: v switch { "student" => VariantModes.PerStudent, "none" => VariantModes.None, _ => VariantModes.Codes },
+            CodeCount: int.TryParse(v, out int n) ? n : 4,
+            ReviewMode: TagOf(ReviewModeBox), ReviewTime: TagOf(ReviewTimeBox), RetakePolicy: TagOf(RetakeBox),
+            AllowRetake: AllowRetakeCheck.IsChecked == true, SaveProgress: SaveProgressCheck.IsChecked == true, LateLimitMinutes: lateLimit);
+    }
+
+    private async void Pause_Click(object sender, RoutedEventArgs e)
+    {
+        if (Current is not { InLobby: false, StoppedAt: null } record) return;
+        PauseButton.IsEnabled = false;
+        bool pause = !record.IsPaused;
+        if (await _host.PauseQuizAsync(record, pause))
+            Log(pause ? "Tạm dừng bài thi: đồng hồ dừng, đề bị che trên các máy" : $"Làm tiếp. Hết giờ lúc {record.Deadline.ToLocalTime():HH:mm}");
+        Refresh();
+    }
+
+    private async void PublishScore_Click(object sender, RoutedEventArgs e)
+    {
+        if (Current is not { } record) return;
+        int submitted = record.Results.Values.Count(r => r.Final);
+        if (submitted == 0) { ShowError("Chưa có học sinh nào nộp bài."); return; }
+        if (MessageBox.Show(OwnerWindow!, $"Gửi điểm tới máy của {submitted} học sinh đã nộp bài ca {record.Session}?", "Công bố điểm",
+                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        int ok = await _host.PublishQuizAsync(record, ReviewModes.Score);
+        Log($"Công bố điểm tới {ok}/{submitted} máy");
+    }
+
+    private async void PublishReview_Click(object sender, RoutedEventArgs e)
+    {
+        if (Current is not { } record) return;
+        int submitted = record.Results.Values.Count(r => r.Final);
+        if (submitted == 0) { ShowError("Chưa có học sinh nào nộp bài."); return; }
+        string mode = record.ReviewMode is ReviewModes.None or ReviewModes.Score ? ReviewModes.Full : record.ReviewMode;
+        string what = mode switch
+        {
+            ReviewModes.Marks => "câu đúng / sai của từng em (không lộ đáp án)",
+            ReviewModes.Answers => "câu đúng / sai và đáp án đúng",
+            _ => "câu đúng / sai, đáp án đúng và lời giải",
+        };
+        string warn = record.StoppedAt is null ? "\n\nCa thi CHƯA thu bài: học sinh đã nộp có thể nhắc đáp án cho bạn đang làm." : "";
+        if (MessageBox.Show(OwnerWindow!, $"Mở bài chữa cho {submitted} học sinh đã nộp ca {record.Session}: {what}?{warn}", "Mở bài chữa",
+                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        int ok = await _host.PublishQuizAsync(record, mode);
+        Log($"Mở bài chữa tới {ok}/{submitted} máy");
+    }
+
+    private void Ranking_Click(object sender, RoutedEventArgs e)
+    {
+        string? run = Current?.RunId ?? RunId;
+        if (run is null) return;
+        new RankingWindow(_book, _host, run, null) { Owner = OwnerWindow }.Show();
     }
 
     // ═══════════════ Theo dõi ═══════════════
@@ -531,11 +604,15 @@ public partial class QuizPage : HostedPage
             }
             else
             {
-                (pill, color) = ($"ĐANG THI · CA {record.Session}", "#DC2626");
-                text = $"Đang làm bài từ {record.StartedAt.ToLocalTime():HH:mm}, hết giờ lúc {record.Deadline.ToLocalTime():HH:mm}.";
-                var left = record.Deadline - now;
+                var deadline = record.DeadlineAt(now);
+                (pill, color) = record.IsPaused ? ($"TẠM DỪNG · CA {record.Session}", "#D97706") : ($"ĐANG THI · CA {record.Session}", "#DC2626");
+                text = record.IsPaused ? $"Đã tạm dừng lúc {record.PausedAt!.Value.ToLocalTime():HH:mm}: đồng hồ trên các máy đứng yên. Bấm [Tiếp tục] để làm tiếp."
+                    : $"Đang làm bài từ {record.StartedAt.ToLocalTime():HH:mm}, hết giờ lúc {deadline.ToLocalTime():HH:mm}."
+                      + (record.LateLimitMinutes > 0 && now - record.StartedAt < TimeSpan.FromMinutes(record.LateLimitMinutes)
+                          ? $" HS chọn tên muộn được tự vào đến {record.StartedAt.AddMinutes(record.LateLimitMinutes).ToLocalTime():HH:mm}." : "");
+                var left = deadline - now;
                 if (left < TimeSpan.Zero) left = TimeSpan.Zero;
-                ClockLabel.Text = "THỜI GIAN CÒN LẠI";
+                ClockLabel.Text = record.IsPaused ? "ĐANG TẠM DỪNG" : "THỜI GIAN CÒN LẠI";
                 ClockText.Text = Format(left);
                 ClockText.Foreground = new SolidColorBrush(left < TimeSpan.FromMinutes(5) ? Color.FromRgb(0xDC, 0x26, 0x26) : Color.FromRgb(0x1E, 0x40, 0xAF));
             }
@@ -581,9 +658,15 @@ public partial class QuizPage : HostedPage
         OpenSessionButton.Content = active ? $"Đang có ca {record!.Session}" : RunId is null ? "Mở ca thi" : $"Mở ca tiếp theo (ca {NextSession})";
         BeginButton.IsEnabled = lobby && record!.Joined.Count > 0;
         BeginButton.Content = lobby ? $"Bắt đầu tính giờ ({record!.Joined.Count} HS)" : "Bắt đầu tính giờ";
-        ExtendButton.IsEnabled = running;
-        LateButton.IsEnabled = running && late > 0;
-        LateButton.Content = late > 0 ? $"Đưa HS vào thi ({late})" : "Đưa HS vào thi";
+        ExtendButton.IsEnabled = running && record!.IsPaused == false;
+        PauseButton.IsEnabled = running;
+        PauseButton.Content = record is { IsPaused: true } ? "Tiếp tục" : "Tạm dừng";
+        PauseButton.Icon = new SymbolIcon { Symbol = record is { IsPaused: true } ? SymbolRegular.Play24 : SymbolRegular.Pause24 };
+        LateButton.IsEnabled = active;
+        LateButton.Content = late > 0 ? $"Đưa HS vào thi ({late} chờ)" : "Đưa HS vào thi";
+        bool anyFinal = record is not null && record.Results.Values.Any(r => r.Final);
+        PublishScoreButton.IsEnabled = PublishReviewButton.IsEnabled = anyFinal;
+        RankingButton.IsEnabled = (record?.RunId ?? RunId) is not null;
         StopButton.IsEnabled = running;
         CancelButton.IsEnabled = lobby;
         MonitorButton.IsEnabled = record is { InLobby: false };
@@ -624,12 +707,15 @@ public partial class QuizPage : HostedPage
             string name = joined ?? (r?.StudentName is { Length: > 0 } n ? n : "");
             bool online = _host.RowFor(m)?.Online == true;
             bool started = record.Machines.Contains(m, StringComparer.OrdinalIgnoreCase);
-            var (kind, status) = r is { Final: true } ? (RowKind.Submitted, "Đã nộp")
+            var (kind, status) = record.Transferred.TryGetValue(m, out var movedTo) ? (RowKind.NotYet, "Đã đổi sang " + movedTo)
+                : r is { Final: true } ? (RowKind.Submitted, "Đã nộp")
                 : record.StoppedAt is not null ? (started ? (RowKind.Missed, "Không nộp") : (RowKind.NotYet, "Không vào thi"))
                 : !online ? (RowKind.Offline, "Mất kết nối")
+                : started && record.IsPaused ? (RowKind.Late, "Tạm dừng")
                 : started ? (RowKind.Working, r is null ? "Đang mở đề" : $"Đang làm {r.AnsweredCount}/{record.Key.Count}")
                 : joined is not null ? (record.InLobby ? (RowKind.Ready, "Sẵn sàng") : (RowKind.Late, "Sẵn sàng (chưa vào)"))
                 : (RowKind.NoName, "Chưa chọn tên");
+            if (record.Transferred.ContainsKey(m) && name.Length == 0 && r?.StudentName is { Length: > 0 } rn) name = rn;
             var row = Fill(new ExamRow { Key = m, Machine = m, Name = name.Length > 0 ? name : "—", Kind = kind, Status = status }, record, r, m, now);
             row.CanControl = online;
             row.CanUnjoin = joined is not null && !started && record.StoppedAt is null;
@@ -668,10 +754,12 @@ public partial class QuizPage : HostedPage
     private static ExamRow Fill(ExamRow row, QuizRecord record, QuizResult? r, string? machine, DateTimeOffset now)
     {
         row.Brush = KindBrush[row.Kind];
+        row.ClassName = record.ClassName ?? "";
+        if (machine is not null) row.Code = record.Codes.GetValueOrDefault(machine) ?? (record.VariantMode == VariantModes.None && record.Machines.Contains(machine, StringComparer.OrdinalIgnoreCase) ? "Chung" : "");
         if (!record.InLobby && machine is not null && record.Machines.Contains(machine, StringComparer.OrdinalIgnoreCase))
         {
             var end = r is { Final: true } ? r.UpdatedAt : record.StoppedAt ?? now;
-            row.Duration = Format(end - record.StartedAt);
+            row.Duration = Format(record.WorkTime(end));
         }
         if (r is { Final: true }) row.SubmittedAt = r.UpdatedAt.ToLocalTime().ToString("HH:mm");
         if (r is not null)
@@ -683,7 +771,8 @@ public partial class QuizPage : HostedPage
             row.Total = r.Score is { } s ? $"{s:0.##}" : "";
         }
         int v = machine is null ? 0 : record.Violations(machine);
-        row.Warning = v > 0 ? $"⚠ {v} vi phạm" : "";
+        string? note = machine is null ? null : record.Notes.GetValueOrDefault(machine);
+        row.Warning = string.Join(" · ", new[] { note, v > 0 ? $"⚠ {v} vi phạm" : null }.Where(x => x is not null));
         return row;
     }
 
@@ -827,7 +916,9 @@ public partial class QuizPage : HostedPage
 
     private void Tabs_Changed(object sender, SelectionChangedEventArgs e)
     {
-        if (!ReferenceEquals(e.OriginalSource, Tabs) || Tabs.SelectedIndex != 1) return;
+        if (!ReferenceEquals(e.OriginalSource, Tabs)) return;
+        if (Tabs.SelectedIndex == 2) { FillProgressClasses(); return; }
+        if (Tabs.SelectedIndex != 1) return;
         var old = HistoryList.SelectedItem as HistoryItem;
         HistoryList.Items.Clear();
         var items = _book.Runs.Select(g => (At: g[^1].StartedAt, Item: new HistoryItem(g[0].RunId, null,
@@ -848,6 +939,9 @@ public partial class QuizPage : HostedPage
     private void ShowHistory(HistoryItem? item)
     {
         HistoryExportButton.IsEnabled = HistoryMonitorButton.IsEnabled = item is not null;
+        HistoryRankingButton.IsEnabled = item?.RunId is not null;
+        var analyzed = item?.RunId is { } r0 ? _book.SessionsOf(r0) : item?.QuizId is { } q0 && _book.Get(q0) is { Args.Mode: QuizModes.Exam } one ? [one] : [];
+        QuestionGrid.ItemsSource = QLPM.Core.Classroom.QuestionStat.Analyze(analyzed).Select(q => new QuestionRow(q)).ToList();
         if (item is null)
         {
             HistoryTitle.Text = "Chưa có kỳ thi nào";
@@ -895,6 +989,97 @@ public partial class QuizPage : HostedPage
         catch (IOException ex) { MessageBox.Show(OwnerWindow!, "Không ghi được file (đang mở trong Excel?): " + ex.Message, "Xuất bảng điểm", MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
 
+    private void HistoryRanking_Click(object sender, RoutedEventArgs e)
+    {
+        if (HistoryList.SelectedItem is HistoryItem { RunId: { } run }) new RankingWindow(_book, _host, run, null) { Owner = OwnerWindow }.Show();
+    }
+
+    /// <summary>Một dòng bảng phân tích câu.</summary>
+    private sealed class QuestionRow(QLPM.Core.Classroom.QuestionStat q)
+    {
+        public int Number => q.Number;
+        public string Text => q.Text;
+        public string Kind => q.Kind;
+        public string Key => q.Key;
+        public double Rate => Math.Round(q.RightRate * 100, 1);
+        public string RateText => q.Answered == 0 ? "—" : $"{q.Right}/{q.Answered} ({q.RightRate:0%})";
+        public Brush RateBrush => q.RightRate < 0.4 ? Brushes.IndianRed : q.RightRate < 0.7 ? Brushes.Goldenrod : Brushes.SeaGreen;
+        public string Average => $"{q.AverageScore:0.##}/{q.Points:0.##}";
+        public string CommonWrong => q.CommonWrong ?? "";
+    }
+
+    // ═══════════════ Tiến bộ từng học sinh ═══════════════
+
+    private ProgressMatrix? _progress;
+
+    private void FillProgressClasses()
+    {
+        string? keep = (ProgressClassBox.SelectedItem as ClassItem)?.Class?.Id;
+        var used = _book.Runs.Where(g => g[0].SaveProgress && g[0].ClassId is not null).Select(g => g[0].ClassId!).ToHashSet();
+        _filling = true;
+        ProgressClassBox.Items.Clear();
+        foreach (var c in _host.Classes().OrderBy(c => c.Grade, StringComparer.CurrentCulture).ThenBy(c => c.Name, StringComparer.CurrentCulture))
+            ProgressClassBox.Items.Add(new ClassItem(c, $"Lớp {c.Name}" + (used.Contains(c.Id) ? "" : " (chưa có kỳ thi)")));
+        _filling = false;
+        ProgressClassBox.SelectedItem = ProgressClassBox.Items.OfType<ClassItem>().FirstOrDefault(i => i.Class!.Id == (keep ?? Current?.ClassId ?? Class?.Id))
+                                        ?? ProgressClassBox.Items.OfType<ClassItem>().FirstOrDefault(i => used.Contains(i.Class!.Id))
+                                        ?? (ProgressClassBox.Items.Count > 0 ? ProgressClassBox.Items[0] : null);
+        ShowProgress();
+    }
+
+    private void ProgressClass_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_filling) ShowProgress();
+    }
+
+    private void ShowProgress()
+    {
+        ProgressGrid.Columns.Clear();
+        _progress = null;
+        if ((ProgressClassBox.SelectedItem as ClassItem)?.Class is not { } cls)
+        {
+            ProgressInfo.Text = "Chưa có lớp nào: tạo lớp ở Quản lý lớp học.";
+            ProgressGrid.ItemsSource = null;
+            ProgressExportButton.IsEnabled = false;
+            return;
+        }
+        var m = _progress = QuizProgress.Build(_book, cls.Id, cls.Students.Select(s => s.FullName).ToList());
+        ProgressExportButton.IsEnabled = m.Columns.Count > 0;
+        int up = m.Rows.Count(r => r.Trend >= 0.5), down = m.Rows.Count(r => r.Trend <= -0.5);
+        ProgressInfo.Text = m.Columns.Count == 0 ? "Lớp chưa có kỳ thi nào được lưu vào hồ sơ tiến bộ."
+            : $"{m.Columns.Count} kỳ thi · {m.Rows.Count} HS · ▲ {up} tiến bộ · ▼ {down} sa sút";
+        ProgressGrid.Columns.Add(new DataGridTextColumn { Header = "STT", Binding = new Binding("Index"), Width = 50 });
+        ProgressGrid.Columns.Add(new DataGridTextColumn { Header = "Họ và tên", Binding = new Binding("Name"), Width = 200 });
+        for (int i = 0; i < m.Columns.Count; i++)
+            ProgressGrid.Columns.Add(new DataGridTextColumn
+            {
+                Header = $"{m.Columns[i].Title}\n{m.Columns[i].At.ToLocalTime():dd/MM}", Binding = new Binding($"Scores[{i}]"), Width = 96,
+            });
+        ProgressGrid.Columns.Add(new DataGridTextColumn { Header = "Điểm TB", Binding = new Binding("Average"), Width = 80, FontWeight = FontWeights.Bold });
+        ProgressGrid.Columns.Add(new DataGridTextColumn { Header = "Xu hướng", Binding = new Binding("Trend"), Width = 100 });
+        ProgressGrid.ItemsSource = m.Rows.Select((r, i) => new
+        {
+            Index = i + 1,
+            Name = r.Name + (r.InClass ? "" : " (ngoài DS)"),
+            Scores = r.Scores.Select(x => x is { } v ? v.ToString("0.##") : "").ToList(),
+            Average = r.Average is { } a ? a.ToString("0.##") : "",
+            Trend = r.Trend switch { null => "", >= 0.5 => $"▲ +{r.Trend:0.##}", <= -0.5 => $"▼ {r.Trend:0.##}", _ => $"= {r.Trend:+0.##;-0.##;0}" },
+        }).ToList();
+    }
+
+    private void ProgressExport_Click(object sender, RoutedEventArgs e)
+    {
+        if (_progress is not { Columns.Count: > 0 } m || (ProgressClassBox.SelectedItem as ClassItem)?.Class is not { } cls) return;
+        var dialog = new SaveFileDialog
+        {
+            Filter = "Excel (*.xlsx)|*.xlsx",
+            FileName = AssignmentLimits.SafeFolderName("Tien bo - Lop " + cls.Name, "tien-bo") + $" {DateTime.Now:yyyyMMdd}.xlsx",
+        };
+        if (dialog.ShowDialog(OwnerWindow) != true) return;
+        try { QLPM.Reports.QuizExcel.ExportProgress(dialog.FileName, "Lớp " + cls.Name, m); }
+        catch (IOException ex) { MessageBox.Show(OwnerWindow!, "Không ghi được file (đang mở trong Excel?): " + ex.Message, "Xuất Excel", MessageBoxButton.OK, MessageBoxImage.Warning); }
+    }
+
     private void HistoryMonitor_Click(object sender, RoutedEventArgs e)
     {
         if (HistoryList.SelectedItem is not HistoryItem item) return;
@@ -906,6 +1091,7 @@ public partial class QuizPage : HostedPage
     private sealed class ExamRow : INotifyPropertyChanged
     {
         private int _index;
+        private string _code = "", _className = "";
         private string _name = "", _session = "", _machine = "", _duration = "", _submittedAt = "", _choice = "", _trueFalse = "", _short = "",
             _total = "", _status = "", _warning = "";
         private Brush _brush = Brushes.Gray;
@@ -916,6 +1102,8 @@ public partial class QuizPage : HostedPage
         public int Index { get => _index; set => Set(ref _index, value); }
         public string Name { get => _name; set => Set(ref _name, value); }
         public string Session { get => _session; set => Set(ref _session, value); }
+        public string Code { get => _code; set => Set(ref _code, value); }
+        public string ClassName { get => _className; set => Set(ref _className, value); }
         public string Machine { get => _machine; set => Set(ref _machine, value); }
         public string Duration { get => _duration; set => Set(ref _duration, value); }
         public string SubmittedAt { get => _submittedAt; set => Set(ref _submittedAt, value); }
@@ -933,7 +1121,7 @@ public partial class QuizPage : HostedPage
         public void CopyFrom(ExamRow o)
         {
             Kind = o.Kind;
-            Index = o.Index; Name = o.Name; Session = o.Session; Machine = o.Machine; Duration = o.Duration; SubmittedAt = o.SubmittedAt;
+            Index = o.Index; Name = o.Name; Session = o.Session; Code = o.Code; ClassName = o.ClassName; Machine = o.Machine; Duration = o.Duration; SubmittedAt = o.SubmittedAt;
             Choice = o.Choice; TrueFalse = o.TrueFalse; Short = o.Short; Total = o.Total; Status = o.Status; Warning = o.Warning;
             Brush = o._brush; CanControl = o.CanControl; CanUnjoin = o.CanUnjoin;
         }

@@ -43,7 +43,9 @@ public sealed record QuizQuestion(string Id, string Text, List<string> Choices, 
 /// Câu hỏi kèm đáp án (chỉ trên máy GV). Đúng/Sai: <see cref="Correct"/> là các ý ĐÚNG, chấm theo <see cref="TrueFalseScoring"/>.
 /// Trả lời ngắn: <see cref="Answer"/> là các đáp án chấp nhận, cách nhau bằng dấu ;
 /// </summary>
-public sealed record QuizKeyQuestion(QuizQuestion Question, List<int> Correct, string? Answer = null, string? TrueFalseScoring = null);
+public sealed record QuizKeyQuestion(QuizQuestion Question, List<int> Correct, string? Answer = null, string? TrueFalseScoring = null,
+    /// <summary>Lời giải (từ Thư viện đề), chỉ gửi HS khi GV mở bài chữa.</summary>
+    string? Explanation = null);
 
 public static class QuizKinds
 {
@@ -81,7 +83,15 @@ public sealed record QuizStartArgs(
     bool ShuffleChoices = true,
     bool ShowScore = true,
     /// <summary>Thi nghiêm ngặt (chỉ bài thi). Null = cửa sổ thi thường như trước.</summary>
-    ExamLockdown? Lockdown = null)
+    ExamLockdown? Lockdown = null,
+    /// <summary>Hạt giống xáo câu/phương án: cùng hạt giống thì cùng thứ tự (một mã đề). Null: máy HS tự xáo ngẫu nhiên.</summary>
+    int? Seed = null,
+    /// <summary>Ca thi đã chạy bao lâu khi máy này nhận đề (vào trễ / vào lại): máy HS tính giờ từ lúc ca bắt đầu.</summary>
+    int ElapsedSeconds = 0,
+    /// <summary>Cửa sổ thi chặn phần mềm quay / chụp màn hình (ảnh chụp ra màu đen, kể cả ảnh GV xem).</summary>
+    bool NoCapture = false,
+    /// <summary>Mã đề hiện trên cửa sổ thi (vd. "101").</summary>
+    string? Code = null)
 {
     public const int MaxQuestions = 200, MaxChoices = 8;
 
@@ -93,6 +103,8 @@ public sealed record QuizStartArgs(
         if (Questions is not { Count: > 0 } || Questions.Count > MaxQuestions) return "bad-questions";
         if (Mode == QuizModes.Poll && Questions.Count != 1) return "bad-questions";
         if (Mode == QuizModes.Exam && DurationMinutes is < 1 or > 300) return "bad-duration";
+        if (ElapsedSeconds is < 0 or > 12 * 3600) return "bad-elapsed";
+        if ((Code?.Length ?? 0) > 10) return "bad-code";
         if (Lockdown is not null && (Mode != QuizModes.Exam || Lockdown.Validate() is not null)) return "bad-lockdown";
         var ids = new HashSet<string>(StringComparer.Ordinal);
         long images = 0;
@@ -436,9 +448,47 @@ public sealed class QuizRecord
     /// <summary>Phút cộng thêm (nút +5 phút).</summary>
     public int ExtraMinutes { get; set; }
 
+    /// <summary>Tổng thời gian đã tạm dừng (các lần đã tiếp tục), giây.</summary>
+    public int PausedSeconds { get; set; }
+    /// <summary>Đang tạm dừng từ lúc này.</summary>
+    public DateTimeOffset? PausedAt { get; set; }
+    /// <summary>Cách trộn đề: <see cref="VariantModes"/>.</summary>
+    public string VariantMode { get; init; } = VariantModes.PerStudent;
+    /// <summary>Số mã đề khi trộn theo mã đề.</summary>
+    public int CodeCount { get; init; }
+    /// <summary>Máy → mã đề đã phát.</summary>
+    public Dictionary<string, string> Codes { get; init; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>HS xem lại bài: <see cref="ReviewModes"/>; lúc nào: <see cref="ReviewTimes"/>.</summary>
+    public string ReviewMode { get; init; } = ReviewModes.None;
+    public string ReviewTime { get; init; } = ReviewTimes.OnPublish;
+    /// <summary>HS thi nhiều lần cùng kỳ thi: lấy điểm nào (<see cref="RetakePolicies"/>).</summary>
+    public string RetakePolicy { get; init; } = RetakePolicies.Best;
+    /// <summary>Danh sách tên giữ cả HS đã thi ở ca trước (thi lại / ôn tập).</summary>
+    public bool AllowRetake { get; init; }
+    /// <summary>Ghi kỳ thi vào hồ sơ theo dõi tiến bộ học sinh.</summary>
+    public bool SaveProgress { get; init; } = true;
+    /// <summary>HS chọn tên sau khi bắt đầu được tự vào thi trong số phút này; quá thì GV phải đưa vào.</summary>
+    public int LateLimitMinutes { get; init; } = 10;
+    /// <summary>Máy → nhãn cho GV: "Vào trễ", "Vào lại", "Đổi từ máy …", "GV đưa vào".</summary>
+    public Dictionary<string, string> Notes { get; init; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Máy HS bỏ (hỏng / mất kết nối) → máy HS chuyển sang: bài từ máy cũ không nhận nữa.</summary>
+    public Dictionary<string, string> Transferred { get; init; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Lúc đã công bố điểm / mở bài chữa (null: chưa).</summary>
+    public DateTimeOffset? ScoresPublishedAt { get; set; }
+    public DateTimeOffset? ReviewPublishedAt { get; set; }
+
     public bool IsSession => RunId is not null;
-    /// <summary>Hết giờ (bài thi đã bắt đầu).</summary>
-    public DateTimeOffset Deadline => StartedAt.AddMinutes(Args.DurationMinutes + ExtraMinutes);
+    public bool IsPaused => PausedAt is not null;
+    /// <summary>Hết giờ, không tính lần tạm dừng đang diễn ra (bài thi đã bắt đầu).</summary>
+    public DateTimeOffset Deadline => StartedAt.AddMinutes(Args.DurationMinutes + ExtraMinutes).AddSeconds(PausedSeconds);
+    /// <summary>Hết giờ tính đến <paramref name="now"/>: đang tạm dừng thì lùi theo thời gian dừng.</summary>
+    public DateTimeOffset DeadlineAt(DateTimeOffset now) => PausedAt is { } p && now > p ? Deadline + (now - p) : Deadline;
+    /// <summary>Thời gian làm bài thực (trừ lúc tạm dừng) đến <paramref name="end"/>.</summary>
+    public TimeSpan WorkTime(DateTimeOffset end)
+    {
+        var t = end - StartedAt - TimeSpan.FromSeconds(PausedSeconds) - (PausedAt is { } p && end > p ? end - p : TimeSpan.Zero);
+        return t < TimeSpan.Zero ? TimeSpan.Zero : t;
+    }
     public Dictionary<string, QuizResult> Results { get; init; } = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>Sự kiện thi nghiêm ngặt (rời cửa sổ, đóng ứng dụng cấm, mất kết nối…), theo thời gian.</summary>
     public List<ExamEventRecord> Events { get; init; } = [];
@@ -516,6 +566,8 @@ public sealed partial class QuizBook
         {
             // ca thi: chưa bấm Bắt đầu thì chưa nhận bài; tên là tên HS đã chọn ở phòng chờ (không tin tên máy HS gửi)
             if (record.InLobby) return message.Final ? new QuizAckMessage(message.QuizId, false, "not-started") : null;
+            // máy đã chuyển bài sang máy khác (HS đổi máy): không nhận bài từ máy cũ
+            if (record.Transferred.ContainsKey(machine)) return message.Final ? new QuizAckMessage(message.QuizId, false, "transferred") : null;
             if (record.Joined.TryGetValue(machine, out var joined)) name = joined;
             if (record.Results.TryGetValue(machine, out var previous) && previous.Final)
                 return message.Final ? new QuizAckMessage(message.QuizId, true, null, previous.Score, previous.Max) : null; // đã nộp: không sửa được

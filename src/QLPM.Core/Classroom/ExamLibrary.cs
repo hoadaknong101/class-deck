@@ -403,6 +403,7 @@ public sealed class ExamLibrary
                 else droppedImages++;
             }
             string? part = q.Part is { Length: > 200 } p ? p[..200] : q.Part;
+            int before = key.Count;
             switch (q.Kind)
             {
                 case ExamQuestionKinds.TrueFalse when legacy:
@@ -459,6 +460,8 @@ public sealed class ExamLibrary
                         legacy ? null : QuizKinds.Choice, image, legacy ? null : part), [.. q.Correct]));
                     break;
             }
+            if (!string.IsNullOrWhiteSpace(q.Explanation))
+                for (int i = before; i < key.Count; i++) key[i] = key[i] with { Explanation = q.Explanation };
         }
         if (legacy && paper.Count(ExamQuestionKinds.TrueFalse) > 0)
             warnings.Add("Câu Đúng/Sai được tách thành từng ý (chọn Đúng hoặc Sai), điểm của câu chia đều cho các ý.");
