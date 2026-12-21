@@ -283,6 +283,15 @@ Mọi lệnh vẫn là lệnh ký (mục 4). File đi theo gói `blob` như M3, 
 - Máy HS tự nộp khi hết giờ; Console tự gửi `quiz.stop` sau giờ thi + 30 giây. Mất mạng lúc nộp thì máy HS giữ bài và gửi lại khi kết nối lại.
 - Kết quả lưu ở `%LocalAppData%\QLPM\quizzes\`, xuất CSV UTF-8 có BOM (Excel đọc đúng tiếng Việt): máy, tên, điểm, số câu đúng, đáp án từng câu.
 
+**Thi theo ca (thêm ngày 2026-12-21):** phòng máy không đủ chỗ cho cả lớp nên một lớp thi nhiều ca, kết quả gộp thành một *kỳ thi* (`runId`: cùng đề, cùng lớp). Mỗi ca là một bài thi riêng (mã bài riêng, file riêng trong `quizzes\`) có thêm `runId`, `session` (số ca), lớp, danh sách tên, `joined` (máy → tên HS đã chọn), `inLobby`, `extraMinutes`.
+1. GV bấm **Mở ca thi**: Console tạo ca ở phòng chờ, gửi lệnh ký `quiz.lobby` `{id, title, className, roster, allowOther, durationMinutes, questionCount, session}` tới các máy. `roster` là HS của lớp chưa nộp bài ở các ca trước (≤ 200 tên). Chưa gửi đề, chưa tính giờ.
+2. HS bấm tên mình: Agent gửi `quiz-join` `{quizId, studentName}` (`null` = chọn lại). Console nhận khi tên có trong `roster` (so khớp bỏ khoảng trắng thừa, không phân biệt hoa thường, Unicode dựng sẵn/tổ hợp như nhau) hoặc GV cho tự gõ tên (2–80 ký tự), và chưa máy nào giữ tên đó. Trả `quiz-lobby` `{quizId, joined, taken, error}` cho máy đó; mỗi lần phòng chờ đổi thì gửi `quiz-lobby` cho mọi máy còn chờ để tên đã chọn hiện xám. Lỗi: `taken`, `not-in-roster`, `bad-name`, `not-invited`, `started`, `closed`.
+3. GV bấm **Bắt đầu tính giờ**: `quiz.start` chỉ tới máy đã chọn tên; giờ bắt đầu tính từ lúc này. Máy HS hiện tên đã chọn, không sửa được; Console ghi bài nộp theo tên đã chọn, bỏ tên máy HS gửi. Bài gửi khi ca còn ở phòng chờ bị từ chối (`not-started`). Máy chọn tên muộn: **Đưa HS vào thi** gửi `quiz.start` với `durationMinutes` = phần còn lại của ca (kèm `quiz.extend` nếu đã cộng giờ).
+4. **+5 phút**: lệnh ký `quiz.extend` `{id, extraMinutes}`, là *tổng* phút cộng thêm (gửi lại không cộng dồn), tối đa 120. Máy HS lùi hạn nộp, Console lùi giờ tự thu bài.
+5. Thu bài: `quiz.stop` tới máy đang làm và máy còn ở phòng chờ (đóng danh sách tên). **Hủy ca** (chỉ khi chưa bắt đầu): `quiz.stop` rồi xóa ca. **Mở ca tiếp theo** giữ đề, lớp, tùy chọn; danh sách tên bỏ HS đã nộp ở các ca trước (HS ca trước không nộp được thì vẫn còn tên).
+- Kết quả kỳ thi: mỗi HS của lớp một dòng (chưa thi cũng có), thêm HS ngoài danh sách. HS có bài ở nhiều ca thì lấy bài đã nộp, ca sau nhất. Xuất `.xlsx`: trang Bảng điểm (điểm từng phần TN / Đ/S / TL ngắn, thang 10, vi phạm) và mỗi ca một trang đáp án.
+- Agent cần khả năng `quiz3` (bản Học sinh mới). Máy chưa có thì Console ghi chú "cần cài lại" và bỏ qua máy đó.
+
 **Bình chọn nhanh:** `mode: poll`, đúng một câu, không đáp án, không giờ. Console hiện số lượt chọn từng phương án (biểu đồ chữ), cập nhật mỗi giây.
 
 **Bài giảng / game HTML:**

@@ -12,7 +12,11 @@ public sealed class QuizSession(QuizStartArgs args, DateTimeOffset startedAt)
 {
     public QuizStartArgs Args { get; } = args;
     public DateTimeOffset StartedAt { get; } = startedAt;
-    public DateTimeOffset? EndsAt => Args.Mode == QuizModes.Exam ? StartedAt.AddMinutes(Args.DurationMinutes) : null;
+    public DateTimeOffset? EndsAt => Args.Mode == QuizModes.Exam ? StartedAt.AddMinutes(Args.DurationMinutes + ExtraMinutes) : null;
+    /// <summary>Phút GV cộng thêm (quiz.extend).</summary>
+    public int ExtraMinutes { get; set; }
+    /// <summary>Tên HS đã chọn ở phòng chờ ca thi: cửa sổ thi hiện tên này, không cho sửa.</summary>
+    public string? FixedName { get; init; }
     public Dictionary<string, List<int>> Answers { get; set; } = new(StringComparer.Ordinal);
     /// <summary>Câu trả lời ngắn HS đã gõ, theo mã câu.</summary>
     public Dictionary<string, string> Texts { get; set; } = new(StringComparer.Ordinal);
@@ -59,7 +63,11 @@ public sealed partial class AgentClient
         string? error = args is null ? "bad-args" : args.Validate();
         if (error is not null) return new CommandResultMessage(body.Id, false, error);
         if (_quizzes.TryGetValue(args!.Id, out var existing)) return Ok(body, new { already = true, submitted = existing.Submitted });
-        var session = new QuizSession(args, _time.GetUtcNow());
+        // ca thi: tên HS đã chọn ở phòng chờ
+        string? fixedName = _lobbies.TryRemove(args.Id, out var lobby) ? lobby.Joined : null;
+        if (fixedName is not null) StudentName = fixedName;
+        var session = new QuizSession(args, _time.GetUtcNow()) { FixedName = fixedName };
+        if (lobby is not null) QuizLobbyClosed?.Invoke(args.Id);
         _quizzes[args.Id] = session;
         _log.LogInformation("Mở {Mode} \"{Title}\" ({Count} câu).", args.Mode, args.Title, args.Questions.Count);
         QuizStarted?.Invoke(session);
@@ -67,8 +75,9 @@ public sealed partial class AgentClient
         if (session.EndsAt is { } ends)
             _ = Task.Run(async () =>
             {
-                // Hết giờ trên máy HS: tự nộp (GV cũng gửi quiz.stop khi kết thúc).
-                await Task.Delay(ends - _time.GetUtcNow() + TimeSpan.FromSeconds(1)).ConfigureAwait(false);
+                // Hết giờ trên máy HS: tự nộp (GV cũng gửi quiz.stop khi kết thúc). GV cộng giờ thì chờ tiếp.
+                while (!session.Submitted && session.EndsAt is { } end && end > _time.GetUtcNow())
+                    await Task.Delay(end - _time.GetUtcNow() + TimeSpan.FromSeconds(1)).ConfigureAwait(false);
                 if (!session.Submitted) await SubmitQuizAsync(args.Id, StudentName, null, CancellationToken.None).ConfigureAwait(false);
             });
         return Ok(body, new { started = args.Id });
@@ -89,6 +98,12 @@ public sealed partial class AgentClient
     private CommandResultMessage StopQuiz(CommandBody body, SignedCommand signed)
     {
         var args = CommandArgs.Read<QuizStopArgs>(body.Args);
+        if (args is not null && _lobbies.TryRemove(args.Id, out _))
+        {
+            // ca thi kết thúc / bị hủy khi máy này còn ở phòng chờ
+            QuizLobbyClosed?.Invoke(args.Id);
+            if (!_quizzes.ContainsKey(args.Id)) return Ok(body, new { stopped = args.Id, lobby = true });
+        }
         if (args is null || !_quizzes.TryGetValue(args.Id, out var session)) return new CommandResultMessage(body.Id, false, "unknown-quiz");
         if (session.Args.Lockdown is { LockSecureOptions: true })
             _ = ForwardToHelperAsync(body, signed, CancellationToken.None); // Helper trả lại màn hình Ctrl+Alt+Del
@@ -185,4 +200,87 @@ public sealed partial class AgentClient
     {
         if (_quizAcks.TryRemove(ack.QuizId ?? "", out var tcs)) tcs.TrySetResult(ack);
     }
+
+    // ───────────── Phòng chờ ca thi ─────────────
+
+    private readonly ConcurrentDictionary<string, QuizLobby> _lobbies = new(StringComparer.Ordinal);
+
+    /// <summary>GV mở ca thi: UI hiện danh sách tên để HS chọn.</summary>
+    public event Action<QuizLobby>? QuizLobbyOpened;
+    /// <summary>Trạng thái phòng chờ đổi (đã chọn / bị từ chối / tên bạn khác vừa chọn).</summary>
+    public event Action<QuizLobby>? QuizLobbyUpdated;
+    /// <summary>Phòng chờ đóng: bắt đầu làm bài (QuizStarted theo sau) hoặc GV hủy / thu bài.</summary>
+    public event Action<string>? QuizLobbyClosed;
+    /// <summary>GV cộng thêm giờ cho bài đang làm.</summary>
+    public event Action<QuizSession>? QuizExtended;
+
+    private CommandResultMessage OpenQuizLobby(CommandBody body)
+    {
+        var args = CommandArgs.Read<QuizLobbyArgs>(body.Args);
+        string? error = args is null ? "bad-args" : args.Validate();
+        if (error is not null) return new CommandResultMessage(body.Id, false, error);
+        if (_quizzes.ContainsKey(args!.Id)) return Ok(body, new { already = true });
+        var lobby = _lobbies.GetOrAdd(args.Id, _ => new QuizLobby(args));
+        lobby.Taken = args.Taken ?? [];
+        _log.LogInformation("Phòng chờ ca thi \"{Title}\" ({Count} tên).", args.Title, args.Roster.Count);
+        QuizLobbyOpened?.Invoke(lobby);
+        return Ok(body, new { lobby = args.Id });
+    }
+
+    /// <summary>HS bấm tên mình (null: chọn lại). Kết quả về qua <see cref="QuizLobbyUpdated"/>.</summary>
+    public bool JoinQuizLobby(string quizId, string? studentName)
+    {
+        if (!_lobbies.TryGetValue(quizId, out var lobby)) return false;
+        var connection = _connection;
+        if (connection is null)
+        {
+            lobby.Error = "offline";
+            QuizLobbyUpdated?.Invoke(lobby);
+            return false;
+        }
+        lobby.Pending = true;
+        _ = connection.SendAsync(new QuizJoinMessage(quizId, studentName), CancellationToken.None).ContinueWith(t =>
+        {
+            if (!t.IsFaulted && !t.IsCanceled) return;
+            lobby.Pending = false;
+            lobby.Error = "offline";
+            QuizLobbyUpdated?.Invoke(lobby);
+        }, TaskScheduler.Default);
+        return true;
+    }
+
+    private void ReceiveQuizLobby(QuizLobbyMessage message)
+    {
+        if (!_lobbies.TryGetValue(message.QuizId ?? "", out var lobby)) return;
+        lobby.Pending = false;
+        lobby.Joined = message.Joined;
+        lobby.Taken = message.Taken ?? [];
+        lobby.Error = message.Error;
+        QuizLobbyUpdated?.Invoke(lobby);
+    }
+
+    private CommandResultMessage ExtendQuiz(CommandBody body)
+    {
+        var args = CommandArgs.Read<QuizExtendArgs>(body.Args);
+        string? error = args is null ? "bad-args" : args.Validate();
+        if (error is not null) return new CommandResultMessage(body.Id, false, error);
+        if (!_quizzes.TryGetValue(args!.Id, out var session)) return new CommandResultMessage(body.Id, false, "unknown-quiz");
+        session.ExtraMinutes = args.ExtraMinutes;
+        QuizExtended?.Invoke(session);
+        return Ok(body, new { extended = args.ExtraMinutes, endsAt = session.EndsAt });
+    }
+}
+
+/// <summary>Phòng chờ một ca thi trên máy HS.</summary>
+public sealed class QuizLobby(QuizLobbyArgs args)
+{
+    public QuizLobbyArgs Args { get; } = args;
+    /// <summary>Tên máy GV đã nhận cho máy này.</summary>
+    public string? Joined { get; set; }
+    /// <summary>Tên đã có máy chọn (kể cả máy này).</summary>
+    public List<string> Taken { get; set; } = [];
+    /// <summary>Lỗi lần chọn gần nhất (<see cref="QuizJoinErrors"/>, hoặc "offline").</summary>
+    public string? Error { get; set; }
+    /// <summary>Đã gửi lựa chọn, chờ GV trả lời.</summary>
+    public bool Pending { get; set; }
 }

@@ -386,6 +386,10 @@ public sealed partial class AgentClient
                 {
                     ReceiveQuizAck(quizAck);
                 }
+                else if (message is Classroom.QuizLobbyMessage lobby)
+                {
+                    ReceiveQuizLobby(lobby);
+                }
                 else if (message is InputMessage input)
                 {
                     HandleInput(input); // xử lý ngay trên vòng nhận để giữ đúng thứ tự sự kiện
@@ -507,6 +511,8 @@ public sealed partial class AgentClient
                     CommandTypes.AssignmentCollect => Collect(body),
                     CommandTypes.QuizStart => StartQuiz(body, message.Command),
                     CommandTypes.QuizStop => StopQuiz(body, message.Command),
+                    CommandTypes.QuizLobby => OpenQuizLobby(body),
+                    CommandTypes.QuizExtend => ExtendQuiz(body),
                     CommandTypes.LessonOpen => OpenLesson(body),
                     CommandTypes.LessonClose => CloseLesson(body),
                     CommandTypes.FilesPush => PushFiles(body),
@@ -770,7 +776,7 @@ public sealed partial class AgentClient
         catch (Exception) { return false; }
     });
 
-    private IReadOnlyList<string> Caps() => _options.Caps ?? (CanDecodeH264.Value ? [AgentCaps.H264, AgentCaps.Multicast, AgentCaps.RichQuiz] : [AgentCaps.RichQuiz]);
+    private IReadOnlyList<string> Caps() => _options.Caps ?? (CanDecodeH264.Value ? [AgentCaps.H264, AgentCaps.Multicast, AgentCaps.RichQuiz, AgentCaps.QuizLobby] : [AgentCaps.RichQuiz, AgentCaps.QuizLobby]);
 
     private IPAddress? _localAddress;
     private Media.VideoViewer? _viewer;

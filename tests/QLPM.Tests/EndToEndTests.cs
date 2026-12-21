@@ -486,6 +486,65 @@ public class EndToEndTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Quiz_Session_Lobby_Pick_Name_Then_Start()
+    {
+        var book = new QLPM.Core.Classroom.QuizBook(_dir.File("quiz-session"));
+        _server.QuizHandler = book.Accept;
+        _server.QuizJoinHandler = book.Join;
+        // Console: phòng chờ đổi thì báo các máy còn chờ (như MainWindow.BroadcastLobbyAsync)
+        book.LobbyChanged += r => _ = Task.WhenAll(r.LobbyMachines.Select(m => _server.SendToManyAsync([m],
+            new QLPM.Core.Classroom.QuizLobbyMessage(r.Args.Id, r.Joined.GetValueOrDefault(m), book.TakenNames(r)))));
+        var a1 = StartAgent(Config());
+        var a2 = StartAgent(Config(), "PC02");
+        await Wait.UntilAsync(() => _server.Students.Count(s => s.Online) == 2, TimeSpan.FromSeconds(10), "2 Agent kết nối");
+        Assert.All(_server.Students, s => Assert.True(s.Supports(AgentCaps.QuizLobby)));
+
+        var parsed = QLPM.Core.Classroom.QuizText.Parse("Câu 1: 1 + 1 = ?\nA. 1\n*B. 2\n", requireAnswers: true);
+        var args = new QLPM.Core.Classroom.QuizStartArgs(StreamIds.New(), "Thi ca", parsed.Questions.Select(q => q.Question).ToList(), DurationMinutes: 10);
+        List<string> roster = ["Nguyễn Văn An", "Trần Thị Bình"];
+        var record = book.OpenSession(args, parsed.Questions, null, "c1", "7A", "p1", roster, false, ["PC01", "PC02"]);
+        var lobbies = new ConcurrentDictionary<string, QLPM.Core.Agent.QuizLobby>();
+        a1.QuizLobbyOpened += l => lobbies["PC01"] = l;
+        a2.QuizLobbyOpened += l => lobbies["PC02"] = l;
+        var lobbyArgs = new QLPM.Core.Classroom.QuizLobbyArgs(args.Id, args.Title, "7A", roster, false, 10, 1);
+        var opened = await _server.SendCommandToManyAsync(["PC01", "PC02"], CommandTypes.QuizLobby, CommandArgs.ToElement(lobbyArgs));
+        Assert.All(opened.Values, r => Assert.True(r.Ok, r.Error));
+        await Wait.UntilAsync(() => lobbies.Count == 2, TimeSpan.FromSeconds(5), "phòng chờ mở trên 2 máy");
+
+        // PC01 chọn An; PC02 thấy tên An đã có người chọn, chọn trùng thì bị từ chối
+        Assert.True(a1.JoinQuizLobby(args.Id, "Nguyễn Văn An"));
+        await Wait.UntilAsync(() => lobbies["PC01"].Joined == "Nguyễn Văn An", TimeSpan.FromSeconds(5), "PC01 sẵn sàng");
+        await Wait.UntilAsync(() => lobbies["PC02"].Taken.Contains("Nguyễn Văn An"), TimeSpan.FromSeconds(5), "PC02 thấy tên đã chọn");
+        a2.JoinQuizLobby(args.Id, "Nguyễn Văn An");
+        await Wait.UntilAsync(() => lobbies["PC02"].Error == QLPM.Core.Classroom.QuizJoinErrors.Taken, TimeSpan.FromSeconds(5), "PC02 bị từ chối");
+
+        // Bắt đầu: chỉ máy đã chọn tên nhận đề, tên cố định là tên đã chọn
+        var started = new TaskCompletionSource<QLPM.Core.Agent.QuizSession>();
+        a1.QuizStarted += q => started.TrySetResult(q);
+        var machines = book.Begin(args.Id);
+        Assert.Equal(["PC01"], machines);
+        Assert.True((await _server.SendCommandAsync("PC01", CommandTypes.QuizStart, CommandArgs.ToElement(args))).Ok);
+        var session = await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal("Nguyễn Văn An", session.FixedName);
+
+        // +5 phút tới máy HS
+        Assert.Equal(5, book.Extend(args.Id, 5));
+        Assert.True((await _server.SendCommandAsync("PC01", CommandTypes.QuizExtend, CommandArgs.ToElement(new QLPM.Core.Classroom.QuizExtendArgs(args.Id, 5)))).Ok);
+        Assert.Equal(session.StartedAt.AddMinutes(15), session.EndsAt);
+
+        var outcome = await a1.SubmitQuizAsync(args.Id, "tên khác", new() { ["q1"] = [1] }, CancellationToken.None);
+        Assert.True(outcome.Ok, outcome.Error);
+        Assert.Equal("Nguyễn Văn An", book.Get(args.Id)!.Results["PC01"].StudentName);
+
+        // thu bài: máy còn ở phòng chờ đóng phòng chờ
+        var closed = new TaskCompletionSource<string>();
+        a2.QuizLobbyClosed += id => closed.TrySetResult(id);
+        book.Stop(args.Id);
+        Assert.True((await _server.SendCommandAsync("PC02", CommandTypes.QuizStop, CommandArgs.ToElement(new QLPM.Core.Classroom.QuizStopArgs(args.Id)))).Ok);
+        Assert.Equal(args.Id, await closed.Task.WaitAsync(TimeSpan.FromSeconds(5)));
+    }
+
+    [Fact]
     public async Task Lesson_Open_Report_Close()
     {
         var board = new QLPM.Core.Classroom.LessonBoard();

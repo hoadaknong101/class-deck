@@ -20,6 +20,8 @@ namespace QLPM.Core.Protocol;
 [JsonDerivedType(typeof(Classroom.SubmitAckMessage), "submit-ack")]
 [JsonDerivedType(typeof(Classroom.QuizAnswerMessage), "quiz-answer")]
 [JsonDerivedType(typeof(Classroom.QuizAckMessage), "quiz-ack")]
+[JsonDerivedType(typeof(Classroom.QuizJoinMessage), "quiz-join")]
+[JsonDerivedType(typeof(Classroom.QuizLobbyMessage), "quiz-lobby")]
 [JsonDerivedType(typeof(Classroom.LessonReportMessage), "lesson-report")]
 [JsonDerivedType(typeof(MachineAuthMessage), "machine-auth")]
 [JsonDerivedType(typeof(VideoFrameMessage), "vframe")]
@@ -50,6 +52,8 @@ public static class AgentCaps
     public const string Multicast = "mcast";
     /// <summary>Thi đề đủ dạng: Đúng/Sai, trả lời ngắn, ảnh, công thức (bản 0.2). Máy chưa có thì phải cài lại bản Học sinh mới.</summary>
     public const string RichQuiz = "quiz2";
+    /// <summary>Thi theo ca: phòng chờ chọn tên (quiz.lobby), cộng giờ (quiz.extend). Máy chưa có thì phải cài lại bản Học sinh mới.</summary>
+    public const string QuizLobby = "quiz3";
 }
 
 /// <summary>

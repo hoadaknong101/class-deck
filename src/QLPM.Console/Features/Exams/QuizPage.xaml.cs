@@ -1,21 +1,36 @@
-﻿using System.IO;
-using System.Text;
+﻿using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.IO;
+using System.Runtime.CompilerServices;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using QLPM.Core.Classroom;
 using QLPM.Core.Protocol;
 using QLPM.Console.Features.Classroom;
 using QLPM.Console.Shell;
+using Wpf.Ui.Controls;
+using MessageBox = System.Windows.MessageBox;
+using MessageBoxButton = System.Windows.MessageBoxButton;
+using MessageBoxResult = System.Windows.MessageBoxResult;
+using TextBlock = System.Windows.Controls.TextBlock;
 
 namespace QLPM.Console.Features.Exams;
 
-/// <summary>Soạn đề (văn bản), mở bài thi/bình chọn trên các máy, theo dõi kết quả trực tiếp, kết thúc, xuất CSV.</summary>
+/// <summary>
+/// Thi trắc nghiệm theo ca. Phòng máy không đủ chỗ cho cả lớp nên một lớp thi nhiều ca, kết quả gộp thành một kỳ thi:
+/// chọn đề (Thư viện đề thi) và lớp → [Mở ca thi]: máy HS hiện danh sách tên, HS bấm đúng tên mình (bảng giám sát hiện "Sẵn sàng")
+/// → [Bắt đầu tính giờ]: máy đã chọn tên vào đề → thu bài → [Mở ca tiếp theo]: danh sách tên chỉ còn HS chưa thi.
+/// Tab Lịch sử: các kỳ thi, bảng điểm gộp mọi ca, xuất Excel.
+/// </summary>
 public partial class QuizPage : HostedPage
 {
     public interface IHost
     {
-        /// <summary>Máy sẽ nhận: đang chọn, hoặc mọi máy trực tuyến.</summary>
+        /// <summary>Máy sẽ nhận bình chọn nhanh: đang chọn, hoặc mọi máy trực tuyến.</summary>
         IReadOnlyList<string> QuizTargets();
         Task<int> StartQuizAsync(QuizStartArgs args, List<QuizKeyQuestion> key, IReadOnlyList<string> machines);
         Task StopQuizAsync(QuizRecord record);
@@ -29,6 +44,21 @@ public partial class QuizPage : HostedPage
         IReadOnlyList<string> MachinesWithout(IEnumerable<string> machines, string cap);
         /// <summary>Ghi chú trên ô máy ở Phòng máy (vd. "cần cài lại").</summary>
         void NoteMachine(string machine, string text);
+
+        // ── Thi theo ca ──
+        IReadOnlyList<SchoolClass> Classes();
+        IReadOnlyList<ExamPaper> Papers();
+        IReadOnlyList<string> OnlineMachines();
+        /// <summary>Máy trực tuyến đang chọn ở Phòng máy.</summary>
+        IReadOnlyList<string> SelectedMachines();
+        void OpenExamLibrary();
+        void OpenClasses();
+        /// <summary>Gửi quiz.lobby tới các máy của ca; trả số máy mở được phòng chờ.</summary>
+        Task<int> OpenLobbyAsync(QuizRecord record, QuizLobbyArgs args);
+        /// <summary>Bắt đầu tính giờ / đưa thêm HS đã chọn tên vào thi; trả số máy nhận đề.</summary>
+        Task<int> BeginQuizAsync(QuizRecord record);
+        Task<bool> ExtendQuizAsync(QuizRecord record, int minutes);
+        Task CancelSessionAsync(QuizRecord record);
     }
 
     /// <summary>Cửa sổ theo dõi đang mở, theo mã bài (mỗi bài một cửa sổ).</summary>
@@ -37,245 +67,716 @@ public partial class QuizPage : HostedPage
     private readonly QuizBook _book;
     private readonly IHost _host;
     private readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromSeconds(1) };
-    private bool _dirty = true;
-    /// <summary>Đề lấy từ Thư viện đề thi (null: soạn bằng văn bản).</summary>
-    private ExamPaper? _loaded;
-
-    public sealed record Row(string Machine, string Student, string Answered, string Status, string Score);
+    private readonly ObservableCollection<ExamRow> _rows = [];
+    private readonly ObservableCollection<ExamRow> _historyRows = [];
+    private readonly ICollectionView _view;
+    private readonly ObservableCollection<string> _log = [];
+    private readonly HashSet<string> _offline = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, int> _eventsSeen = new(StringComparer.Ordinal);
+    private readonly TextBlock[] _statValues = new TextBlock[6];
+    private readonly TextBlock[] _statLabels = new TextBlock[6];
+    private List<ExamPaper> _papers = [];
+    /// <summary>Ca thi đang mở trên trang (phòng chờ / đang thi / vừa thu bài).</summary>
+    private string? _currentId;
+    /// <summary>Kỳ thi vừa thu bài: chọn sẵn để mở ca tiếp theo.</summary>
+    private string? _lastRunId;
+    private bool _filling;
 
     public QuizPage(QuizBook book, IHost host)
     {
         InitializeComponent();
         _book = book;
         _host = host;
-        TitleInput.Text = $"Kiểm tra {DateTime.Now:dd/MM}";
-        QuizText.Text = "Câu 1: Thủ đô của Việt Nam là?\nA. Huế\n*B. Hà Nội\nC. Đà Nẵng\n\nCâu 2: Chọn các số nguyên tố (2 điểm)\n*A. 2\n*B. 3\nC. 4\n";
-        ReloadRecords(null);
-        FillTargets();
-        Loaded += (_, _) => FillTargets();
-        _book.ResultChanged += OnResult;
-        _refresh.Tick += (_, _) => { if (_dirty) Refresh(); };
+        _view = CollectionViewSource.GetDefaultView(_rows);
+        _view.Filter = o => o is ExamRow r && MatchesSearch(r);
+        Grid.ItemsSource = _view;
+        HistoryGrid.ItemsSource = _historyRows;
+        LogList.ItemsSource = _log;
+        BuildStats();
+
+        // ca chưa thu bài (Console mở lại giữa giờ thi): tiếp tục theo dõi
+        var open = _book.All.Where(r => r.IsSession && r.StoppedAt is null).OrderByDescending(r => r.StartedAt).FirstOrDefault();
+        _currentId = open?.Args.Id;
+        _lastRunId = open?.RunId;
+        FillPapers(open?.PaperId);
+        FillClasses(open?.ClassId);
+        FillRuns();
+
+        _book.JoinAttempted += OnJoin;
+        _refresh.Tick += (_, _) => Refresh();
         _refresh.Start();
-        Closed += (_, _) => { _book.ResultChanged -= OnResult; _refresh.Stop(); };
+        Loaded += (_, _) => Refresh();
+        Closed += (_, _) => { _book.JoinAttempted -= OnJoin; _refresh.Stop(); };
     }
 
-    private void OnResult(QuizRecord record, QuizResult result) => _dirty = true; // gom cập nhật mỗi giây
+    private QuizRecord? Current => _currentId is null ? null : _book.Get(_currentId);
 
-    /// <summary>"Tổ chức thi" từ Thư viện đề: thi nguyên đề (đủ dạng câu, ảnh, công thức, cách chấm Đúng/Sai của đề).</summary>
+    // ═══════════════ Chuẩn bị: đề, lớp, kỳ thi ═══════════════
+
+    private sealed record PaperItem(ExamPaper Paper) { public override string ToString() => Paper.Title; }
+    private sealed record ClassItem(SchoolClass? Class, string Text) { public override string ToString() => Text; }
+    private sealed record RunItem(string? RunId, string Text) { public override string ToString() => Text; }
+
+    /// <summary>"Tổ chức thi" từ Thư viện đề: chọn sẵn đề này.</summary>
     public void LoadExam(ExamPaper paper)
     {
-        _loaded = paper;
-        ExamMode.IsChecked = true;
-        PollMode.IsEnabled = false;
-        TitleInput.Text = paper.Title.Length > 100 ? paper.Title[..100] : paper.Title;
-        DurationInput.Text = paper.DurationMinutes.ToString();
-        LoadedTitle.Text = paper.Title;
-        LoadedInfo.Text = ExamPaper.Summary(paper.Questions)
-            + (paper.Count(ExamQuestionKinds.TrueFalse) > 0 ? " · Đ/S: " + TrueFalseScoring.Label(paper.TrueFalseScoring) : "");
-        LoadedPanel.Visibility = Visibility.Visible;
-        QuizText.Text = ExamText.Format(paper.Questions);
-        QuizText.IsReadOnly = true;
-        QuizText.Opacity = 0.75;
-        OpenButton.IsEnabled = false;
-        FormatHint.Text = "Đề từ Thư viện đề thi (chỉ xem). Sửa đề ở Thư viện đề thi → Sửa đề, rồi bấm Tổ chức thi lại.";
-        ShuffleC.ToolTip = "Đảo phương án của các câu cho phép đảo (đặt ở trình soạn đề)";
-        ErrorText.Text = paper.Questions.Count(q => ExamText.CheckQuestion(q) is not null) is > 0 and var bad ? $"{bad} câu chưa có đáp án: sửa ở Thư viện đề thi trước khi thi." : "";
-        FillTargets();
+        Tabs.SelectedIndex = 0;
+        FillPapers(paper.Id, paper);
+        if (Current is { StoppedAt: null })
+            ShowError("Đang có ca thi chưa thu bài: thu bài xong mới đổi đề được.");
     }
 
-    private void Unload_Click(object sender, RoutedEventArgs e)
+    private ExamPaper? Paper => (PaperBox.SelectedItem as PaperItem)?.Paper;
+    private SchoolClass? Class => (ClassBox.SelectedItem as ClassItem)?.Class;
+    private string? RunId => (RunBox.SelectedItem as RunItem)?.RunId;
+
+    private void FillPapers(string? selectId, ExamPaper? extra = null)
     {
-        _loaded = null;
-        LoadedPanel.Visibility = Visibility.Collapsed;
-        PollMode.IsEnabled = true;
-        QuizText.IsReadOnly = false;
-        QuizText.Opacity = 1;
-        QuizText.Text = "";
-        OpenButton.IsEnabled = true;
-        FormatHint.Text = "Mỗi câu gồm một dòng câu hỏi rồi các dòng A. B. C. …  Thêm * trước đáp án đúng; ghi \"(2 điểm)\" sau câu hỏi để đặt điểm.";
-        ErrorText.Text = "";
-    }
-
-    private sealed record Target(string? ClassName, string Text) { public override string ToString() => Text; }
-
-    /// <summary>Máy làm bài: máy đang chọn (hoặc mọi máy trực tuyến), hoặc các máy đã xếp cho một lớp.</summary>
-    private void FillTargets()
-    {
-        string? old = (TargetBox.SelectedItem as Target)?.ClassName;
-        TargetBox.Items.Clear();
-        TargetBox.Items.Add(new Target(null, "Máy đang chọn (không chọn máy nào: mọi máy trực tuyến)"));
-        foreach (var (name, machines) in _host.ClassTargets())
-            TargetBox.Items.Add(new Target(name, $"Lớp {name} – {machines.Count} máy trực tuyến đã xếp chỗ"));
-        TargetBox.SelectedItem = TargetBox.Items.OfType<Target>().FirstOrDefault(t => t.ClassName == old) ?? TargetBox.Items[0];
-    }
-
-    private IReadOnlyList<string> Targets() =>
-        (TargetBox.SelectedItem as Target)?.ClassName is { } cls
-            ? _host.ClassTargets().FirstOrDefault(t => string.Equals(t.ClassName, cls, StringComparison.OrdinalIgnoreCase)).Machines ?? []
-            : _host.QuizTargets();
-    private bool Poll => PollMode.IsChecked == true;
-
-    private void Mode_Changed(object sender, RoutedEventArgs e)
-    {
-        if (!IsLoaded) return;
-        ExamOptions.IsEnabled = DurationPanel.IsEnabled = !Poll;
-        if (Poll && QuizText.Text.Contains('*'))
+        _filling = true;
+        try { _papers = _host.Papers().OrderByDescending(p => p.UpdatedAt).ToList(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _papers = []; ShowError("Không đọc được Thư viện đề thi: " + ex.Message); }
+        if (extra is not null)
         {
-            TitleInput.Text = "Bình chọn";
-            QuizText.Text = "Bạn hiểu bài hôm nay đến mức nào?\nA. Hiểu hết\nB. Hiểu phần lớn\nC. Còn nhiều chỗ chưa hiểu\n";
+            _papers.RemoveAll(p => p.Id == extra.Id);
+            _papers.Insert(0, extra);
         }
+        PaperBox.Items.Clear();
+        foreach (var p in _papers) PaperBox.Items.Add(new PaperItem(p));
+        _filling = false;
+        PaperBox.SelectedItem = PaperBox.Items.OfType<PaperItem>().FirstOrDefault(i => i.Paper.Id == selectId)
+                                ?? (PaperBox.Items.Count > 0 ? PaperBox.Items[0] : null);
+        if (PaperBox.Items.Count == 0) { PaperInfo.Text = "Thư viện đề thi chưa có đề nào: bấm Thư viện đề để soạn hoặc nhập đề Word / Excel."; FillRuns(); }
     }
 
-    private void Open_Click(object sender, RoutedEventArgs e)
+    private void FillClasses(string? selectId)
     {
-        var dialog = new OpenFileDialog { Filter = "Văn bản (*.txt)|*.txt|Tất cả|*.*" };
-        if (dialog.ShowDialog(OwnerWindow) != true) return;
-        QuizText.Text = File.ReadAllText(dialog.FileName);
-        TitleInput.Text = Path.GetFileNameWithoutExtension(dialog.FileName);
+        _filling = true;
+        string? old = selectId ?? Class?.Id;
+        ClassBox.Items.Clear();
+        ClassBox.Items.Add(new ClassItem(null, "(Không theo lớp: học sinh tự gõ họ tên)"));
+        foreach (var c in _host.Classes())
+            ClassBox.Items.Add(new ClassItem(c, c.Describe().TrimEnd(')') + $" • {c.Students.Count} HS)"));
+        _filling = false;
+        // mặc định: lớp cũ, không thì lớp đầu tiên cùng khối với đề
+        ClassBox.SelectedItem = ClassBox.Items.OfType<ClassItem>().FirstOrDefault(i => old is not null && i.Class?.Id == old)
+                                ?? ClassBox.Items.OfType<ClassItem>().FirstOrDefault(i => Paper is { Grade.Length: > 0 } p && i.Class?.Grade == p.Grade)
+                                ?? ClassBox.Items.OfType<ClassItem>().FirstOrDefault(i => i.Class is not null)
+                                ?? ClassBox.Items[0];
     }
 
-    private async void Start_Click(object sender, RoutedEventArgs e)
+    /// <summary>Kỳ thi cùng đề + lớp: tiếp tục (mở ca tiếp theo) hoặc kỳ thi mới.</summary>
+    private void FillRuns()
     {
-        ErrorText.Text = "";
-        List<QuizKeyQuestion> key;
-        var warnings = new List<string>();
-        if (_loaded is { } paper)
-        {
-            if (paper.Questions.FirstOrDefault(q => ExamText.CheckQuestion(q) is not null) is { } bad)
+        _filling = true;
+        string? keep = _lastRunId ?? RunId;
+        RunBox.Items.Clear();
+        RunBox.Items.Add(new RunItem(null, "Kỳ thi mới (bắt đầu từ ca 1)"));
+        RunItem? best = null;
+        if (Paper is { } paper)
+            foreach (var run in _book.Runs.Where(g => g[0].PaperId == paper.Id && g[0].ClassId == Class?.Id))
             {
-                ErrorText.Text = $"Câu {paper.Questions.IndexOf(bad) + 1} {ExamText.CheckQuestion(bad)}";
-                return;
+                var done = _book.DoneNames(run[0].RunId!);
+                int total = Class?.Students.Count ?? 0;
+                var item = new RunItem(run[0].RunId, $"Tiếp tục kỳ thi {run[0].StartedAt.ToLocalTime():dd/MM HH:mm} · {run.Count} ca · {done.Count}" +
+                                                    (total > 0 ? $"/{total}" : "") + " HS đã thi");
+                RunBox.Items.Add(item);
+                // gợi ý tiếp tục: kỳ thi gần nhất trong 30 ngày còn HS chưa thi
+                bool remaining = Class is null || Class.Students.Any(s => !done.Contains(QuizNames.Key(s.FullName)));
+                if (best is null && remaining && run[^1].StartedAt > DateTimeOffset.UtcNow.AddDays(-30)) best = item;
             }
-            List<string> w;
-            (key, w) = ExamLibrary.ToQuiz(paper, ExamImages.Shrink);
-            warnings.AddRange(w);
-            // câu không cho đảo phương án: xáo phương án tắt cho cả bài nếu có câu như vậy (máy HS xáo theo cả bài)
-            if (ShuffleC.IsChecked == true && paper.Questions.Any(q => !q.Shuffle && ExamQuestionKinds.IsChoiceLike(q.Kind)))
-                warnings.Add("Có câu không cho đảo phương án nên bài này giữ nguyên thứ tự phương án.");
-        }
-        else
+        _filling = false;
+        RunBox.SelectedItem = RunBox.Items.OfType<RunItem>().FirstOrDefault(i => keep is not null && i.RunId == keep) ?? best ?? RunBox.Items[0];
+        UpdateRunInfo();
+    }
+
+    /// <summary>Tên gửi tới máy HS: cả lớp, bỏ HS đã nộp bài ở các ca trước của kỳ thi.</summary>
+    private List<string> Roster()
+    {
+        if (Class is not { } cls) return [];
+        var done = RunId is { } run ? _book.DoneNames(run) : [];
+        return cls.Students.Select(s => QuizNames.Clean(s.FullName)).Where(n => n.Length > 0 && !done.Contains(QuizNames.Key(n)))
+            .Distinct(StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
+    private int NextSession => RunId is { } run ? _book.SessionsOf(run).Select(r => r.Session).DefaultIfEmpty(0).Max() + 1 : 1;
+
+    private void UpdateRunInfo()
+    {
+        int next = NextSession;
+        var roster = Roster();
+        RunInfo.Text = Class is null
+            ? $"Ca {next}. Không theo lớp: máy học sinh hiện ô để các em tự gõ họ tên."
+            : RunId is null
+                ? $"Ca 1 của kỳ thi mới. Máy học sinh sẽ hiện {roster.Count} tên của lớp {Class.Name} để chọn."
+                : $"Sẽ mở ca {next}. Còn {roster.Count}/{Class.Students.Count} học sinh chưa thi: danh sách trên máy chỉ có các em này.";
+        UpdateButtons(Current);
+    }
+
+    private void Paper_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_filling) return;
+        if (Paper is { } p)
         {
-            var parsed = QLPM.Core.Classroom.QuizText.Parse(QuizText.Text, requireAnswers: !Poll);
-            if (parsed.Errors.Count > 0) { ErrorText.Text = string.Join("\n", parsed.Errors.Take(5)); return; }
-            if (Poll && parsed.Questions.Count != 1) { ErrorText.Text = "Bình chọn chỉ có một câu."; return; }
-            key = parsed.Questions;
+            PaperInfo.Text = ExamPaper.Summary(p.Questions) + $" · {ExamText.FormatPoints(p.MaxScore)} điểm · {p.DurationMinutes} phút"
+                             + (p.Count(ExamQuestionKinds.TrueFalse) > 0 ? " · Đ/S: " + TrueFalseScoring.Label(p.TrueFalseScoring) : "");
+            DurationInput.Text = p.DurationMinutes.ToString();
+            int bad = p.Questions.Count(q => ExamText.CheckQuestion(q) is not null);
+            ShowError(bad > 0 ? $"{bad} câu của đề chưa có đáp án: sửa ở Thư viện đề thi trước khi thi." : null);
         }
-        bool shuffleChoices = ShuffleC.IsChecked == true && !(_loaded?.Questions.Any(q => !q.Shuffle && ExamQuestionKinds.IsChoiceLike(q.Kind)) ?? false);
-        int duration = int.TryParse(DurationInput.Text.Trim(), out int d) ? d : -1;
-        var args = new QuizStartArgs(StreamIds.New(), TitleInput.Text.Trim(), key.Select(q => q.Question).ToList(),
-            Poll ? QuizModes.Poll : QuizModes.Exam, Poll ? 0 : duration, ShuffleQ.IsChecked == true, shuffleChoices, ShowScore.IsChecked == true,
-            !Poll && StrictCheck.IsChecked == true ? new ExamLockdown(BlockWeb: BlockWebCheck.IsChecked == true) : null);
-        string? error = args.Validate();
-        if (error is not null)
+        if (ClassBox.Items.Count > 0) FillRuns();
+    }
+
+    private void Class_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_filling) return;
+        _lastRunId = null;
+        FillRuns();
+    }
+
+    private void Run_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_filling) return;
+        UpdateRunInfo();
+        if (ViewRun.IsChecked == true) Refresh();
+    }
+
+    private void Reload_Click(object sender, RoutedEventArgs e)
+    {
+        FillPapers(Paper?.Id);
+        FillClasses(Class?.Id);
+        FillRuns();
+    }
+
+    private void Preview_Click(object sender, RoutedEventArgs e)
+    {
+        if (Paper is { } p) new ExamPreviewWindow(p, null) { Owner = OwnerWindow }.ShowDialog();
+    }
+
+    private void Library_Click(object sender, RoutedEventArgs e) => _host.OpenExamLibrary();
+    private void Classes_Click(object sender, RoutedEventArgs e) => _host.OpenClasses();
+
+    private void ShowError(string? text)
+    {
+        ErrorText.Text = text ?? "";
+        ErrorText.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    // ═══════════════ Mở ca, bắt đầu, cộng giờ, thu bài ═══════════════
+
+    private async void OpenSession_Click(object sender, RoutedEventArgs e)
+    {
+        ShowError(null);
+        if (Current is { StoppedAt: null }) { ShowError("Ca thi hiện tại chưa thu bài."); return; }
+        if (Paper is not { } paper) { ShowError("Chưa chọn đề. Soạn hoặc nhập đề ở Thư viện đề thi."); return; }
+        if (paper.Questions.FirstOrDefault(q => ExamText.CheckQuestion(q) is not null) is { } bad)
         {
-            ErrorText.Text = error switch
+            ShowError($"Câu {paper.Questions.IndexOf(bad) + 1} {ExamText.CheckQuestion(bad)}");
+            return;
+        }
+        if (!int.TryParse(DurationInput.Text.Trim(), out int duration) || duration is < 1 or > 300) { ShowError("Thời gian: 1–300 phút."); return; }
+        var cls = Class;
+        var roster = Roster();
+        bool allowOther = AllowOtherCheck.IsChecked == true || cls is null;
+        if (roster.Count == 0 && !allowOther)
+        {
+            ShowError(cls is { Students.Count: 0 } ? $"Lớp {cls.Name} chưa có học sinh: nhập danh sách ở Quản lý lớp." : "Cả lớp đã thi xong ở các ca trước.");
+            return;
+        }
+        if (roster.Count > QuizLobbyArgs.MaxRoster) { ShowError($"Danh sách tối đa {QuizLobbyArgs.MaxRoster} tên."); return; }
+
+        var (key, warnings) = ExamLibrary.ToQuiz(paper, ExamImages.Shrink);
+        bool keepChoices = paper.Questions.Any(q => !q.Shuffle && ExamQuestionKinds.IsChoiceLike(q.Kind));
+        if (ShuffleC.IsChecked == true && keepChoices)
+            warnings.Add("Có câu không cho đảo phương án nên bài này giữ nguyên thứ tự phương án.");
+        string title = paper.Title.Length > 100 ? paper.Title[..100] : paper.Title;
+        var args = new QuizStartArgs(StreamIds.New(), title, key.Select(q => q.Question).ToList(), QuizModes.Exam, duration,
+            ShuffleQ.IsChecked == true, ShuffleC.IsChecked == true && !keepChoices, ShowScore.IsChecked == true,
+            StrictCheck.IsChecked == true ? new ExamLockdown(BlockWeb: BlockWebCheck.IsChecked == true) : null);
+        if (args.Validate() is { } error)
+        {
+            ShowError(error switch
             {
-                "bad-title" => "Hãy đặt tên.", "bad-duration" => "Thời gian: 1–300 phút.",
+                "bad-title" => "Đề chưa có tên.",
                 "too-many-images" or "bad-image" => "Đề có quá nhiều ảnh / ảnh quá lớn để gửi một lần: bớt ảnh hoặc dùng ảnh nhỏ hơn.",
                 "bad-math" => "Có công thức quá dài hoặc dùng lệnh không được phép.",
-                _ => error,
-            };
+                _ => "Đề không gửi được: " + error,
+            });
             return;
         }
-        var machines = Targets().ToList();
+
+        var machines = (ScopeBox.SelectedIndex switch
+        {
+            1 => _host.SelectedMachines(),
+            2 => cls is null ? [] : _host.ClassTargets().FirstOrDefault(t => string.Equals(t.ClassName, cls.Name, StringComparison.OrdinalIgnoreCase)).Machines ?? [],
+            _ => _host.OnlineMachines(),
+        }).ToList();
         if (machines.Count == 0)
         {
-            ErrorText.Text = (TargetBox.SelectedItem as Target)?.ClassName is { } c ? $"Lớp {c} chưa có máy nào trực tuyến được xếp chỗ." : "Không có máy nào trực tuyến.";
+            ShowError(ScopeBox.SelectedIndex switch
+            {
+                1 => "Chưa chọn máy nào ở Phòng máy (hoặc các máy đang chọn mất kết nối).",
+                2 => cls is null ? "Chọn một lớp để dùng phạm vi này." : $"Lớp {cls.Name} chưa có máy nào trực tuyến được xếp chỗ.",
+                _ => "Không có máy học sinh nào trực tuyến.",
+            });
             return;
         }
-        // máy bản Học sinh cũ không hiểu câu Đúng/Sai, trả lời ngắn, ảnh, công thức: báo rõ để cài lại
-        if (args.Questions.Any(q => q.NeedsRichQuiz))
+        // máy bản Học sinh cũ không có phòng chờ chọn tên: báo rõ để cài lại
+        var old = _host.MachinesWithout(machines, AgentCaps.QuizLobby);
+        if (old.Count > 0)
         {
-            var old = _host.MachinesWithout(machines, AgentCaps.RichQuiz);
-            if (old.Count > 0)
+            foreach (var m in old) _host.NoteMachine(m, "Cần cài lại bản Học sinh mới để thi theo ca");
+            string list = string.Join(", ", old.Take(12)) + (old.Count > 12 ? $" và {old.Count - 12} máy khác" : "");
+            if (old.Count == machines.Count)
             {
-                foreach (var m in old) _host.NoteMachine(m, "Cần cài lại bản Học sinh mới để thi đề này");
-                string list = string.Join(", ", old.Take(12)) + (old.Count > 12 ? $" và {old.Count - 12} máy khác" : "");
-                if (old.Count == machines.Count)
-                {
-                    MessageBox.Show(OwnerWindow!, $"Tất cả {old.Count} máy đang dùng bản QLPM Học sinh cũ, không hiện được câu Đúng/Sai, trả lời ngắn, ảnh hoặc công thức của đề này.\n\n" +
-                        "Hãy cài lại bộ cài QLPM Học sinh mới trên các máy (chạy QLPM-HocSinh-Setup), rồi tổ chức thi lại.", "Cần cài lại máy học sinh", MessageBoxButton.OK, MessageBoxImage.Warning);
-                    ErrorText.Text = "Các máy cần cài lại bản Học sinh mới.";
-                    return;
-                }
-                if (MessageBox.Show(OwnerWindow!, $"{old.Count} máy dùng bản QLPM Học sinh cũ, không làm được đề này: {list}.\n\n" +
-                        "Cài lại bộ cài QLPM Học sinh mới trên các máy đó. Vẫn thi trên các máy còn lại?", "Cần cài lại máy học sinh",
-                        MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
-                machines = machines.Except(old, StringComparer.OrdinalIgnoreCase).ToList();
+                MessageBox.Show(OwnerWindow!, $"Tất cả {old.Count} máy đang dùng bản QLPM Học sinh cũ, chưa có màn hình chọn tên để thi theo ca.\n\n" +
+                    "Hãy cài lại bộ cài QLPM Học sinh mới trên các máy (chạy QLPM-HocSinh-Setup), rồi mở ca thi lại.", "Cần cài lại máy học sinh",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                ShowError("Các máy cần cài lại bản Học sinh mới.");
+                return;
             }
+            if (MessageBox.Show(OwnerWindow!, $"{old.Count} máy dùng bản QLPM Học sinh cũ, không thi theo ca được: {list}.\n\n" +
+                    "Cài lại bộ cài QLPM Học sinh mới trên các máy đó. Vẫn mở ca thi trên các máy còn lại?", "Cần cài lại máy học sinh",
+                    MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+            machines = machines.Except(old, StringComparer.OrdinalIgnoreCase).ToList();
         }
-        string what = Poll ? "bình chọn" : $"bài thi {key.Count} câu, {duration} phút";
-        if (args.Lockdown is { } lockdown)
-            what += " ở chế độ NGHIÊM NGẶT (máy HS sẽ đóng trình duyệt, chat, Task Manager…" + (lockdown.BlockWeb ? "; chặn Internet cả phòng đến khi thu bài" : "") + ")";
-        string target = (TargetBox.SelectedItem as Target)?.ClassName is { } cls ? $" của lớp {cls}" : "";
+
+        int session = NextSession;
+        string who = cls is null ? "học sinh tự gõ họ tên" : $"{roster.Count} tên của lớp {cls.Name}" + (allowOther ? " (HS ngoài danh sách được tự gõ tên)" : "");
+        string strict = args.Lockdown is { } l ? "\n• Thi nghiêm ngặt" + (l.BlockWeb ? ", ngắt Internet cả phòng khi bắt đầu" : "") : "";
         string notes = warnings.Count > 0 ? "\n\nLưu ý:\n• " + string.Join("\n• ", warnings) : "";
-        if (MessageBox.Show(OwnerWindow!, $"Bắt đầu {what} trên {machines.Count} máy{target}?{notes}", "Thi trắc nghiệm / Bình chọn", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-        StartButton.IsEnabled = false;
+        if (MessageBox.Show(OwnerWindow!, $"Mở ca {session}: \"{title}\" ({key.Count} câu, {duration} phút) trên {machines.Count} máy?\n\n" +
+                $"• Màn hình học sinh hiện {who} để chọn.\n• Chưa tính giờ: bấm [Bắt đầu tính giờ] khi các em đã chọn tên.{strict}{notes}",
+                "Mở ca thi", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+
+        OpenSessionButton.IsEnabled = false;
         try
         {
-            int ok = await _host.StartQuizAsync(args, key, machines);
-            ErrorText.Text = ok < machines.Count ? $"{machines.Count - ok} máy không mở được (xem nhật ký)." : "";
-            ReloadRecords(args.Id);
-            if (ok > 0) OpenMonitor(args.Id);
+            var record = _book.OpenSession(args, key, RunId, cls?.Id, cls?.Name, paper.Id, roster, allowOther, machines);
+            var lobby = new QuizLobbyArgs(args.Id, title, cls?.Name, roster, allowOther, duration, key.Count, record.Session);
+            int ok = await _host.OpenLobbyAsync(record, lobby);
+            if (ok == 0)
+            {
+                await _host.CancelSessionAsync(record);
+                ShowError("Không máy nào mở được danh sách tên (xem nhật ký).");
+                return;
+            }
+            if (ok < machines.Count) ShowError($"{machines.Count - ok} máy không mở được danh sách tên (xem nhật ký).");
+            _currentId = record.Args.Id;
+            _lastRunId = record.RunId;
+            _offline.Clear();
+            _log.Clear();
+            Log($"Mở ca {record.Session} \"{title}\" trên {ok} máy" + (cls is null ? "" : $", lớp {cls.Name}: {roster.Count} tên chờ chọn"));
+            ViewSession.IsChecked = true;
+            FillRuns();
+            Refresh();
         }
-        finally { StartButton.IsEnabled = true; }
+        finally { UpdateButtons(Current); }
     }
-    private sealed record Item(string Id, string Text) { public override string ToString() => Text; }
 
-    private void ReloadRecords(string? select)
+    private async void Begin_Click(object sender, RoutedEventArgs e)
     {
-        RecordBox.Items.Clear();
-        foreach (var r in _book.All)
-            RecordBox.Items.Add(new Item(r.Args.Id, $"{(r.Args.Mode == QuizModes.Poll ? "🗳" : "📝")} {r.Args.Title} — {r.StartedAt.ToLocalTime():HH:mm dd/MM}{(r.StoppedAt is null ? " (đang mở)" : "")}"));
-        int index = select is null ? 0 : _book.All.ToList().FindIndex(r => r.Args.Id == select);
-        if (RecordBox.Items.Count > 0) RecordBox.SelectedIndex = Math.Max(0, index);
+        if (Current is not { InLobby: true, StoppedAt: null } record) return;
+        int ready = record.Joined.Count, all = record.LobbyMachines.Count;
+        if (ready == 0) { ShowError("Chưa có học sinh nào chọn tên."); return; }
+        string rest = ready < all ? $"\n\n{all - ready} máy chưa chọn tên sẽ chưa vào thi; các em chọn tên sau thì bấm [Đưa HS vào thi]." : "";
+        if (MessageBox.Show(OwnerWindow!, $"Bắt đầu tính giờ cho {ready} học sinh đã chọn tên ({record.Args.DurationMinutes} phút)?{rest}",
+                "Bắt đầu ca thi", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        BeginButton.IsEnabled = false;
+        int ok = await _host.BeginQuizAsync(record);
+        Log($"Bắt đầu tính giờ: {ok}/{ready} máy nhận đề, hết giờ lúc {record.Deadline.ToLocalTime():HH:mm}");
+        if (ok < ready) ShowError($"{ready - ok} máy không nhận được đề (xem nhật ký).");
+        Refresh();
     }
 
-    private QuizRecord? Current => RecordBox.SelectedItem is Item item ? _book.Get(item.Id) : null;
-
-    private void Record_Changed(object sender, System.Windows.Controls.SelectionChangedEventArgs e) => Refresh();
-
-    private void Refresh()
+    private async void Late_Click(object sender, RoutedEventArgs e)
     {
-        _dirty = false;
-        var record = Current;
-        StopButton.IsEnabled = record is { StoppedAt: null };
-        MonitorButton.IsEnabled = record is not null;
-        if (record is null) { Grid.ItemsSource = null; SummaryText.Text = ""; return; }
-        bool poll = record.Args.Mode == QuizModes.Poll;
-        int total = record.Key.Count;
-        var machines = record.Machines.Concat(record.Results.Keys).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(m => m, StringComparer.OrdinalIgnoreCase);
-        var rows = machines.Select(m =>
-        {
-            if (!record.Results.TryGetValue(m, out var r)) return new Row(m, "", "", "chưa làm", "");
-            string status = r.Final ? $"✔ đã nộp {r.UpdatedAt.ToLocalTime():HH:mm}" : "đang làm";
-            string score = poll ? string.Join(" ", r.Answers.Values.SelectMany(a => a).Select(i => (char)('A' + i)))
-                : r.Score is { } s ? $"{s:0.##}/{r.Max:0.##} ({r.Correct}/{total} câu đúng)" : "";
-            return new Row(m, r.StudentName, $"{r.AnsweredCount}/{total}", status, score);
-        }).ToList();
-        Grid.ItemsSource = rows;
-        int submitted = record.Results.Values.Count(r => r.Final);
-        var finals = record.Results.Values.Where(r => r.Final && r.Score is not null).ToList();
-        SummaryText.Text = $"{submitted}/{rows.Count} máy đã nộp" +
-                           (finals.Count > 0 ? $" · điểm TB {finals.Average(r => r.Score!.Value):0.##}/{finals[0].Max:0.##}" : "") +
-                           (record.StoppedAt is null ? (record.Args.Mode == QuizModes.Exam ? $" · hết giờ lúc {record.StartedAt.AddMinutes(record.Args.DurationMinutes).ToLocalTime():HH:mm}" : "") : " · đã kết thúc");
-
+        if (Current is not { InLobby: false, StoppedAt: null } record) return;
+        LateButton.IsEnabled = false;
+        int ok = await _host.BeginQuizAsync(record);
+        Log($"Đưa thêm {ok} học sinh vào thi (thời gian còn lại của ca)");
+        Refresh();
     }
 
-    private static string Shorten(string s, int max) => (s.Length <= max ? s : s[..(max - 1)] + "…").Replace('\n', ' ');
+    private async void Extend_Click(object sender, RoutedEventArgs e)
+    {
+        if (Current is not { InLobby: false, StoppedAt: null } record) return;
+        ExtendButton.IsEnabled = false;
+        if (await _host.ExtendQuizAsync(record, 5)) Log($"Cộng thêm 5 phút (tổng +{record.ExtraMinutes}), hết giờ lúc {record.Deadline.ToLocalTime():HH:mm}");
+        else ShowError("Không cộng thêm giờ được (tối đa 120 phút).");
+        Refresh();
+    }
 
     private async void Stop_Click(object sender, RoutedEventArgs e)
     {
-        if (Current is not { } record || record.StoppedAt is not null) return;
-        if (MessageBox.Show(OwnerWindow!, "Kết thúc và thu bài? Máy học sinh sẽ nộp ngay phần đã làm.", "Thi trắc nghiệm / Bình chọn", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        if (Current is not { InLobby: false, StoppedAt: null } record) return;
+        int working = record.Machines.Count(m => !(record.Results.TryGetValue(m, out var r) && r.Final));
+        string text = working > 0 ? $"Kết thúc ca {record.Session} và thu bài? {working} học sinh chưa nộp sẽ nộp ngay phần đã làm." : $"Kết thúc ca {record.Session}?";
+        if (MessageBox.Show(OwnerWindow!, text, "Kết thúc & thu bài", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         StopButton.IsEnabled = false;
         await _host.StopQuizAsync(record);
-        ReloadRecords(record.Args.Id);
+        Log($"Thu bài ca {record.Session}. Kết quả đã lưu.");
+        _lastRunId = record.RunId;
+        FillRuns();
+        Refresh();
     }
+
+    private async void CancelSession_Click(object sender, RoutedEventArgs e)
+    {
+        if (Current is not { InLobby: true } record) return;
+        if (MessageBox.Show(OwnerWindow!, $"Hủy ca {record.Session}? Danh sách tên trên các máy sẽ đóng, ca này không lưu.", "Hủy ca thi",
+                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        await _host.CancelSessionAsync(record);
+        _currentId = null;
+        _log.Clear();
+        FillRuns();
+        Refresh();
+    }
+
+    // ═══════════════ Theo dõi ═══════════════
+
+    private void BuildStats()
+    {
+        (string Label, SymbolRegular Icon, string Color)[] specs =
+        [
+            ("Đã vào thi / Sẵn sàng", SymbolRegular.PeopleQueue24, "#2563EB"),
+            ("Số bài đã nộp", SymbolRegular.DocumentCheckmark24, "#4F46E5"),
+            ("Điểm trung bình", SymbolRegular.DataBarVertical24, "#059669"),
+            ("Điểm cao nhất", SymbolRegular.Trophy24, "#7C3AED"),
+            ("Tỷ lệ đạt (≥ 5đ)", SymbolRegular.CheckmarkCircle24, "#D97706"),
+            ("Mất kết nối", SymbolRegular.PlugDisconnected24, "#DC2626"),
+        ];
+        for (int i = 0; i < specs.Length; i++)
+        {
+            var color = (Color)ColorConverter.ConvertFromString(specs[i].Color);
+            var brush = new SolidColorBrush(color);
+            _statLabels[i] = new TextBlock { Text = specs[i].Label, FontSize = 12, Foreground = (Brush)FindResource("TextFillColorSecondaryBrush"), TextTrimming = TextTrimming.CharacterEllipsis };
+            _statValues[i] = new TextBlock { Text = "—", FontSize = 20, FontWeight = FontWeights.Bold, Foreground = brush };
+            var tile = new Border
+            {
+                Width = 34, Height = 34, CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center,
+                Background = new SolidColorBrush(Color.FromArgb(0x26, color.R, color.G, color.B)),
+                Child = new SymbolIcon { Symbol = specs[i].Icon, Filled = true, FontSize = 18, Foreground = brush, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+            };
+            var body = new DockPanel();
+            DockPanel.SetDock(tile, Dock.Left);
+            body.Children.Add(tile);
+            body.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { _statLabels[i], _statValues[i] } });
+            StatsPanel.Children.Add(new Border
+            {
+                Background = (Brush)FindResource("CardBackgroundFillColorDefaultBrush"), BorderBrush = brush,
+                BorderThickness = new Thickness(4, 0, 0, 0), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 10, 10, 10),
+                Margin = new Thickness(i == 0 ? 0 : 6, 0, i == specs.Length - 1 ? 0 : 6, 0), Child = body,
+            });
+        }
+    }
+
+    private void Refresh()
+    {
+        if (!IsLoaded) return;
+        var record = Current;
+        var now = DateTimeOffset.UtcNow;
+        UpdateHeader(record, now);
+        UpdateStats(record);
+        UpdateButtons(record);
+        WatchEvents(record);
+
+        List<ExamRow> fresh;
+        if (ViewRun.IsChecked == true)
+        {
+            string? run = record?.RunId ?? RunId;
+            fresh = run is null ? [] : RunRows(run);
+            TableTitle.Text = "KẾT QUẢ CẢ KỲ THI (GỘP MỌI CA)";
+            EmptyText.Text = run is null ? "Chọn một kỳ thi đã có ở ô Kỳ thi bên trái." : "Không có học sinh nào khớp từ khóa tìm kiếm.";
+        }
+        else
+        {
+            fresh = record is null ? [] : SessionRows(record, now);
+            TableTitle.Text = record is null ? "BẢNG GIÁM SÁT & THỐNG KÊ THÍ SINH TRONG CA THI" : $"BẢNG GIÁM SÁT THÍ SINH · CA {record.Session}";
+            EmptyText.Text = record is null ? "Chưa có thí sinh nào vào phòng thi hoặc không khớp từ khóa tìm kiếm." : "Chưa có máy nào trong ca hoặc không khớp từ khóa tìm kiếm.";
+        }
+        Sync(_rows, fresh);
+        EmptyBox.Visibility = _view.IsEmpty ? Visibility.Visible : Visibility.Collapsed;
+        int submitted = fresh.Count(r => r.Kind == RowKind.Submitted);
+        TotalText.Text = $"Tổng số: {fresh.Count(r => r.Kind != RowKind.NoName)} thí sinh · {submitted} bài nộp";
+    }
+
+    private void UpdateHeader(QuizRecord? record, DateTimeOffset now)
+    {
+        string pill, text, sub = "";
+        string color;
+        if (record is null)
+        {
+            (pill, color, text) = ("CHƯA MỞ CA THI", "#64748B", "Chọn đề kiểm tra, lớp ở bên trái rồi bấm [Mở ca thi]");
+            ClockLabel.Text = "THỜI GIAN LÀM BÀI";
+            ClockText.Text = int.TryParse(DurationInput.Text, out int d) ? $"{d:00}:00" : "00:00";
+        }
+        else
+        {
+            sub = $"{record.Args.Title}" + (record.ClassName is { Length: > 0 } c ? $" · Lớp {c}" : "") + $" · {record.Key.Count} câu · {record.Args.DurationMinutes} phút"
+                  + (record.ExtraMinutes > 0 ? $" (+{record.ExtraMinutes})" : "") + (record.Args.Lockdown is not null ? " · 🔒 nghiêm ngặt" : "");
+            if (record.InLobby)
+            {
+                int ready = record.Joined.Count;
+                (pill, color) = ($"PHÒNG CHỜ · CA {record.Session}", "#D97706");
+                text = $"Học sinh đang chọn tên: {ready}/{record.LobbyMachines.Count} máy sẵn sàng. Đủ thì bấm [Bắt đầu tính giờ].";
+                ClockLabel.Text = "CHƯA TÍNH GIỜ";
+                ClockText.Text = $"{record.Args.DurationMinutes:00}:00";
+            }
+            else if (record.StoppedAt is { } stopped)
+            {
+                (pill, color) = ($"ĐÃ THU BÀI · CA {record.Session}", "#475569");
+                text = "Kết quả ca này đã lưu. Bấm [Mở ca tiếp theo] cho nhóm học sinh tiếp theo của lớp.";
+                ClockLabel.Text = $"ĐÃ THU LÚC {stopped.ToLocalTime():HH:mm}";
+                ClockText.Text = Format(stopped - record.StartedAt);
+            }
+            else
+            {
+                (pill, color) = ($"ĐANG THI · CA {record.Session}", "#DC2626");
+                text = $"Đang làm bài từ {record.StartedAt.ToLocalTime():HH:mm}, hết giờ lúc {record.Deadline.ToLocalTime():HH:mm}.";
+                var left = record.Deadline - now;
+                if (left < TimeSpan.Zero) left = TimeSpan.Zero;
+                ClockLabel.Text = "THỜI GIAN CÒN LẠI";
+                ClockText.Text = Format(left);
+                ClockText.Foreground = new SolidColorBrush(left < TimeSpan.FromMinutes(5) ? Color.FromRgb(0xDC, 0x26, 0x26) : Color.FromRgb(0x1E, 0x40, 0xAF));
+            }
+        }
+        StatusPillText.Text = pill;
+        StatusPill.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(color));
+        StatusText.Text = text;
+        StatusSub.Text = sub;
+        StatusSub.Visibility = sub.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private static string Format(TimeSpan t) => t.TotalHours >= 1 ? $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}" : $"{(int)t.TotalMinutes:00}:{t.Seconds:00}";
+
+    private void UpdateStats(QuizRecord? record)
+    {
+        if (record is null)
+        {
+            foreach (var v in _statValues) v.Text = "—";
+            _statValues[0].Text = "0 / 0";
+            return;
+        }
+        double max = record.Key.Sum(k => k.Question.Points);
+        var finals = record.Results.Values.Where(r => r.Final && r.Score is not null).ToList();
+        int offline = record.LobbyMachines.Union(record.Machines, StringComparer.OrdinalIgnoreCase)
+            .Count(m => _host.RowFor(m)?.Online != true && !(record.Results.TryGetValue(m, out var r) && r.Final));
+        _statValues[0].Text = $"{record.Machines.Count} / {record.Joined.Count}";
+        _statValues[1].Text = $"{finals.Count}" + (record.Machines.Count > 0 ? $" / {record.Machines.Count}" : "");
+        _statValues[2].Text = finals.Count == 0 ? "—" : $"{finals.Average(r => r.Score!.Value):0.##}";
+        _statValues[3].Text = finals.Count == 0 ? "—" : $"{finals.Max(r => r.Score!.Value):0.##}";
+        _statValues[4].Text = finals.Count == 0 ? "—" : $"{(double)finals.Count(r => ExamPaper.ToScale10(r.Score!.Value, max) >= 5) / finals.Count:0%}";
+        _statValues[5].Text = offline.ToString();
+        _statLabels[2].Text = max == 10 ? "Điểm trung bình" : $"Điểm trung bình (/{max:0.##})";
+    }
+
+    private void UpdateButtons(QuizRecord? record)
+    {
+        bool active = record is { StoppedAt: null };
+        bool lobby = record is { InLobby: true, StoppedAt: null };
+        bool running = record is { InLobby: false, StoppedAt: null };
+        int late = record is null ? 0 : record.Joined.Keys.Count(m => !record.Machines.Contains(m, StringComparer.OrdinalIgnoreCase));
+        SetupPanel.IsEnabled = !active;
+        OpenSessionButton.IsEnabled = !active && Paper is not null;
+        OpenSessionButton.Content = active ? $"Đang có ca {record!.Session}" : RunId is null ? "Mở ca thi" : $"Mở ca tiếp theo (ca {NextSession})";
+        BeginButton.IsEnabled = lobby && record!.Joined.Count > 0;
+        BeginButton.Content = lobby ? $"Bắt đầu tính giờ ({record!.Joined.Count} HS)" : "Bắt đầu tính giờ";
+        ExtendButton.IsEnabled = running;
+        LateButton.IsEnabled = running && late > 0;
+        LateButton.Content = late > 0 ? $"Đưa HS vào thi ({late})" : "Đưa HS vào thi";
+        StopButton.IsEnabled = running;
+        CancelButton.IsEnabled = lobby;
+        MonitorButton.IsEnabled = record is { InLobby: false };
+        ExportButton.IsEnabled = (record?.RunId ?? RunId) is not null;
+    }
+
+    private enum RowKind { NoName, Ready, Late, Working, Submitted, Offline, Missed, NotYet }
+
+    private static readonly Dictionary<RowKind, Brush> KindBrush = new()
+    {
+        [RowKind.NoName] = Frozen(0x94, 0xA3, 0xB8),
+        [RowKind.Ready] = Frozen(0x05, 0x96, 0x69),
+        [RowKind.Late] = Frozen(0xD9, 0x77, 0x06),
+        [RowKind.Working] = Frozen(0x25, 0x63, 0xEB),
+        [RowKind.Submitted] = Frozen(0x16, 0xA3, 0x4A),
+        [RowKind.Offline] = Frozen(0xDC, 0x26, 0x26),
+        [RowKind.Missed] = Frozen(0xB9, 0x1C, 0x1C),
+        [RowKind.NotYet] = Frozen(0x64, 0x74, 0x8B),
+    };
+
+    private static SolidColorBrush Frozen(byte r, byte g, byte b)
+    {
+        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
+        brush.Freeze();
+        return brush;
+    }
+
+    /// <summary>Dòng của ca đang mở: mọi máy đã nhận danh sách tên / đề.</summary>
+    private List<ExamRow> SessionRows(QuizRecord record, DateTimeOffset now)
+    {
+        var rosterIndex = record.Roster.Select((n, i) => (n, i)).ToDictionary(x => QuizNames.Key(x.n), x => x.i);
+        var machines = record.LobbyMachines.Concat(record.Machines).Concat(record.Results.Keys).Distinct(StringComparer.OrdinalIgnoreCase);
+        var rows = new List<ExamRow>();
+        foreach (var m in machines)
+        {
+            record.Results.TryGetValue(m, out var r);
+            string? joined = record.Joined.GetValueOrDefault(m);
+            string name = joined ?? (r?.StudentName is { Length: > 0 } n ? n : "");
+            bool online = _host.RowFor(m)?.Online == true;
+            bool started = record.Machines.Contains(m, StringComparer.OrdinalIgnoreCase);
+            var (kind, status) = r is { Final: true } ? (RowKind.Submitted, "Đã nộp")
+                : record.StoppedAt is not null ? (started ? (RowKind.Missed, "Không nộp") : (RowKind.NotYet, "Không vào thi"))
+                : !online ? (RowKind.Offline, "Mất kết nối")
+                : started ? (RowKind.Working, r is null ? "Đang mở đề" : $"Đang làm {r.AnsweredCount}/{record.Key.Count}")
+                : joined is not null ? (record.InLobby ? (RowKind.Ready, "Sẵn sàng") : (RowKind.Late, "Sẵn sàng (chưa vào)"))
+                : (RowKind.NoName, "Chưa chọn tên");
+            var row = Fill(new ExamRow { Key = m, Machine = m, Name = name.Length > 0 ? name : "—", Kind = kind, Status = status }, record, r, m, now);
+            row.CanControl = online;
+            row.CanUnjoin = joined is not null && !started && record.StoppedAt is null;
+            if (joined is not null && record.Roster.Count > 0 && !rosterIndex.ContainsKey(QuizNames.Key(joined))) row.Warning = "Ngoài DS lớp" + (row.Warning.Length > 0 ? " · " + row.Warning : "");
+            rows.Add(row);
+        }
+        // HS đã chọn tên theo thứ tự danh sách lớp, rồi máy chưa chọn tên
+        rows = rows.OrderBy(x => x.Kind == RowKind.NoName).ThenBy(x => rosterIndex.GetValueOrDefault(QuizNames.Key(x.Name), int.MaxValue))
+            .ThenBy(x => x.Name, StringComparer.CurrentCulture).ThenBy(x => x.Machine, StringComparer.OrdinalIgnoreCase).ToList();
+        for (int i = 0; i < rows.Count; i++) rows[i].Index = i + 1;
+        return rows;
+    }
+
+    /// <summary>Dòng cả kỳ thi: mỗi HS của lớp một dòng (chưa thi cũng có), thêm HS ngoài danh sách.</summary>
+    private List<ExamRow> RunRows(string runId)
+    {
+        var sessions = _book.SessionsOf(runId);
+        if (sessions.Count == 0) return [];
+        var cls = _host.Classes().FirstOrDefault(c => c.Id == sessions[0].ClassId);
+        var now = DateTimeOffset.UtcNow;
+        return _book.RunResults(runId, cls?.Students.Select(s => s.FullName).ToList()).Select(e =>
+        {
+            if (e.Record is not { } rec) return new ExamRow { Key = "#" + e.StudentName, Index = e.Index, Name = e.StudentName, Kind = RowKind.NotYet, Status = "Chưa thi" };
+            var (kind, status) = e.Result is { Final: true } ? (RowKind.Submitted, "Đã nộp")
+                : rec.StoppedAt is not null ? (RowKind.Missed, "Không nộp")
+                : rec.InLobby ? (RowKind.Ready, "Sẵn sàng") : (RowKind.Working, "Đang thi");
+            var row = Fill(new ExamRow { Key = "#" + e.StudentName + "|" + rec.Args.Id, Index = e.Index, Name = e.StudentName, Machine = e.Machine ?? "",
+                Session = rec.Session.ToString(), Kind = kind, Status = status }, rec, e.Result, e.Machine, now);
+            if (!e.InRoster && cls is not null) row.Warning = "Ngoài DS lớp" + (row.Warning.Length > 0 ? " · " + row.Warning : "");
+            row.CanControl = false;
+            return row;
+        }).ToList();
+    }
+
+    /// <summary>Thời gian làm, giờ nộp, điểm từng phần, vi phạm.</summary>
+    private static ExamRow Fill(ExamRow row, QuizRecord record, QuizResult? r, string? machine, DateTimeOffset now)
+    {
+        row.Brush = KindBrush[row.Kind];
+        if (!record.InLobby && machine is not null && record.Machines.Contains(machine, StringComparer.OrdinalIgnoreCase))
+        {
+            var end = r is { Final: true } ? r.UpdatedAt : record.StoppedAt ?? now;
+            row.Duration = Format(end - record.StartedAt);
+        }
+        if (r is { Final: true }) row.SubmittedAt = r.UpdatedAt.ToLocalTime().ToString("HH:mm");
+        if (r is not null)
+        {
+            var b = QuizBreakdown.Of(record.Key, r);
+            row.Choice = b.HasChoice ? $"{b.Choice:0.##}" : "";
+            row.TrueFalse = b.HasTrueFalse ? $"{b.TrueFalse:0.##}" : "";
+            row.Short = b.HasShort ? $"{b.Short:0.##}" : "";
+            row.Total = r.Score is { } s ? $"{s:0.##}" : "";
+        }
+        int v = machine is null ? 0 : record.Violations(machine);
+        row.Warning = v > 0 ? $"⚠ {v} vi phạm" : "";
+        return row;
+    }
+
+    private static void Sync(ObservableCollection<ExamRow> target, List<ExamRow> fresh)
+    {
+        if (target.Count == fresh.Count && target.Select(r => r.Key).SequenceEqual(fresh.Select(r => r.Key)))
+        {
+            for (int i = 0; i < fresh.Count; i++) target[i].CopyFrom(fresh[i]);
+            return;
+        }
+        target.Clear();
+        foreach (var r in fresh) target.Add(r);
+    }
+
+    private bool MatchesSearch(ExamRow r)
+    {
+        string q = QuizNames.Key(SearchBox.Text);
+        return q.Length == 0 || QuizNames.Key(r.Name).Contains(q, StringComparison.Ordinal) || r.Machine.Contains(q, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void Search_Changed(object sender, TextChangedEventArgs e)
+    {
+        _view.Refresh();
+        EmptyBox.Visibility = _view.IsEmpty ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void View_Changed(object sender, RoutedEventArgs e)
+    {
+        if (IsLoaded) Refresh();
+    }
+
+    private void RowControl_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is ExamRow { Machine.Length: > 0 } row) _host.ControlMachine(row.Machine);
+    }
+
+    private void RowUnjoin_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not ExamRow row || Current is not { } record) return;
+        if (_book.Unjoin(record.Args.Id, row.Machine)) Log($"Gỡ tên {row.Name} khỏi máy {row.Machine}: em chọn lại tên");
+        Refresh();
+    }
+
+    private void Grid_DoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (Grid.SelectedItem is ExamRow { CanControl: true } row) _host.ControlMachine(row.Machine);
+    }
+
+    // ── Nhật ký giám sát ──
+
+    private void Log(string text)
+    {
+        _log.Insert(0, $"{DateTime.Now:HH:mm:ss}  {text}");
+        while (_log.Count > 300) _log.RemoveAt(_log.Count - 1);
+    }
+
+    private void OnJoin(QuizRecord record, string machine, string? name, string? error) => Dispatcher.BeginInvoke(() =>
+    {
+        if (record.Args.Id != _currentId) return;
+        if (error is null)
+            Log(name is null ? $"{machine}: bỏ chọn tên (chọn lại)"
+                : $"{machine}: {name} sẵn sàng" + (record.Roster.Count > 0 && !record.Roster.Any(n => QuizNames.Same(n, name)) ? " (HS ngoài danh sách lớp, tự gõ tên)" : ""));
+        else if (error == QuizJoinErrors.Taken)
+            Log($"⚠ {machine}: chọn trùng tên \"{name}\" (đã có máy khác chọn), đã từ chối");
+        else if (error == QuizJoinErrors.NotInRoster)
+            Log($"⚠ {machine}: gõ tên \"{name}\" không có trong danh sách lớp, đã từ chối");
+        else if (error != QuizJoinErrors.Started)
+            Log($"⚠ {machine}: chọn tên \"{name}\" bị từ chối ({QuizJoinErrors.Text(error)})");
+    });
+
+    /// <summary>Vi phạm thi nghiêm ngặt và mất kết nối của ca đang mở.</summary>
+    private void WatchEvents(QuizRecord? record)
+    {
+        if (record is null || record.StoppedAt is not null) return;
+        int seen = _eventsSeen.GetValueOrDefault(record.Args.Id);
+        var events = record.Events.ToList();
+        foreach (var ev in events.Skip(seen).Where(e => ExamEventKinds.IsViolation(e.Kind)))
+            Log($"⚠ {ev.Machine} ({record.Joined.GetValueOrDefault(ev.Machine) ?? "?"}): {ev.Text}");
+        _eventsSeen[record.Args.Id] = events.Count;
+        foreach (var m in record.LobbyMachines.Union(record.Machines, StringComparer.OrdinalIgnoreCase))
+        {
+            if (record.Results.TryGetValue(m, out var r) && r.Final) continue;
+            bool online = _host.RowFor(m)?.Online == true;
+            if (!online && _offline.Add(m)) Log($"⚠ {m} ({record.Joined.GetValueOrDefault(m) ?? "chưa chọn tên"}): mất kết nối");
+            else if (online && _offline.Remove(m)) Log($"{m}: kết nối lại");
+        }
+    }
+
+    // ── Cửa sổ theo dõi, xuất Excel, bình chọn ──
 
     private void Monitor_Click(object sender, RoutedEventArgs e)
     {
-        if (Current is { } record) OpenMonitor(record.Args.Id);
+        if (Current is { InLobby: false } record) OpenMonitor(record.Args.Id);
     }
 
     private void OpenMonitor(string quizId)
@@ -294,13 +795,156 @@ public partial class QuizPage : HostedPage
 
     private void Export_Click(object sender, RoutedEventArgs e)
     {
-        if (Current is not { } record) return;
+        if ((Current?.RunId ?? RunId) is { } run) ExportRun(run);
+    }
+
+    private void ExportRun(string runId)
+    {
+        var sessions = _book.SessionsOf(runId);
+        if (sessions.Count == 0) return;
+        var first = sessions[0];
         var dialog = new SaveFileDialog
         {
-            Filter = "CSV (Excel)|*.csv",
-            FileName = AssignmentLimits.SafeFolderName(record.Args.Title, "ket-qua") + $" {record.StartedAt.ToLocalTime():yyyyMMdd-HHmm}.csv",
+            Filter = "Excel (*.xlsx)|*.xlsx",
+            FileName = AssignmentLimits.SafeFolderName(first.Args.Title + (first.ClassName is { Length: > 0 } c ? " - " + c : ""), "bang-diem")
+                       + $" {first.StartedAt.ToLocalTime():yyyyMMdd}.xlsx",
         };
         if (dialog.ShowDialog(OwnerWindow) != true) return;
-        File.WriteAllText(dialog.FileName, QuizBook.ToCsv(record), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+        var cls = _host.Classes().FirstOrDefault(x => x.Id == first.ClassId);
+        try { QLPM.Reports.QuizExcel.ExportRun(dialog.FileName, sessions, _book.RunResults(runId, cls?.Students.Select(s => s.FullName).ToList())); }
+        catch (IOException ex) { MessageBox.Show(OwnerWindow!, "Không ghi được file (đang mở trong Excel?): " + ex.Message, "Xuất bảng điểm", MessageBoxButton.OK, MessageBoxImage.Warning); }
+    }
+
+    private void Poll_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new PollWindow(_host) { Owner = OwnerWindow };
+        if (window.ShowDialog() == true && window.StartedId is { } id) OpenMonitor(id);
+    }
+
+    // ═══════════════ Lịch sử ═══════════════
+
+    private sealed record HistoryItem(string? RunId, string? QuizId, string Text) { public override string ToString() => Text; }
+
+    private void Tabs_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!ReferenceEquals(e.OriginalSource, Tabs) || Tabs.SelectedIndex != 1) return;
+        var old = HistoryList.SelectedItem as HistoryItem;
+        HistoryList.Items.Clear();
+        var items = _book.Runs.Select(g => (At: g[^1].StartedAt, Item: new HistoryItem(g[0].RunId, null,
+                $"📝 {g[0].Args.Title}\n     {(g[0].ClassName is { Length: > 0 } c ? "Lớp " + c + " · " : "")}{g.Count} ca · " +
+                $"{g.Sum(r => r.Results.Values.Count(x => x.Final))} bài nộp · {g[0].StartedAt.ToLocalTime():dd/MM/yyyy}")))
+            .Concat(_book.All.Where(r => !r.IsSession).Select(r => (At: r.StartedAt, Item: new HistoryItem(null, r.Args.Id,
+                $"{(r.Args.Mode == QuizModes.Poll ? "🗳" : "🧾")} {r.Args.Title}\n     {(r.Args.Mode == QuizModes.Poll ? "Bình chọn" : "Bài thi (không theo ca)")} · " +
+                $"{r.Results.Values.Count(x => x.Final)} bài nộp · {r.StartedAt.ToLocalTime():dd/MM/yyyy HH:mm}"))))
+            .OrderByDescending(x => x.At).Select(x => x.Item);
+        foreach (var item in items) HistoryList.Items.Add(item);
+        HistoryList.SelectedItem = HistoryList.Items.OfType<HistoryItem>().FirstOrDefault(i => old is not null && i.RunId == old.RunId && i.QuizId == old.QuizId)
+                                   ?? (HistoryList.Items.Count > 0 ? HistoryList.Items[0] : null);
+        if (HistoryList.Items.Count == 0) ShowHistory(null);
+    }
+
+    private void History_Changed(object sender, SelectionChangedEventArgs e) => ShowHistory(HistoryList.SelectedItem as HistoryItem);
+
+    private void ShowHistory(HistoryItem? item)
+    {
+        HistoryExportButton.IsEnabled = HistoryMonitorButton.IsEnabled = item is not null;
+        if (item is null)
+        {
+            HistoryTitle.Text = "Chưa có kỳ thi nào";
+            HistoryInfo.Text = "Mở ca thi ở tab Tổ chức thi; kết quả mọi ca lưu ở đây.";
+            Sync(_historyRows, []);
+            return;
+        }
+        var now = DateTimeOffset.UtcNow;
+        if (item.RunId is { } run)
+        {
+            var sessions = _book.SessionsOf(run);
+            var rows = RunRows(run);
+            var finals = sessions.SelectMany(s => s.Results.Values.Where(r => r.Final && r.Score is not null)).ToList();
+            HistoryTitle.Text = sessions[0].Args.Title + (sessions[0].ClassName is { Length: > 0 } c ? " · Lớp " + c : "");
+            HistoryInfo.Text = $"{sessions.Count} ca (" + string.Join(", ", sessions.Select(s => $"ca {s.Session} lúc {s.StartedAt.ToLocalTime():dd/MM HH:mm}")) + ") · " +
+                               $"{rows.Count(r => r.Kind == RowKind.Submitted)} đã nộp · {rows.Count(r => r.Kind == RowKind.NotYet)} chưa thi" +
+                               (finals.Count > 0 ? $" · điểm TB {finals.Average(r => r.Score!.Value):0.##}" : "");
+            Sync(_historyRows, rows);
+            return;
+        }
+        if (_book.Get(item.QuizId!) is not { } record) return;
+        HistoryTitle.Text = record.Args.Title;
+        HistoryInfo.Text = (record.Args.Mode == QuizModes.Poll ? "Bình chọn nhanh" : $"Bài thi {record.Key.Count} câu") + $" · {record.StartedAt.ToLocalTime():dd/MM/yyyy HH:mm}";
+        var list = record.Machines.Concat(record.Results.Keys).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).Select((m, i) =>
+        {
+            record.Results.TryGetValue(m, out var r);
+            var (kind, status) = r is { Final: true } ? (RowKind.Submitted, "Đã nộp") : record.StoppedAt is not null ? (RowKind.Missed, "Không nộp") : (RowKind.Working, "Đang làm");
+            return Fill(new ExamRow { Key = m, Index = i + 1, Machine = m, Name = r?.StudentName ?? "—", Kind = kind, Status = status }, record, r, m, now);
+        }).ToList();
+        Sync(_historyRows, list);
+    }
+
+    private void HistoryExport_Click(object sender, RoutedEventArgs e)
+    {
+        if (HistoryList.SelectedItem is not HistoryItem item) return;
+        if (item.RunId is { } run) { ExportRun(run); return; }
+        if (_book.Get(item.QuizId!) is not { } record) return;
+        var dialog = new SaveFileDialog
+        {
+            Filter = "Excel (*.xlsx)|*.xlsx",
+            FileName = AssignmentLimits.SafeFolderName(record.Args.Title, "ket-qua") + $" {record.StartedAt.ToLocalTime():yyyyMMdd-HHmm}.xlsx",
+        };
+        if (dialog.ShowDialog(OwnerWindow) != true) return;
+        try { QLPM.Reports.QuizExcel.ExportRecord(dialog.FileName, record); }
+        catch (IOException ex) { MessageBox.Show(OwnerWindow!, "Không ghi được file (đang mở trong Excel?): " + ex.Message, "Xuất bảng điểm", MessageBoxButton.OK, MessageBoxImage.Warning); }
+    }
+
+    private void HistoryMonitor_Click(object sender, RoutedEventArgs e)
+    {
+        if (HistoryList.SelectedItem is not HistoryItem item) return;
+        string? id = item.QuizId ?? (item.RunId is { } run ? _book.SessionsOf(run).LastOrDefault(s => !s.InLobby)?.Args.Id : null);
+        if (id is not null) OpenMonitor(id);
+    }
+
+    /// <summary>Một dòng bảng giám sát / bảng điểm.</summary>
+    private sealed class ExamRow : INotifyPropertyChanged
+    {
+        private int _index;
+        private string _name = "", _session = "", _machine = "", _duration = "", _submittedAt = "", _choice = "", _trueFalse = "", _short = "",
+            _total = "", _status = "", _warning = "";
+        private Brush _brush = Brushes.Gray;
+        private bool _canControl, _canUnjoin;
+
+        public required string Key { get; init; }
+        public RowKind Kind { get; set; }
+        public int Index { get => _index; set => Set(ref _index, value); }
+        public string Name { get => _name; set => Set(ref _name, value); }
+        public string Session { get => _session; set => Set(ref _session, value); }
+        public string Machine { get => _machine; set => Set(ref _machine, value); }
+        public string Duration { get => _duration; set => Set(ref _duration, value); }
+        public string SubmittedAt { get => _submittedAt; set => Set(ref _submittedAt, value); }
+        public string Choice { get => _choice; set => Set(ref _choice, value); }
+        public string TrueFalse { get => _trueFalse; set => Set(ref _trueFalse, value); }
+        public string Short { get => _short; set => Set(ref _short, value); }
+        public string Total { get => _total; set => Set(ref _total, value); }
+        public string Status { get => _status; set => Set(ref _status, value); }
+        public string Warning { get => _warning; set => Set(ref _warning, value); }
+        public Brush StatusBrush => _brush;
+        public Brush Brush { set { if (!ReferenceEquals(_brush, value)) { _brush = value; Changed(nameof(StatusBrush)); } } }
+        public bool CanControl { get => _canControl; set => Set(ref _canControl, value); }
+        public bool CanUnjoin { get => _canUnjoin; set => Set(ref _canUnjoin, value); }
+
+        public void CopyFrom(ExamRow o)
+        {
+            Kind = o.Kind;
+            Index = o.Index; Name = o.Name; Session = o.Session; Machine = o.Machine; Duration = o.Duration; SubmittedAt = o.SubmittedAt;
+            Choice = o.Choice; TrueFalse = o.TrueFalse; Short = o.Short; Total = o.Total; Status = o.Status; Warning = o.Warning;
+            Brush = o._brush; CanControl = o.CanControl; CanUnjoin = o.CanUnjoin;
+        }
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+        private void Changed(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+        private void Set<T>(ref T field, T value, [CallerMemberName] string name = "")
+        {
+            if (EqualityComparer<T>.Default.Equals(field, value)) return;
+            field = value;
+            Changed(name);
+        }
     }
 }

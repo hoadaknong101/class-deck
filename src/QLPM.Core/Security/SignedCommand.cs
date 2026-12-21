@@ -64,6 +64,10 @@ public static class CommandTypes
     public const string QuizStart = "quiz.start";
     /// <summary>Kết thúc: máy HS nộp ngay câu trả lời hiện có. Args: <see cref="Classroom.QuizStopArgs"/>.</summary>
     public const string QuizStop = "quiz.stop";
+    /// <summary>Mở phòng chờ của một ca thi: máy HS hiện danh sách tên để chọn. Args: <see cref="Classroom.QuizLobbyArgs"/>.</summary>
+    public const string QuizLobby = "quiz.lobby";
+    /// <summary>Cộng thêm giờ cho bài thi đang làm. Args: <see cref="Classroom.QuizExtendArgs"/>.</summary>
+    public const string QuizExtend = "quiz.extend";
     /// <summary>Mở bài giảng/game HTML (gói gửi trước qua blob). Args: <see cref="Classroom.LessonArgs"/>.</summary>
     public const string LessonOpen = "lesson.open";
     /// <summary>Đóng bài giảng trên máy HS. Args: <see cref="Classroom.LessonCloseArgs"/>.</summary>

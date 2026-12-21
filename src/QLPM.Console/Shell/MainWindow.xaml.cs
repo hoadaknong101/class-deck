@@ -138,6 +138,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         string submissionsRoot = QlpmPaths.SubmissionsDir;
         _assignments = new QLPM.Core.Classroom.AssignmentBook(Path.Combine(QlpmPaths.UserDataDir, "assignments"), submissionsRoot);
         _quizzes = new QLPM.Core.Classroom.QuizBook(Path.Combine(QlpmPaths.UserDataDir, "quizzes"));
+        _quizzes.LobbyChanged += record => _ = BroadcastLobbyAsync(record);
         _quizzes.ResultChanged += (record, r) =>
         {
             if (!r.Final) return;
@@ -305,6 +306,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         };
         server.ThumbnailReceived += OnThumbnail;
         server.QuizHandler = _quizzes.Accept;
+        server.QuizJoinHandler = _quizzes.Join;
         server.ExamEventHandler = (machine, ev) =>
         {
             var accepted = _quizzes.AddEvent(machine, ev);
@@ -888,7 +890,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     private void Quiz_Click(object sender, RoutedEventArgs e)
     {
         if (SelectPage("quiz")) return;
-        OpenPage("quiz", "Thi / Bình chọn", Wpf.Ui.Controls.SymbolRegular.ClipboardTask24, new QuizPage(_quizzes, this));
+        OpenPage("quiz", "Thi trắc nghiệm", Wpf.Ui.Controls.SymbolRegular.ClipboardTask24, new QuizPage(_quizzes, this));
     }
 
     public IReadOnlyList<string> QuizTargets()
@@ -919,8 +921,110 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
 
     private async Task AutoStopAsync(QLPM.Core.Classroom.QuizRecord record)
     {
-        await Task.Delay(record.StartedAt.AddMinutes(record.Args.DurationMinutes).AddSeconds(30) - DateTimeOffset.UtcNow);
+        // GV cộng giờ thì Deadline lùi lại: chờ tiếp
+        while (record.StoppedAt is null && record.Deadline.AddSeconds(30) > DateTimeOffset.UtcNow)
+            await Task.Delay(record.Deadline.AddSeconds(30) - DateTimeOffset.UtcNow);
         if (record.StoppedAt is null) await StopQuizAsync(record);
+    }
+
+    // ───────────── Ca thi: phòng chờ, bắt đầu, cộng giờ ─────────────
+
+    public IReadOnlyList<QLPM.Core.Classroom.SchoolClass> Classes() => _classBook.Classes;
+
+    public IReadOnlyList<QLPM.Core.Classroom.ExamPaper> Papers() => _examLibrary.LoadAll();
+
+    public IReadOnlyList<string> OnlineMachines() => _rows.Where(r => r.Online).Select(r => r.MachineName).ToList();
+
+    public IReadOnlyList<string> SelectedMachines() => SelectedRows().Where(r => r.Online).Select(r => r.MachineName).ToList();
+
+    public void OpenExamLibrary() => ExamLibraryNav_Click(this, new RoutedEventArgs());
+
+    public void OpenClasses() => ClassesNav_Click(this, new RoutedEventArgs());
+
+    public async Task<int> OpenLobbyAsync(QLPM.Core.Classroom.QuizRecord record, QLPM.Core.Classroom.QuizLobbyArgs args)
+    {
+        if (_server is null) return 0;
+        _audit.Append("quiz.lobby", new { id = args.Id, run = record.RunId, session = record.Session, title = args.Title, cls = args.ClassName,
+            roster = args.Roster.Count, machines = record.LobbyMachines });
+        var results = await _server.SendCommandToManyAsync(record.LobbyMachines, CommandTypes.QuizLobby, CommandArgs.ToElement(args));
+        foreach (var (machine, result) in results)
+        {
+            if (_rowsByMachine.TryGetValue(machine, out var row))
+                row.LastResult = result.Ok ? $"Phòng chờ \"{args.Title}\" ca {args.Session}" : $"Mở phòng chờ: LỖI {result.Error}";
+            if (!result.Ok) _logger.LogWarning("{Machine}: mở phòng chờ thi lỗi: {Error}", machine, result.Error);
+        }
+        int ok = results.Count(r => r.Value.Ok);
+        _logger.LogInformation("Mở ca {Session} \"{Title}\" (lớp {Class}): phòng chờ trên {Ok}/{Total} máy.", args.Session, args.Title,
+            args.ClassName ?? "—", ok, record.LobbyMachines.Count);
+        return ok;
+    }
+
+    /// <summary>Gửi trạng thái phòng chờ (tên đã chọn) cho các máy còn ở phòng chờ của ca.</summary>
+    private async Task BroadcastLobbyAsync(QLPM.Core.Classroom.QuizRecord record)
+    {
+        if (_server is not { } server || record.StoppedAt is not null) return;
+        var taken = _quizzes.TakenNames(record);
+        var waiting = record.LobbyMachines.Where(m => !record.Machines.Contains(m, StringComparer.OrdinalIgnoreCase)).ToList();
+        await Task.WhenAll(waiting.Select(m => server.SendToManyAsync([m],
+            new QLPM.Core.Classroom.QuizLobbyMessage(record.Args.Id, record.Joined.GetValueOrDefault(m), taken))));
+    }
+
+    /// <summary>Bắt đầu (lần đầu: bắt đầu tính giờ) hoặc đưa thêm HS vừa chọn tên vào làm bài. Trả số máy nhận đề.</summary>
+    public async Task<int> BeginQuizAsync(QLPM.Core.Classroom.QuizRecord record)
+    {
+        if (_server is null || record.StoppedAt is not null) return 0;
+        bool first = record.InLobby;
+        var machines = _quizzes.Begin(record.Args.Id);
+        if (machines.Count == 0) return 0;
+        var args = record.Args;
+        if (!first)
+        {
+            // vào muộn: chỉ còn phần thời gian còn lại của ca (phút cộng thêm gửi riêng như các máy khác)
+            int left = (int)Math.Ceiling((record.StartedAt.AddMinutes(args.DurationMinutes) - DateTimeOffset.UtcNow).TotalMinutes);
+            args = args with { DurationMinutes = Math.Clamp(left, 1, 300) };
+        }
+        _audit.Append("quiz.start", new { id = args.Id, title = args.Title, mode = args.Mode, questions = args.Questions.Count, args.DurationMinutes,
+            machines, session = record.Session, late = !first });
+        var results = await _server.SendCommandToManyAsync(machines, CommandTypes.QuizStart, CommandArgs.ToElement(args));
+        foreach (var (machine, result) in results)
+        {
+            if (_rowsByMachine.TryGetValue(machine, out var row))
+                row.LastResult = result.Ok ? $"Đang làm \"{args.Title}\"" : $"Mở \"{args.Title}\": LỖI {result.Error}";
+            if (!result.Ok) _logger.LogWarning("{Machine}: mở bài thi lỗi: {Error}", machine, result.Error);
+        }
+        int ok = results.Count(r => r.Value.Ok);
+        if (!first && record.ExtraMinutes > 0)
+            await _server.SendCommandToManyAsync(machines, CommandTypes.QuizExtend,
+                CommandArgs.ToElement(new QLPM.Core.Classroom.QuizExtendArgs(args.Id, record.ExtraMinutes)));
+        _logger.LogInformation("{What} ca {Session} \"{Title}\": {Ok}/{Total} máy nhận đề.", first ? "Bắt đầu" : "Đưa thêm HS vào", record.Session,
+            args.Title, ok, machines.Count);
+        if (first)
+        {
+            _ = AutoStopAsync(record);
+            if (args.Lockdown is { BlockWeb: true } && ok > 0) await BlockWebForExamAsync();
+        }
+        return ok;
+    }
+
+    public async Task<bool> ExtendQuizAsync(QLPM.Core.Classroom.QuizRecord record, int minutes)
+    {
+        if (_server is null || _quizzes.Extend(record.Args.Id, minutes) is not { } total) return false;
+        _audit.Append("quiz.extend", new { id = record.Args.Id, extra = total });
+        var pending = record.Machines.Where(m => !(record.Results.TryGetValue(m, out var r) && r.Final)).ToList();
+        await _server.SendCommandToManyAsync(pending, CommandTypes.QuizExtend, CommandArgs.ToElement(new QLPM.Core.Classroom.QuizExtendArgs(record.Args.Id, total)));
+        _logger.LogInformation("Cộng giờ \"{Title}\" ca {Session}: thêm {Total} phút, hết giờ lúc {End:HH:mm}.", record.Args.Title, record.Session, total,
+            record.Deadline.ToLocalTime());
+        return true;
+    }
+
+    /// <summary>Hủy ca còn ở phòng chờ: đóng phòng chờ trên các máy, xóa ca.</summary>
+    public async Task CancelSessionAsync(QLPM.Core.Classroom.QuizRecord record)
+    {
+        if (_server is null || !record.InLobby) return;
+        _audit.Append("quiz.cancel", new { id = record.Args.Id, session = record.Session });
+        await _server.SendCommandToManyAsync(record.LobbyMachines, CommandTypes.QuizStop, CommandArgs.ToElement(new QLPM.Core.Classroom.QuizStopArgs(record.Args.Id)));
+        _quizzes.Cancel(record.Args.Id);
+        _logger.LogInformation("Hủy ca {Session} \"{Title}\" (chưa bắt đầu).", record.Session, record.Args.Title);
     }
 
     public StudentRow? RowFor(string machine) => _rowsByMachine.GetValueOrDefault(machine);
@@ -959,11 +1063,14 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         if (_server is null || record.StoppedAt is not null) return;
         _quizzes.Stop(record.Args.Id);
         _audit.Append("quiz.stop", new { id = record.Args.Id });
-        var pending = record.Machines.Where(m => !(record.Results.TryGetValue(m, out var r) && r.Final)).ToList();
+        int submitted = record.Machines.Count(m => record.Results.TryGetValue(m, out var r) && r.Final);
+        var pending = record.Machines.Where(m => !(record.Results.TryGetValue(m, out var r) && r.Final))
+            .Concat(record.LobbyMachines.Except(record.Machines, StringComparer.OrdinalIgnoreCase)) // máy còn ở phòng chờ: đóng phòng chờ
+            .ToList();
         if (pending.Count > 0)
             await _server.SendCommandToManyAsync(pending, CommandTypes.QuizStop, CommandArgs.ToElement(new QLPM.Core.Classroom.QuizStopArgs(record.Args.Id)));
         _logger.LogInformation("Kết thúc \"{Title}\": {Submitted}/{Total} máy đã nộp trước khi thu.", record.Args.Title,
-            record.Machines.Count - pending.Count, record.Machines.Count);
+            submitted, record.Machines.Count);
         if (record.Args.Lockdown is { BlockWeb: true }) await RestoreWebAfterExamAsync();
     }
 

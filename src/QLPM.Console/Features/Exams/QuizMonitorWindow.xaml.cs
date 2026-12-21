@@ -188,7 +188,7 @@ public partial class QuizMonitorWindow : FluentWindow
         Title = (poll ? "Theo dõi bình chọn · " : "Theo dõi bài thi · ") + record.Args.Title;
         TitleText.Text = record.Args.Title;
         ModeIcon.Symbol = poll ? SymbolRegular.PersonFeedback24 : SymbolRegular.ShieldCheckmark24;
-        SubtitleText.Text = (poll ? "Bình chọn nhanh" : $"Bài thi · {total} câu · {record.Args.DurationMinutes} phút") +
+        SubtitleText.Text = (poll ? "Bình chọn nhanh" : $"Bài thi · {total} câu · {record.Args.DurationMinutes} phút" + (record.ExtraMinutes > 0 ? $" (+{record.ExtraMinutes})" : "")) +
                             $" · {count} máy · mở lúc {record.StartedAt.ToLocalTime():HH:mm}" +
                             (poll ? "" : (record.Args.Lockdown is not null ? " · 🔒 nghiêm ngặt" : "") + (record.Args.ShuffleQuestions ? " · xáo câu" : "") + (record.Args.ShowScore ? " · HS xem điểm" : " · HS không xem điểm"));
         UpdateClock(record, poll, now);
@@ -222,7 +222,7 @@ public partial class QuizMonitorWindow : FluentWindow
             ClockText.Foreground = Brushes.White;
             return;
         }
-        var duration = TimeSpan.FromMinutes(record.Args.DurationMinutes);
+        var duration = TimeSpan.FromMinutes(record.Args.DurationMinutes + record.ExtraMinutes);
         var deadline = record.StartedAt + duration;
         var used = (record.StoppedAt ?? now) - record.StartedAt;
         var left = record.StoppedAt is null ? deadline - now : TimeSpan.Zero;

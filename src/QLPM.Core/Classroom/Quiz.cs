@@ -408,9 +408,37 @@ public sealed class QuizRecord
 {
     public required QuizStartArgs Args { get; init; }
     public required List<QuizKeyQuestion> Key { get; init; }
-    public DateTimeOffset StartedAt { get; init; }
+    /// <summary>Lúc bắt đầu tính giờ. Ca thi còn ở phòng chờ: lúc mở ca (đổi khi GV bấm Bắt đầu).</summary>
+    public DateTimeOffset StartedAt { get; set; }
     public DateTimeOffset? StoppedAt { get; set; }
+    /// <summary>Máy đã nhận đề (quiz.start).</summary>
     public List<string> Machines { get; init; } = [];
+
+    // ── Ca thi (null/rỗng với bài thi / bình chọn mở thẳng như bản cũ) ──
+    /// <summary>Kỳ thi chứa ca này: các ca cùng kỳ thi dùng chung đề, lớp; kết quả gộp theo kỳ thi.</summary>
+    public string? RunId { get; init; }
+    /// <summary>Số thứ tự ca trong kỳ thi (1, 2, …).</summary>
+    public int Session { get; init; }
+    public string? ClassId { get; init; }
+    public string? ClassName { get; init; }
+    public string? PaperId { get; init; }
+    /// <summary>Danh sách tên gửi tới máy HS để chọn (HS lớp chưa thi ở ca trước).</summary>
+    public List<string> Roster { get; init; } = [];
+    /// <summary>Cho HS không có trong danh sách tự gõ tên.</summary>
+    public bool AllowOther { get; init; }
+    /// <summary>Máy đã nhận phòng chờ (quiz.lobby).</summary>
+    public List<string> LobbyMachines { get; init; } = [];
+    /// <summary>Máy → tên HS đã chọn ở phòng chờ.</summary>
+    public Dictionary<string, string> Joined { get; init; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Ca thi đang ở phòng chờ (chưa bấm Bắt đầu).</summary>
+    public bool InLobby { get; set; }
+    public DateTimeOffset? OpenedAt { get; init; }
+    /// <summary>Phút cộng thêm (nút +5 phút).</summary>
+    public int ExtraMinutes { get; set; }
+
+    public bool IsSession => RunId is not null;
+    /// <summary>Hết giờ (bài thi đã bắt đầu).</summary>
+    public DateTimeOffset Deadline => StartedAt.AddMinutes(Args.DurationMinutes + ExtraMinutes);
     public Dictionary<string, QuizResult> Results { get; init; } = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>Sự kiện thi nghiêm ngặt (rời cửa sổ, đóng ứng dụng cấm, mất kết nối…), theo thời gian.</summary>
     public List<ExamEventRecord> Events { get; init; } = [];
@@ -426,7 +454,7 @@ public sealed record ExamEventRecord(string Machine, string Kind, string? Detail
 }
 
 /// <summary>Console: các bài thi/bình chọn và kết quả từng máy, lưu JSON; xuất CSV mở bằng Excel.</summary>
-public sealed class QuizBook
+public sealed partial class QuizBook
 {
     private readonly string _stateDir;
     private readonly TimeProvider _time;
@@ -486,6 +514,9 @@ public sealed class QuizBook
         QuizResult result;
         lock (_lock)
         {
+            // ca thi: chưa bấm Bắt đầu thì chưa nhận bài; tên là tên HS đã chọn ở phòng chờ (không tin tên máy HS gửi)
+            if (record.InLobby) return message.Final ? new QuizAckMessage(message.QuizId, false, "not-started") : null;
+            if (record.Joined.TryGetValue(machine, out var joined)) name = joined;
             if (record.Results.TryGetValue(machine, out var previous) && previous.Final)
                 return message.Final ? new QuizAckMessage(message.QuizId, true, null, previous.Score, previous.Max) : null; // đã nộp: không sửa được
             // GV đã kết thúc: chỉ nhận bản nộp cuối (máy HS tự nộp khi nhận quiz.stop), không nhận lưu tạm
