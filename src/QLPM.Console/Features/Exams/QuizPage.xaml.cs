@@ -511,18 +511,18 @@ public partial class QuizPage : HostedPage
     {
         (string Label, SymbolRegular Icon, string Color)[] specs =
         [
-            ("Đã vào thi / Sẵn sàng", SymbolRegular.PeopleQueue24, "#2563EB"),
-            ("Số bài đã nộp", SymbolRegular.DocumentCheckmark24, "#4F46E5"),
-            ("Điểm trung bình", SymbolRegular.DataBarVertical24, "#059669"),
+            ("Vào thi / Sẵn sàng", SymbolRegular.PeopleQueue24, "#2563EB"),
+            ("Đã nộp bài", SymbolRegular.DocumentCheckmark24, "#4F46E5"),
+            ("Điểm TB", SymbolRegular.DataBarVertical24, "#059669"),
             ("Điểm cao nhất", SymbolRegular.Trophy24, "#7C3AED"),
-            ("Tỷ lệ đạt (≥ 5đ)", SymbolRegular.CheckmarkCircle24, "#D97706"),
+            ("Đạt (≥ 5 điểm)", SymbolRegular.CheckmarkCircle24, "#D97706"),
             ("Mất kết nối", SymbolRegular.PlugDisconnected24, "#DC2626"),
         ];
         for (int i = 0; i < specs.Length; i++)
         {
             var color = (Color)ColorConverter.ConvertFromString(specs[i].Color);
             var brush = new SolidColorBrush(color);
-            _statLabels[i] = new TextBlock { Text = specs[i].Label, FontSize = 12, Foreground = (Brush)FindResource("TextFillColorSecondaryBrush"), TextTrimming = TextTrimming.CharacterEllipsis };
+            _statLabels[i] = new TextBlock { Text = specs[i].Label, FontSize = 12, Foreground = (Brush)FindResource("TextFillColorSecondaryBrush"), TextWrapping = TextWrapping.Wrap };
             _statValues[i] = new TextBlock { Text = "—", FontSize = 20, FontWeight = FontWeights.Bold, Foreground = brush };
             var tile = new Border
             {
@@ -538,7 +538,7 @@ public partial class QuizPage : HostedPage
             {
                 Background = (Brush)FindResource("CardBackgroundFillColorDefaultBrush"), BorderBrush = brush,
                 BorderThickness = new Thickness(4, 0, 0, 0), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 10, 10, 10),
-                Margin = new Thickness(i == 0 ? 0 : 6, 0, i == specs.Length - 1 ? 0 : 6, 0), Child = body,
+                Margin = new Thickness(4, 4, 4, 0), Child = body,
             });
         }
     }
@@ -644,7 +644,7 @@ public partial class QuizPage : HostedPage
         _statValues[3].Text = finals.Count == 0 ? "—" : $"{finals.Max(r => r.Score!.Value):0.##}";
         _statValues[4].Text = finals.Count == 0 ? "—" : $"{(double)finals.Count(r => ExamPaper.ToScale10(r.Score!.Value, max) >= 5) / finals.Count:0%}";
         _statValues[5].Text = offline.ToString();
-        _statLabels[2].Text = max == 10 ? "Điểm trung bình" : $"Điểm trung bình (/{max:0.##})";
+        _statLabels[2].Text = max == 10 ? "Điểm TB" : $"Điểm TB (/{max:0.##})";
     }
 
     private void UpdateButtons(QuizRecord? record)
@@ -657,13 +657,13 @@ public partial class QuizPage : HostedPage
         OpenSessionButton.IsEnabled = !active && Paper is not null;
         OpenSessionButton.Content = active ? $"Đang có ca {record!.Session}" : RunId is null ? "Mở ca thi" : $"Mở ca tiếp theo (ca {NextSession})";
         BeginButton.IsEnabled = lobby && record!.Joined.Count > 0;
-        BeginButton.Content = lobby ? $"Bắt đầu tính giờ ({record!.Joined.Count} HS)" : "Bắt đầu tính giờ";
+        BeginButton.Content = (_compact ? "Bắt đầu" : "Bắt đầu tính giờ") + (lobby ? $" ({record!.Joined.Count} HS)" : "");
         ExtendButton.IsEnabled = running && record!.IsPaused == false;
         PauseButton.IsEnabled = running;
-        PauseButton.Content = record is { IsPaused: true } ? "Tiếp tục" : "Tạm dừng";
+        PauseButton.Content = record is { IsPaused: true } ? "Tiếp tục" : _compact ? "Dừng" : "Tạm dừng";
         PauseButton.Icon = new SymbolIcon { Symbol = record is { IsPaused: true } ? SymbolRegular.Play24 : SymbolRegular.Pause24 };
         LateButton.IsEnabled = active;
-        LateButton.Content = late > 0 ? $"Đưa HS vào thi ({late} chờ)" : "Đưa HS vào thi";
+        LateButton.Content = (_compact ? "Đưa vào" : "Đưa HS vào thi") + (late > 0 ? $" ({late} chờ)" : "");
         bool anyFinal = record is not null && record.Results.Values.Any(r => r.Final);
         PublishScoreButton.IsEnabled = PublishReviewButton.IsEnabled = anyFinal;
         RankingButton.IsEnabled = (record?.RunId ?? RunId) is not null;
@@ -671,6 +671,46 @@ public partial class QuizPage : HostedPage
         CancelButton.IsEnabled = lobby;
         MonitorButton.IsEnabled = record is { InLobby: false };
         ExportButton.IsEnabled = (record?.RunId ?? RunId) is not null;
+    }
+
+    // ── Bố cục theo bề rộng cửa sổ ──
+
+    /// <summary>Cửa sổ hẹp: nút ghi nhãn ngắn (rê chuột xem đủ), ẩn cột phụ của bảng, cột trái hẹp lại.</summary>
+    private bool _compact;
+    private readonly Dictionary<Wpf.Ui.Controls.Button, string?> _tips = [];
+
+    private void Layout_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        double page = e.NewSize.Width;
+        SetupColumn.Width = new GridLength(page < 1250 ? 320 : 380);
+        double right = page - SetupColumn.Width.Value - 14;
+        bool compact = right < 1060;
+        // bảng: dưới ~1000 px ẩn điểm từng phần, giờ nộp, lớp, ca (rê chuột vào Tổng điểm xem điểm từng phần)
+        var minor = right < 1000 ? Visibility.Collapsed : Visibility.Visible;
+        ClassColumn.Visibility = SessionColumn.Visibility = SubmittedColumn.Visibility = minor;
+        ChoiceColumn.Visibility = TrueFalseColumn.Visibility = ShortColumn.Visibility = minor;
+        CodeColumn.Visibility = right < 720 ? Visibility.Collapsed : Visibility.Visible;
+        StatsPanel.Columns = right < 880 ? 3 : 6;
+        LogRow.Height = new GridLength(e.NewSize.Height < 760 ? 110 : 150);
+        if (compact == _compact) return;
+        _compact = compact;
+        (Wpf.Ui.Controls.Button Button, string Full, string Short)[] labels =
+        [
+            (ExtendButton, "+5 phút", "+5′"), (StopButton, "Kết thúc & thu bài", "Thu bài"), (CancelButton, "Đóng phòng chờ", "Đóng chờ"),
+            (PublishScoreButton, "Công bố điểm", "Công bố"), (PublishReviewButton, "Mở bài chữa", "Bài chữa"), (MonitorButton, "Xem màn hình HS", "Màn hình"),
+            (ExportButton, "Xuất bảng điểm Excel", "Excel"), (RankingButton, "Thống kê & xếp hạng", "Xếp hạng"), (PollButton, "Bình chọn nhanh", "Bình chọn"),
+        ];
+        foreach (var (button, full, shortText) in labels)
+        {
+            button.Content = compact ? shortText : full;
+            // nhãn ngắn: tooltip ghi lại tên đầy đủ trước lời giải thích
+            if (!_tips.ContainsKey(button)) _tips[button] = button.ToolTip as string;
+            button.ToolTip = compact ? full + (_tips[button] is { } tip ? "\n" + tip : "") : _tips[button];
+        }
+        foreach (var b in new[] { BeginButton, PauseButton, ExtendButton, LateButton, StopButton, CancelButton, PublishScoreButton, PublishReviewButton,
+                     MonitorButton, ExportButton, RankingButton, PollButton })
+            b.Padding = compact ? new Thickness(9, 6, 9, 6) : new Thickness(12, 7, 12, 7);
+        UpdateButtons(Current);
     }
 
     private enum RowKind { NoName, Ready, Late, Working, Submitted, Offline, Missed, NotYet }
@@ -1110,7 +1150,11 @@ public partial class QuizPage : HostedPage
         public string Choice { get => _choice; set => Set(ref _choice, value); }
         public string TrueFalse { get => _trueFalse; set => Set(ref _trueFalse, value); }
         public string Short { get => _short; set => Set(ref _short, value); }
-        public string Total { get => _total; set => Set(ref _total, value); }
+        public string Total { get => _total; set { if (_total != value) { _total = value; Changed(nameof(Total)); Changed(nameof(TotalTip)); } } }
+        /// <summary>Điểm từng phần (cột TN / Đ/S / TL ngắn bị ẩn khi cửa sổ hẹp).</summary>
+        public string? TotalTip => Total.Length == 0 ? null
+            : string.Join(" · ", new[] { ("Trắc nghiệm", Choice), ("Đúng/Sai", TrueFalse), ("Trả lời ngắn", Short) }.Where(x => x.Item2.Length > 0).Select(x => $"{x.Item1}: {x.Item2}"))
+              is { Length: > 0 } parts ? parts : null;
         public string Status { get => _status; set => Set(ref _status, value); }
         public string Warning { get => _warning; set => Set(ref _warning, value); }
         public Brush StatusBrush => _brush;

@@ -97,9 +97,9 @@
                     <TextBlock Text="1. Tổ chức thi &amp; giám sát trực tiếp"/>
                 </StackPanel>
             </TabItem.Header>
-            <Grid Margin="0,0,0,8">
+            <Grid x:Name="SessionLayout" Margin="0,0,0,8" SizeChanged="Layout_SizeChanged">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="380"/>
+                    <ColumnDefinition x:Name="SetupColumn" Width="380"/>
                     <ColumnDefinition Width="14"/>
                     <ColumnDefinition/>
                 </Grid.ColumnDefinitions>
@@ -245,8 +245,8 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                        <RowDefinition Height="130"/>
+                        <RowDefinition Height="*" MinHeight="220"/>
+                        <RowDefinition x:Name="LogRow" Height="150"/>
                     </Grid.RowDefinitions>
 
                     <!-- Trạng thái ca + đồng hồ -->
@@ -273,7 +273,7 @@
                     </Border>
 
                     <!-- Số liệu nhanh (dựng trong code) -->
-                    <UniformGrid x:Name="StatsPanel" Grid.Row="1" Columns="6" Margin="0,12,0,0"/>
+                    <UniformGrid x:Name="StatsPanel" Grid.Row="1" Columns="6" Margin="-4,8,-4,0"/>
 
                     <!-- Thao tác: hàng 1 điều khiển ca, hàng 2 kết quả -->
                     <StackPanel Grid.Row="2" Margin="0,12,0,4">
@@ -306,7 +306,7 @@
                                    ToolTip="Bảng điểm cả kỳ thi (mọi ca) và đáp án từng học sinh"/>
                                 <ui:Button x:Name="RankingButton" Style="{StaticResource AmberButton}" Icon="{ui:SymbolIcon Trophy24}" Content="Thống kê &amp; xếp hạng" Click="Ranking_Click"
                                    ToolTip="Bảng thành tích cả kỳ thi: bục 3 hạng, phổ điểm, xếp loại; chiếu toàn màn hình, in, xuất Excel"/>
-                                <ui:Button Style="{StaticResource ToolButton}" Icon="{ui:SymbolIcon PersonFeedback24}" Content="Bình chọn nhanh" Click="Poll_Click"
+                                <ui:Button x:Name="PollButton" Style="{StaticResource ToolButton}" Icon="{ui:SymbolIcon PersonFeedback24}" Content="Bình chọn nhanh" Click="Poll_Click"
                                    ToolTip="Hỏi nhanh một câu trên các máy, xem kết quả ngay (không chấm điểm)"/>
                             </WrapPanel>
                         </DockPanel>
@@ -334,20 +334,26 @@
                             <Grid>
                                 <DataGrid x:Name="Grid" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False"
                                           ColumnHeaderStyle="{StaticResource MonitorHeader}" GridLinesVisibility="Horizontal" RowHeight="34"
-                                          MouseDoubleClick="Grid_DoubleClick" SelectionMode="Single">
+                                          MouseDoubleClick="Grid_DoubleClick" SelectionMode="Single" HorizontalScrollBarVisibility="Auto">
                                     <DataGrid.Columns>
-                                        <DataGridTextColumn Header="STT" Binding="{Binding Index}" Width="52"/>
+                                        <DataGridTextColumn Header="STT" Binding="{Binding Index}" Width="52" MinWidth="52"/>
                                         <DataGridTextColumn Header="Họ và tên thí sinh" Binding="{Binding Name}" Width="*" MinWidth="170" ElementStyle="{StaticResource TrimCell}"/>
-                                        <DataGridTextColumn Header="Mã đề" Binding="{Binding Code}" Width="64"/>
-                                        <DataGridTextColumn Header="Lớp" Binding="{Binding ClassName}" Width="60"/>
-                                        <DataGridTextColumn Header="Ca" Binding="{Binding Session}" Width="44"/>
-                                        <DataGridTextColumn Header="Máy tính" Binding="{Binding Machine}" Width="140" ElementStyle="{StaticResource TrimCell}"/>
-                                        <DataGridTextColumn Header="TG làm" Binding="{Binding Duration}" Width="72"/>
-                                        <DataGridTextColumn Header="Nộp lúc" Binding="{Binding SubmittedAt}" Width="72"/>
-                                        <DataGridTextColumn Header="TN" Binding="{Binding Choice}" Width="56"/>
-                                        <DataGridTextColumn Header="Đ/S" Binding="{Binding TrueFalse}" Width="56"/>
-                                        <DataGridTextColumn Header="TL ngắn" Binding="{Binding Short}" Width="70"/>
-                                        <DataGridTextColumn Header="Tổng điểm" Binding="{Binding Total}" Width="86" FontWeight="Bold"/>
+                                        <DataGridTextColumn x:Name="CodeColumn" Header="Mã đề" Binding="{Binding Code}" Width="64" MinWidth="64"/>
+                                        <DataGridTextColumn x:Name="ClassColumn" Header="Lớp" Binding="{Binding ClassName}" Width="60" MinWidth="60"/>
+                                        <DataGridTextColumn x:Name="SessionColumn" Header="Ca" Binding="{Binding Session}" Width="44" MinWidth="44"/>
+                                        <DataGridTextColumn Header="Máy tính" Binding="{Binding Machine}" Width="140" MinWidth="140" ElementStyle="{StaticResource TrimCell}"/>
+                                        <DataGridTextColumn Header="TG làm" Binding="{Binding Duration}" Width="72" MinWidth="72"/>
+                                        <DataGridTextColumn x:Name="SubmittedColumn" Header="Nộp lúc" Binding="{Binding SubmittedAt}" Width="72" MinWidth="72"/>
+                                        <DataGridTextColumn x:Name="ChoiceColumn" Header="TN" Binding="{Binding Choice}" Width="56" MinWidth="56"/>
+                                        <DataGridTextColumn x:Name="TrueFalseColumn" Header="Đ/S" Binding="{Binding TrueFalse}" Width="56" MinWidth="56"/>
+                                        <DataGridTextColumn x:Name="ShortColumn" Header="TL ngắn" Binding="{Binding Short}" Width="70" MinWidth="70"/>
+                                        <DataGridTextColumn Header="Tổng điểm" Binding="{Binding Total}" Width="86" MinWidth="86" FontWeight="Bold">
+                                            <DataGridTextColumn.CellStyle>
+                                                <Style TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
+                                                    <Setter Property="ToolTip" Value="{Binding TotalTip}"/>
+                                                </Style>
+                                            </DataGridTextColumn.CellStyle>
+                                        </DataGridTextColumn>
                                         <DataGridTemplateColumn Header="Trạng thái" Width="150">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>
@@ -357,7 +363,7 @@
                                                 </DataTemplate>
                                             </DataGridTemplateColumn.CellTemplate>
                                         </DataGridTemplateColumn>
-                                        <DataGridTextColumn Header="Cảnh báo" Binding="{Binding Warning}" Width="140" Foreground="#B91C1C" ElementStyle="{StaticResource TrimCell}"/>
+                                        <DataGridTextColumn Header="Cảnh báo" Binding="{Binding Warning}" Width="140" MinWidth="140" Foreground="#B91C1C" ElementStyle="{StaticResource TrimCell}"/>
                                         <DataGridTemplateColumn Header="Thao tác" Width="150">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>
@@ -392,7 +398,20 @@
                                            Text="Nhật ký giám sát phòng thi (chọn tên, chọn trùng tên, học sinh ngoài danh sách, rời cửa sổ thi, mất kết nối)"/>
                             </StackPanel>
                             <ListBox x:Name="LogList" Background="Transparent" BorderThickness="0" FontSize="12" Foreground="#78350F"
-                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                <!-- dòng nhật ký gọn: một dòng chữ, không đệm như mục chọn -->
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="ListBoxItem">
+                                                    <TextBlock Text="{Binding}" TextWrapping="Wrap" Padding="2,2" Foreground="#78350F"/>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                            </ListBox>
                         </DockPanel>
                     </Border>
                 </Grid>
