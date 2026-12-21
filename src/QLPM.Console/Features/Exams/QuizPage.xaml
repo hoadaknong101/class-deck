@@ -16,6 +16,7 @@
             <Setter Property="FontSize" Value="14"/>
         </Style>
         <Style x:Key="FieldLabel" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap"/>
             <Setter Property="Margin" Value="0,12,0,5"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
@@ -72,6 +73,9 @@
             <Setter Property="VerticalAlignment" Value="Top"/>
             <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
         </Style>
+        <DataTemplate x:Key="TrimItem">
+            <TextBlock Text="{Binding Mode=OneWay}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Mode=OneWay}"/>
+        </DataTemplate>
         <Style x:Key="TrimCell" TargetType="TextBlock">
             <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
@@ -122,7 +126,7 @@
                                     <TextBlock Text="1. Chọn đề kiểm tra &amp; danh sách lớp" Style="{StaticResource SectionText}" Foreground="#3730A3"/>
                                 </Border>
                                 <TextBlock Text="Đề kiểm tra sẽ phát (từ Thư viện đề thi):" Style="{StaticResource FieldLabel}"/>
-                                <ComboBox x:Name="PaperBox" SelectionChanged="Paper_Changed" AutomationProperties.Name="Đề kiểm tra"/>
+                                <ComboBox x:Name="PaperBox" ItemTemplate="{StaticResource TrimItem}" SelectionChanged="Paper_Changed" AutomationProperties.Name="Đề kiểm tra"/>
                                 <TextBlock x:Name="PaperInfo" Style="{StaticResource FieldHint}"/>
                                 <WrapPanel>
                                     <ui:Button Style="{StaticResource SmallButton}" Icon="{ui:SymbolIcon Eye24}" Content="Xem trước" Click="Preview_Click"/>
@@ -133,14 +137,14 @@
                                 </WrapPanel>
 
                                 <TextBlock Text="Danh sách lớp dự thi (để học sinh chọn đúng tên):" Style="{StaticResource FieldLabel}"/>
-                                <ComboBox x:Name="ClassBox" SelectionChanged="Class_Changed" AutomationProperties.Name="Lớp dự thi"/>
+                                <ComboBox x:Name="ClassBox" ItemTemplate="{StaticResource TrimItem}" SelectionChanged="Class_Changed" AutomationProperties.Name="Lớp dự thi"/>
                                 <WrapPanel>
                                     <ui:Button Style="{StaticResource SmallButton}" Icon="{ui:SymbolIcon PeopleCommunity24}" Content="Quản lý lớp" Click="Classes_Click"
                                                ToolTip="Thêm lớp, nhập danh sách học sinh từ Excel (vnEdu), xếp máy"/>
                                 </WrapPanel>
 
                                 <TextBlock Text="Kỳ thi (một lớp thi nhiều ca, kết quả gộp lại):" Style="{StaticResource FieldLabel}"/>
-                                <ComboBox x:Name="RunBox" SelectionChanged="Run_Changed" AutomationProperties.Name="Kỳ thi"/>
+                                <ComboBox x:Name="RunBox" ItemTemplate="{StaticResource TrimItem}" SelectionChanged="Run_Changed" AutomationProperties.Name="Kỳ thi"/>
                                 <TextBlock x:Name="RunInfo" Style="{StaticResource FieldHint}"/>
 
                                 <TextBlock Text="Phạm vi máy nhận đề:" Style="{StaticResource FieldLabel}"/>
@@ -211,11 +215,13 @@
                                 </StackPanel>
                                 <TextBlock Style="{StaticResource FieldHint}" Text="Quá thời gian này thì GV bấm [Đưa HS vào thi]. HS vào muộn vẫn hết giờ cùng cả ca."/>
                                 <Separator Margin="0,10,0,6"/>
-                                <CheckBox x:Name="ShowScore" Style="{StaticResource OptionCheck}" IsChecked="True" Content="Hiện điểm số ngay sau khi học sinh bấm Nộp bài"/>
+                                <CheckBox x:Name="ShowScore" Style="{StaticResource OptionCheck}" IsChecked="True">
+                                    <TextBlock TextWrapping="Wrap" Text="Hiện điểm số ngay sau khi học sinh bấm Nộp bài"/>
+                                </CheckBox>
                                 <TextBlock Text="Cho học sinh xem lại chi tiết bài làm:" Style="{StaticResource FieldLabel}" Margin="0,8,0,5"/>
                                 <ComboBox x:Name="ReviewModeBox" SelectedIndex="1" AutomationProperties.Name="Cho học sinh xem lại bài">
                                     <ComboBoxItem Content="Không cho xem lại" Tag="none"/>
-                                    <ComboBoxItem Content="Chỉ hiện Đúng/Sai của HS (không lộ đáp án)" Tag="marks"/>
+                                    <ComboBoxItem Content="Chỉ Đúng/Sai (không lộ đáp án)" Tag="marks"/>
                                     <ComboBoxItem Content="Hiện đáp án đúng" Tag="answers"/>
                                     <ComboBoxItem Content="Hiện đáp án đúng và lời giải" Tag="full"/>
                                 </ComboBox>
@@ -239,8 +245,9 @@
                     </DockPanel>
                 </Border>
 
-                <!-- ───── Cột phải: theo dõi ca thi ───── -->
-                <Grid Grid.Column="2">
+                <!-- ───── Cột phải: theo dõi ca thi. Cửa sổ quá thấp thì cuộn dọc, bảng và nhật ký không bị che (chiều cao đặt trong Layout_SizeChanged) ───── -->
+                <ScrollViewer x:Name="MonitorScroll" Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <Grid x:Name="MonitorPanel">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
@@ -264,7 +271,7 @@
                             <Border x:Name="StatusPill" CornerRadius="6" Padding="12,6" Background="#64748B" VerticalAlignment="Center" Margin="0,0,14,0">
                                 <TextBlock x:Name="StatusPillText" Foreground="White" FontWeight="Bold" FontSize="13" Text="CHƯA MỞ CA THI"/>
                             </Border>
-                            <StackPanel VerticalAlignment="Center">
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,14,0">
                                 <TextBlock x:Name="StatusText" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"
                                            Text="Chọn đề, lớp ở bên trái rồi bấm [Mở ca thi]"/>
                                 <TextBlock x:Name="StatusSub" Style="{StaticResource HintText}" FontSize="13" TextWrapping="Wrap" Margin="0,2,0,0"/>
@@ -278,7 +285,7 @@
                     <!-- Thao tác: hàng 1 điều khiển ca, hàng 2 kết quả -->
                     <StackPanel Grid.Row="2" Margin="0,12,0,4">
                         <DockPanel>
-                            <TextBlock Text="Ca thi" Style="{StaticResource ToolGroupLabel}"/>
+                            <TextBlock x:Name="SessionGroupLabel" Text="Ca thi" Style="{StaticResource ToolGroupLabel}"/>
                             <WrapPanel>
                                 <ui:Button x:Name="BeginButton" Style="{StaticResource GreenButton}" Icon="{ui:SymbolIcon Play24}" Content="Bắt đầu tính giờ"
                                    Click="Begin_Click" ToolTip="Đưa các học sinh đã chọn tên vào đề thi và bắt đầu tính giờ"/>
@@ -294,7 +301,7 @@
                             </WrapPanel>
                         </DockPanel>
                         <DockPanel>
-                            <TextBlock Text="Kết quả" Style="{StaticResource ToolGroupLabel}"/>
+                            <TextBlock x:Name="ResultGroupLabel" Text="Kết quả" Style="{StaticResource ToolGroupLabel}"/>
                             <WrapPanel>
                                 <ui:Button x:Name="PublishScoreButton" Style="{StaticResource ToolButton}" Icon="{ui:SymbolIcon Megaphone24}" Content="Công bố điểm" Click="PublishScore_Click"
                                    ToolTip="Gửi điểm tới máy các học sinh đã nộp bài"/>
@@ -334,37 +341,38 @@
                             <Grid>
                                 <DataGrid x:Name="Grid" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False"
                                           ColumnHeaderStyle="{StaticResource MonitorHeader}" GridLinesVisibility="Horizontal" RowHeight="34"
-                                          MouseDoubleClick="Grid_DoubleClick" SelectionMode="Single" HorizontalScrollBarVisibility="Auto">
+                                          MouseDoubleClick="Grid_DoubleClick" SelectionMode="Single" HorizontalScrollBarVisibility="Auto" FrozenColumnCount="2">
                                     <DataGrid.Columns>
-                                        <DataGridTextColumn Header="STT" Binding="{Binding Index}" Width="52" MinWidth="52"/>
-                                        <DataGridTextColumn Header="Họ và tên thí sinh" Binding="{Binding Name}" Width="*" MinWidth="170" ElementStyle="{StaticResource TrimCell}"/>
+                                        <DataGridTextColumn Header="STT" Binding="{Binding Index}" Width="46" MinWidth="46"/>
+                                        <DataGridTextColumn Header="Họ và tên thí sinh" Binding="{Binding Name}" Width="3*" MinWidth="140" ElementStyle="{StaticResource TrimCell}"/>
                                         <DataGridTextColumn x:Name="CodeColumn" Header="Mã đề" Binding="{Binding Code}" Width="64" MinWidth="64"/>
                                         <DataGridTextColumn x:Name="ClassColumn" Header="Lớp" Binding="{Binding ClassName}" Width="60" MinWidth="60"/>
                                         <DataGridTextColumn x:Name="SessionColumn" Header="Ca" Binding="{Binding Session}" Width="44" MinWidth="44"/>
-                                        <DataGridTextColumn Header="Máy tính" Binding="{Binding Machine}" Width="140" MinWidth="140" ElementStyle="{StaticResource TrimCell}"/>
-                                        <DataGridTextColumn Header="TG làm" Binding="{Binding Duration}" Width="72" MinWidth="72"/>
+                                        <DataGridTextColumn Header="Máy tính" Binding="{Binding Machine}" Width="2*" MinWidth="126" MaxWidth="180" ElementStyle="{StaticResource TrimCell}"/>
+                                        <DataGridTextColumn Header="TG làm" Binding="{Binding Duration}" Width="68" MinWidth="68"/>
                                         <DataGridTextColumn x:Name="SubmittedColumn" Header="Nộp lúc" Binding="{Binding SubmittedAt}" Width="72" MinWidth="72"/>
                                         <DataGridTextColumn x:Name="ChoiceColumn" Header="TN" Binding="{Binding Choice}" Width="56" MinWidth="56"/>
                                         <DataGridTextColumn x:Name="TrueFalseColumn" Header="Đ/S" Binding="{Binding TrueFalse}" Width="56" MinWidth="56"/>
                                         <DataGridTextColumn x:Name="ShortColumn" Header="TL ngắn" Binding="{Binding Short}" Width="70" MinWidth="70"/>
                                         <DataGridTextColumn Header="Tổng điểm" Binding="{Binding Total}" Width="86" MinWidth="86" FontWeight="Bold">
-                                            <DataGridTextColumn.CellStyle>
-                                                <Style TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
+                                            <DataGridTextColumn.ElementStyle>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="VerticalAlignment" Value="Center"/>
                                                     <Setter Property="ToolTip" Value="{Binding TotalTip}"/>
                                                 </Style>
-                                            </DataGridTextColumn.CellStyle>
+                                            </DataGridTextColumn.ElementStyle>
                                         </DataGridTextColumn>
-                                        <DataGridTemplateColumn Header="Trạng thái" Width="150">
+                                        <DataGridTemplateColumn Header="Trạng thái" Width="124" MinWidth="124">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>
                                                     <Border CornerRadius="10" Padding="8,2" Background="{Binding StatusBrush}" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                                        <TextBlock Text="{Binding Status}" Foreground="White" FontSize="12" FontWeight="SemiBold"/>
+                                                        <TextBlock Text="{Binding Status}" ToolTip="{Binding Status}" TextTrimming="CharacterEllipsis" Foreground="White" FontSize="12" FontWeight="SemiBold"/>
                                                     </Border>
                                                 </DataTemplate>
                                             </DataGridTemplateColumn.CellTemplate>
                                         </DataGridTemplateColumn>
-                                        <DataGridTextColumn Header="Cảnh báo" Binding="{Binding Warning}" Width="140" MinWidth="140" Foreground="#B91C1C" ElementStyle="{StaticResource TrimCell}"/>
-                                        <DataGridTemplateColumn Header="Thao tác" Width="150">
+                                        <DataGridTextColumn Header="Cảnh báo" Binding="{Binding Warning}" Width="2*" MinWidth="100" Foreground="#B91C1C" ElementStyle="{StaticResource TrimCell}"/>
+                                        <DataGridTemplateColumn Header="Thao tác" Width="130" MinWidth="130">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>
                                                     <StackPanel Orientation="Horizontal">
@@ -392,11 +400,11 @@
                     <!-- Nhật ký giám sát -->
                     <Border Grid.Row="4" Margin="0,12,0,0" CornerRadius="8" BorderThickness="1" Padding="14,10" Background="#FFFBEB" BorderBrush="#FCD34D">
                         <DockPanel>
-                            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
                                 <ui:SymbolIcon Symbol="Warning24" Filled="True" Foreground="#D97706" Margin="0,0,6,0"/>
-                                <TextBlock FontWeight="SemiBold" Foreground="#92400E" FontSize="13"
+                                <TextBlock FontWeight="SemiBold" Foreground="#92400E" FontSize="13" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
                                            Text="Nhật ký giám sát phòng thi (chọn tên, chọn trùng tên, học sinh ngoài danh sách, rời cửa sổ thi, mất kết nối)"/>
-                            </StackPanel>
+                            </DockPanel>
                             <ListBox x:Name="LogList" Background="Transparent" BorderThickness="0" FontSize="12" Foreground="#78350F"
                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                                 <!-- dòng nhật ký gọn: một dòng chữ, không đệm như mục chọn -->
@@ -415,6 +423,7 @@
                         </DockPanel>
                     </Border>
                 </Grid>
+                </ScrollViewer>
             </Grid>
         </TabItem>
 

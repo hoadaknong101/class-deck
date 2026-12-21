@@ -80,6 +80,7 @@ public partial class QuizPage : HostedPage
     private readonly Dictionary<string, int> _eventsSeen = new(StringComparer.Ordinal);
     private readonly TextBlock[] _statValues = new TextBlock[6];
     private readonly TextBlock[] _statLabels = new TextBlock[6];
+    private readonly Border[] _statTiles = new Border[6];
     private List<ExamPaper> _papers = [];
     /// <summary>Ca thi đang mở trên trang (phòng chờ / đang thi / vừa thu bài).</summary>
     private string? _currentId;
@@ -530,6 +531,7 @@ public partial class QuizPage : HostedPage
                 Background = new SolidColorBrush(Color.FromArgb(0x26, color.R, color.G, color.B)),
                 Child = new SymbolIcon { Symbol = specs[i].Icon, Filled = true, FontSize = 18, Foreground = brush, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
             };
+            _statTiles[i] = tile;
             var body = new DockPanel();
             DockPanel.SetDock(tile, Dock.Left);
             body.Children.Add(tile);
@@ -676,8 +678,19 @@ public partial class QuizPage : HostedPage
     // ── Bố cục theo bề rộng cửa sổ ──
 
     /// <summary>Cửa sổ hẹp: nút ghi nhãn ngắn (rê chuột xem đủ), ẩn cột phụ của bảng, cột trái hẹp lại.</summary>
-    private bool _compact;
+    private bool _compact, _minorHidden, _codeHidden;
     private readonly Dictionary<Wpf.Ui.Controls.Button, string?> _tips = [];
+
+    /// <summary>Hẹp: ẩn điểm từng phần, giờ nộp, lớp (rê chuột vào Tổng điểm xem điểm từng phần). Cột Ca chỉ có số khi xem cả kỳ thi.</summary>
+    private void UpdateColumns()
+    {
+        var minor = _minorHidden ? Visibility.Collapsed : Visibility.Visible;
+        ClassColumn.Visibility = SubmittedColumn.Visibility = minor;
+        ChoiceColumn.Visibility = TrueFalseColumn.Visibility = ShortColumn.Visibility = minor;
+        bool run = ViewRun.IsChecked == true;
+        SessionColumn.Visibility = run ? Visibility.Visible : Visibility.Collapsed;
+        CodeColumn.Visibility = _codeHidden || (run && _minorHidden) ? Visibility.Collapsed : Visibility.Visible;
+    }
 
     private void Layout_SizeChanged(object sender, SizeChangedEventArgs e)
     {
@@ -685,13 +698,16 @@ public partial class QuizPage : HostedPage
         SetupColumn.Width = new GridLength(page < 1250 ? 320 : 380);
         double right = page - SetupColumn.Width.Value - 14;
         bool compact = right < 1060;
-        // bảng: dưới ~1000 px ẩn điểm từng phần, giờ nộp, lớp, ca (rê chuột vào Tổng điểm xem điểm từng phần)
-        var minor = right < 1000 ? Visibility.Collapsed : Visibility.Visible;
-        ClassColumn.Visibility = SessionColumn.Visibility = SubmittedColumn.Visibility = minor;
-        ChoiceColumn.Visibility = TrueFalseColumn.Visibility = ShortColumn.Visibility = minor;
-        CodeColumn.Visibility = right < 720 ? Visibility.Collapsed : Visibility.Visible;
-        StatsPanel.Columns = right < 880 ? 3 : 6;
-        LogRow.Height = new GridLength(e.NewSize.Height < 760 ? 110 : 150);
+        // nút xếp gọn trong một hàng: hẹp nữa thì bỏ nhãn nhóm
+        SessionGroupLabel.Visibility = ResultGroupLabel.Visibility = right < 760 ? Visibility.Collapsed : Visibility.Visible;
+        foreach (var tile in _statTiles) tile.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        // thấp hơn mức này thì cả cột phải cuộn dọc thay vì che mất bảng và nhật ký
+        bool scrolls = e.NewSize.Height < 640;
+        MonitorPanel.Height = scrolls ? 780 : e.NewSize.Height;
+        MonitorPanel.Margin = new Thickness(0, 0, scrolls ? 14 : 0, 0);
+        _minorHidden = right < 1000;
+        _codeHidden = right < 720;
+        UpdateColumns();
         if (compact == _compact) return;
         _compact = compact;
         (Wpf.Ui.Controls.Button Button, string Full, string Short)[] labels =
@@ -709,7 +725,10 @@ public partial class QuizPage : HostedPage
         }
         foreach (var b in new[] { BeginButton, PauseButton, ExtendButton, LateButton, StopButton, CancelButton, PublishScoreButton, PublishReviewButton,
                      MonitorButton, ExportButton, RankingButton, PollButton })
-            b.Padding = compact ? new Thickness(9, 6, 9, 6) : new Thickness(12, 7, 12, 7);
+        {
+            b.Padding = compact ? new Thickness(8, 6, 8, 6) : new Thickness(12, 7, 12, 7);
+            b.Margin = compact ? new Thickness(0, 0, 5, 8) : new Thickness(0, 0, 8, 8);
+        }
         UpdateButtons(Current);
     }
 
@@ -841,7 +860,9 @@ public partial class QuizPage : HostedPage
 
     private void View_Changed(object sender, RoutedEventArgs e)
     {
-        if (IsLoaded) Refresh();
+        if (!IsLoaded) return;
+        UpdateColumns();
+        Refresh();
     }
 
     private void RowControl_Click(object sender, RoutedEventArgs e)
