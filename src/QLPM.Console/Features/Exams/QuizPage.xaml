@@ -40,6 +40,43 @@
             <Setter Property="Padding" Value="12,7"/>
             <Setter Property="Margin" Value="0,0,8,8"/>
         </Style>
+        <!-- Nút chính tô màu: nền đậm chữ trắng (tương phản ≥ 4,5:1); khi khóa thì xám như các nút khác -->
+        <Style x:Key="SolidToolButton" TargetType="ui:Button" BasedOn="{StaticResource ToolButton}">
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="PressedForeground" Value="White"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Style.Triggers>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Background" Value="{DynamicResource ControlFillColorDisabledBrush}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}"/>
+                    <Setter Property="FontWeight" Value="Normal"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="GreenButton" TargetType="ui:Button" BasedOn="{StaticResource SolidToolButton}">
+            <Setter Property="Background" Value="#15803D"/>
+            <Setter Property="MouseOverBackground" Value="#166534"/>
+            <Setter Property="PressedBackground" Value="#14532D"/>
+        </Style>
+        <Style x:Key="AmberButton" TargetType="ui:Button" BasedOn="{StaticResource SolidToolButton}">
+            <Setter Property="Background" Value="#B45309"/>
+            <Setter Property="MouseOverBackground" Value="#92400E"/>
+            <Setter Property="PressedBackground" Value="#78350F"/>
+        </Style>
+        <Style x:Key="ToolGroupLabel" TargetType="TextBlock">
+            <Setter Property="Width" Value="64"/>
+            <Setter Property="Margin" Value="0,9,4,0"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="VerticalAlignment" Value="Top"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
+        </Style>
+        <Style x:Key="TrimCell" TargetType="TextBlock">
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+        </Style>
         <!-- Tiêu đề cột của bảng giám sát: nền xanh đậm chữ trắng -->
         <Style x:Key="MonitorHeader" TargetType="DataGridColumnHeader">
             <Setter Property="Background" Value="#1E3A8A"/>
@@ -117,10 +154,13 @@
                                 <Border Style="{StaticResource SectionBar}" Background="#F5F3FF" BorderBrush="#7C3AED">
                                     <TextBlock Text="2. Thời gian &amp; trộn đề" Style="{StaticResource SectionText}" Foreground="#5B21B6"/>
                                 </Border>
-                                <DockPanel Margin="0,10,0,4">
-                                    <TextBlock Text="Thời gian (phút):" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,10,0"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                    <TextBlock Text="Thời gian làm bài:" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,10,0"/>
                                     <ui:TextBox x:Name="DurationInput" Width="70" Text="45" MaxLength="3" AutomationProperties.Name="Thời gian làm bài (phút)"/>
-                                    <ComboBox x:Name="VariantBox" Margin="10,0,0,0" SelectedIndex="0" AutomationProperties.Name="Cách trộn đề"
+                                    <TextBlock Text="phút" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                </StackPanel>
+                                <TextBlock Text="Mã đề / cách trộn đề:" Style="{StaticResource FieldLabel}"/>
+                                    <ComboBox x:Name="VariantBox" SelectedIndex="0" AutomationProperties.Name="Cách trộn đề"
                                               ToolTip="Mã đề: các máy cạnh nhau nhận mã đề khác nhau (101, 102…), cùng mã đề thì cùng thứ tự câu">
                                         <ComboBoxItem Content="Mỗi HS 1 đề trộn riêng" Tag="student"/>
                                         <ComboBoxItem Content="2 mã đề (101–102)" Tag="2"/>
@@ -130,7 +170,6 @@
                                         <ComboBoxItem Content="8 mã đề (101–108)" Tag="8"/>
                                         <ComboBoxItem Content="Cả phòng một đề (không trộn)" Tag="none"/>
                                     </ComboBox>
-                                </DockPanel>
                                 <CheckBox x:Name="ShuffleQ" Style="{StaticResource OptionCheck}" IsChecked="True" Content="Đảo câu trong từng phần"
                                           ToolTip="Mỗi máy nhận thứ tự câu khác nhau, các PHẦN giữ nguyên thứ tự"/>
                                 <CheckBox x:Name="ShuffleC" Style="{StaticResource OptionCheck}" IsChecked="True" Content="Đảo phương án A–D"
@@ -164,11 +203,13 @@
                                 <CheckBox x:Name="SaveProgressCheck" Style="{StaticResource OptionCheck}" IsChecked="True">
                                     <TextBlock TextWrapping="Wrap" Text="Lưu kỳ thi này vào Hồ sơ theo dõi tiến bộ học sinh"/>
                                 </CheckBox>
-                                <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                                    <TextBlock Text="HS chọn tên muộn tự vào thi trong" VerticalAlignment="Center"/>
-                                    <ui:TextBox x:Name="LateLimitInput" Width="56" Text="10" MaxLength="3" Margin="6,0,6,0" AutomationProperties.Name="Giới hạn vào trễ (phút)"/>
+                                <TextBlock Text="Học sinh vào muộn (chọn tên sau khi đã bắt đầu):" Style="{StaticResource FieldLabel}"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="Tự vào thi trong" VerticalAlignment="Center"/>
+                                    <ui:TextBox x:Name="LateLimitInput" Width="64" Text="10" MaxLength="3" Margin="8,0,8,0" AutomationProperties.Name="Giới hạn vào trễ (phút)"/>
                                     <TextBlock Text="phút đầu" VerticalAlignment="Center"/>
                                 </StackPanel>
+                                <TextBlock Style="{StaticResource FieldHint}" Text="Quá thời gian này thì GV bấm [Đưa HS vào thi]. HS vào muộn vẫn hết giờ cùng cả ca."/>
                                 <Separator Margin="0,10,0,6"/>
                                 <CheckBox x:Name="ShowScore" Style="{StaticResource OptionCheck}" IsChecked="True" Content="Hiện điểm số ngay sau khi học sinh bấm Nộp bài"/>
                                 <TextBlock Text="Cho học sinh xem lại chi tiết bài làm:" Style="{StaticResource FieldLabel}" Margin="0,8,0,5"/>
@@ -234,31 +275,42 @@
                     <!-- Số liệu nhanh (dựng trong code) -->
                     <UniformGrid x:Name="StatsPanel" Grid.Row="1" Columns="6" Margin="0,12,0,0"/>
 
-                    <!-- Thao tác -->
-                    <WrapPanel Grid.Row="2" Margin="0,12,0,4">
-                        <ui:Button x:Name="BeginButton" Style="{StaticResource ToolButton}" Appearance="Success" Icon="{ui:SymbolIcon Play24}" Content="Bắt đầu tính giờ"
+                    <!-- Thao tác: hàng 1 điều khiển ca, hàng 2 kết quả -->
+                    <StackPanel Grid.Row="2" Margin="0,12,0,4">
+                        <DockPanel>
+                            <TextBlock Text="Ca thi" Style="{StaticResource ToolGroupLabel}"/>
+                            <WrapPanel>
+                                <ui:Button x:Name="BeginButton" Style="{StaticResource GreenButton}" Icon="{ui:SymbolIcon Play24}" Content="Bắt đầu tính giờ"
                                    Click="Begin_Click" ToolTip="Đưa các học sinh đã chọn tên vào đề thi và bắt đầu tính giờ"/>
-                        <ui:Button x:Name="PauseButton" Style="{StaticResource ToolButton}" Icon="{ui:SymbolIcon Pause24}" Content="Tạm dừng" Click="Pause_Click"
+                                <ui:Button x:Name="PauseButton" Style="{StaticResource ToolButton}" Icon="{ui:SymbolIcon Pause24}" Content="Tạm dừng" Click="Pause_Click"
                                    ToolTip="Dừng đồng hồ và che đề trên mọi máy; bấm lần nữa để làm tiếp (không mất giờ)"/>
-                        <ui:Button x:Name="ExtendButton" Style="{StaticResource ToolButton}" Icon="{ui:SymbolIcon Add24}" Content="+5 phút" Click="Extend_Click"
+                                <ui:Button x:Name="ExtendButton" Style="{StaticResource ToolButton}" Icon="{ui:SymbolIcon Add24}" Content="+5 phút" Click="Extend_Click"
                                    ToolTip="Cộng thêm 5 phút cho mọi học sinh đang làm bài"/>
-                        <ui:Button x:Name="LateButton" Style="{StaticResource ToolButton}" Icon="{ui:SymbolIcon PersonArrowRight24}" Content="Đưa HS vào thi" Click="Late_Click"
+                                <ui:Button x:Name="LateButton" Style="{StaticResource ToolButton}" Icon="{ui:SymbolIcon PersonArrowRight24}" Content="Đưa HS vào thi" Click="Late_Click"
                                    ToolTip="Vào trễ, vào lại, đổi máy: chọn máy, gán tên (hoặc để HS tự chọn), đưa vào ca đang thi"/>
-                        <ui:Button x:Name="StopButton" Style="{StaticResource ToolButton}" Icon="{ui:SymbolIcon Stop24}" Content="Kết thúc &amp; thu bài" Click="Stop_Click"/>
-                        <ui:Button x:Name="CancelButton" Style="{StaticResource ToolButton}" Icon="{ui:SymbolIcon Dismiss24}" Content="Đóng phòng chờ" Click="CancelSession_Click"
+                                <ui:Button x:Name="StopButton" Style="{StaticResource ToolButton}" Icon="{ui:SymbolIcon Stop24}" Content="Kết thúc &amp; thu bài" Click="Stop_Click"/>
+                                <ui:Button x:Name="CancelButton" Style="{StaticResource ToolButton}" Icon="{ui:SymbolIcon Dismiss24}" Content="Đóng phòng chờ" Click="CancelSession_Click"
                                    ToolTip="Hủy ca chưa bắt đầu: đóng danh sách tên trên các máy, ca này không lưu"/>
-                        <ui:Button x:Name="PublishScoreButton" Style="{StaticResource ToolButton}" Icon="{ui:SymbolIcon Megaphone24}" Content="Công bố điểm" Click="PublishScore_Click"
+                            </WrapPanel>
+                        </DockPanel>
+                        <DockPanel>
+                            <TextBlock Text="Kết quả" Style="{StaticResource ToolGroupLabel}"/>
+                            <WrapPanel>
+                                <ui:Button x:Name="PublishScoreButton" Style="{StaticResource ToolButton}" Icon="{ui:SymbolIcon Megaphone24}" Content="Công bố điểm" Click="PublishScore_Click"
                                    ToolTip="Gửi điểm tới máy các học sinh đã nộp bài"/>
-                        <ui:Button x:Name="PublishReviewButton" Style="{StaticResource ToolButton}" Icon="{ui:SymbolIcon BookOpen24}" Content="Mở bài chữa" Click="PublishReview_Click"
+                                <ui:Button x:Name="PublishReviewButton" Style="{StaticResource ToolButton}" Icon="{ui:SymbolIcon BookOpen24}" Content="Mở bài chữa" Click="PublishReview_Click"
                                    ToolTip="Gửi bài chữa tới máy các học sinh đã nộp (theo chế độ xem lại đã chọn; chế độ Không cho xem thì gửi đầy đủ)"/>
-                        <ui:Button x:Name="MonitorButton" Style="{StaticResource ToolButton}" Icon="{ui:SymbolIcon DesktopPulse24}" Content="Xem màn hình HS" Click="Monitor_Click"
+                                <ui:Button x:Name="MonitorButton" Style="{StaticResource ToolButton}" Icon="{ui:SymbolIcon DesktopPulse24}" Content="Xem màn hình HS" Click="Monitor_Click"
                                    ToolTip="Cửa sổ theo dõi: màn hình từng học sinh, thống kê từng câu"/>
-                        <ui:Button x:Name="ExportButton" Style="{StaticResource ToolButton}" Icon="{ui:SymbolIcon DocumentTable24}" Content="Xuất bảng điểm Excel" Click="Export_Click"
+                                <ui:Button x:Name="ExportButton" Style="{StaticResource ToolButton}" Icon="{ui:SymbolIcon DocumentTable24}" Content="Xuất bảng điểm Excel" Click="Export_Click"
                                    ToolTip="Bảng điểm cả kỳ thi (mọi ca) và đáp án từng học sinh"/>
-                        <ui:Button x:Name="RankingButton" Style="{StaticResource ToolButton}" Appearance="Caution" Icon="{ui:SymbolIcon Trophy24}" Content="Thống kê &amp; xếp hạng" Click="Ranking_Click"/>
-                        <ui:Button Style="{StaticResource ToolButton}" Icon="{ui:SymbolIcon PersonFeedback24}" Content="Bình chọn nhanh" Click="Poll_Click"
+                                <ui:Button x:Name="RankingButton" Style="{StaticResource AmberButton}" Icon="{ui:SymbolIcon Trophy24}" Content="Thống kê &amp; xếp hạng" Click="Ranking_Click"
+                                   ToolTip="Bảng thành tích cả kỳ thi: bục 3 hạng, phổ điểm, xếp loại; chiếu toàn màn hình, in, xuất Excel"/>
+                                <ui:Button Style="{StaticResource ToolButton}" Icon="{ui:SymbolIcon PersonFeedback24}" Content="Bình chọn nhanh" Click="Poll_Click"
                                    ToolTip="Hỏi nhanh một câu trên các máy, xem kết quả ngay (không chấm điểm)"/>
-                    </WrapPanel>
+                            </WrapPanel>
+                        </DockPanel>
+                    </StackPanel>
 
                     <!-- Bảng giám sát -->
                     <Border Grid.Row="3" Style="{StaticResource SettingsCard}" Margin="0" Padding="14,12">
@@ -285,11 +337,11 @@
                                           MouseDoubleClick="Grid_DoubleClick" SelectionMode="Single">
                                     <DataGrid.Columns>
                                         <DataGridTextColumn Header="STT" Binding="{Binding Index}" Width="52"/>
-                                        <DataGridTextColumn Header="Họ và tên thí sinh" Binding="{Binding Name}" Width="*" MinWidth="170"/>
+                                        <DataGridTextColumn Header="Họ và tên thí sinh" Binding="{Binding Name}" Width="*" MinWidth="170" ElementStyle="{StaticResource TrimCell}"/>
                                         <DataGridTextColumn Header="Mã đề" Binding="{Binding Code}" Width="64"/>
                                         <DataGridTextColumn Header="Lớp" Binding="{Binding ClassName}" Width="60"/>
                                         <DataGridTextColumn Header="Ca" Binding="{Binding Session}" Width="44"/>
-                                        <DataGridTextColumn Header="Máy tính" Binding="{Binding Machine}" Width="100"/>
+                                        <DataGridTextColumn Header="Máy tính" Binding="{Binding Machine}" Width="140" ElementStyle="{StaticResource TrimCell}"/>
                                         <DataGridTextColumn Header="TG làm" Binding="{Binding Duration}" Width="72"/>
                                         <DataGridTextColumn Header="Nộp lúc" Binding="{Binding SubmittedAt}" Width="72"/>
                                         <DataGridTextColumn Header="TN" Binding="{Binding Choice}" Width="56"/>
@@ -305,7 +357,7 @@
                                                 </DataTemplate>
                                             </DataGridTemplateColumn.CellTemplate>
                                         </DataGridTemplateColumn>
-                                        <DataGridTextColumn Header="Cảnh báo" Binding="{Binding Warning}" Width="140" Foreground="#B91C1C"/>
+                                        <DataGridTextColumn Header="Cảnh báo" Binding="{Binding Warning}" Width="140" Foreground="#B91C1C" ElementStyle="{StaticResource TrimCell}"/>
                                         <DataGridTemplateColumn Header="Thao tác" Width="150">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>
