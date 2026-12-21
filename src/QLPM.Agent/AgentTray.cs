@@ -22,6 +22,8 @@ internal sealed class AgentTray : ApplicationContext
     private readonly MonitoringBanner _controlBanner = new("🖱  Giáo viên đang điều khiển máy của bạn", Color.FromArgb(200, 110, 0), topCenter: true);
     private readonly Control _ui = new();
     private readonly StudentHomeWindow _home;
+    /// <summary>Phòng chờ ca thi đang mở, theo mã bài.</summary>
+    private readonly Dictionary<string, QuizLobbyWindow> _lobbies = new(StringComparer.Ordinal);
     private readonly ILogger _log;
     private ExamLockdownHost? _exam;
 
@@ -90,8 +92,20 @@ internal sealed class AgentTray : ApplicationContext
             _home.RefreshAssignments();
             WpfHost.Show(NoticeWindow.ForAssignment(a, OpenSubmit));
         });
+        // Ca thi: phòng chờ chọn tên. Đóng khi GV bắt đầu (cửa sổ làm bài hiện ngay sau) hoặc hủy / thu ca.
+        client.QuizLobbyOpened += l => OnUi(() =>
+        {
+            if (_lobbies.TryGetValue(l.Args.Id, out var open)) { open.OnUpdated(); WpfHost.Show(open); return; }
+            var window = new QuizLobbyWindow(_client, l);
+            _lobbies[l.Args.Id] = window;
+            window.Closed += (_, _) => _lobbies.Remove(l.Args.Id);
+            WpfHost.Show(window);
+        });
+        client.QuizLobbyUpdated += l => OnUi(() => { if (_lobbies.TryGetValue(l.Args.Id, out var w)) w.OnUpdated(); });
+        client.QuizLobbyClosed += id => OnUi(() => { if (_lobbies.TryGetValue(id, out var w)) w.CloseLobby(); });
         client.QuizStarted += q => OnUi(() =>
         {
+            if (_lobbies.TryGetValue(q.Args.Id, out var lobby)) lobby.CloseLobby();
             var window = new QuizWindow(_client, q);
             WpfHost.Show(window);
             if (q.Args.Lockdown is null) return;

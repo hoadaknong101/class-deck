@@ -62,6 +62,9 @@ public sealed class TeacherServer : IAsyncDisposable
     /// <summary>Ghi câu trả lời bài thi/bình chọn; trả ack để gửi lại máy HS (null: không trả lời, vd. lưu tạm).</summary>
     public Func<string, Classroom.QuizAnswerMessage, Classroom.QuizAckMessage?>? QuizHandler { get; set; }
 
+    /// <summary>HS chọn tên ở phòng chờ ca thi; trả trạng thái phòng chờ gửi lại máy đó.</summary>
+    public Func<string, Classroom.QuizJoinMessage, Classroom.QuizLobbyMessage?>? QuizJoinHandler { get; set; }
+
     /// <summary>Dữ liệu trang bài giảng gửi về (máy, thông điệp).</summary>
     public Action<string, Classroom.LessonReportMessage>? LessonReportHandler { get; set; }
     /// <summary>Sự kiện thi nghiêm ngặt từ máy HS (rời cửa sổ thi, đóng ứng dụng cấm…). Trả bản ghi đã nhận hoặc null nếu bỏ.</summary>
@@ -464,7 +467,7 @@ public sealed class TeacherServer : IAsyncDisposable
             session.LastSeen = _time.GetUtcNow();
             // Máy chưa được duyệt / chưa xác thực: chỉ giữ kết nối, bỏ mọi dữ liệu gửi lên.
             if (message is Classroom.SubmitMessage or Classroom.QuizAnswerMessage or Classroom.LessonReportMessage or BlobChunkMessage
-                    or Classroom.ExamEventMessage
+                    or Classroom.ExamEventMessage or Classroom.QuizJoinMessage
                 && !IsAuthorized(session))
             {
                 if (message is Classroom.SubmitMessage s)
@@ -499,6 +502,11 @@ public sealed class TeacherServer : IAsyncDisposable
                                   ?? (answer.Final ? new Classroom.QuizAckMessage(answer.QuizId, false, "not-accepting") : null);
                     if (quizAck is not null) _ = session.Connection.SendAsync(quizAck, CancellationToken.None).ContinueWith(_ => { }, TaskScheduler.Default);
                     if (answer.Final) _audit.Append("quiz.submit", new { machine = session.MachineName, quiz = answer.QuizId, student = answer.StudentName, ok = quizAck?.Ok, score = quizAck?.Score });
+                    break;
+                case Classroom.QuizJoinMessage join:
+                    var lobbyReply = QuizJoinHandler?.Invoke(session.MachineName, join);
+                    if (lobbyReply is not null) _ = session.Connection.SendAsync(lobbyReply, CancellationToken.None).ContinueWith(_ => { }, TaskScheduler.Default);
+                    _audit.Append("quiz.join", new { machine = session.MachineName, quiz = join.QuizId, student = join.StudentName, error = lobbyReply?.Error });
                     break;
                 case Classroom.ExamEventMessage exam:
                     if (ExamEventHandler?.Invoke(session.MachineName, exam) is { } accepted && Classroom.ExamEventKinds.IsViolation(accepted.Kind))

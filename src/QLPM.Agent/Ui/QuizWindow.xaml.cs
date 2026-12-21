@@ -43,7 +43,13 @@ internal partial class QuizWindow : Wpf.Ui.Controls.FluentWindow
         var args = session.Args;
         Title = (IsPoll ? "Bình chọn: " : "Bài thi: ") + args.Title;
         QuizTitle.Text = args.Title;
-        NameBox.Text = client.StudentName;
+        NameBox.Text = session.FixedName ?? client.StudentName;
+        if (session.FixedName is not null)
+        {
+            // ca thi: tên đã chọn ở phòng chờ, GV giữ đúng tên này
+            NameBox.IsReadOnly = true;
+            NameBox.ToolTip = "Tên em đã chọn ở phòng chờ. Nhầm tên thì giơ tay báo giáo viên.";
+        }
         NameBox.TextChanged += (_, _) => Changed();
         SubmitButton.Content = IsPoll ? "Gửi bình chọn" : "Nộp bài";
         if (IsPoll)
