@@ -107,7 +107,9 @@ public class QuizSessionTests : IDisposable
         book.Join("PC03", new QuizJoinMessage(r.Args.Id, "Lê Minh Châu"));
         Assert.Equal(["PC03"], book.Begin(r.Args.Id));
         Assert.Equal(_time.Now.AddMinutes(11), r.Deadline); // giờ ca không đổi
-        Assert.Equal(11, book.RemainingMinutes(r));
+        Assert.Equal(4 * 60, book.ElapsedSeconds(r));
+        Assert.True(book.CanAutoStart(r)); // trong giới hạn vào trễ 10 phút
+        Assert.Equal(4 * 60, book.ArgsFor(r, "PC03", late: true).ElapsedSeconds);
         Assert.Empty(book.Begin(r.Args.Id));
     }
 

@@ -12,7 +12,13 @@ public sealed class QuizSession(QuizStartArgs args, DateTimeOffset startedAt)
 {
     public QuizStartArgs Args { get; } = args;
     public DateTimeOffset StartedAt { get; } = startedAt;
-    public DateTimeOffset? EndsAt => Args.Mode == QuizModes.Exam ? StartedAt.AddMinutes(Args.DurationMinutes + ExtraMinutes) : null;
+    public DateTimeOffset? EndsAt => Args.Mode == QuizModes.Exam
+        ? StartedAt.AddMinutes(Args.DurationMinutes + ExtraMinutes).AddSeconds(PausedSeconds) + (PausedAt is { } p ? DateTimeOffset.UtcNow - p : TimeSpan.Zero)
+        : null;
+    /// <summary>GV tạm dừng: đồng hồ đứng, không làm bài được.</summary>
+    public DateTimeOffset? PausedAt { get; set; }
+    public int PausedSeconds { get; set; }
+    public bool IsPaused => PausedAt is not null;
     /// <summary>Phút GV cộng thêm (quiz.extend).</summary>
     public int ExtraMinutes { get; set; }
     /// <summary>Tên HS đã chọn ở phòng chờ ca thi: cửa sổ thi hiện tên này, không cho sửa.</summary>
@@ -66,7 +72,8 @@ public sealed partial class AgentClient
         // ca thi: tên HS đã chọn ở phòng chờ
         string? fixedName = _lobbies.TryRemove(args.Id, out var lobby) ? lobby.Joined : null;
         if (fixedName is not null) StudentName = fixedName;
-        var session = new QuizSession(args, _time.GetUtcNow()) { FixedName = fixedName };
+        // vào trễ / vào lại: tính giờ từ lúc ca bắt đầu
+        var session = new QuizSession(args, _time.GetUtcNow().AddSeconds(-args.ElapsedSeconds)) { FixedName = fixedName };
         if (lobby is not null) QuizLobbyClosed?.Invoke(args.Id);
         _quizzes[args.Id] = session;
         _log.LogInformation("Mở {Mode} \"{Title}\" ({Count} câu).", args.Mode, args.Title, args.Questions.Count);
@@ -76,8 +83,8 @@ public sealed partial class AgentClient
             _ = Task.Run(async () =>
             {
                 // Hết giờ trên máy HS: tự nộp (GV cũng gửi quiz.stop khi kết thúc). GV cộng giờ thì chờ tiếp.
-                while (!session.Submitted && session.EndsAt is { } end && end > _time.GetUtcNow())
-                    await Task.Delay(end - _time.GetUtcNow() + TimeSpan.FromSeconds(1)).ConfigureAwait(false);
+                while (!session.Submitted && (session.IsPaused || session.EndsAt is { } end && end > _time.GetUtcNow()))
+                    await Task.Delay(session.IsPaused ? TimeSpan.FromSeconds(2) : session.EndsAt!.Value - _time.GetUtcNow() + TimeSpan.FromSeconds(1)).ConfigureAwait(false);
                 if (!session.Submitted) await SubmitQuizAsync(args.Id, StudentName, null, CancellationToken.None).ConfigureAwait(false);
             });
         return Ok(body, new { started = args.Id });
@@ -213,6 +220,30 @@ public sealed partial class AgentClient
     public event Action<string>? QuizLobbyClosed;
     /// <summary>GV cộng thêm giờ cho bài đang làm.</summary>
     public event Action<QuizSession>? QuizExtended;
+    /// <summary>GV tạm dừng / cho làm tiếp.</summary>
+    public event Action<QuizSession>? QuizPauseChanged;
+    /// <summary>GV công bố điểm / mở bài chữa.</summary>
+    public event Action<QuizReviewMessage>? QuizReviewReceived;
+
+    private CommandResultMessage PauseQuiz(CommandBody body)
+    {
+        var args = CommandArgs.Read<QuizPauseArgs>(body.Args);
+        string? error = args is null ? "bad-args" : args.Validate();
+        if (error is not null) return new CommandResultMessage(body.Id, false, error);
+        if (!_quizzes.TryGetValue(args!.Id, out var session)) return new CommandResultMessage(body.Id, false, "unknown-quiz");
+        session.PausedSeconds = args.PausedSeconds;
+        if (args.Paused) session.PausedAt ??= _time.GetUtcNow();
+        else session.PausedAt = null;
+        _log.LogInformation("Bài thi {Id}: {State}.", args.Id, args.Paused ? "tạm dừng" : "làm tiếp");
+        QuizPauseChanged?.Invoke(session);
+        return Ok(body, new { paused = args.Paused });
+    }
+
+    private void ReceiveQuizReview(QuizReviewMessage review)
+    {
+        if (review.Items is { Count: > QuizStartArgs.MaxQuestions } || !ReviewModes.IsValid(review.Mode)) return;
+        QuizReviewReceived?.Invoke(review);
+    }
 
     private CommandResultMessage OpenQuizLobby(CommandBody body)
     {

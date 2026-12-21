@@ -103,6 +103,12 @@ internal sealed class AgentTray : ApplicationContext
         });
         client.QuizLobbyUpdated += l => OnUi(() => { if (_lobbies.TryGetValue(l.Args.Id, out var w)) w.OnUpdated(); });
         client.QuizLobbyClosed += id => OnUi(() => { if (_lobbies.TryGetValue(id, out var w)) w.CloseLobby(); });
+        // điểm / bài chữa GV gửi: mỗi bài thi một cửa sổ, bản mới thay bản cũ
+        client.QuizReviewReceived += r => OnUi(() =>
+        {
+            foreach (var old in System.Windows.Application.Current.Windows.OfType<QuizReviewWindow>().Where(w => w.QuizId == r.QuizId).ToList()) old.Close();
+            WpfHost.Show(new QuizReviewWindow(r));
+        });
         client.QuizStarted += q => OnUi(() =>
         {
             if (_lobbies.TryGetValue(q.Args.Id, out var lobby)) lobby.CloseLobby();

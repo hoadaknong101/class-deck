@@ -88,7 +88,9 @@ internal partial class QuizWindow : Wpf.Ui.Controls.FluentWindow
             }
         }
 
-        var rng = new Random();
+        // mã đề: cùng hạt giống thì cùng thứ tự câu / phương án
+        var rng = args.Seed is { } seed ? new Random(seed) : new Random();
+        if (args.Code is { Length: > 0 } code) QuizTitle.Text += $"  ·  Mã đề {code}";
         // xáo câu trong từng phần (giữ thứ tự các phần: PHẦN I trước PHẦN II…)
         var questions = args.ShuffleQuestions && !IsPoll
             ? args.Questions.Select((q, i) => (q, i)).GroupBy(x => x.q.Part ?? "").OrderBy(g => g.Min(x => x.i))
@@ -217,7 +219,36 @@ internal partial class QuizWindow : Wpf.Ui.Controls.FluentWindow
         UpdateProgress();
         Closing += (_, e) => { if (!_done && !IsPoll) e.Cancel = true; };
         client.QuizFinished += OnFinished;
-        Closed += (_, _) => { client.QuizFinished -= OnFinished; _tick.Stop(); };
+        client.QuizPauseChanged += OnPauseChanged;
+        client.QuizExtended += OnExtended;
+        Closed += (_, _) => { client.QuizFinished -= OnFinished; client.QuizPauseChanged -= OnPauseChanged; client.QuizExtended -= OnExtended; _tick.Stop(); };
+        if (args.NoCapture)
+            // chống phần mềm quay / chụp màn hình: ảnh chụp cửa sổ thi ra màu đen (Windows 10 2004 trở lên)
+            SourceInitialized += (_, _) => SetWindowDisplayAffinity(new System.Windows.Interop.WindowInteropHelper(this).Handle, WdaExcludeFromCapture);
+        ApplyPause();
+    }
+
+    private const uint WdaExcludeFromCapture = 0x11;
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool SetWindowDisplayAffinity(IntPtr hwnd, uint affinity);
+
+    private void OnPauseChanged(QuizSession s)
+    {
+        if (s == _session) Dispatcher.BeginInvoke(ApplyPause);
+    }
+
+    private void OnExtended(QuizSession s)
+    {
+        if (s == _session) Dispatcher.BeginInvoke(UpdateTimer);
+    }
+
+    private void ApplyPause()
+    {
+        bool paused = _session.IsPaused;
+        PauseOverlay.Visibility = paused ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
+        QuestionScroll.IsEnabled = !paused;
+        SubmitButton.IsEnabled = !paused && !_done;
+        UpdateTimer();
     }
 
     /// <summary>Nội dung câu điền khuyết: chữ (có công thức) xen ô gõ ở mỗi chỗ trống.</summary>
