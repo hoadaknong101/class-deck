@@ -53,7 +53,7 @@ QLPM-HocSinh-Setup-0.1.0.exe /VERYSILENT /ROOM=PHONG-1 /FP=<64 hex> /HOST=192.16
 "%ProgramFiles%\QLPM\uninstall\hoc-sinh\unins000.exe" /VERYSILENT [/KEEPDATA]
 ```
 
-Sau khi cài, trình cài kiểm tra Helper Service đang chạy và chạy `QLPM.Agent.exe --probe` để dò thử máy GV, rồi hiện kết quả ở trang "Kết quả cài đặt". Nhật ký: `%ProgramFiles%\QLPM\uninstall\<sản phẩm>\cai-dat.log`. Mark of the Web trên file đã cài được gỡ bằng `Unblock-File`.
+Sau khi cài, trình cài kiểm tra Helper Service đang chạy rồi hiện kết quả ở trang "Kết quả cài đặt". Trình cài HS không dò máy GV (máy GV có thể đang tắt); muốn kiểm tra kết nối thì chạy `QLPM.Agent.exe --probe --out <file>`. Nhật ký: `%ProgramFiles%\QLPM\uninstall\<sản phẩm>\cai-dat.log`. Mark of the Web trên file đã cài được gỡ bằng `Unblock-File`.
 
 ## SmartScreen
 
