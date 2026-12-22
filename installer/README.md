@@ -48,8 +48,8 @@ Wizard có trang "Cấu hình phòng máy": chọn `student.json` (Console > Cà
 Cài im lặng hàng loạt:
 
 ```
-QLPM-HocSinh-Setup-0.1.0.exe /VERYSILENT /SUPPRESSMSGBOXES /CONFIG="\\may-gv\share\student.json"
-QLPM-HocSinh-Setup-0.1.0.exe /VERYSILENT /ROOM=PHONG-1 /FP=<64 hex> /HOST=192.168.1.10
+QLPM-HocSinh-Setup-0.2.0.exe /VERYSILENT /SUPPRESSMSGBOXES /CONFIG="\\may-gv\share\student.json"
+QLPM-HocSinh-Setup-0.2.0.exe /VERYSILENT /ROOM=PHONG-1 /FP=<64 hex> /HOST=192.168.1.10
 "%ProgramFiles%\QLPM\uninstall\hoc-sinh\unins000.exe" /VERYSILENT [/KEEPDATA]
 ```
 
