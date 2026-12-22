@@ -61,7 +61,7 @@ File cài và exe **chưa ký Authenticode**. Windows SmartScreen sẽ hiện "W
 
 ## Khi máy học sinh không thấy máy giáo viên
 
-1. Trang "Kết quả cài đặt" trên máy HS báo gì. `tcpfail` = thấy GV nhưng cổng TLS bị chặn (firewall máy GV).
+1. Chạy `"%ProgramFiles%\QLPM\Agent\QLPM.Agent.exe" --probe --out ket-qua.txt` trên máy HS (trình cài không dò thử nữa). `tcpfail` = thấy GV nhưng cổng TLS bị chặn (firewall máy GV).
 2. Máy GV đã cài bằng trình cài Giáo viên (để có luật đúng), Console đang mở đúng phòng.
 3. Hai máy cùng subnet. Card ảo Hyper-V/WSL trên máy GV không ảnh hưởng: Console nghe trên mọi card (0.0.0.0) và trả lời unicast theo bảng định tuyến.
 4. Wi-Fi bật cách ly máy khách (AP/client isolation) thì máy HS không tới được máy GV, kể cả khi điền IP; phải tắt cách ly hoặc dùng mạng dây.

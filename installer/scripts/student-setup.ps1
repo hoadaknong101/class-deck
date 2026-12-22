@@ -184,7 +184,7 @@ function Install-Qlpm {
 
     # Không dò thử máy GV lúc cài (máy GV có thể đang tắt; dò mất tới ~45 giây). Kiểm tra kết nối sau khi cài:
     # "%ProgramFiles%\QLPM\Agent\QLPM.Agent.exe" --probe --out <file>
-    if ($Fingerprint) { Add-Summary "Máy GV: đã có vân tay khóa GV, máy HS tự tìm máy GV phòng $RoomId khi GV mở phòng." }
+    if ($fp) { Add-Summary "Máy GV: đã có vân tay khóa GV, máy HS tự tìm máy GV phòng $RoomId khi GV mở phòng." }
     else { Add-Summary "Máy GV: chưa ghép. Khi Console mở phòng $RoomId, máy HS tự tìm và ghép (thử lại mỗi 10 giây); GV bấm Duyệt máy lần đầu." }
 
     # WebView2 (cửa sổ bài giảng)
