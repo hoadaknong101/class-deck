@@ -319,8 +319,8 @@
                                     <RadioButton x:Name="ViewSession" Content="Ca đang mở" IsChecked="True" GroupName="QuizView" Checked="View_Changed" MinWidth="0" Margin="0,0,14,0"/>
                                     <RadioButton x:Name="ViewRun" Content="Cả kỳ thi (mọi ca)" GroupName="QuizView" Checked="View_Changed" MinWidth="0"/>
                                 </StackPanel>
-                                <ui:SymbolIcon Symbol="TableSimple24" Foreground="#1E3A8A" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                <TextBlock x:Name="TableTitle" Text="BẢNG GIÁM SÁT &amp; THỐNG KÊ THÍ SINH TRONG CA THI" FontWeight="Bold" Foreground="#1E3A8A" VerticalAlignment="Center"/>
+                                <ui:SymbolIcon Symbol="TableSimple24" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="TableTitle" Text="BẢNG GIÁM SÁT &amp; THỐNG KÊ THÍ SINH TRONG CA THI" FontWeight="Bold" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Center"/>
                             </DockPanel>
                             <DockPanel DockPanel.Dock="Top" Margin="0,10,0,8">
                                 <Border DockPanel.Dock="Right" CornerRadius="6" Padding="10,4" VerticalAlignment="Center" Margin="10,0,0,0"

@@ -190,21 +190,21 @@
                         <ui:Button x:Name="DeleteStudentButton" Style="{StaticResource DangerButton}" Icon="{ui:SymbolIcon Delete24}" Content="Xóa học sinh" Click="DeleteStudent_Click" Margin="0,0,16,6"/>
                         <ui:Button Style="{StaticResource PrimaryButton}" x:Name="ExportButton" Icon="{ui:SymbolIcon DocumentTable24}" Content="Xuất Excel…" Click="Export_Click" Margin="0,0,8,6"/>
                     </WrapPanel>
-                    <DataGrid x:Name="Grid" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False"
+                    <DataGrid x:Name="Grid" FrozenColumnCount="3" HorizontalScrollBarVisibility="Auto" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False"
                               SelectionMode="Extended" MouseDoubleClick="Grid_DoubleClick" SelectionChanged="Grid_SelectionChanged"
                               AutomationProperties.Name="Danh sách học sinh">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="STT" Binding="{Binding Number}" Width="56"/>
-                            <DataGridTextColumn Header="Mã HS" Binding="{Binding Code}" Width="120"/>
-                            <DataGridTextColumn Header="Họ và tên" Binding="{Binding FullName}" Width="*" MinWidth="200">
+                            <DataGridTextColumn Header="STT" Binding="{Binding Number}" Width="52" MinWidth="52"/>
+                            <DataGridTextColumn Header="Mã HS" Binding="{Binding Code}" Width="104" MinWidth="104"/>
+                            <DataGridTextColumn Header="Họ và tên" Binding="{Binding FullName}" Width="*" MinWidth="170">
                                 <DataGridTextColumn.ElementStyle>
                                     <Style TargetType="TextBlock"><Setter Property="FontWeight" Value="SemiBold"/></Style>
                                 </DataGridTextColumn.ElementStyle>
                             </DataGridTextColumn>
-                            <DataGridTextColumn Header="Ngày sinh" Binding="{Binding BirthDate}" Width="110"/>
-                            <DataGridTextColumn Header="Giới tính" Binding="{Binding Gender}" Width="90"/>
+                            <DataGridTextColumn Header="Ngày sinh" Binding="{Binding BirthDate}" Width="104" MinWidth="104"/>
+                            <DataGridTextColumn Header="Giới tính" Binding="{Binding Gender}" Width="88" MinWidth="88"/>
                             <!-- Khối / Lớp / Môn: nhãn màu (nền nhạt, chữ đậm cùng tông) để dễ phân biệt khi xem tất cả các lớp -->
-                            <DataGridTemplateColumn Header="Khối" Width="90" SortMemberPath="GradeText">
+                            <DataGridTemplateColumn Header="Khối" Width="84" MinWidth="84" SortMemberPath="GradeText">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <Border CornerRadius="10" Padding="9,2" Background="#EDE9FE" HorizontalAlignment="Left" VerticalAlignment="Center">
@@ -213,7 +213,7 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="Lớp" Width="84" SortMemberPath="ClassName">
+                            <DataGridTemplateColumn Header="Lớp" Width="68" MinWidth="68" SortMemberPath="ClassName">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <Border CornerRadius="10" Padding="9,2" Background="#DBEAFE" HorizontalAlignment="Left" VerticalAlignment="Center">
@@ -222,7 +222,7 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="Môn" Width="110" SortMemberPath="Subject">
+                            <DataGridTemplateColumn Header="Môn" Width="100" MinWidth="100" SortMemberPath="Subject">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <Border CornerRadius="10" Padding="9,2" Background="#DCFCE7" HorizontalAlignment="Left" VerticalAlignment="Center">
@@ -231,7 +231,7 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTextColumn Header="Năm học" Binding="{Binding SchoolYear}" Width="100"/>
+                            <DataGridTextColumn Header="Năm học" Binding="{Binding SchoolYear}" Width="96" MinWidth="96"/>
                         </DataGrid.Columns>
                     </DataGrid>
                 </DockPanel>

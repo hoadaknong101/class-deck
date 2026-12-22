@@ -530,25 +530,42 @@
                 <Setter Property="HorizontalContentAlignment" Value="Left"/>
                 <Setter Property="VerticalContentAlignment" Value="Center"/>
             </Style>
+            <!-- Dòng xen kẽ: tô nền ô của dòng lẻ bằng xanh trong suốt nhạt (hợp cả giao diện sáng và tối).
+                 Khuôn dòng và khuôn ô của WPF-UI không vẽ Background nên tô ở ô bằng khuôn riêng; dòng đang chọn / rê chuột giữ màu của WPF-UI. -->
+            <Style x:Key="TableCell" TargetType="DataGridCell" BasedOn="{StaticResource DefaultDataGridCellStyle}">
+                <Setter Property="Padding" Value="6,0"/>
+                <!-- khuôn ô của WPF-UI để nền ô cố định trong suốt; khuôn này vẽ Background của ô (cùng lề 6,0 như bản gốc) -->
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="DataGridCell">
+                            <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                                <ContentPresenter VerticalAlignment="{TemplateBinding VerticalContentAlignment}" SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
+                            </Border>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+                <Style.Triggers>
+                    <MultiDataTrigger>
+                        <MultiDataTrigger.Conditions>
+                            <Condition Binding="{Binding (ItemsControl.AlternationIndex), RelativeSource={RelativeSource AncestorType=DataGridRow}}" Value="1"/>
+                            <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=DataGridRow}}" Value="False"/>
+                            <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=DataGridRow}}" Value="False"/>
+                        </MultiDataTrigger.Conditions>
+                        <Setter Property="Background" Value="#1F2563EB"/>
+                    </MultiDataTrigger>
+                    <!-- dòng đang chọn: nền xanh đậm hơn dòng xen kẽ để luôn nổi bật -->
+                    <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=DataGridRow}}" Value="True">
+                        <Setter Property="Background" Value="#452563EB"/>
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
             <Style TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
                 <Setter Property="ColumnHeaderStyle" Value="{StaticResource TableHeader}"/>
                 <Setter Property="AlternationCount" Value="2"/>
+                <Setter Property="CellStyle" Value="{StaticResource TableCell}"/>
                 <Setter Property="GridLinesVisibility" Value="Horizontal"/>
                 <Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}"/>
-            </Style>
-            <!-- dòng lẻ / chẵn: nền nhạt theo giao diện (sáng hoặc tối); dòng đang chọn và rê chuột vẫn theo WPF-UI -->
-            <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
-                <Style.Triggers>
-                    <!-- chỉ tô dòng chẵn khi không chọn / không rê chuột, để nền chọn của WPF-UI không bị che -->
-                    <MultiTrigger>
-                        <MultiTrigger.Conditions>
-                            <Condition Property="ItemsControl.AlternationIndex" Value="1"/>
-                            <Condition Property="IsSelected" Value="False"/>
-                            <Condition Property="IsMouseOver" Value="False"/>
-                        </MultiTrigger.Conditions>
-                        <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
-                    </MultiTrigger>
-                </Style.Triggers>
             </Style>
             <Style x:Key="DialogButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                 <Setter Property="MinWidth" Value="96"/>
