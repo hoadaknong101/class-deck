@@ -11,7 +11,8 @@
         </Style>
         <Style x:Key="FilterLabel" TargetType="TextBlock">
             <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="Margin" Value="0,0,8,0"/>
+            <!-- cùng lề dưới với ô chọn (FilterBox) để chữ nằm giữa ô chọn, không lệch xuống -->
+            <Setter Property="Margin" Value="0,0,8,8"/>
         </Style>
         <Style x:Key="FilterBox" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
             <Setter Property="Width" Value="170"/>
@@ -69,9 +70,9 @@
         </UniformGrid>
 
         <!-- ═════ Bộ lọc ═════ -->
-        <Border DockPanel.Dock="Top" Style="{StaticResource SettingsCard}" Padding="18,14,18,10">
+        <Border DockPanel.Dock="Top" Style="{StaticResource SettingsCard}" Padding="18,12,18,4">
             <DockPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="0,0,0,8">
                     <ui:Button Icon="{ui:SymbolIcon Add24}" Content="Thêm khối" Click="AddGrade_Click" Margin="0,0,8,0"
                                ToolTip="Thêm khối ngoài 6–12 (vd. khối tiểu học, lớp chuyên)"/>
                     <ui:Button Icon="{ui:SymbolIcon ArrowReset24}" Content="Đặt lại lọc" Click="ResetFilter_Click"/>
@@ -82,25 +83,14 @@
                         <ComboBox x:Name="SubjectFilter" Style="{StaticResource FilterBox}" SelectionChanged="Filter_Changed" AutomationProperties.Name="Lọc theo môn học"/>
                         <TextBlock Text="Năm học" Style="{StaticResource FilterLabel}"/>
                         <ComboBox x:Name="YearFilter" Style="{StaticResource FilterBox}" Width="150" SelectionChanged="Filter_Changed" AutomationProperties.Name="Lọc theo năm học"/>
+                        <TextBlock Text="Khối" Style="{StaticResource FilterLabel}"/>
+                        <ComboBox x:Name="GradeFilter" Style="{StaticResource FilterBox}" Width="160" SelectionChanged="GradeFilter_Changed" AutomationProperties.Name="Lọc theo khối"
+                                  ToolTip="Số trong ngoặc: số lớp của khối (theo môn, năm học đang lọc)"/>
                         <TextBlock Text="Lớp" Style="{StaticResource FilterLabel}"/>
                         <ComboBox x:Name="ClassFilter" Style="{StaticResource FilterBox}" Width="200" SelectionChanged="ClassFilter_Changed" AutomationProperties.Name="Chọn lớp"/>
                         <TextBlock Text="Giới tính" Style="{StaticResource FilterLabel}"/>
                         <ComboBox x:Name="GenderFilter" Style="{StaticResource FilterBox}" Width="120" SelectionChanged="Filter_Changed" AutomationProperties.Name="Lọc theo giới tính"/>
                     </WrapPanel>
-                    <!-- Khối: chip có số lớp -->
-                    <ItemsControl x:Name="GradeChips" Margin="0,2,0,0">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <RadioButton GroupName="Grade" Style="{StaticResource ThemeChoice}" Padding="14,5" Margin="0,0,6,4"
-                                             IsChecked="{Binding IsSelected, Mode=OneWay}" Tag="{Binding Grade}" Checked="Grade_Checked">
-                                    <TextBlock Text="{Binding Label}"/>
-                                </RadioButton>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
                 </StackPanel>
             </DockPanel>
         </Border>
@@ -132,8 +122,19 @@
                         <ListBox.ItemContainerStyle>
                             <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
                                 <Setter Property="Padding" Value="10,8"/>
-                                <Setter Property="Margin" Value="0,0,0,2"/>
+                                <!-- chừa 14 px bên phải cho thanh cuộn (thanh cuộn WPF-UI nổi đè lên nội dung) -->
+                                <Setter Property="Margin" Value="0,0,14,2"/>
                                 <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                <Setter Property="BorderThickness" Value="1"/>
+                                <Setter Property="BorderBrush" Value="Transparent"/>
+                                <Style.Triggers>
+                                    <!-- "Tất cả các lớp": khung viền màu nhấn, cách xa các lớp bên dưới (nền giữ nguyên để vẫn thấy khi đang chọn) -->
+                                    <DataTrigger Binding="{Binding Id}" Value="{x:Null}">
+                                        <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}"/>
+                                        <Setter Property="BorderThickness" Value="1.5"/>
+                                        <Setter Property="Margin" Value="0,0,14,10"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
                             </Style>
                         </ListBox.ItemContainerStyle>
                         <ListBox.ItemTemplate>
@@ -143,6 +144,8 @@
                                             Background="{DynamicResource SubtleFillColorSecondaryBrush}">
                                         <TextBlock Text="{Binding CountText}" FontSize="12" FontWeight="SemiBold"/>
                                     </Border>
+                                    <ui:SymbolIcon DockPanel.Dock="Left" Symbol="Grid24" FontSize="18" Margin="0,1,8,0" VerticalAlignment="Top"
+                                                   Visibility="{Binding IsAll, Converter={StaticResource BoolToVis}}"/>
                                     <StackPanel>
                                         <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                                         <!-- Không dùng HintText: chữ phụ theo màu chữ của dòng (trắng trên nền nhấn khi đang chọn), chỉ nhạt hơn -->

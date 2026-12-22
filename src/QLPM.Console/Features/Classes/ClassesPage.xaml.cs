@@ -23,8 +23,11 @@ public partial class ClassesPage : HostedPage
     private string? _grade; // null = tất cả khối
     private bool _updating;
 
-    public sealed record ClassItem(string? Id, string Title, string Meta, string CountText);
-    public sealed record GradeChip(string? Grade, string Label, bool IsSelected);
+    public sealed record ClassItem(string? Id, string Title, string Meta, string CountText)
+    {
+        public bool IsAll => Id is null;
+    }
+    private sealed record GradeItem(string? Grade, string Label) { public override string ToString() => Label; }
     public sealed record StudentRow(int Number, string ClassId, string StudentId, string? Code, string FullName, string? BirthDate, string? Gender,
         string Grade, string ClassName, string Subject, string SchoolYear, string? Machine)
     {
@@ -70,10 +73,11 @@ public partial class ClassesPage : HostedPage
             var classes = _book.Classes;
             var visible = classes.Where(Matches).ToList();
 
-            GradeChips.ItemsSource = new[] { new GradeChip(null, $"Tất cả khối ({classes.Count(c => MatchesExceptGrade(c))})", _grade is null) }
-                .Concat(_book.Grades.Select(g => new GradeChip(g, $"Khối {g} ({classes.Count(c => MatchesExceptGrade(c) && c.Grade == g)})",
-                    string.Equals(g, _grade, StringComparison.OrdinalIgnoreCase))))
+            var grades = new[] { new GradeItem(null, $"Tất cả khối ({classes.Count(c => MatchesExceptGrade(c))})") }
+                .Concat(_book.Grades.Select(g => new GradeItem(g, $"Khối {g} ({classes.Count(c => MatchesExceptGrade(c) && c.Grade == g)})")))
                 .ToList();
+            GradeFilter.ItemsSource = grades;
+            GradeFilter.SelectedItem = grades.FirstOrDefault(g => string.Equals(g.Grade, _grade, StringComparison.OrdinalIgnoreCase)) ?? grades[0];
 
             var items = new List<ClassItem>
             {
@@ -191,10 +195,10 @@ public partial class ClassesPage : HostedPage
         ShowStudents();
     }
 
-    private void Grade_Checked(object sender, RoutedEventArgs e)
+    private void GradeFilter_Changed(object sender, SelectionChangedEventArgs e)
     {
-        if (_updating || sender is not RadioButton rb) return;
-        string? grade = rb.Tag as string;
+        if (_updating || GradeFilter.SelectedItem is not GradeItem item) return;
+        string? grade = item.Grade;
         if (grade == _grade) return;
         _grade = grade;
         Reload(SelectedClassId);
