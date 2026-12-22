@@ -329,7 +329,7 @@
                 <!-- Chú thích (xem) hoặc Hủy / Lưu (chỉnh) -->
                 <StackPanel x:Name="SaveBar" DockPanel.Dock="Right" Orientation="Horizontal" Visibility="Collapsed">
                     <ui:Button Content="Hủy" Icon="{ui:SymbolIcon Dismiss24}" Click="Cancel_Click" Margin="0,0,6,0"/>
-                    <ui:Button x:Name="SaveButton" Appearance="Primary" Content="Lưu sơ đồ" Icon="{ui:SymbolIcon Save24}" Click="Save_Click"/>
+                    <ui:Button Style="{StaticResource PrimaryButton}" x:Name="SaveButton" Content="Lưu sơ đồ" Icon="{ui:SymbolIcon Save24}" Click="Save_Click"/>
                 </StackPanel>
                 <StackPanel x:Name="Legend" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                     <Ellipse Width="8" Height="8" Fill="{DynamicResource SystemFillColorSuccessBrush}" Margin="0,0,5,0"/>

@@ -70,10 +70,10 @@
                 </StackPanel>
                 <TextBlock x:Name="ErrorText" Style="{StaticResource ErrorText}" Margin="0,8,0,0" TextWrapping="Wrap"/>
                 <DockPanel Margin="0,12,0,0">
-                    <ui:Button x:Name="DeleteButton" DockPanel.Dock="Left" Icon="{ui:SymbolIcon Delete24}" Content="Xóa" Click="Delete_Click" Visibility="Collapsed"/>
+                    <ui:Button Style="{StaticResource DangerButton}" x:Name="DeleteButton" DockPanel.Dock="Left" Icon="{ui:SymbolIcon Delete24}" Content="Xóa" Click="Delete_Click" Visibility="Collapsed"/>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                         <ui:Button x:Name="NewButton" Content="Ghi lỗi khác" Click="New_Click" Margin="0,0,8,0" Visibility="Collapsed"/>
-                        <ui:Button x:Name="SaveButton" Appearance="Primary" Icon="{ui:SymbolIcon Save24}" Content="Ghi vào sổ" MinWidth="110" Click="Save_Click"/>
+                        <ui:Button Style="{StaticResource PrimaryButton}" x:Name="SaveButton" Icon="{ui:SymbolIcon Save24}" Content="Ghi vào sổ" MinWidth="110" Click="Save_Click"/>
                     </StackPanel>
                 </DockPanel>
             </StackPanel>

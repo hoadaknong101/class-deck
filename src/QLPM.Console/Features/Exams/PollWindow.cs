@@ -20,7 +20,7 @@ public sealed class PollWindow : Wpf.Ui.Controls.FluentWindow
         Text = "Bạn hiểu bài hôm nay đến mức nào?\nA. Hiểu hết\nB. Hiểu phần lớn\nC. Còn nhiều chỗ chưa hiểu\n",
     };
     private readonly TextBlock _error = new() { Foreground = System.Windows.Media.Brushes.Firebrick, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
-    private readonly Wpf.Ui.Controls.Button _start = new() { Content = "Bắt đầu bình chọn", Appearance = Wpf.Ui.Controls.ControlAppearance.Primary, Margin = new Thickness(8, 0, 0, 0) };
+    private readonly Wpf.Ui.Controls.Button _start = new() { Content = "Bắt đầu bình chọn", Style = (Style)System.Windows.Application.Current.FindResource("PrimaryButton"), Margin = new Thickness(8, 0, 0, 0) };
 
     /// <summary>Mã bình chọn đã mở (để trang mở cửa sổ theo dõi).</summary>
     public string? StartedId { get; private set; }

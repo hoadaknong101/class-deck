@@ -38,7 +38,7 @@ public sealed class PasswordWindow : Wpf.Ui.Controls.FluentWindow
             panel.Children.Add(_second);
         }
         panel.Children.Add(_error);
-        var ok = new Wpf.Ui.Controls.Button { Content = "Đồng ý", Appearance = Wpf.Ui.Controls.ControlAppearance.Primary, MinWidth = 96, IsDefault = true };
+        var ok = new Wpf.Ui.Controls.Button { Content = "Đồng ý", Style = (Style)System.Windows.Application.Current.FindResource("PrimaryButton"), MinWidth = 96, IsDefault = true };
         ok.Click += Ok_Click;
         var cancel = new Button { Content = "Hủy", IsCancel = true };
         cancel.SetResourceReference(StyleProperty, "DialogButton");

@@ -6,12 +6,12 @@
     <!-- Kiểm tra phần cứng / mạng: kết quả gần nhất của từng máy, cảnh báo, chi tiết máy đang chọn -->
     <DockPanel>
         <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-            <ui:Button x:Name="CheckAllButton" Appearance="Primary" Icon="{ui:SymbolIcon DesktopPulse24}" Content="Kiểm tra cả phòng"
+            <ui:Button Style="{StaticResource PrimaryButton}" x:Name="CheckAllButton" Icon="{ui:SymbolIcon DesktopPulse24}" Content="Kiểm tra cả phòng"
                        Click="CheckAll_Click" Margin="0,0,8,0" ToolTip="Mọi máy đang trực tuyến đo cấu hình và mạng (mất khoảng 5 giây)"/>
             <ui:Button x:Name="CheckSelectedButton" Icon="{ui:SymbolIcon Desktop24}" Content="Kiểm tra máy đang chọn" Click="CheckSelected_Click" Margin="0,0,8,0"
                        ToolTip="Các máy đang chọn trong danh sách bên dưới"/>
             <ui:Button x:Name="RepairButton" Icon="{ui:SymbolIcon Wrench24}" Content="Ghi sổ sửa chữa…" Click="Repair_Click" Margin="0,0,8,0" IsEnabled="False"/>
-            <ui:Button Icon="{ui:SymbolIcon DocumentTable24}" Content="Xuất Excel…" Click="Export_Click" Margin="0,0,16,0"/>
+            <ui:Button Style="{StaticResource PrimaryButton}" Icon="{ui:SymbolIcon DocumentTable24}" Content="Xuất Excel…" Click="Export_Click" Margin="0,0,16,0"/>
             <CheckBox x:Name="WarnOnly" Content="Chỉ máy có cảnh báo" Checked="Filter_Changed" Unchecked="Filter_Changed" Margin="0,0,12,0"/>
             <ui:TextBox x:Name="SearchBox" Width="220" PlaceholderText="Tìm máy, CPU, IP…" Icon="{ui:SymbolIcon Search24}" TextChanged="Filter_Changed"/>
         </WrapPanel>

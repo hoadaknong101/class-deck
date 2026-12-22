@@ -38,7 +38,7 @@ public sealed class ExamPreviewWindow : Wpf.Ui.Controls.FluentWindow
         DockPanel.SetDock(buttons, Dock.Right);
         if (exportWord is not null)
         {
-            var word = new Wpf.Ui.Controls.Button { Content = "Xuất Word…", Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.DocumentText24), Margin = new Thickness(0, 0, 8, 0) };
+            var word = new Wpf.Ui.Controls.Button { Content = "Xuất Word…", Style = (Style)System.Windows.Application.Current.FindResource("PrimaryButton"), Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.DocumentText24), Margin = new Thickness(0, 0, 8, 0) };
             word.Click += (_, _) => exportWord(_paper);
             buttons.Children.Add(word);
         }

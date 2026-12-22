@@ -69,7 +69,7 @@
 
         <TextBlock x:Name="ErrorText" Style="{StaticResource ErrorText}" Margin="0,8,0,0" TextWrapping="Wrap"/>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
-            <ui:Button Appearance="Primary" MinWidth="96" x:Name="InstallButton" Content="Cài đặt" IsDefault="True" IsEnabled="False" Click="Install_Click"/>
+            <ui:Button Style="{StaticResource PrimaryButton}" MinWidth="96" x:Name="InstallButton" Content="Cài đặt" IsDefault="True" IsEnabled="False" Click="Install_Click"/>
             <Button Content="Hủy" IsCancel="True" Style="{StaticResource DialogButton}" Click="Cancel_Click"/>
         </StackPanel>
     </StackPanel>

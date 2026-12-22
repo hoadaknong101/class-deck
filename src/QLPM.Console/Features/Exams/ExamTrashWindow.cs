@@ -47,11 +47,11 @@ public sealed class ExamTrashWindow : Wpf.Ui.Controls.FluentWindow
         DockPanel.SetDock(buttons, Dock.Right);
         _restore = new Wpf.Ui.Controls.Button
         {
-            Content = "Lấy lại", Appearance = Wpf.Ui.Controls.ControlAppearance.Primary, Margin = new Thickness(0, 0, 8, 0),
+            Content = "Lấy lại", Style = (Style)System.Windows.Application.Current.FindResource("PrimaryButton"), Margin = new Thickness(0, 0, 8, 0),
             Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.ArrowUndo24),
         };
         _restore.Click += (_, _) => Restore();
-        _purge = new Wpf.Ui.Controls.Button { Content = "Xóa hẳn", Margin = new Thickness(0, 0, 8, 0), Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.Delete24) };
+        _purge = new Wpf.Ui.Controls.Button { Content = "Xóa hẳn", Style = (Style)System.Windows.Application.Current.FindResource("DangerButton"), Margin = new Thickness(0, 0, 8, 0), Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.Delete24) };
         _purge.SetResourceReference(StyleProperty, "DangerButton");
         _purge.Click += (_, _) => Purge(Selected());
         _purgeAll = new Wpf.Ui.Controls.Button { Content = "Dọn sạch thùng rác", Margin = new Thickness(0, 0, 8, 0) };

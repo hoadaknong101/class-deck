@@ -34,7 +34,7 @@
                    Text="File được chép vào C:\QLPM\Bài tập\&lt;tên bài&gt; trên máy học sinh. Học sinh nộp bằng nút Nộp bài; GV có thể Thu bài để lấy cả thư mục đó."/>
         <TextBlock x:Name="ErrorText" Style="{StaticResource ErrorText}" Margin="0,8,0,0" TextWrapping="Wrap"/>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
-            <ui:Button Appearance="Primary" MinWidth="96" x:Name="GiveButton" Content="Giao bài" IsDefault="True" Click="Give_Click"/>
+            <ui:Button Style="{StaticResource PrimaryButton}" MinWidth="96" x:Name="GiveButton" Content="Giao bài" IsDefault="True" Click="Give_Click"/>
             <Button Content="Hủy" IsCancel="True" Style="{StaticResource DialogButton}" Click="Cancel_Click"/>
         </StackPanel>
     </StackPanel>

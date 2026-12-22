@@ -109,8 +109,8 @@ public sealed class RankingWindow : Wpf.Ui.Controls.FluentWindow
             var b = new Wpf.Ui.Controls.Button
             {
                 Content = text, Icon = new Wpf.Ui.Controls.SymbolIcon(icon), Margin = new Thickness(8, 4, 0, 4),
-                Appearance = primary ? Wpf.Ui.Controls.ControlAppearance.Primary : Wpf.Ui.Controls.ControlAppearance.Secondary,
             };
+            if (primary) b.Style = (Style)FindResource("PrimaryButton");
             b.Click += click;
             panel.Children.Add(b);
             return b;
@@ -119,7 +119,7 @@ public sealed class RankingWindow : Wpf.Ui.Controls.FluentWindow
         Btn("Công bố điểm", Wpf.Ui.Controls.SymbolRegular.Megaphone24, Publish_Click, primary: true);
         Btn("Chiếu toàn màn hình (F11)", Wpf.Ui.Controls.SymbolRegular.FullScreenMaximize24, (_, _) => ToggleFullScreen());
         Btn("Lưu ảnh PNG", Wpf.Ui.Controls.SymbolRegular.Image24, Png_Click);
-        Btn("Xuất Excel", Wpf.Ui.Controls.SymbolRegular.DocumentTable24, Excel_Click);
+        Btn("Xuất Excel", Wpf.Ui.Controls.SymbolRegular.DocumentTable24, Excel_Click, primary: true);
         Btn("In", Wpf.Ui.Controls.SymbolRegular.Print24, Print_Click);
         return panel;
     }

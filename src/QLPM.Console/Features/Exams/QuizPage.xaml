@@ -41,29 +41,30 @@
             <Setter Property="Padding" Value="12,7"/>
             <Setter Property="Margin" Value="0,0,8,8"/>
         </Style>
-        <!-- Nút chính tô màu: nền đậm chữ trắng (tương phản ≥ 4,5:1); khi khóa thì xám như các nút khác -->
-        <Style x:Key="SolidToolButton" TargetType="ui:Button" BasedOn="{StaticResource ToolButton}">
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="PressedForeground" Value="White"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="BorderThickness" Value="0"/>
+        <!-- Nút màu trên thanh thao tác: vai trò chung (App.xaml) + kích thước nút công cụ -->
+        <Style x:Key="SuccessToolButton" TargetType="ui:Button" BasedOn="{StaticResource SuccessButton}">
+            <Setter Property="Padding" Value="12,7"/>
+            <Setter Property="Margin" Value="0,0,8,8"/>
+        </Style>
+        <Style x:Key="PrimaryToolButton" TargetType="ui:Button" BasedOn="{StaticResource PrimaryButton}">
+            <Setter Property="Padding" Value="12,7"/>
+            <Setter Property="Margin" Value="0,0,8,8"/>
+        </Style>
+        <Style x:Key="DangerToolButton" TargetType="ui:Button" BasedOn="{StaticResource DangerButton}">
+            <Setter Property="Padding" Value="12,7"/>
+            <Setter Property="Margin" Value="0,0,8,8"/>
+        </Style>
+        <!-- Thống kê & xếp hạng: nút nổi bật riêng (cam đậm, chữ trắng) -->
+        <Style x:Key="AmberButton" TargetType="ui:Button" BasedOn="{StaticResource SolidButtonBase}">
+            <Setter Property="Padding" Value="12,7"/>
+            <Setter Property="Margin" Value="0,0,8,8"/>
             <Style.Triggers>
-                <Trigger Property="IsEnabled" Value="False">
-                    <Setter Property="Background" Value="{DynamicResource ControlFillColorDisabledBrush}"/>
-                    <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}"/>
-                    <Setter Property="FontWeight" Value="Normal"/>
+                <Trigger Property="IsEnabled" Value="True">
+                    <Setter Property="Background" Value="#B45309"/>
+                    <Setter Property="MouseOverBackground" Value="#92400E"/>
+                    <Setter Property="PressedBackground" Value="#78350F"/>
                 </Trigger>
             </Style.Triggers>
-        </Style>
-        <Style x:Key="GreenButton" TargetType="ui:Button" BasedOn="{StaticResource SolidToolButton}">
-            <Setter Property="Background" Value="#15803D"/>
-            <Setter Property="MouseOverBackground" Value="#166534"/>
-            <Setter Property="PressedBackground" Value="#14532D"/>
-        </Style>
-        <Style x:Key="AmberButton" TargetType="ui:Button" BasedOn="{StaticResource SolidToolButton}">
-            <Setter Property="Background" Value="#B45309"/>
-            <Setter Property="MouseOverBackground" Value="#92400E"/>
-            <Setter Property="PressedBackground" Value="#78350F"/>
         </Style>
         <Style x:Key="ToolGroupLabel" TargetType="TextBlock">
             <Setter Property="Width" Value="64"/>
@@ -80,15 +81,6 @@
             <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}"/>
-        </Style>
-        <!-- Tiêu đề cột của bảng giám sát: nền xanh đậm chữ trắng -->
-        <Style x:Key="MonitorHeader" TargetType="DataGridColumnHeader">
-            <Setter Property="Background" Value="#1E3A8A"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Padding" Value="8,9"/>
-            <Setter Property="BorderBrush" Value="#3B5BB5"/>
-            <Setter Property="BorderThickness" Value="0,0,1,0"/>
         </Style>
     </local:HostedPage.Resources>
 
@@ -114,7 +106,7 @@
                         <Border DockPanel.Dock="Bottom" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Padding="18,12,18,14">
                             <StackPanel>
                                 <TextBlock x:Name="ErrorText" Style="{StaticResource ErrorText}" Margin="0,0,0,8" MaxHeight="80" Visibility="Collapsed"/>
-                                <ui:Button x:Name="OpenSessionButton" Appearance="Primary" HorizontalAlignment="Stretch" Height="46" FontSize="15" FontWeight="SemiBold"
+                                <ui:Button Style="{StaticResource PrimaryButton}" x:Name="OpenSessionButton" HorizontalAlignment="Stretch" Height="46" FontSize="15" FontWeight="SemiBold"
                                            Icon="{ui:SymbolIcon PeopleQueue24}" Content="Mở ca thi" Click="OpenSession_Click"
                                            ToolTip="Gửi danh sách tên tới các máy: học sinh bấm đúng tên mình rồi chờ. Chưa tính giờ."/>
                             </StackPanel>
@@ -287,7 +279,7 @@
                         <DockPanel>
                             <TextBlock x:Name="SessionGroupLabel" Text="Ca thi" Style="{StaticResource ToolGroupLabel}"/>
                             <WrapPanel>
-                                <ui:Button x:Name="BeginButton" Style="{StaticResource GreenButton}" Icon="{ui:SymbolIcon Play24}" Content="Bắt đầu tính giờ"
+                                <ui:Button x:Name="BeginButton" Style="{StaticResource SuccessToolButton}" Icon="{ui:SymbolIcon Play24}" Content="Bắt đầu tính giờ"
                                    Click="Begin_Click" ToolTip="Đưa các học sinh đã chọn tên vào đề thi và bắt đầu tính giờ"/>
                                 <ui:Button x:Name="PauseButton" Style="{StaticResource ToolButton}" Icon="{ui:SymbolIcon Pause24}" Content="Tạm dừng" Click="Pause_Click"
                                    ToolTip="Dừng đồng hồ và che đề trên mọi máy; bấm lần nữa để làm tiếp (không mất giờ)"/>
@@ -309,7 +301,7 @@
                                    ToolTip="Gửi bài chữa tới máy các học sinh đã nộp (theo chế độ xem lại đã chọn; chế độ Không cho xem thì gửi đầy đủ)"/>
                                 <ui:Button x:Name="MonitorButton" Style="{StaticResource ToolButton}" Icon="{ui:SymbolIcon DesktopPulse24}" Content="Xem màn hình HS" Click="Monitor_Click"
                                    ToolTip="Cửa sổ theo dõi: màn hình từng học sinh, thống kê từng câu"/>
-                                <ui:Button x:Name="ExportButton" Style="{StaticResource ToolButton}" Icon="{ui:SymbolIcon DocumentTable24}" Content="Xuất bảng điểm Excel" Click="Export_Click"
+                                <ui:Button x:Name="ExportButton" Style="{StaticResource PrimaryToolButton}" Icon="{ui:SymbolIcon DocumentTable24}" Content="Xuất bảng điểm Excel" Click="Export_Click"
                                    ToolTip="Bảng điểm cả kỳ thi (mọi ca) và đáp án từng học sinh"/>
                                 <ui:Button x:Name="RankingButton" Style="{StaticResource AmberButton}" Icon="{ui:SymbolIcon Trophy24}" Content="Thống kê &amp; xếp hạng" Click="Ranking_Click"
                                    ToolTip="Bảng thành tích cả kỳ thi: bục 3 hạng, phổ điểm, xếp loại; chiếu toàn màn hình, in, xuất Excel"/>
@@ -340,7 +332,7 @@
                             </DockPanel>
                             <Grid>
                                 <DataGrid x:Name="Grid" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False"
-                                          ColumnHeaderStyle="{StaticResource MonitorHeader}" GridLinesVisibility="Horizontal" RowHeight="34"
+                                          ColumnHeaderStyle="{StaticResource TableHeader}" GridLinesVisibility="Horizontal" RowHeight="34"
                                           MouseDoubleClick="Grid_DoubleClick" SelectionMode="Single" HorizontalScrollBarVisibility="Auto" FrozenColumnCount="2">
                                     <DataGrid.Columns>
                                         <DataGridTextColumn Header="STT" Binding="{Binding Index}" Width="46" MinWidth="46"/>
@@ -455,7 +447,7 @@
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                                 <ui:Button x:Name="HistoryRankingButton" Icon="{ui:SymbolIcon Trophy24}" Content="Thống kê &amp; xếp hạng" Click="HistoryRanking_Click" Margin="0,0,8,0"/>
                                 <ui:Button x:Name="HistoryMonitorButton" Icon="{ui:SymbolIcon DesktopPulse24}" Content="Bài làm từng máy" Click="HistoryMonitor_Click" Margin="0,0,8,0"/>
-                                <ui:Button x:Name="HistoryExportButton" Appearance="Primary" Icon="{ui:SymbolIcon DocumentTable24}" Content="Xuất bảng điểm Excel" Click="HistoryExport_Click"/>
+                                <ui:Button Style="{StaticResource PrimaryButton}" x:Name="HistoryExportButton" Icon="{ui:SymbolIcon DocumentTable24}" Content="Xuất bảng điểm Excel" Click="HistoryExport_Click"/>
                             </StackPanel>
                             <StackPanel>
                                 <TextBlock x:Name="HistoryTitle" FontWeight="SemiBold" FontSize="16" TextWrapping="Wrap"/>
@@ -465,7 +457,7 @@
                         <TabControl x:Name="HistoryTabs" Margin="0,10,0,0">
                             <TabItem Header="Bảng điểm (gộp các ca)">
                         <DataGrid x:Name="HistoryGrid" Margin="0,8,0,0" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False"
-                                  ColumnHeaderStyle="{StaticResource MonitorHeader}" GridLinesVisibility="Horizontal" RowHeight="32">
+                                  ColumnHeaderStyle="{StaticResource TableHeader}" GridLinesVisibility="Horizontal" RowHeight="32">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="STT" Binding="{Binding Index}" Width="52"/>
                                 <DataGridTextColumn Header="Họ và tên" Binding="{Binding Name}" Width="*" MinWidth="170"/>
@@ -495,7 +487,7 @@
                                     <TextBlock DockPanel.Dock="Top" Style="{StaticResource FieldHint}" Margin="0,8,0,0" TextWrapping="Wrap"
                                                Text="Gộp bài đã nộp của mọi ca. Câu tỉ lệ đúng dưới 40% tô đỏ: nên chữa lại trên lớp; phương án sai nhiều nhất cho biết HS hay nhầm gì."/>
                                     <DataGrid x:Name="QuestionGrid" Margin="0,8,0,0" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False"
-                                              ColumnHeaderStyle="{StaticResource MonitorHeader}" GridLinesVisibility="Horizontal" RowHeight="32">
+                                              ColumnHeaderStyle="{StaticResource TableHeader}" GridLinesVisibility="Horizontal" RowHeight="32">
                                         <DataGrid.Columns>
                                             <DataGridTextColumn Header="Câu" Binding="{Binding Number}" Width="52"/>
                                             <DataGridTextColumn Header="Nội dung" Binding="{Binding Text}" Width="*" MinWidth="220"/>
@@ -534,7 +526,7 @@
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                            <ui:Button x:Name="ProgressExportButton" Appearance="Primary" Icon="{ui:SymbolIcon DocumentTable24}" Content="Xuất Excel" Click="ProgressExport_Click"/>
+                            <ui:Button Style="{StaticResource PrimaryButton}" x:Name="ProgressExportButton" Icon="{ui:SymbolIcon DocumentTable24}" Content="Xuất Excel" Click="ProgressExport_Click"/>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="Lớp" VerticalAlignment="Center" Margin="0,0,8,0" FontWeight="SemiBold"/>
@@ -545,7 +537,7 @@
                     <TextBlock DockPanel.Dock="Top" Style="{StaticResource FieldHint}" Margin="0,8,0,0" TextWrapping="Wrap"
                                Text="Điểm thang 10 qua các kỳ thi của lớp (kỳ thi có tick &quot;Lưu vào hồ sơ tiến bộ&quot;). Xu hướng = TB 2 lần gần nhất trừ TB các lần trước: ▲ tiến bộ, ▼ sa sút (lệch từ 0,5 điểm). Ô trống: chưa thi."/>
                     <DataGrid x:Name="ProgressGrid" Margin="0,10,0,0" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False"
-                              ColumnHeaderStyle="{StaticResource MonitorHeader}" GridLinesVisibility="All" RowHeight="30" FrozenColumnCount="2"/>
+                              ColumnHeaderStyle="{StaticResource TableHeader}" GridLinesVisibility="All" RowHeight="30" FrozenColumnCount="2"/>
                 </DockPanel>
             </Border>
         </TabItem>

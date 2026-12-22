@@ -110,7 +110,7 @@
                 <DockPanel>
                     <!-- nhập / soạn -->
                     <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-                        <ui:Button Appearance="Primary" Icon="{ui:SymbolIcon DocumentAdd24}" Content="Soạn đề mới" Click="New_Click" Margin="0,0,8,6"/>
+                        <ui:Button Style="{StaticResource SuccessButton}" Icon="{ui:SymbolIcon DocumentAdd24}" Content="Soạn đề mới" Click="New_Click" Margin="0,0,8,6"/>
                         <ui:Button x:Name="AutoButton" Icon="{ui:SymbolIcon Wand24}" Content="Tạo đề tự động" Click="Auto_Click" Margin="0,0,8,6">
                             <ui:Button.ContextMenu>
                                 <ContextMenu>
@@ -119,7 +119,7 @@
                                 </ContextMenu>
                             </ui:Button.ContextMenu>
                         </ui:Button>
-                        <ui:Button Icon="{ui:SymbolIcon DocumentArrowLeft24}" Content="Nhập từ Word / Excel…" Click="ImportFiles_Click" Margin="0,0,8,6"
+                        <ui:Button Style="{StaticResource PrimaryButton}" Icon="{ui:SymbolIcon DocumentArrowLeft24}" Content="Nhập từ Word / Excel…" Click="ImportFiles_Click" Margin="0,0,8,6"
                                    ToolTip="Chọn một hoặc nhiều file Word (.docx, .doc) / Excel (.xlsx, .xls) theo mẫu"/>
                         <ui:Button x:Name="TemplateButton" Icon="{ui:SymbolIcon ArrowDownload24}" Content="File mẫu" Click="Template_Click" Margin="0,0,8,6">
                             <ui:Button.ContextMenu>
@@ -129,7 +129,7 @@
                                 </ContextMenu>
                             </ui:Button.ContextMenu>
                         </ui:Button>
-                        <ui:Button Icon="{ui:SymbolIcon Archive24}" Content="Nạp gói đề…" Click="ImportPackage_Click" Margin="0,0,8,6"
+                        <ui:Button Style="{StaticResource PrimaryButton}" Icon="{ui:SymbolIcon Archive24}" Content="Nạp gói đề…" Click="ImportPackage_Click" Margin="0,0,8,6"
                                    ToolTip="Gói đề (.qlpmexam) xuất từ QLPM trên máy khác"/>
                         <ui:Button x:Name="MoreButton" Icon="{ui:SymbolIcon MoreHorizontal24}" Content="Khác" Click="More_Click" Margin="0,0,8,6">
                             <ui:Button.ContextMenu>
@@ -147,7 +147,7 @@
                         <TextBlock x:Name="TotalText" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Margin="0,0,16,6"/>
                         <ui:Button x:Name="EditButton" Icon="{ui:SymbolIcon Edit24}" Content="Sửa đề" Click="Edit_Click" Margin="0,0,6,6"/>
                         <ui:Button x:Name="DuplicateButton" Icon="{ui:SymbolIcon Copy24}" Content="Nhân bản" Click="Duplicate_Click" Margin="0,0,6,6"/>
-                        <ui:Button x:Name="ExportButton" Icon="{ui:SymbolIcon ArrowExportLtr24}" Content="Xuất…" Click="Export_Click" Margin="0,0,6,6"
+                        <ui:Button Style="{StaticResource PrimaryButton}" x:Name="ExportButton" Icon="{ui:SymbolIcon ArrowExportLtr24}" Content="Xuất…" Click="Export_Click" Margin="0,0,6,6"
                                    ToolTip="Xuất đề ra Word (đề in / có đáp án), Excel hoặc gói đề để chép sang máy khác">
                             <ui:Button.ContextMenu>
                                 <ContextMenu>
@@ -211,7 +211,7 @@
                             <TextBlock x:Name="QuickWarn" FontWeight="SemiBold" Foreground="#C2410C" TextWrapping="Wrap" Margin="0,4,0,0"/>
                         </StackPanel>
                         <WrapPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
-                            <ui:Button x:Name="UseButton" Appearance="Primary" Icon="{ui:SymbolIcon ClipboardTask24}" Content="Tổ chức thi" Click="Use_Click" Margin="0,0,6,6"
+                            <ui:Button Style="{StaticResource PrimaryButton}" x:Name="UseButton" Icon="{ui:SymbolIcon ClipboardTask24}" Content="Tổ chức thi" Click="Use_Click" Margin="0,0,6,6"
                                        ToolTip="Mở trang Thi với đề này (tên, thời lượng, câu hỏi điền sẵn)"/>
                             <ui:Button x:Name="PreviewButton" Icon="{ui:SymbolIcon Eye24}" Content="Xem trước / in" Click="Preview_Click" Margin="0,0,6,6"/>
                         </WrapPanel>

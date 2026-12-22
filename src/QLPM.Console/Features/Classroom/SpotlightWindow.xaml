@@ -27,7 +27,7 @@
                            ToolTip="Cho mọi máy vào lại danh sách chưa được gọi"/>
                 <ui:Button x:Name="ProjectButton" Icon="{ui:SymbolIcon ShareScreenPerson24}" Content="Chiếu máy này" Click="Project_Click" Margin="0,0,8,0" IsEnabled="False"/>
                 <ui:Button x:Name="ControlButton" Icon="{ui:SymbolIcon DesktopCursor24}" Content="Điều khiển" Click="Control_Click" Margin="0,0,8,0" IsEnabled="False"/>
-                <ui:Button x:Name="SpinButton" Appearance="Primary" Icon="{ui:SymbolIcon ArrowShuffle24}" Content="Quay" MinWidth="110" IsDefault="True" Click="Spin_Click"/>
+                <ui:Button Style="{StaticResource PrimaryButton}" x:Name="SpinButton" Icon="{ui:SymbolIcon ArrowShuffle24}" Content="Quay" MinWidth="110" IsDefault="True" Click="Spin_Click"/>
             </WrapPanel>
         </StackPanel>
     </DockPanel>

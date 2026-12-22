@@ -17,7 +17,7 @@
                    Text="Áp cho mọi máy đang kết nối và máy vào sau. Danh sách áp trên Chrome, Edge (ngay) và Firefox (khi mở lại). Nếu Console tắt hoặc mất liên lạc, máy học sinh tự gỡ chặn sau khoảng 3 phút."/>
         <TextBlock x:Name="ErrorText" Style="{StaticResource ErrorText}" Margin="0,8,0,0" TextWrapping="Wrap"/>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
-            <ui:Button Appearance="Primary" MinWidth="96" Content="Áp dụng" IsDefault="True" Click="Apply_Click"/>
+            <ui:Button Style="{StaticResource PrimaryButton}" MinWidth="96" Content="Áp dụng" IsDefault="True" Click="Apply_Click"/>
             <Button Content="Hủy" IsCancel="True" Style="{StaticResource DialogButton}" Click="Cancel_Click"/>
         </StackPanel>
     </StackPanel>

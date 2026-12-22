@@ -20,7 +20,7 @@
         <RadioButton x:Name="AllMachines" Content="Cả phòng (mọi máy đang kết nối)" Margin="0,4,0,0"/>
         <TextBlock x:Name="ErrorText" Style="{StaticResource ErrorText}" Margin="0,8,0,0" TextWrapping="Wrap"/>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
-            <ui:Button Appearance="Primary" MinWidth="96" Content="Gửi" IsDefault="True" Click="Send_Click"/>
+            <ui:Button Style="{StaticResource PrimaryButton}" MinWidth="96" Content="Gửi" IsDefault="True" Click="Send_Click"/>
             <Button Content="Hủy" IsCancel="True" Style="{StaticResource DialogButton}"/>
         </StackPanel>
     </StackPanel>

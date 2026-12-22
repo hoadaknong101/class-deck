@@ -475,14 +475,79 @@
             </Style>
 
             <!-- Hàng nút OK/Hủy cuối hộp thoại -->
-            <!-- Nút xóa: nền đỏ, chữ + icon trắng như nút màu nhấn (Danger mặc định của WPF-UI chữ tối, khó đọc) -->
-            <Style x:Key="DangerButton" TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
-                <Setter Property="Appearance" Value="Danger"/>
+            <!-- ═════ Nút theo vai trò (mọi màn hình) ═════
+                 Thêm (học sinh, lớp, khối…): SuccessButton · Xóa: DangerButton · Hành động chính (xuất, nhập, mở ca thi, lưu, gửi…): PrimaryButton
+                 Còn lại: nút mặc định (Secondary) của WPF-UI, chữ và icon tự đổi theo giao diện sáng/tối.
+                 Nền đậm cố định, chữ + icon trắng (tương phản ≥ 4,5:1 ở cả hai giao diện). Màu chỉ đặt khi nút bật:
+                 nút bị khóa giữ dáng xám mặc định của WPF-UI. -->
+            <Style x:Key="SolidButtonBase" TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
+                <Setter Property="FontWeight" Value="SemiBold"/>
                 <Style.Triggers>
                     <Trigger Property="IsEnabled" Value="True">
                         <Setter Property="Foreground" Value="White"/>
                         <Setter Property="PressedForeground" Value="#E6FFFFFF"/>
+                        <Setter Property="BorderBrush" Value="Transparent"/>
+                        <Setter Property="MouseOverBorderBrush" Value="Transparent"/>
                     </Trigger>
+                </Style.Triggers>
+            </Style>
+            <Style x:Key="PrimaryButton" TargetType="ui:Button" BasedOn="{StaticResource SolidButtonBase}">
+                <Style.Triggers>
+                    <Trigger Property="IsEnabled" Value="True">
+                        <Setter Property="Background" Value="#1D4ED8"/>
+                        <Setter Property="MouseOverBackground" Value="#1E40AF"/>
+                        <Setter Property="PressedBackground" Value="#1E3A8A"/>
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
+            <Style x:Key="SuccessButton" TargetType="ui:Button" BasedOn="{StaticResource SolidButtonBase}">
+                <Style.Triggers>
+                    <Trigger Property="IsEnabled" Value="True">
+                        <Setter Property="Background" Value="#15803D"/>
+                        <Setter Property="MouseOverBackground" Value="#166534"/>
+                        <Setter Property="PressedBackground" Value="#14532D"/>
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
+            <Style x:Key="DangerButton" TargetType="ui:Button" BasedOn="{StaticResource SolidButtonBase}">
+                <Style.Triggers>
+                    <Trigger Property="IsEnabled" Value="True">
+                        <Setter Property="Background" Value="#B91C1C"/>
+                        <Setter Property="MouseOverBackground" Value="#991B1B"/>
+                        <Setter Property="PressedBackground" Value="#7F1D1D"/>
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
+
+            <!-- ═════ Bảng (mọi DataGrid): tiêu đề nền xanh đậm chữ trắng, dòng xen kẽ màu ═════ -->
+            <Style x:Key="TableHeader" TargetType="DataGridColumnHeader">
+                <Setter Property="Background" Value="#1E3A8A"/>
+                <Setter Property="Foreground" Value="White"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+                <Setter Property="Padding" Value="8,9"/>
+                <Setter Property="BorderBrush" Value="#3B5BB5"/>
+                <Setter Property="BorderThickness" Value="0,0,1,0"/>
+                <Setter Property="HorizontalContentAlignment" Value="Left"/>
+                <Setter Property="VerticalContentAlignment" Value="Center"/>
+            </Style>
+            <Style TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
+                <Setter Property="ColumnHeaderStyle" Value="{StaticResource TableHeader}"/>
+                <Setter Property="AlternationCount" Value="2"/>
+                <Setter Property="GridLinesVisibility" Value="Horizontal"/>
+                <Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}"/>
+            </Style>
+            <!-- dòng lẻ / chẵn: nền nhạt theo giao diện (sáng hoặc tối); dòng đang chọn và rê chuột vẫn theo WPF-UI -->
+            <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                <Style.Triggers>
+                    <!-- chỉ tô dòng chẵn khi không chọn / không rê chuột, để nền chọn của WPF-UI không bị che -->
+                    <MultiTrigger>
+                        <MultiTrigger.Conditions>
+                            <Condition Property="ItemsControl.AlternationIndex" Value="1"/>
+                            <Condition Property="IsSelected" Value="False"/>
+                            <Condition Property="IsMouseOver" Value="False"/>
+                        </MultiTrigger.Conditions>
+                        <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                    </MultiTrigger>
                 </Style.Triggers>
             </Style>
             <Style x:Key="DialogButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
