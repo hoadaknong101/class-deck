@@ -1,3 +1,4 @@
+using QLPM.Ui;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -116,12 +117,12 @@ public sealed class ExamTrashWindow : Wpf.Ui.Controls.FluentWindow
     {
         if (rows.Count == 0) return;
         string what = rows.Count == 1 ? $"đề \"{rows[0].Title}\"" : $"{rows.Count} đề";
-        if (MessageBox.Show(this, $"Xóa hẳn {what}? Thao tác này không lấy lại được.", "Thùng rác", MessageBoxButton.YesNo, MessageBoxImage.Warning,
-                MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        if (!FluentMessageBox.Confirm(this, "Thùng rác", $"Xóa hẳn {what}?\n\nThao tác này không lấy lại được.", "Xóa hẳn",
+                FluentMessageBox.Kind.Danger, image: MessageBoxImage.Warning)) return;
         try { foreach (var r in rows) _library.Purge(r.Paper); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Warn("Không xóa được: " + ex.Message); }
         Reload();
     }
 
-    private void Warn(string text) => MessageBox.Show(this, text, "Thùng rác", MessageBoxButton.OK, MessageBoxImage.Warning);
+    private void Warn(string text) => FluentMessageBox.Show(this, text, "Thùng rác", MessageBoxButton.OK, MessageBoxImage.Warning);
 }

@@ -519,22 +519,40 @@
                 </Style.Triggers>
             </Style>
 
-            <!-- ═════ Bảng (mọi DataGrid): tiêu đề nền xanh đậm chữ trắng, dòng xen kẽ màu ═════ -->
+            <!-- ═════ Bảng (mọi DataGrid): tiêu đề nền xanh đậm chữ trắng, dòng xen kẽ màu ═════
+                 Màu lấy từ các bút vẽ Table* / Tag*; Common\TableTheme.cs đổi chúng theo giao diện sáng/tối (giá trị dưới đây là giao diện sáng). -->
+            <SolidColorBrush x:Key="TableHeaderBrush" Color="#1E3A8A"/>
+            <SolidColorBrush x:Key="TableHeaderLineBrush" Color="#3B5BB5"/>
+            <SolidColorBrush x:Key="TableHeaderTextBrush" Color="White"/>
+            <SolidColorBrush x:Key="TableRowBrush" Color="White"/>
+            <SolidColorBrush x:Key="TableAltRowBrush" Color="#EFF4FF"/>
+            <SolidColorBrush x:Key="TableHoverBrush" Color="#E0EAFF"/>
+            <SolidColorBrush x:Key="TableSelectedBrush" Color="#C7D7FE"/>
+            <SolidColorBrush x:Key="TableTextBrush" Color="#1F2937"/>
+            <SolidColorBrush x:Key="TableLineBrush" Color="#E5E7EB"/>
+            <SolidColorBrush x:Key="TagGradeBrush" Color="#EDE9FE"/>
+            <SolidColorBrush x:Key="TagGradeTextBrush" Color="#5B21B6"/>
+            <SolidColorBrush x:Key="TagClassBrush" Color="#DBEAFE"/>
+            <SolidColorBrush x:Key="TagClassTextBrush" Color="#1E40AF"/>
+            <SolidColorBrush x:Key="TagSubjectBrush" Color="#DCFCE7"/>
+            <SolidColorBrush x:Key="TagSubjectTextBrush" Color="#166534"/>
+
             <Style x:Key="TableHeader" TargetType="DataGridColumnHeader">
-                <Setter Property="Background" Value="#1E3A8A"/>
-                <Setter Property="Foreground" Value="White"/>
+                <Setter Property="Background" Value="{DynamicResource TableHeaderBrush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource TableHeaderTextBrush}"/>
                 <Setter Property="FontWeight" Value="SemiBold"/>
                 <Setter Property="Padding" Value="8,9"/>
-                <Setter Property="BorderBrush" Value="#3B5BB5"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource TableHeaderLineBrush}"/>
                 <Setter Property="BorderThickness" Value="0,0,1,0"/>
                 <Setter Property="HorizontalContentAlignment" Value="Left"/>
                 <Setter Property="VerticalContentAlignment" Value="Center"/>
             </Style>
-            <!-- Dòng xen kẽ: tô nền ô của dòng lẻ bằng xanh trong suốt nhạt (hợp cả giao diện sáng và tối).
-                 Khuôn dòng và khuôn ô của WPF-UI không vẽ Background nên tô ở ô bằng khuôn riêng; dòng đang chọn / rê chuột giữ màu của WPF-UI. -->
+            <!-- Khuôn dòng và khuôn ô của WPF-UI không vẽ Background nên tô ở ô bằng khuôn riêng:
+                 dòng chẵn / lẻ / rê chuột / đang chọn mỗi loại một màu, chữ luôn theo giao diện. -->
             <Style x:Key="TableCell" TargetType="DataGridCell" BasedOn="{StaticResource DefaultDataGridCellStyle}">
                 <Setter Property="Padding" Value="6,0"/>
-                <!-- khuôn ô của WPF-UI để nền ô cố định trong suốt; khuôn này vẽ Background của ô (cùng lề 6,0 như bản gốc) -->
+                <Setter Property="Background" Value="{DynamicResource TableRowBrush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource TableTextBrush}"/>
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="DataGridCell">
@@ -546,17 +564,15 @@
                     </Setter.Value>
                 </Setter>
                 <Style.Triggers>
-                    <MultiDataTrigger>
-                        <MultiDataTrigger.Conditions>
-                            <Condition Binding="{Binding (ItemsControl.AlternationIndex), RelativeSource={RelativeSource AncestorType=DataGridRow}}" Value="1"/>
-                            <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=DataGridRow}}" Value="False"/>
-                            <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=DataGridRow}}" Value="False"/>
-                        </MultiDataTrigger.Conditions>
-                        <Setter Property="Background" Value="#1F2563EB"/>
-                    </MultiDataTrigger>
-                    <!-- dòng đang chọn: nền xanh đậm hơn dòng xen kẽ để luôn nổi bật -->
+                    <DataTrigger Binding="{Binding (ItemsControl.AlternationIndex), RelativeSource={RelativeSource AncestorType=DataGridRow}}" Value="1">
+                        <Setter Property="Background" Value="{DynamicResource TableAltRowBrush}"/>
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=DataGridRow}}" Value="True">
+                        <Setter Property="Background" Value="{DynamicResource TableHoverBrush}"/>
+                    </DataTrigger>
+                    <!-- dòng đang chọn đứng sau cùng để thắng dòng xen kẽ và rê chuột -->
                     <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=DataGridRow}}" Value="True">
-                        <Setter Property="Background" Value="#452563EB"/>
+                        <Setter Property="Background" Value="{DynamicResource TableSelectedBrush}"/>
                     </DataTrigger>
                 </Style.Triggers>
             </Style>
@@ -564,8 +580,13 @@
                 <Setter Property="ColumnHeaderStyle" Value="{StaticResource TableHeader}"/>
                 <Setter Property="AlternationCount" Value="2"/>
                 <Setter Property="CellStyle" Value="{StaticResource TableCell}"/>
+                <Setter Property="Background" Value="{DynamicResource TableRowBrush}"/>
+                <Setter Property="RowBackground" Value="Transparent"/>
+                <Setter Property="Foreground" Value="{DynamicResource TableTextBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource TableLineBrush}"/>
+                <Setter Property="BorderThickness" Value="1"/>
                 <Setter Property="GridLinesVisibility" Value="Horizontal"/>
-                <Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}"/>
+                <Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource TableLineBrush}"/>
             </Style>
             <Style x:Key="DialogButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                 <Setter Property="MinWidth" Value="96"/>

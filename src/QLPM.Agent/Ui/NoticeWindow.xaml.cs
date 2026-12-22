@@ -29,6 +29,25 @@ internal partial class NoticeWindow : Wpf.Ui.Controls.FluentWindow
         Body.Visibility = System.Windows.Visibility.Visible;
     }
 
+    /// <summary>Nội dung tin nhắn đặt trong một thẻ riêng (giữ xuống dòng) để tách khỏi tiêu đề, giống thẻ tin ở trang chủ HS.</summary>
+    private void SetQuote(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return;
+        var card = new System.Windows.Controls.Border
+        {
+            CornerRadius = new System.Windows.CornerRadius(8), BorderThickness = new System.Windows.Thickness(1),
+            Padding = new System.Windows.Thickness(14, 12, 14, 12), Margin = new System.Windows.Thickness(0, 12, 0, 0),
+            Child = new System.Windows.Controls.ScrollViewer
+            {
+                MaxHeight = 320, VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Auto,
+                Content = new WpfTextBlock { Text = text.Trim(), TextWrapping = System.Windows.TextWrapping.Wrap, FontSize = 15 },
+            },
+        };
+        card.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "ControlFillColorDefaultBrush");
+        card.SetResourceReference(System.Windows.Controls.Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
+        Details.Children.Insert(0, card);
+    }
+
     private void AddDetail(string text, string style = "HintText")
     {
         Details.Children.Add(new WpfTextBlock { Text = text, Style = (System.Windows.Style)FindResource(style), Margin = new System.Windows.Thickness(0, 2, 0, 0) });
@@ -55,11 +74,13 @@ internal partial class NoticeWindow : Wpf.Ui.Controls.FluentWindow
     /// <summary>Tin nhắn từ GV. Link KHÔNG tự mở: học sinh bấm nút mới mở trong trình duyệt.</summary>
     public static NoticeWindow ForMessage(MessageArgs message)
     {
-        var w = new NoticeWindow("Tin nhắn từ giáo viên", SymbolRegular.Chat24, MediaColor.FromRgb(0x08, 0x91, 0xB2), "Tin nhắn từ giáo viên");
-        w.SetBody(message.Text);
+        var w = new NoticeWindow("Tin nhắn từ giáo viên", SymbolRegular.Chat24, MediaColor.FromRgb(0x08, 0x91, 0xB2), "Giáo viên nhắn cho bạn");
+        w.SetBody($"Lúc {DateTime.Now:HH:mm} · tin nhắn cũng được lưu ở mục Tin nhắn trên cửa sổ QLPM Học sinh.");
+        w.Body.Style = (System.Windows.Style)w.FindResource("HintText");
+        w.SetQuote(message.Text);
         if (MessageArgs.IsSafeUrl(message.Url))
         {
-            w.AddDetail(message.Url!);
+            w.AddDetail("🔗 " + message.Url!);
             w.AddButton("Mở liên kết", SymbolRegular.Open24, primary: true, () =>
             {
                 Process.Start(new ProcessStartInfo(message.Url!) { UseShellExecute = true });

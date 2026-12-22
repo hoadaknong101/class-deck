@@ -20,6 +20,7 @@ internal partial class StudentHomeWindow : Wpf.Ui.Controls.FluentWindow
     private readonly Action<ReceivedAssignment?> _openSubmit;
     private readonly ObservableCollection<AssignmentRow> _assignments = [];
     private readonly ObservableCollection<MessageRow> _messages = [];
+    private int _unread;
     private readonly Dictionary<string, string> _receipts = new(StringComparer.Ordinal);
     private bool _exiting;
 
@@ -37,23 +38,7 @@ internal partial class StudentHomeWindow : Wpf.Ui.Controls.FluentWindow
         UpdateHand(client.HandRaised);
         UpdateMonitoring(client.Monitoring);
         RefreshAssignments();
-        HistoryList.ItemsSource = _history;
-        RefreshHistory();
-        client.Journal.Changed += () => Dispatcher.BeginInvoke(RefreshHistory);
         _ = LoadMachineKeyAsync();
-    }
-
-    private readonly ObservableCollection<MessageRow> _history = [];
-
-    private void RefreshHistory()
-    {
-        _history.Clear();
-        foreach (var e in _client.Journal.Entries.Reverse())
-        {
-            string time = e.Start.ToLocalTime().ToString("HH:mm") + "–" + (e.End is { } end ? end.ToLocalTime().ToString("HH:mm") : "nay");
-            _history.Add(new MessageRow(time, e.Describe() + (e.End is null ? " (đang diễn ra)" : "")));
-        }
-        NoHistory.Visibility = _history.Count == 0 ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
     }
 
     private async Task LoadMachineKeyAsync()
@@ -132,11 +117,42 @@ internal partial class StudentHomeWindow : Wpf.Ui.Controls.FluentWindow
 
     internal void AddMessage(MessageArgs message)
     {
-        string text = (message.Text ?? "").Replace('\n', ' ');
-        if (MessageArgs.IsSafeUrl(message.Url)) text += "  🔗 " + message.Url;
-        _messages.Insert(0, new MessageRow(DateTime.Now.ToString("HH:mm"), text));
+        string? url = MessageArgs.IsSafeUrl(message.Url) ? message.Url : null;
+        _messages.Insert(0, new MessageRow(DateTime.Now.ToString("HH:mm"), (message.Text ?? "").Trim(), url, IsNew: !IsActive));
         while (_messages.Count > 100) _messages.RemoveAt(_messages.Count - 1);
         NoMessages.Visibility = System.Windows.Visibility.Collapsed;
+        if (!IsActive) { _unread++; UpdateUnread(); }
+    }
+
+    /// <summary>Số tin chưa xem (đếm khi cửa sổ không ở trước); mở cửa sổ ra thì coi như đã xem.</summary>
+    private void UpdateUnread()
+    {
+        UnreadBadge.Visibility = _unread > 0 ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
+        UnreadText.Text = $"{_unread} tin mới";
+    }
+
+    protected override void OnActivated(EventArgs e)
+    {
+        base.OnActivated(e);
+        if (_unread == 0) return;
+        _unread = 0;
+        UpdateUnread();
+        // bỏ dấu "Mới" sau khi HS đã thấy (giữ thêm vài giây cho dễ nhận ra tin nào vừa tới)
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            for (int i = 0; i < _messages.Count; i++)
+                if (_messages[i].IsNew) _messages[i] = _messages[i] with { IsNew = false };
+        };
+        timer.Start();
+    }
+
+    /// <summary>Link chỉ mở khi HS bấm (đã kiểm tra http/https khi nhận).</summary>
+    private void OpenLink_Click(object sender, System.Windows.RoutedEventArgs e)
+    {
+        if ((sender as System.Windows.FrameworkElement)?.Tag is string url && MessageArgs.IsSafeUrl(url))
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
     }
 
     internal void ShowHome()
@@ -165,5 +181,8 @@ internal partial class StudentHomeWindow : Wpf.Ui.Controls.FluentWindow
         public string Title => Assignment.Args.Title;
     }
 
-    public sealed record MessageRow(string Time, string Text);
+    public sealed record MessageRow(string Time, string Text, string? Url = null, bool IsNew = false)
+    {
+        public bool HasLink => Url is not null;
+    }
 }

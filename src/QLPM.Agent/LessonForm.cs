@@ -44,8 +44,8 @@ internal sealed class LessonForm : Form
         catch (Exception ex) when (ex is WebView2RuntimeNotFoundException or System.Runtime.InteropServices.COMException or InvalidOperationException)
         {
             _client.ReportLesson(LessonId, JsonSerializer.Serialize(new { error = "no-webview2" }));
-            MessageBox.Show(this, "Máy này chưa có Microsoft Edge WebView2 Runtime nên không mở được bài giảng.\nHãy báo giáo viên.",
-                Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            QLPM.Ui.FluentMessageBox.Show(null, "Máy này chưa có Microsoft Edge WebView2 Runtime nên không mở được bài giảng.\n\nHãy báo giáo viên.",
+                Text, System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
             Close();
             return;
         }

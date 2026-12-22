@@ -440,13 +440,10 @@ internal partial class QuizWindow : Wpf.Ui.Controls.FluentWindow
         TimerText.Text = $"{(int)left.TotalMinutes:00}:{left.Seconds:00}";
     }
 
-    private static async Task<bool> AskAsync(string title, string text, string? yes)
-    {
-        var box = new Wpf.Ui.Controls.MessageBox { Title = title, Content = text, CloseButtonText = yes is null ? "OK" : "Hủy" };
-        if (yes is not null) { box.PrimaryButtonText = yes; box.IsPrimaryButtonEnabled = true; }
-        var result = await box.ShowDialogAsync();
-        return result == Wpf.Ui.Controls.MessageBoxResult.Primary;
-    }
+    // Hộp thoại chung kiểu Fluent (src/Shared/FluentMessageBox.cs), cùng dáng với Console
+    private Task<bool> AskAsync(string title, string text, string? yes) => Task.FromResult(yes is null
+        ? QLPM.Ui.FluentMessageBox.Show(this, text, title, System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information) == System.Windows.MessageBoxResult.OK
+        : QLPM.Ui.FluentMessageBox.Confirm(this, title, text, yes));
 
     private async void Submit_Click(object sender, System.Windows.RoutedEventArgs e)
     {

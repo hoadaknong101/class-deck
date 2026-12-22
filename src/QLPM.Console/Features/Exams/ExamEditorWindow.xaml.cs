@@ -1,3 +1,4 @@
+using QLPM.Ui;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
@@ -258,7 +259,7 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
     {
         var sel = SelectedIndices();
         if (sel.Count == 0) return;
-        if (sel.Count > 1 && MessageBox.Show(this, $"Xóa {sel.Count} câu đang chọn?", "Soạn đề", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+        if (sel.Count > 1 && !FluentMessageBox.Confirm(this, "Soạn đề", $"Xóa {sel.Count} câu đang chọn?", "Xóa", FluentMessageBox.Kind.Danger))
             return;
         int next = sel[0];
         foreach (int i in Enumerable.Reverse(sel)) _items.RemoveAt(i);
@@ -864,7 +865,7 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
         UpdateSummary();
         StatusText.Text = $"Đã đặt đáp án cho {result.Applied} câu.";
         if (result.Errors is { Count: > 0 })
-            MessageBox.Show(this, $"Đã đặt đáp án cho {result.Applied} câu. Một số phần chưa áp dụng được:\n\n" + string.Join("\n", result.Errors.Take(10)),
+            FluentMessageBox.Show(this, $"Đã đặt đáp án cho {result.Applied} câu. Một số phần chưa áp dụng được:\n\n" + string.Join("\n", result.Errors.Take(10)),
                 "Dán chuỗi đáp án", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
@@ -951,7 +952,7 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
         var parsed = ExamText.Parse(Editor.Text, requireAnswers: false);
         if (parsed.Errors.Count > 0)
         {
-            MessageBox.Show(this, "Còn lỗi trong văn bản, sửa xong mới chuyển về biểu mẫu được:\n\n" + string.Join("\n", parsed.Errors.Take(8)), "Soạn đề",
+            FluentMessageBox.Show(this, "Còn lỗi trong văn bản, sửa xong mới chuyển về biểu mẫu được:\n\n" + string.Join("\n", parsed.Errors.Take(8)), "Soạn đề",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             return false;
         }
@@ -1022,5 +1023,5 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
         DialogResult = true;
     }
 
-    private void Warn(string text) => MessageBox.Show(this, text, "Soạn đề", MessageBoxButton.OK, MessageBoxImage.Warning);
+    private void Warn(string text) => FluentMessageBox.Show(this, text, "Soạn đề", MessageBoxButton.OK, MessageBoxImage.Warning);
 }

@@ -1,3 +1,4 @@
+using QLPM.Ui;
 using System.Collections;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
@@ -208,7 +209,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         catch (Exception ex)
         {
             _logger.LogError(ex, "Không nạp được khóa GV.");
-            MessageBox.Show($"Không nạp được khóa GV:\n{ex.Message}", "QLPM", MessageBoxButton.OK, MessageBoxImage.Error);
+            FluentMessageBox.Show($"Không nạp được khóa GV:\n{ex.Message}", "QLPM", MessageBoxButton.OK, MessageBoxImage.Error);
             return false;
         }
 
@@ -240,7 +241,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
 
     private async void ChangeRoom_Click(object sender, RoutedEventArgs e)
     {
-        if (MessageBox.Show(this, $"Dừng phòng {_settings.RoomId}? Mọi máy học sinh của phòng sẽ mất kết nối tới khi anh/chị mở lại phòng.",
+        if (FluentMessageBox.Show(this, $"Dừng phòng {_settings.RoomId}? Mọi máy học sinh của phòng sẽ mất kết nối tới khi anh/chị mở lại phòng.",
                 "Đổi phòng", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         foreach (var w in _controlWindows.Values.ToList()) w.Close();
         await StopServerAsync();
@@ -273,7 +274,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         };
         server.Authorize = info => TrustOf(info) == MachineTrust.Trusted;
         server.AuditTamperDetected += (machine, kind, anchor) => Dispatcher.BeginInvoke(() =>
-            MessageBox.Show(this, (kind == QLPM.Core.Audit.AnchorCheck.Truncated
+            FluentMessageBox.Show(this, (kind == QLPM.Core.Audit.AnchorCheck.Truncated
                     ? $"Máy {machine} đã nhận lệnh ghi ở dòng {anchor.Seq} của nhật ký, nhưng nhật ký trên máy này chỉ còn {_audit.Head.Seq} dòng.\n\nNhật ký hoạt động đã bị xóa bớt hoặc bị thay bằng bản khác."
                     : $"Dòng {anchor.Seq} của nhật ký không khớp với bản máy {machine} đã nhận.\n\nNhật ký hoạt động đã bị sửa.")
                 + "\n\nSự việc đã được ghi vào nhật ký. Máy HS giữ bản ghi riêng mọi lệnh đã nhận (C:\\ProgramData\\QLPM\\logs\\teacher-commands.jsonl).",
@@ -631,7 +632,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
                     "Chỉ duyệt nếu máy đó vừa cài lại Windows/QLPM. Nếu không, đây có thể là máy giả mạo tên.";
         if (unverified.Count > 0)
             warn += $"\n\n{unverified.Count} máy chưa xác thực được khóa máy (Helper không chạy hoặc Agent cũ): chỉ được duyệt TẠM cho lần kết nối này.";
-        if (MessageBox.Show(this, $"Duyệt {rows.Count} máy vào phòng {_settings.RoomId}?\n\n{list}{warn}\n\n" +
+        if (FluentMessageBox.Show(this, $"Duyệt {rows.Count} máy vào phòng {_settings.RoomId}?\n\n{list}{warn}\n\n" +
                 "So vân tay khóa máy với cửa sổ QLPM trên máy HS (mục Thông tin máy). Chỉ duyệt máy đúng là của phòng này.",
                 "Duyệt máy", MessageBoxButton.YesNo, mismatch.Count > 0 ? MessageBoxImage.Warning : MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         var approved = new List<StudentRow>();
@@ -1318,10 +1319,10 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         var targets = record.Machines.Where(m => !submitted.Contains(m) && _rowsByMachine.TryGetValue(m, out var r) && r.Online).ToList();
         if (targets.Count == 0)
         {
-            MessageBox.Show(this, "Không còn máy trực tuyến nào chưa nộp bài này.", "Thu bài", MessageBoxButton.OK, MessageBoxImage.Information);
+            FluentMessageBox.Show(this, "Không còn máy trực tuyến nào chưa nộp bài này.", "Thu bài", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
-        if (MessageBox.Show(this, $"Thu bài \"{record.Args.Title}\" từ {targets.Count} máy chưa nộp?\n\nMáy học sinh sẽ nén cả thư mục bài và gửi về.",
+        if (FluentMessageBox.Show(this, $"Thu bài \"{record.Args.Title}\" từ {targets.Count} máy chưa nộp?\n\nMáy học sinh sẽ nén cả thư mục bài và gửi về.",
                 "Thu bài", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         _audit.Append("assignment.collect", new { id = record.Args.Id, machines = targets });
         var results = await _server.SendCommandToManyAsync(targets, CommandTypes.AssignmentCollect,
@@ -1376,7 +1377,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     private async void DeployCancel_Click(object sender, RoutedEventArgs e)
     {
         if (_server is null || _deployCts is null) return;
-        if (MessageBox.Show(this, "Dừng bộ cài đang chạy trên các máy và bỏ qua các máy chưa cài?", "Dừng cài",
+        if (FluentMessageBox.Show(this, "Dừng bộ cài đang chạy trên các máy và bỏ qua các máy chưa cài?", "Dừng cài",
                 MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         DeployCancelButton.IsEnabled = false;
         _deployCts.Cancel();
@@ -1611,7 +1612,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         if (targets.Count == 0) return;
         string scope = selected.Count > 0 ? $"{targets.Count} máy đang chọn" : $"CẢ PHÒNG ({targets.Count} máy)";
         if (action != PowerActions.Cancel &&
-            MessageBox.Show(this, $"{item.Header} cho {scope}?" + Environment.NewLine + Environment.NewLine +
+            FluentMessageBox.Show(this, $"{item.Header} cho {scope}?" + Environment.NewLine + Environment.NewLine +
                 "Học sinh chưa lưu bài có thể mất dữ liệu.", "QLPM",
                 MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) != MessageBoxResult.OK) return;
         int delay = action is PowerActions.Shutdown or PowerActions.Restart ? 30 : 0;
@@ -1786,7 +1787,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         if (targets.Count == 0)
         {
             targets = _rows.Where(r => r.Online).ToList();
-            if (MessageBox.Show(this, $"Khóa màn hình cả phòng ({targets.Count} máy)?", "QLPM",
+            if (FluentMessageBox.Show(this, $"Khóa màn hình cả phòng ({targets.Count} máy)?", "QLPM",
                     MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         }
         await RunOnRowsAsync(targets, CommandTypes.ScreenBlank, CommandArgs.ToElement(new BlankArgs()));
@@ -1982,7 +1983,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         var targets = SelectedOrAllOnline();
         if (targets.Count == 0) return;
         bool all = SelectedRows().All(r => !r.Online);
-        if (MessageBox.Show(this, (all ? $"Đóng trình duyệt trên cả phòng ({targets.Count} máy)?" : $"Đóng trình duyệt trên {targets.Count} máy đang chọn?") +
+        if (FluentMessageBox.Show(this, (all ? $"Đóng trình duyệt trên cả phòng ({targets.Count} máy)?" : $"Đóng trình duyệt trên {targets.Count} máy đang chọn?") +
                 "\n\nTrình duyệt được xin đóng trước (tự lưu các tab), sau 3 giây vẫn mở thì buộc tắt.", "QLPM",
                 MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         _audit.Append("browser.close", new { machines = targets.Select(r => r.MachineName) });
@@ -2220,8 +2221,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     {
         var rows = SelectedRows().Where(r => !r.Online).ToList();
         if (rows.Count == 0 || _roster is null) return;
-        if (MessageBox.Show(this, $"Xóa {rows.Count} máy khỏi danh sách phòng? (Máy sẽ hiện lại khi kết nối.)", "QLPM",
-                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        if (!FluentMessageBox.Confirm(this, "Xóa máy", $"Xóa {rows.Count} máy khỏi danh sách phòng?\n\nMáy sẽ hiện lại khi kết nối.", "Xóa",
+                FluentMessageBox.Kind.Danger)) return;
         foreach (var r in rows)
         {
             _roster.Remove(r.MachineName);
@@ -2287,6 +2288,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     /// </summary>
     private static void FixAccentText(Wpf.Ui.Appearance.ApplicationTheme theme)
     {
+        QLPM.Console.Common.TableTheme.Apply(theme);
         var resources = Application.Current.Resources;
         foreach (var key in new[] { "AccentButtonForeground", "AccentButtonForegroundPointerOver", "AccentButtonForegroundPressed", "TextOnAccentFillColorPrimaryBrush",
                                    "ToggleButtonForegroundChecked", "ToggleButtonForegroundCheckedPointerOver", "ToggleButtonForegroundCheckedPressed" })

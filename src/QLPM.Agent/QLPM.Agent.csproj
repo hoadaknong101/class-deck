@@ -34,6 +34,7 @@
   <ItemGroup>
     <!-- Vẽ công thức $…$ (dùng chung Console / máy HS) -->
     <Compile Include="..\Shared\MathText.cs" Link="Common\MathText.cs" />
+    <Compile Include="..\Shared\FluentMessageBox.cs" Link="Common\FluentMessageBox.cs" />
   </ItemGroup>
 
 </Project>

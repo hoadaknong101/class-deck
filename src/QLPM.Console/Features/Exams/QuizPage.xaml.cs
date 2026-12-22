@@ -1,4 +1,5 @@
 ﻿using System.Collections.ObjectModel;
+using QLPM.Ui;
 using System.ComponentModel;
 using System.IO;
 using System.Runtime.CompilerServices;
@@ -13,7 +14,6 @@ using QLPM.Core.Protocol;
 using QLPM.Console.Features.Classroom;
 using QLPM.Console.Shell;
 using Wpf.Ui.Controls;
-using MessageBox = System.Windows.MessageBox;
 using MessageBoxButton = System.Windows.MessageBoxButton;
 using MessageBoxResult = System.Windows.MessageBoxResult;
 using TextBlock = System.Windows.Controls.TextBlock;
@@ -338,13 +338,13 @@ public partial class QuizPage : HostedPage
             string list = string.Join(", ", old.Take(12)) + (old.Count > 12 ? $" và {old.Count - 12} máy khác" : "");
             if (old.Count == machines.Count)
             {
-                MessageBox.Show(OwnerWindow!, $"Tất cả {old.Count} máy đang dùng bản QLPM Học sinh cũ, chưa có màn hình chọn tên để thi theo ca.\n\n" +
+                FluentMessageBox.Show(OwnerWindow!, $"Tất cả {old.Count} máy đang dùng bản QLPM Học sinh cũ, chưa có màn hình chọn tên để thi theo ca.\n\n" +
                     "Hãy cài lại bộ cài QLPM Học sinh mới trên các máy (chạy QLPM-HocSinh-Setup), rồi mở ca thi lại.", "Cần cài lại máy học sinh",
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 ShowError("Các máy cần cài lại bản Học sinh mới.");
                 return;
             }
-            if (MessageBox.Show(OwnerWindow!, $"{old.Count} máy dùng bản QLPM Học sinh cũ, không thi theo ca được: {list}.\n\n" +
+            if (FluentMessageBox.Show(OwnerWindow!, $"{old.Count} máy dùng bản QLPM Học sinh cũ, không thi theo ca được: {list}.\n\n" +
                     "Cài lại bộ cài QLPM Học sinh mới trên các máy đó. Vẫn mở ca thi trên các máy còn lại?", "Cần cài lại máy học sinh",
                     MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
             machines = machines.Except(old, StringComparer.OrdinalIgnoreCase).ToList();
@@ -359,7 +359,7 @@ public partial class QuizPage : HostedPage
         if (args.NoCapture) strict += "\n• Chống quay/chụp màn hình: ảnh màn hình GV xem từ máy HS cũng đen phần đề thi";
         strict += "\n• Mã đề: " + ((ComboBoxItem)VariantBox.SelectedItem).Content;
         string notes = warnings.Count > 0 ? "\n\nLưu ý:\n• " + string.Join("\n• ", warnings) : "";
-        if (MessageBox.Show(OwnerWindow!, $"Mở ca {session}: \"{title}\" ({key.Count} câu, {duration} phút) trên {machines.Count} máy?\n\n" +
+        if (FluentMessageBox.Show(OwnerWindow!, $"Mở ca {session}: \"{title}\" ({key.Count} câu, {duration} phút) trên {machines.Count} máy?\n\n" +
                 $"• Màn hình học sinh hiện {who} để chọn.\n• Chưa tính giờ: bấm [Bắt đầu tính giờ] khi các em đã chọn tên.{strict}{notes}",
                 "Mở ca thi", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
 
@@ -394,7 +394,7 @@ public partial class QuizPage : HostedPage
         int ready = record.Joined.Count, all = record.LobbyMachines.Count;
         if (ready == 0) { ShowError("Chưa có học sinh nào chọn tên."); return; }
         string rest = ready < all ? $"\n\n{all - ready} máy chưa chọn tên sẽ chưa vào thi; các em chọn tên sau thì bấm [Đưa HS vào thi]." : "";
-        if (MessageBox.Show(OwnerWindow!, $"Bắt đầu tính giờ cho {ready} học sinh đã chọn tên ({record.Args.DurationMinutes} phút)?{rest}",
+        if (FluentMessageBox.Show(OwnerWindow!, $"Bắt đầu tính giờ cho {ready} học sinh đã chọn tên ({record.Args.DurationMinutes} phút)?{rest}",
                 "Bắt đầu ca thi", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         BeginButton.IsEnabled = false;
         int ok = await _host.BeginQuizAsync(record);
@@ -426,7 +426,7 @@ public partial class QuizPage : HostedPage
         if (Current is not { InLobby: false, StoppedAt: null } record) return;
         int working = record.Machines.Count(m => !(record.Results.TryGetValue(m, out var r) && r.Final));
         string text = working > 0 ? $"Kết thúc ca {record.Session} và thu bài? {working} học sinh chưa nộp sẽ nộp ngay phần đã làm." : $"Kết thúc ca {record.Session}?";
-        if (MessageBox.Show(OwnerWindow!, text, "Kết thúc & thu bài", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        if (FluentMessageBox.Show(OwnerWindow!, text, "Kết thúc & thu bài", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         StopButton.IsEnabled = false;
         await _host.StopQuizAsync(record);
         Log($"Thu bài ca {record.Session}. Kết quả đã lưu.");
@@ -438,7 +438,7 @@ public partial class QuizPage : HostedPage
     private async void CancelSession_Click(object sender, RoutedEventArgs e)
     {
         if (Current is not { InLobby: true } record) return;
-        if (MessageBox.Show(OwnerWindow!, $"Hủy ca {record.Session}? Danh sách tên trên các máy sẽ đóng, ca này không lưu.", "Hủy ca thi",
+        if (FluentMessageBox.Show(OwnerWindow!, $"Hủy ca {record.Session}? Danh sách tên trên các máy sẽ đóng, ca này không lưu.", "Hủy ca thi",
                 MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         await _host.CancelSessionAsync(record);
         _currentId = null;
@@ -474,7 +474,7 @@ public partial class QuizPage : HostedPage
         if (Current is not { } record) return;
         int submitted = record.Results.Values.Count(r => r.Final);
         if (submitted == 0) { ShowError("Chưa có học sinh nào nộp bài."); return; }
-        if (MessageBox.Show(OwnerWindow!, $"Gửi điểm tới máy của {submitted} học sinh đã nộp bài ca {record.Session}?", "Công bố điểm",
+        if (FluentMessageBox.Show(OwnerWindow!, $"Gửi điểm tới máy của {submitted} học sinh đã nộp bài ca {record.Session}?", "Công bố điểm",
                 MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         int ok = await _host.PublishQuizAsync(record, ReviewModes.Score);
         Log($"Công bố điểm tới {ok}/{submitted} máy");
@@ -493,7 +493,7 @@ public partial class QuizPage : HostedPage
             _ => "câu đúng / sai, đáp án đúng và lời giải",
         };
         string warn = record.StoppedAt is null ? "\n\nCa thi CHƯA thu bài: học sinh đã nộp có thể nhắc đáp án cho bạn đang làm." : "";
-        if (MessageBox.Show(OwnerWindow!, $"Mở bài chữa cho {submitted} học sinh đã nộp ca {record.Session}: {what}?{warn}", "Mở bài chữa",
+        if (FluentMessageBox.Show(OwnerWindow!, $"Mở bài chữa cho {submitted} học sinh đã nộp ca {record.Session}: {what}?{warn}", "Mở bài chữa",
                 MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         int ok = await _host.PublishQuizAsync(record, mode);
         Log($"Mở bài chữa tới {ok}/{submitted} máy");
@@ -962,7 +962,7 @@ public partial class QuizPage : HostedPage
         if (dialog.ShowDialog(OwnerWindow) != true) return;
         var cls = _host.Classes().FirstOrDefault(x => x.Id == first.ClassId);
         try { QLPM.Reports.QuizExcel.ExportRun(dialog.FileName, sessions, _book.RunResults(runId, cls?.Students.Select(s => s.FullName).ToList())); }
-        catch (IOException ex) { MessageBox.Show(OwnerWindow!, "Không ghi được file (đang mở trong Excel?): " + ex.Message, "Xuất bảng điểm", MessageBoxButton.OK, MessageBoxImage.Warning); }
+        catch (IOException ex) { FluentMessageBox.Show(OwnerWindow!, "Không ghi được file (đang mở trong Excel?): " + ex.Message, "Xuất bảng điểm", MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
 
     private void Poll_Click(object sender, RoutedEventArgs e)
@@ -1047,7 +1047,7 @@ public partial class QuizPage : HostedPage
         };
         if (dialog.ShowDialog(OwnerWindow) != true) return;
         try { QLPM.Reports.QuizExcel.ExportRecord(dialog.FileName, record); }
-        catch (IOException ex) { MessageBox.Show(OwnerWindow!, "Không ghi được file (đang mở trong Excel?): " + ex.Message, "Xuất bảng điểm", MessageBoxButton.OK, MessageBoxImage.Warning); }
+        catch (IOException ex) { FluentMessageBox.Show(OwnerWindow!, "Không ghi được file (đang mở trong Excel?): " + ex.Message, "Xuất bảng điểm", MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
 
     private void HistoryRanking_Click(object sender, RoutedEventArgs e)
@@ -1138,7 +1138,7 @@ public partial class QuizPage : HostedPage
         };
         if (dialog.ShowDialog(OwnerWindow) != true) return;
         try { QLPM.Reports.QuizExcel.ExportProgress(dialog.FileName, "Lớp " + cls.Name, m); }
-        catch (IOException ex) { MessageBox.Show(OwnerWindow!, "Không ghi được file (đang mở trong Excel?): " + ex.Message, "Xuất Excel", MessageBoxButton.OK, MessageBoxImage.Warning); }
+        catch (IOException ex) { FluentMessageBox.Show(OwnerWindow!, "Không ghi được file (đang mở trong Excel?): " + ex.Message, "Xuất Excel", MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
 
     private void HistoryMonitor_Click(object sender, RoutedEventArgs e)

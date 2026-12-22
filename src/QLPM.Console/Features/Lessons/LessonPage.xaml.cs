@@ -1,3 +1,4 @@
+using QLPM.Ui;
 using System.IO;
 using System.Windows;
 using System.Windows.Threading;
@@ -60,7 +61,7 @@ public partial class LessonPage : HostedPage
         try { (client, model) = _ai.CreateReady(); }
         catch (AiException ex)
         {
-            MessageBox.Show(OwnerWindow!, ex.Message, "Trợ lý AI", MessageBoxButton.OK, MessageBoxImage.Information);
+            FluentMessageBox.Show(OwnerWindow!, ex.Message, "Trợ lý AI", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
         var window = new LessonAiWindow(client, model, _ai.Describe()) { Owner = OwnerWindow };

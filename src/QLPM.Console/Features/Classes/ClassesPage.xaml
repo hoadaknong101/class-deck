@@ -22,7 +22,7 @@
 
     <DockPanel>
         <!-- ═════ Thống kê ═════ -->
-        <UniformGrid DockPanel.Dock="Top" Columns="4" Margin="0,0,0,10">
+        <UniformGrid DockPanel.Dock="Top" Columns="5" Margin="0,0,0,10">
             <Border Style="{StaticResource SettingsCard}" Margin="0,0,10,0">
                 <DockPanel>
                     <Border Style="{StaticResource ToolIconTile}" Background="#E0F2FE" Width="44" Height="44" Margin="0,0,14,0">
@@ -56,14 +56,31 @@
                     </StackPanel>
                 </DockPanel>
             </Border>
-            <Border Style="{StaticResource SettingsCard}" Margin="0">
+            <Border Style="{StaticResource SettingsCard}" Margin="0,0,10,0">
                 <DockPanel>
-                    <Border Style="{StaticResource ToolIconTile}" Background="#FEF3C7" Width="44" Height="44" Margin="0,0,14,0">
-                        <ui:SymbolIcon Symbol="PeopleTeam24" Filled="True" FontSize="24" Foreground="#D97706"/>
+                    <Border Style="{StaticResource ToolIconTile}" Background="#DBEAFE" Width="44" Height="44" Margin="0,0,14,0">
+                        <ui:SymbolIcon Symbol="Person24" Filled="True" FontSize="24" Foreground="#2563EB"/>
                     </Border>
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="Phân bố giới tính" Style="{StaticResource HintText}"/>
-                        <TextBlock x:Name="StatGender" Text="Nam: 0 • Nữ: 0" FontSize="18" FontWeight="SemiBold" Margin="0,3,0,0"/>
+                        <TextBlock Text="Học sinh nam" Style="{StaticResource HintText}"/>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock x:Name="StatMale" Text="0" Style="{StaticResource StatValue}"/>
+                            <TextBlock x:Name="StatMaleShare" Style="{StaticResource HintText}" VerticalAlignment="Bottom" Margin="8,0,0,4"/>
+                        </StackPanel>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+            <Border Style="{StaticResource SettingsCard}" Margin="0">
+                <DockPanel>
+                    <Border Style="{StaticResource ToolIconTile}" Background="#FCE7F3" Width="44" Height="44" Margin="0,0,14,0">
+                        <ui:SymbolIcon Symbol="Person24" Filled="True" FontSize="24" Foreground="#DB2777"/>
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Học sinh nữ" Style="{StaticResource HintText}"/>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock x:Name="StatFemale" Text="0" Style="{StaticResource StatValue}"/>
+                            <TextBlock x:Name="StatFemaleShare" Style="{StaticResource HintText}" VerticalAlignment="Bottom" Margin="8,0,0,4"/>
+                        </StackPanel>
                     </StackPanel>
                 </DockPanel>
             </Border>
@@ -185,8 +202,7 @@
                         <ui:Button Style="{StaticResource SuccessButton}" x:Name="QuickAddButton" Icon="{ui:SymbolIcon PeopleAdd24}" Content="Thêm nhanh nhiều HS" Click="QuickAdd_Click" Margin="0,0,8,6"
                                    ToolTip="Dán danh sách (mỗi dòng một học sinh) từ Excel hoặc Word"/>
                         <ui:Button x:Name="EditStudentButton" Icon="{ui:SymbolIcon Edit24}" Content="Sửa thông tin" Click="EditStudent_Click" Margin="0,0,8,6"/>
-                        <ui:Button x:Name="MergeButton" Icon="{ui:SymbolIcon PeopleSwap24}" Content="Gộp hồ sơ trùng" Click="Merge_Click" Margin="0,0,8,6"
-                                   ToolTip="Gộp học sinh trùng mã, hoặc trùng họ tên và ngày sinh, trong cùng lớp"/>
+                        <!-- Gộp hồ sơ trùng: Andy cho ẩn khỏi giao diện (22/12); Merge_Click và ClassBook.MergeDuplicates vẫn giữ -->
                         <ui:Button x:Name="DeleteStudentButton" Style="{StaticResource DangerButton}" Icon="{ui:SymbolIcon Delete24}" Content="Xóa học sinh" Click="DeleteStudent_Click" Margin="0,0,16,6"/>
                         <ui:Button Style="{StaticResource PrimaryButton}" x:Name="ExportButton" Icon="{ui:SymbolIcon DocumentTable24}" Content="Xuất Excel…" Click="Export_Click" Margin="0,0,8,6"/>
                     </WrapPanel>
@@ -207,8 +223,8 @@
                             <DataGridTemplateColumn Header="Khối" Width="84" MinWidth="84" SortMemberPath="GradeText">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <Border CornerRadius="10" Padding="9,2" Background="#EDE9FE" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding GradeText}" Foreground="#5B21B6" FontWeight="SemiBold" FontSize="12.5"/>
+                                        <Border CornerRadius="10" Padding="9,2" Background="{DynamicResource TagGradeBrush}" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding GradeText}" Foreground="{DynamicResource TagGradeTextBrush}" FontWeight="SemiBold" FontSize="12.5"/>
                                         </Border>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
@@ -216,8 +232,8 @@
                             <DataGridTemplateColumn Header="Lớp" Width="68" MinWidth="68" SortMemberPath="ClassName">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <Border CornerRadius="10" Padding="9,2" Background="#DBEAFE" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding ClassName}" Foreground="#1E40AF" FontWeight="SemiBold" FontSize="12.5"/>
+                                        <Border CornerRadius="10" Padding="9,2" Background="{DynamicResource TagClassBrush}" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding ClassName}" Foreground="{DynamicResource TagClassTextBrush}" FontWeight="SemiBold" FontSize="12.5"/>
                                         </Border>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
@@ -225,8 +241,8 @@
                             <DataGridTemplateColumn Header="Môn" Width="100" MinWidth="100" SortMemberPath="Subject">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <Border CornerRadius="10" Padding="9,2" Background="#DCFCE7" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding Subject}" Foreground="#166534" FontWeight="SemiBold" FontSize="12.5"/>
+                                        <Border CornerRadius="10" Padding="9,2" Background="{DynamicResource TagSubjectBrush}" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Subject}" Foreground="{DynamicResource TagSubjectTextBrush}" FontWeight="SemiBold" FontSize="12.5"/>
                                         </Border>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>

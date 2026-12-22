@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics;
+using QLPM.Ui;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -181,7 +182,7 @@ public partial class ControlWindow : Wpf.Ui.Controls.FluentWindow
     private async void Elevate_Click(object sender, RoutedEventArgs e)
     {
         bool on = ElevateToggle.IsChecked == true;
-        if (on && MessageBox.Show(this,
+        if (on && FluentMessageBox.Show(this,
                 "Bật quyền SYSTEM cho phiên điều khiển?\n\n" +
                 "• Gửi được chuột/phím vào cửa sổ chạy quyền admin/SYSTEM (bộ cài, hộp UAC).\n" +
                 "• Trong lúc bật, chuột và bàn phím của học sinh trên máy này bị khóa.\n" +

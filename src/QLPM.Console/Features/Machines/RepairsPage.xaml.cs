@@ -1,3 +1,4 @@
+using QLPM.Ui;
 using System.IO;
 using System.Windows;
 using QLPM.Core.Admin;
@@ -144,8 +145,8 @@ public partial class RepairsPage : HostedPage
     private void Delete_Click(object sender, RoutedEventArgs e)
     {
         if (_editing is not { } entry) return;
-        if (MessageBox.Show(OwnerWindow!, $"Xóa mục \"{entry.Issue}\" của máy {entry.Machine} khỏi sổ?", "QLPM",
-                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        if (!FluentMessageBox.Confirm(OwnerWindow, "Sổ sửa chữa", $"Xóa mục \"{entry.Issue}\" của máy {entry.Machine} khỏi sổ?", "Xóa",
+                FluentMessageBox.Kind.Danger)) return;
         _book.Remove(entry.Id);
         ClearForm();
     }
