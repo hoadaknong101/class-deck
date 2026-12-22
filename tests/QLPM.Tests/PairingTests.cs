@@ -3,6 +3,7 @@ using QLPM.Core.Agent;
 using QLPM.Core.Audit;
 using QLPM.Core.Config;
 using QLPM.Core.Discovery;
+using QLPM.Core.Protocol;
 using QLPM.Core.Security;
 using QLPM.Core.Teacher;
 
@@ -192,6 +193,10 @@ public class PairingTests : IAsyncLifetime
         paired.TeacherFingerprint = a.Identity.Fingerprint; // Helper ghép xong, ghi file
         onDisk = paired;
         await Wait.UntilAsync(() => a.Server.Students.Any(s => s.MachineName == "PC-MOI"), TimeSpan.FromSeconds(15), "Agent kết nối sau khi ghép");
+
+        // Lệnh ký bằng khóa GV phải được nhận ngay, không cần khởi động lại Agent (lỗi cũ: "Chờ ảnh màn hình…" mãi)
+        var ping = await a.Server.SendCommandAsync("PC-MOI", CommandTypes.AgentPing);
+        Assert.True(ping.Ok, ping.Error);
     }
 
     [Fact]
