@@ -78,6 +78,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     public MainWindow()
     {
         InitializeComponent();
+        Application.Current.SessionEnding += (_, _) => _exitConfirmed = true;
         // Logo ở thanh tiêu đề: khung 16 px vẽ riêng (khung lớn hơn khi DPI cao)
         AppTitleBar.Icon = new Wpf.Ui.Controls.ImageIcon
         {
@@ -2579,8 +2580,25 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         Process.Start(new ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = true });
     }
 
+    private bool _exitConfirmed;
+
     private async void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
+        // Hỏi trước khi thoát (Windows đang tắt/đăng xuất thì không hỏi). e.Cancel phải đặt trước lệnh await đầu tiên.
+        if (!_exitConfirmed)
+        {
+            int online = _rows.Count(r => r.Online);
+            string detail = _server is null ? "Phòng máy chưa mở."
+                : online > 0 ? $"Phòng {_settings.RoomId} sẽ đóng, {online} máy học sinh đang kết nối sẽ mất kết nối (ca thi, chiếu màn hình, điều khiển đang chạy đều dừng)."
+                : $"Phòng {_settings.RoomId} sẽ đóng.";
+            if (!FluentMessageBox.Confirm(this, "Thoát QLPM", "Thoát QLPM Giáo viên?\n\n" + detail, "Thoát", FluentMessageBox.Kind.Danger,
+                    image: MessageBoxImage.Warning))
+            {
+                e.Cancel = true;
+                return;
+            }
+            _exitConfirmed = true;
+        }
         _ticker.Stop();
         if (_server is not null)
         {

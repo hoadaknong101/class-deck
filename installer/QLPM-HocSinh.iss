@@ -5,7 +5,7 @@
 ;   QLPM-HocSinh-Setup-x.y.z.exe /VERYSILENT /ROOM=PHONG-1 /FP=<64 hex> [/HOST=192.168.1.10]
 ; Không có student.json (chỉ cần tên phòng): máy HS tự ghép với máy GV duy nhất đang mở phòng đó (lần đầu).
 ;   QLPM-HocSinh-Setup-x.y.z.exe /VERYSILENT /ROOM=PHONG-TIN-1
-;   QLPM-HocSinh-Setup-x.y.z.exe /VERYSILENT            (mạng chỉ có một phòng đang mở thì lấy phòng đó, không thì PHONG-1)
+;   QLPM-HocSinh-Setup-x.y.z.exe /VERYSILENT            (không ghi phòng: PHONG-1; trình cài không dò máy GV)
 ; Gỡ im lặng: "%ProgramFiles%\QLPM\uninstall\hoc-sinh\unins000.exe" /VERYSILENT [/KEEPDATA]
 #define ProductName "QLPM Học sinh"
 #define ProductSlug "hoc-sinh"
@@ -21,7 +21,6 @@ UninstallDisplayIcon={app}\Agent\QLPM.Agent.exe
 Source: "{#PublishDir}\Agent\*"; DestDir: "{app}\Agent"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#PublishDir}\Helper\*"; DestDir: "{app}\Helper"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "scripts\student-setup.ps1"; DestDir: "{app}\uninstall\{#ProductSlug}"; Flags: ignoreversion
-Source: "scripts\find-rooms.ps1"; Flags: dontcopy
 
 ; Bài được giao và tệp GV gửi nằm ở C:\QLPM, không ở Documents/Desktop (OneDrive và Controlled Folder Access chặn Agent ghi).
 ; Mọi tài khoản HS được ghi. Gỡ cài đặt không xóa: trong đó là bài làm của HS.
@@ -42,17 +41,15 @@ Type: dirifempty; Name: "{app}\Helper"
 Type: dirifempty; Name: "{app}"
 
 [Messages]
-WelcomeLabel2=Trình cài sẽ cài [name/ver] lên máy học sinh: chương trình chạy khi học sinh đăng nhập và dịch vụ QLPM Helper.%n%nChỉ cần chọn tên phòng: trình cài tự tìm các phòng đang mở trong mạng. Máy giáo viên đang tắt thì gõ tên phòng, máy học sinh tự ghép với máy giáo viên khi giáo viên mở phòng. File student.json (Console > Cài đặt > Xuất student.json) không bắt buộc.%n%nPhần mềm đã kèm sẵn .NET, không cần cài thêm. Tài khoản học sinh nên là tài khoản thường (không phải admin).
+WelcomeLabel2=Trình cài sẽ cài [name/ver] lên máy học sinh: chương trình chạy khi học sinh đăng nhập và dịch vụ QLPM Helper.%n%nChỉ cần gõ tên phòng (giống tên phòng mở trên Console giáo viên). Không cần bật máy giáo viên khi cài: máy học sinh tự tìm và ghép với máy giáo viên khi giáo viên mở phòng. File student.json (Console > Cài đặt > Xuất student.json) không bắt buộc.%n%nPhần mềm đã kèm sẵn .NET, không cần cài thêm. Tài khoản học sinh nên là tài khoản thường (không phải admin).
 FinishedLabel=Đã cài xong [name].%n%nQLPM tự chạy mỗi khi học sinh đăng nhập và tự tìm máy giáo viên của phòng.
 
 [Code]
 var
   ConfigPage: TWizardPage;
-  FileEdit, RoomEdit, FpEdit: TNewEdit;
-  RoomList: TNewListBox;
-  FindStatus: TNewStaticText;
-  FoundRoom, FoundName, FoundIp, FoundFp: TArrayOfString;
-  RoomsSearched: Boolean;
+  FileEdit, RoomEdit: TNewEdit;
+  { Phòng và vân tay GV lấy từ student.json / cấu hình cũ: gõ tên phòng khác thì bỏ vân tay (máy tự ghép với GV phòng mới) }
+  KnownRoom, KnownFp: String;
   TeacherPort, DiscoveryPort: Integer;
   KeepData: Boolean;
 
@@ -195,146 +192,9 @@ begin
   Result := True;
 end;
 
-{ ───── Tìm các phòng đang mở trong mạng (find-rooms.ps1) ───── }
-
-{ Cắt trường đầu tiên trước dấu '|' khỏi S. }
-function NextField(var S: String): String;
-var
-  P: Integer;
-begin
-  P := Pos('|', S);
-  if P = 0 then
-  begin
-    Result := S;
-    S := '';
-  end
-  else
-  begin
-    Result := Copy(S, 1, P - 1);
-    S := Copy(S, P + 1, Length(S));
-  end;
-end;
-
-{ Chạy find-rooms.ps1, nạp kết quả vào FoundRoom/FoundName/FoundIp/FoundFp. Trả số phòng tìm thấy. }
-function FindRooms(): Integer;
-var
-  OutFile, Line: String;
-  Lines: TArrayOfString;
-  I, N: Integer;
-begin
-  Result := 0;
-  SetArrayLength(FoundRoom, 0);
-  SetArrayLength(FoundName, 0);
-  SetArrayLength(FoundIp, 0);
-  SetArrayLength(FoundFp, 0);
-  ExtractTemporaryFile('find-rooms.ps1');
-  OutFile := ExpandConstant('{tmp}\phong.txt');
-  DeleteFile(OutFile);
-  RunSetupScript(ExpandConstant('{tmp}\find-rooms.ps1'),
-    '-Port ' + IntToStr(DiscoveryPort) + ' -Seconds 2 -Out ' + PsQuote(OutFile));
-  if not LoadStringsFromFile(OutFile, Lines) then Exit;
-  for I := 0 to GetArrayLength(Lines) - 1 do
-  begin
-    Line := Trim(Lines[I]);
-    if Line = '' then Continue;
-    N := GetArrayLength(FoundRoom);
-    SetArrayLength(FoundRoom, N + 1);
-    SetArrayLength(FoundName, N + 1);
-    SetArrayLength(FoundIp, N + 1);
-    SetArrayLength(FoundFp, N + 1);
-    FoundRoom[N] := NextField(Line);
-    FoundName[N] := NextField(Line);
-    FoundIp[N] := NextField(Line);
-    NextField(Line); { cổng TLS: Agent lấy lại khi dò }
-    FoundFp[N] := NormalizeFp(NextField(Line));
-    Log('Thấy phòng ' + FoundRoom[N] + ' (' + FoundName[N] + ', ' + FoundIp[N] + ')');
-  end;
-  Result := GetArrayLength(FoundRoom);
-end;
-
-{ Số máy GV tìm thấy đang mở phòng Room (không phân biệt hoa thường). }
-function CountRoom(const Room: String): Integer;
-var
-  I: Integer;
-begin
-  Result := 0;
-  for I := 0 to GetArrayLength(FoundRoom) - 1 do
-    if CompareText(FoundRoom[I], Room) = 0 then Result := Result + 1;
-end;
-
-function IndexOfRoom(const Room: String): Integer;
-var
-  I: Integer;
-begin
-  Result := -1;
-  for I := 0 to GetArrayLength(FoundRoom) - 1 do
-    if CompareText(FoundRoom[I], Room) = 0 then
-    begin
-      Result := I;
-      Exit;
-    end;
-end;
-
-{ ───── Trang "Cấu hình phòng máy" ───── }
-
-procedure RoomListClick(Sender: TObject);
-var
-  I: Integer;
-begin
-  I := RoomList.ItemIndex;
-  if (I < 0) or (I >= GetArrayLength(FoundRoom)) then Exit;
-  RoomEdit.Text := FoundRoom[I];
-  FpEdit.Text := FoundFp[I];
-  CfgHint := FoundIp[I];
-end;
-
-procedure FillRoomList();
-var
-  I, Sel: Integer;
-  Item: String;
-begin
-  RoomList.Items.Clear;
-  Sel := -1;
-  for I := 0 to GetArrayLength(FoundRoom) - 1 do
-  begin
-    Item := FoundRoom[I] + '   —   ' + FoundName[I] + ' (' + FoundIp[I] + ')   mã ' + Copy(FoundFp[I], 1, 4) + ' ' + Copy(FoundFp[I], 5, 4);
-    if CountRoom(FoundRoom[I]) > 1 then Item := Item + '   [TRÙNG TÊN PHÒNG]';
-    RoomList.Items.Add(Item);
-    if (Sel < 0) and (CompareText(FoundRoom[I], RoomEdit.Text) = 0) and
-       (((FpEdit.Text = '') and (CountRoom(FoundRoom[I]) = 1)) or (CompareText(FoundFp[I], NormalizeFp(FpEdit.Text)) = 0)) then Sel := I;
-  end;
-  { Chưa có cấu hình nào và mạng chỉ có một phòng đang mở: chọn sẵn phòng đó. }
-  if (Sel < 0) and (GetArrayLength(FoundRoom) = 1) and (CfgRoom = '') then Sel := 0;
-  if Sel >= 0 then
-  begin
-    RoomList.ItemIndex := Sel;
-    RoomListClick(RoomList);
-  end;
-  if GetArrayLength(FoundRoom) = 0 then
-    FindStatus.Caption := 'Không thấy phòng nào đang mở. Máy giáo viên đang tắt thì gõ tên phòng bên dưới và để trống vân tay.'
-  else
-    FindStatus.Caption := 'Thấy ' + IntToStr(GetArrayLength(FoundRoom)) + ' phòng đang mở. Bấm chọn phòng của máy này:';
-end;
-
-procedure SearchRooms();
-begin
-  FindStatus.Caption := 'Đang tìm các phòng đang mở trong mạng...';
-  RoomList.Items.Clear;
-  WizardForm.Refresh;
-  FindRooms();
-  RoomsSearched := True;
-  FillRoomList();
-end;
-
-procedure SearchClick(Sender: TObject);
-begin
-  SearchRooms();
-end;
-
-procedure CurPageChanged(CurPageID: Integer);
-begin
-  if (CurPageID = ConfigPage.ID) and not RoomsSearched then SearchRooms();
-end;
+{ ───── Trang "Chọn phòng máy" ─────
+  Không dò máy GV lúc cài (máy GV có thể đang tắt, dò tốn thời gian): chỉ ghi tên phòng; dịch vụ Helper tự tìm và ghép
+  với máy GV duy nhất đang mở đúng tên phòng, mỗi 10 giây một lần cho tới khi thấy. }
 
 procedure BrowseClick(Sender: TObject);
 var
@@ -347,9 +207,9 @@ begin
     if LoadConfigFile(FileName) then
     begin
       FileEdit.Text := FileName;
-      RoomList.ItemIndex := -1;
+      KnownRoom := CfgRoom;
+      KnownFp := CfgFp;
       RoomEdit.Text := CfgRoom;
-      FpEdit.Text := CfgFp;
       CfgHint := '';
     end
     else
@@ -375,64 +235,26 @@ begin
   Result.Width := Width;
 end;
 
-{ Gõ tên phòng khác phòng đang chọn trong danh sách: bỏ vân tay đã tự điền (máy sẽ tự ghép với máy GV của phòng mới). }
-procedure RoomEditChange(Sender: TObject);
-var
-  I: Integer;
-begin
-  I := RoomList.ItemIndex;
-  if (I >= 0) and (I < GetArrayLength(FoundRoom)) and (CompareText(Trim(RoomEdit.Text), FoundRoom[I]) <> 0) then
-  begin
-    RoomList.ItemIndex := -1;
-    FpEdit.Text := '';
-    CfgHint := '';
-  end;
-end;
-
 procedure InitializeWizard();
 var
   W, Y: Integer;
-  Browse, Search: TNewButton;
+  Browse: TNewButton;
   Lbl: TNewStaticText;
 begin
   ConfigPage := CreateCustomPage(wpWelcome, 'Chọn phòng máy',
-    'Chọn phòng của máy này trong danh sách các phòng đang mở, hoặc gõ tên phòng.');
+    'Gõ tên phòng của máy này, giống tên phòng mở trên Console giáo viên.');
   W := ConfigPage.SurfaceWidth;
   Y := 0;
+  KnownRoom := CfgRoom;
+  KnownFp := CfgFp;
 
-  FindStatus := AddLabel('Đang tìm các phòng đang mở trong mạng...', Y + ScaleY(4));
-  Search := TNewButton.Create(ConfigPage);
-  Search.Parent := ConfigPage.Surface;
-  Search.Caption := 'Tìm lại';
-  Search.Left := W - ScaleX(88);
-  Search.Top := Y;
-  Search.Width := ScaleX(88);
-  Search.Height := ScaleY(23);
-  Search.OnClick := @SearchClick;
-
-  Y := Y + ScaleY(27);
-  RoomList := TNewListBox.Create(ConfigPage);
-  RoomList.Parent := ConfigPage.Surface;
-  RoomList.Top := Y;
-  RoomList.Left := 0;
-  RoomList.Width := W;
-  RoomList.Height := ScaleY(72);
-  RoomList.OnClick := @RoomListClick;
-
-  Y := Y + ScaleY(80);
   AddLabel('Tên phòng:', Y);
-  RoomEdit := AddEdit(Y + ScaleY(18), ScaleX(150));
+  RoomEdit := AddEdit(Y + ScaleY(18), ScaleX(200));
   RoomEdit.Text := CfgRoom;
   if RoomEdit.Text = '' then RoomEdit.Text := 'PHONG-1';
-  RoomEdit.OnChange := @RoomEditChange;
-  Lbl := AddLabel('Vân tay máy giáo viên (tự điền khi chọn phòng):', Y);
-  Lbl.Left := ScaleX(162);
-  FpEdit := AddEdit(Y + ScaleY(18), W - ScaleX(162));
-  FpEdit.Left := ScaleX(162);
-  FpEdit.Text := CfgFp;
 
-  Y := Y + ScaleY(48);
-  Lbl := AddLabel('Hoặc dùng file student.json xuất từ Console (không bắt buộc):', Y);
+  Y := Y + ScaleY(56);
+  AddLabel('Hoặc dùng file student.json xuất từ Console (không bắt buộc):', Y);
   FileEdit := AddEdit(Y + ScaleY(18), W - ScaleX(96));
   FileEdit.ReadOnly := True;
   FileEdit.Text := CfgFile;
@@ -445,9 +267,9 @@ begin
   Browse.Height := FileEdit.Height + ScaleY(2);
   Browse.OnClick := @BrowseClick;
 
-  Y := Y + ScaleY(46);
-  Lbl := AddLabel('Để trống vân tay khi máy giáo viên đang tắt: máy học sinh tự ghép với máy giáo viên đang mở đúng tên phòng '
-    + '(lần đầu, chỉ khi trong mạng có duy nhất một máy mở phòng đó). Giáo viên vẫn phải bấm Duyệt máy trên Console.', Y);
+  Y := Y + ScaleY(56);
+  Lbl := AddLabel('Không cần bật máy giáo viên khi cài. Máy học sinh tự tìm và ghép với máy giáo viên khi Console mở đúng tên phòng '
+    + '(trong mạng chỉ có một máy giáo viên mở phòng đó). Giáo viên vẫn phải bấm Duyệt máy trên Console lần đầu.', Y);
   Lbl.AutoSize := False;
   Lbl.WordWrap := True;
   Lbl.Width := W;
@@ -463,11 +285,11 @@ begin
   if not WizardSilent() then
   begin
     CfgRoom := Trim(RoomEdit.Text);
-    CfgFp := NormalizeFp(FpEdit.Text);
+    if CompareText(CfgRoom, KnownRoom) = 0 then CfgFp := KnownFp else CfgFp := '';
   end;
   Result := '';
   if CfgRoom = '' then
-    Result := 'Chưa có tên phòng. Chọn phòng trong danh sách hoặc gõ tên phòng (giống tên phòng mở trên Console giáo viên).'
+    Result := 'Chưa có tên phòng. Gõ tên phòng giống tên phòng mở trên Console giáo viên.'
   else if not IsValidRoom(CfgRoom) then
     Result := 'Tên phòng chỉ gồm chữ không dấu, số, "-" và "_", tối đa 32 ký tự.'
   else if (CfgFp <> '') and not IsValidFp(CfgFp) then
@@ -498,9 +320,8 @@ var
   HostText, FpText: String;
 begin
   if CfgHost <> '' then HostText := CfgHost
-  else if CfgHint <> '' then HostText := 'tự dò (hiện ở ' + CfgHint + ')'
   else HostText := 'tự dò trong mạng';
-  if CfgFp = '' then FpText := 'chưa có: tự ghép với máy giáo viên duy nhất đang mở phòng ' + CfgRoom
+  if CfgFp = '' then FpText := 'chưa có: tự ghép khi máy giáo viên mở phòng ' + CfgRoom
   else FpText := CfgFp;
   Result := 'Phòng máy:' + NewLine + Space + CfgRoom + NewLine + NewLine
     + 'Vân tay máy giáo viên:' + NewLine + Space + FpText + NewLine + NewLine
@@ -510,32 +331,10 @@ begin
     + Space + 'luật tường lửa cho Agent (mọi loại mạng, chỉ dải IP nội bộ).';
 end;
 
-{ Cài im lặng không có vân tay: dò phòng một lần. Không ghi tên phòng: mạng chỉ có một phòng đang mở thì lấy phòng đó,
-  không thì PHONG-1. Phòng đã chọn có đúng một máy GV đang mở thì lấy luôn vân tay (không phải chờ Helper ghép). }
-procedure SilentPickRoom();
-var
-  I: Integer;
-begin
-  if CfgFp <> '' then Exit;
-  FindRooms();
-  if CfgRoom = '' then
-  begin
-    if GetArrayLength(FoundRoom) = 1 then CfgRoom := FoundRoom[0] else CfgRoom := 'PHONG-1';
-  end;
-  if CountRoom(CfgRoom) = 1 then
-  begin
-    I := IndexOfRoom(CfgRoom);
-    CfgFp := FoundFp[I];
-    CfgHint := FoundIp[I];
-    Log('Cài im lặng: phòng ' + CfgRoom + ', máy GV ' + FoundName[I] + ' (' + CfgHint + ')');
-  end
-  else
-    Log('Cài im lặng: phòng ' + CfgRoom + ' chưa có vân tay GV (' + IntToStr(CountRoom(CfgRoom)) + ' máy GV đang mở), Helper sẽ tự ghép.');
-end;
-
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
-  if WizardSilent() then SilentPickRoom();
+  { Cài im lặng không ghi tên phòng: dùng PHONG-1 (không dò mạng) }
+  if WizardSilent() and (CfgRoom = '') then CfgRoom := 'PHONG-1';
   Result := CollectAndValidate();
   if Result <> '' then Exit;
   { Bản cũ đang chạy giữ file: dừng Agent, Helper, xóa task trước khi chép }
@@ -552,7 +351,7 @@ var
 begin
   if CurStep = ssPostInstall then
   begin
-    WizardForm.StatusLabel.Caption := 'Đang tạo dịch vụ, tường lửa và dò thử máy giáo viên...';
+    WizardForm.StatusLabel.Caption := 'Đang tạo dịch vụ và tường lửa...';
     SummaryFile := ExpandConstant('{tmp}\ket-qua.txt');
     Code := RunSetupScript(ExpandConstant('{app}\uninstall\{#ProductSlug}\student-setup.ps1'),
       '-Action Install -AppDir ' + PsQuote(ExpandConstant('{app}'))

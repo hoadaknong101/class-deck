@@ -182,27 +182,10 @@ function Install-Qlpm {
     Start-ScheduledTask -TaskPath $TaskPath -TaskName $TaskName -ErrorAction SilentlyContinue
     Add-Summary 'Agent: đã đăng ký chạy khi học sinh đăng nhập.'
 
-    # --- dò thử máy GV bằng chính Agent (đi qua đúng luật firewall của Agent) ---
-    $out = Join-Path $env:TEMP ("qlpm-probe-{0}.txt" -f [guid]::NewGuid().ToString('N'))
-    $p = Start-Process -FilePath $AgentExe -ArgumentList '--probe', '--timeout', '4', '--out', "`"$out`"" -PassThru -WindowStyle Hidden
-    if (-not $p.WaitForExit(45000)) { $p.Kill() }   # máy chưa ghép đôi: probe chờ Helper ghép (tối đa ~25 s)
-    $res = if (Test-Path $out) { (Get-Content $out -Raw).Trim() } else { '' }
-    Remove-Item $out -ErrorAction SilentlyContinue
-    Write-Log "Probe: $res"
-    switch -Regex ($res) {
-        '^ok (\S+)' { Add-Summary "Kết nối thử: ĐÃ THẤY máy GV tại $($Matches[1])." }
-        '^tcpfail (\S+)' { Add-Summary "Kết nối thử: thấy máy GV tại $($Matches[1]) nhưng không mở được cổng TLS. Kiểm tra firewall máy GV (cài lại bằng trình cài QLPM Giáo viên)." }
-        '^notfound' {
-            Add-Summary 'Kết nối thử: CHƯA thấy máy GV. Agent vẫn tự dò lại liên tục.'
-            Add-Summary '  Kiểm tra: Console đang mở đúng phòng; máy GV cài bằng trình cài QLPM Giáo viên (để có luật firewall); hai máy cùng mạng nội bộ; Wi-Fi không bật cách ly máy khách (AP/client isolation). Máy HS ở Wi-Fi/VLAN khác máy GV: dùng student.json xuất từ Console bản mới (có sẵn IP máy GV), hoặc cài lại và điền địa chỉ IP máy GV.'
-        }
-        '^ambiguous (.*)' {
-            Add-Summary "Kết nối thử: CÓ NHIỀU máy GV cùng mở phòng $RoomId ($($Matches[1])). Máy này KHÔNG tự ghép."
-            Add-Summary '  Đặt tên phòng khác nhau cho từng máy GV, hoặc cài lại và chọn đúng máy GV trong danh sách phòng.'
-        }
-        '^unpaired' { Add-Summary "Kết nối thử: chưa ghép đôi xong với máy GV ($res). Helper vẫn tự thử lại mỗi 10 giây." }
-        default { Add-Summary "Kết nối thử: không chạy được ($res)." }
-    }
+    # Không dò thử máy GV lúc cài (máy GV có thể đang tắt; dò mất tới ~45 giây). Kiểm tra kết nối sau khi cài:
+    # "%ProgramFiles%\QLPM\Agent\QLPM.Agent.exe" --probe --out <file>
+    if ($fp) { Add-Summary "Máy GV: đã có vân tay khóa GV, máy HS tự tìm máy GV phòng $RoomId khi GV mở phòng." }
+    else { Add-Summary "Máy GV: chưa ghép. Khi Console mở phòng $RoomId, máy HS tự tìm và ghép (thử lại mỗi 10 giây); GV bấm Duyệt máy lần đầu." }
 
     # WebView2 (cửa sổ bài giảng)
     $wv = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
