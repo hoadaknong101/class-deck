@@ -23,7 +23,7 @@ public sealed class AdmitWindow : Wpf.Ui.Controls.FluentWindow
     private readonly TextBlock _error = new() { Foreground = System.Windows.Media.Brushes.Firebrick, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
     private readonly Wpf.Ui.Controls.Button _go = new()
     {
-        Content = "Đưa vào thi", Appearance = Wpf.Ui.Controls.ControlAppearance.Primary, Margin = new Thickness(8, 0, 0, 0),
+        Content = "Đưa vào thi", Style = (Style)System.Windows.Application.Current.FindResource("PrimaryButton"), Margin = new Thickness(8, 0, 0, 0),
         Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.ArrowEnterLeft24),
     };
     private readonly CheckBox _all = new() { Content = "Chọn tất cả máy cần đưa vào thi", VerticalAlignment = VerticalAlignment.Center };

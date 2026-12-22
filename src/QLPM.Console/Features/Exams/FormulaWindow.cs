@@ -67,7 +67,7 @@ public sealed class FormulaWindow : Wpf.Ui.Controls.FluentWindow
         DockPanel.SetDock(buttons, Dock.Right);
         _insert = new Wpf.Ui.Controls.Button
         {
-            Content = "Chèn vào câu hỏi", Appearance = Wpf.Ui.Controls.ControlAppearance.Primary, Margin = new Thickness(0, 0, 8, 0), IsDefault = false,
+            Content = "Chèn vào câu hỏi", Style = (Style)System.Windows.Application.Current.FindResource("PrimaryButton"), Margin = new Thickness(0, 0, 8, 0), IsDefault = false,
             Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.Checkmark24),
         };
         _insert.Click += (_, _) => Insert();

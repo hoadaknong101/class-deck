@@ -40,7 +40,7 @@
                            ToolTip="Đính kèm tài liệu hoặc ảnh (PDF, Word, PowerPoint, Excel, văn bản, ảnh)" Margin="0,0,8,0"/>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom" Margin="8,0,0,0">
                     <ui:Button x:Name="StopButton" MinHeight="35" Icon="{ui:SymbolIcon Stop24}" Content="Dừng" Click="Stop_Click" Visibility="Collapsed"/>
-                    <ui:Button x:Name="SendButton" MinHeight="35" Appearance="Primary" Icon="{ui:SymbolIcon Send24}" Content="Gửi" Click="Send_Click"/>
+                    <ui:Button Style="{StaticResource PrimaryButton}" x:Name="SendButton" MinHeight="35" Icon="{ui:SymbolIcon Send24}" Content="Gửi" Click="Send_Click"/>
                 </StackPanel>
                 <TextBox x:Name="Input" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="180" MinHeight="30" VerticalScrollBarVisibility="Auto"
                          PreviewKeyDown="Input_PreviewKeyDown" BorderThickness="0" Background="Transparent"

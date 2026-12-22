@@ -22,7 +22,7 @@
 
             <WrapPanel HorizontalAlignment="Right" Margin="0,16,0,0">
                 <Button Content="Hủy" IsCancel="True" Style="{StaticResource DialogButton}"/>
-                <ui:Button x:Name="StartButton" Appearance="Primary" Icon="{ui:SymbolIcon ShareScreenStart24}" Content="Chiếu" IsDefault="True"
+                <ui:Button Style="{StaticResource PrimaryButton}" x:Name="StartButton" Icon="{ui:SymbolIcon ShareScreenStart24}" Content="Chiếu" IsDefault="True"
                            Click="Start_Click" MinWidth="110" Margin="8,0,0,0"/>
             </WrapPanel>
         </StackPanel>

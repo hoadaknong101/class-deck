@@ -736,7 +736,7 @@
                                     <TextBlock Margin="52,4,0,0" Style="{StaticResource HintText}"
                                                Text="Máy học sinh tự tìm Console qua UDP trong mạng LAN rồi kết nối TLS, chỉ tin Console có đúng vân tay khóa GV."/>
                                     <DockPanel Margin="32,12,0,0">
-                                        <ui:Button x:Name="ExportButton" DockPanel.Dock="Right" Icon="{ui:SymbolIcon Save24}" Content="Xuất student.json…"
+                                        <ui:Button Style="{StaticResource PrimaryButton}" x:Name="ExportButton" DockPanel.Dock="Right" Icon="{ui:SymbolIcon Save24}" Content="Xuất student.json…"
                                                    Click="Export_Click" IsEnabled="False" ToolTip="Xuất file cấu hình để cài Agent lên máy học sinh"/>
                                         <TextBlock Style="{StaticResource HintText}" VerticalAlignment="Center" Margin="0,0,12,0"
                                                    Text="Không bắt buộc: cài máy học sinh chỉ cần chọn tên phòng, máy tự ghép với máy này. Dùng student.json khi muốn cố định chắc chắn máy GV (nhiều phòng trùng tên, cài hàng loạt)."/>
@@ -761,9 +761,9 @@
                                     <WrapPanel Margin="32,10,0,0">
                                         <ui:Button x:Name="RotateKeyButton" Icon="{ui:SymbolIcon ArrowSync24}" Content="Đổi khóa…" Click="RotateKey_Click" Margin="0,0,8,0"
                                                    ToolTip="Tạo khóa mới và chuyển các máy học sinh sang khóa mới qua mạng (máy phải bật trong lúc đổi)"/>
-                                        <ui:Button Icon="{ui:SymbolIcon ArrowExportLtr24}" Content="Xuất khóa…" Click="ExportKey_Click" Margin="0,0,8,0"
+                                        <ui:Button Style="{StaticResource PrimaryButton}" Icon="{ui:SymbolIcon ArrowExportLtr24}" Content="Xuất khóa…" Click="ExportKey_Click" Margin="0,0,8,0"
                                                    ToolTip="Lưu khóa ra file .pfx có mật khẩu để dùng ở máy giáo viên khác hoặc cất dự phòng"/>
-                                        <ui:Button x:Name="ImportKeyButton" Icon="{ui:SymbolIcon ArrowImport24}" Content="Nhập khóa…" Click="ImportKey_Click"
+                                        <ui:Button Style="{StaticResource PrimaryButton}" x:Name="ImportKeyButton" Icon="{ui:SymbolIcon ArrowImport24}" Content="Nhập khóa…" Click="ImportKey_Click"
                                                    ToolTip="Dùng khóa đã xuất từ máy giáo viên khác (máy học sinh không cần cài lại)"/>
                                     </WrapPanel>
                                     <Border x:Name="RotationPanel" Visibility="Collapsed" Margin="32,12,0,0" Padding="12" CornerRadius="6"
@@ -773,7 +773,7 @@
                                             <TextBlock x:Name="RotationText" TextWrapping="Wrap" Margin="0,4,0,0"/>
                                             <WrapPanel Margin="0,8,0,0">
                                                 <ui:Button x:Name="RotationSendButton" Icon="{ui:SymbolIcon Send24}" Content="Gửi tới máy đang bật" Click="RotationSend_Click" Margin="0,0,8,0"/>
-                                                <ui:Button Appearance="Primary" Icon="{ui:SymbolIcon Checkmark24}" Content="Hoàn tất đổi khóa…" Click="RotationFinish_Click" Margin="0,0,8,0"/>
+                                                <ui:Button Style="{StaticResource PrimaryButton}" Icon="{ui:SymbolIcon Checkmark24}" Content="Hoàn tất đổi khóa…" Click="RotationFinish_Click" Margin="0,0,8,0"/>
                                                 <ui:Button Icon="{ui:SymbolIcon Dismiss24}" Content="Hủy" Click="RotationCancel_Click"/>
                                             </WrapPanel>
                                         </StackPanel>

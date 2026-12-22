@@ -41,7 +41,7 @@
             </Border>
             <TextBlock x:Name="StatusText" Style="{StaticResource HintText}" TextWrapping="Wrap" Margin="0,4,0,0"/>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
-                <ui:Button x:Name="ExportButton" Appearance="Primary" Icon="{ui:SymbolIcon DocumentTable24}" Content="Xuất báo cáo Excel…" Click="Export_Click"/>
+                <ui:Button Style="{StaticResource PrimaryButton}" x:Name="ExportButton" Icon="{ui:SymbolIcon DocumentTable24}" Content="Xuất báo cáo Excel…" Click="Export_Click"/>
             </StackPanel>
         </StackPanel>
     </ScrollViewer>

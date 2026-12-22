@@ -2072,7 +2072,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
 
     private void RefreshClassesPage()
     {
-        if (_pages.TryGetValue("classes", out var open) && open.Page is QLPM.Console.Features.Classes.ClassesPage page) page.RefreshSeating();
+        if (_pages.TryGetValue("classes", out var open) && open.Page is QLPM.Console.Features.Classes.ClassesPage page) page.Refresh();
     }
 
     private void CloseRoomRecords()
@@ -2101,30 +2101,13 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         row.RepairNote = open.Count == 0 ? null : string.Join("; ", open.Select(e => e.Issue));
     }
 
-    // ───────────── Quản lý lớp học (kèm xếp máy cho phòng đang mở), thư viện đề thi ─────────────
+    // ───────────── Quản lý lớp học, thư viện đề thi ─────────────
 
     private void ClassesNav_Click(object sender, RoutedEventArgs e)
     {
         if (SelectPage("classes")) return;
         OpenPage("classes", "Quản lý lớp học", Wpf.Ui.Controls.SymbolRegular.PeopleCommunity24,
-            new QLPM.Console.Features.Classes.ClassesPage(_classBook, () => _studentList is null ? null : new RoomSeating(this)));
-    }
-
-    /// <summary>Phòng đang mở, cho trang Quản lý lớp học xếp máy (danh sách HS của phòng + ô Lớp đang dạy).</summary>
-    private sealed class RoomSeating(MainWindow w) : QLPM.Console.Features.Classes.IRoomSeating
-    {
-        public string RoomId => w._settings.RoomId;
-        public IReadOnlyList<string> Machines =>
-            w._rows.Select(r => r.MachineName).Distinct(StringComparer.OrdinalIgnoreCase)
-                .Order(Comparer<string>.Create(QLPM.Core.Classroom.ClassBook.NaturalCompare)).ToList();
-        public IReadOnlyList<StudentEntry> Entries => w._studentList?.All ?? [];
-        public void Save(IReadOnlyList<StudentEntry> entries) => w._studentList?.ReplaceAll(entries);
-        public string TeachingClass => w._settings.ClassName ?? "";
-        public void SetTeachingClass(string className)
-        {
-            w.ClassBox.Text = className;
-            w.ClassInfo_LostFocus(w, new RoutedEventArgs());
-        }
+            new QLPM.Console.Features.Classes.ClassesPage(_classBook));
     }
 
     /// <summary>

@@ -15,7 +15,7 @@
                        Text="Máy sẽ ghi phòng mới vào student.json rồi tự khởi động lại phần mềm học sinh. Máy rời khỏi danh sách phòng này và chỉ hiện ở Console đang mở phòng mới (cùng khóa giáo viên)."/>
             <TextBlock x:Name="ErrorText" Style="{StaticResource ErrorText}" Margin="0,8,0,0" TextWrapping="Wrap"/>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
-                <ui:Button Appearance="Primary" MinWidth="96" Content="Chuyển phòng" IsDefault="True" Click="Move_Click"/>
+                <ui:Button Style="{StaticResource PrimaryButton}" MinWidth="96" Content="Chuyển phòng" IsDefault="True" Click="Move_Click"/>
                 <Button Content="Hủy" IsCancel="True" Style="{StaticResource DialogButton}"/>
             </StackPanel>
         </StackPanel>

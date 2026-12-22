@@ -56,7 +56,7 @@ public abstract class ExamToolWindow : Wpf.Ui.Controls.FluentWindow
     {
         var b = new Wpf.Ui.Controls.Button
         {
-            Content = text, Appearance = Wpf.Ui.Controls.ControlAppearance.Primary, Margin = new Thickness(0, 0, 8, 0),
+            Content = text, Style = (Style)System.Windows.Application.Current.FindResource("PrimaryButton"), Margin = new Thickness(0, 0, 8, 0),
             Icon = new Wpf.Ui.Controls.SymbolIcon(icon),
         };
         b.Click += (_, _) => click();

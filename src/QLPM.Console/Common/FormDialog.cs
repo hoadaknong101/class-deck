@@ -31,7 +31,7 @@ public sealed class FormDialog : Wpf.Ui.Controls.FluentWindow
         var panel = new StackPanel { Margin = new Thickness(20, 0, 20, 20) };
         panel.Children.Add(_fields);
         panel.Children.Add(_error);
-        var ok = new Wpf.Ui.Controls.Button { Content = okText, Appearance = Wpf.Ui.Controls.ControlAppearance.Primary, MinWidth = 96, IsDefault = true };
+        var ok = new Wpf.Ui.Controls.Button { Content = okText, Style = (Style)System.Windows.Application.Current.FindResource("PrimaryButton"), MinWidth = 96, IsDefault = true };
         ok.Click += (_, _) =>
         {
             string? error = Validate?.Invoke();

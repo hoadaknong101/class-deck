@@ -45,7 +45,7 @@
                    Text="Máy học sinh áp thử cấu hình mới. Nếu sau 60 giây Console không liên lạc lại được với máy đó (vd. đặt sai IP), máy tự trả về cấu hình cũ."/>
         <TextBlock x:Name="ErrorText" Style="{StaticResource ErrorText}" Margin="0,8,0,0" TextWrapping="Wrap"/>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
-            <ui:Button Appearance="Primary" MinWidth="96" Content="Áp dụng" IsDefault="True" Click="Apply_Click"/>
+            <ui:Button Style="{StaticResource PrimaryButton}" MinWidth="96" Content="Áp dụng" IsDefault="True" Click="Apply_Click"/>
             <Button Content="Hủy" IsCancel="True" Style="{StaticResource DialogButton}" Click="Cancel_Click"/>
         </StackPanel>
     </StackPanel>

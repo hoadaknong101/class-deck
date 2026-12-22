@@ -20,6 +20,16 @@
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="Margin" Value="6,0,0,0"/>
         </Style>
+        <Style x:Key="SuccessSmallButton" TargetType="ui:Button" BasedOn="{StaticResource SuccessButton}">
+            <Setter Property="Padding" Value="10,5"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Margin" Value="6,0,0,0"/>
+        </Style>
+        <Style x:Key="DangerSmallButton" TargetType="ui:Button" BasedOn="{StaticResource DangerButton}">
+            <Setter Property="Padding" Value="10,5"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Margin" Value="6,0,0,0"/>
+        </Style>
         <Style x:Key="ListButton" TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
             <Setter Property="HorizontalAlignment" Value="Stretch"/>
             <Setter Property="Padding" Value="6,6"/>
@@ -34,7 +44,7 @@
         <Border DockPanel.Dock="Bottom" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Padding="20,12">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <ui:Button x:Name="SaveButton" Appearance="Primary" Icon="{ui:SymbolIcon Save24}" Content="Lưu vào thư viện" MinWidth="150" Click="Save_Click"/>
+                    <ui:Button Style="{StaticResource PrimaryButton}" x:Name="SaveButton" Icon="{ui:SymbolIcon Save24}" Content="Lưu vào thư viện" MinWidth="150" Click="Save_Click"/>
                     <Button Content="Đóng" IsCancel="True" Style="{StaticResource DialogButton}"/>
                 </StackPanel>
                 <TextBlock x:Name="StatusText" Style="{StaticResource HintText}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"/>
@@ -58,12 +68,12 @@
                                  ToolTip="Gõ cả đề dạng chữ (Câu 1. … A. B. C. D., * trước đáp án đúng)"/>
                 </StackPanel>
                 <WrapPanel>
-                    <ui:Button Icon="{ui:SymbolIcon DocumentArrowLeft24}" Content="Nhập từ Word / Excel…" Click="Import_Click" Margin="0,0,8,4"
+                    <ui:Button Style="{StaticResource PrimaryButton}" Icon="{ui:SymbolIcon DocumentArrowLeft24}" Content="Nhập từ Word / Excel…" Click="Import_Click" Margin="0,0,8,4"
                                ToolTip="Thêm câu hỏi từ file Word / Excel vào cuối đề đang soạn"/>
                     <ui:Button Icon="{ui:SymbolIcon TextNumberListLtr24}" Content="Dán chuỗi đáp án…" Click="AnswerString_Click" Margin="0,0,8,4"
                                ToolTip="Đặt đáp án cho nhiều câu một lần, ví dụ: 1B 2C 3ĐSĐS 4 2048"/>
                     <ui:Button Icon="{ui:SymbolIcon Eye24}" Content="Xem trước đề" Click="PreviewPaper_Click" Margin="0,0,8,4"/>
-                    <ui:Button Icon="{ui:SymbolIcon Archive24}" Content="Xuất gói đề…" Click="ExportPackage_Click" Margin="0,0,8,4"
+                    <ui:Button Style="{StaticResource PrimaryButton}" Icon="{ui:SymbolIcon Archive24}" Content="Xuất gói đề…" Click="ExportPackage_Click" Margin="0,0,8,4"
                                ToolTip="Lưu đề thành tệp .qlpmexam để chép sang máy khác"/>
                 </WrapPanel>
             </DockPanel>
@@ -149,12 +159,8 @@
                                 <ui:Button x:Name="UpButton" Style="{StaticResource ListButton}" Icon="{ui:SymbolIcon ArrowUp24}" Content="Lên" Click="Up_Click"/>
                                 <ui:Button x:Name="DownButton" Style="{StaticResource ListButton}" Icon="{ui:SymbolIcon ArrowDown24}" Content="Xuống" Click="Down_Click"/>
                                 <ui:Button x:Name="CopyButton" Style="{StaticResource ListButton}" Icon="{ui:SymbolIcon Copy24}" Content="Nhân bản" Click="Copy_Click"/>
-                                <ui:Button x:Name="RemoveButton" Icon="{ui:SymbolIcon Delete24}" Content="Xóa" Click="Remove_Click"
-                                           HorizontalAlignment="Stretch" Padding="6,6" FontSize="13" Margin="2,0">
-                                    <ui:Button.Style>
-                                        <Style TargetType="ui:Button" BasedOn="{StaticResource DangerButton}"/>
-                                    </ui:Button.Style>
-                                </ui:Button>
+                                <ui:Button Style="{StaticResource DangerButton}" x:Name="RemoveButton" Icon="{ui:SymbolIcon Delete24}" Content="Xóa" Click="Remove_Click"
+                                           HorizontalAlignment="Stretch" Padding="6,6" FontSize="13" Margin="2,0"/>
                             </UniformGrid>
                         </StackPanel>
                         <ListBox x:Name="QuestionList" SelectionMode="Extended" SelectionChanged="QuestionList_Changed" AutomationProperties.Name="Danh sách câu hỏi"
@@ -232,7 +238,7 @@
                                         <ui:Button Style="{StaticResource SmallButton}" Icon="{ui:SymbolIcon ClipboardPaste24}" Content="Dán ảnh (Ctrl+V)" Click="PasteImage_Click"
                                                    ToolTip="Dán ảnh chụp màn hình đang có trong bộ nhớ tạm"/>
                                         <ui:Button Style="{StaticResource SmallButton}" Icon="{ui:SymbolIcon Image24}" Content="Chọn ảnh…" Click="PickImage_Click"/>
-                                        <ui:Button x:Name="RemoveImageButton" Style="{StaticResource SmallButton}" Icon="{ui:SymbolIcon ImageOff24}" Content="Xóa ảnh" Click="RemoveImage_Click"/>
+                                        <ui:Button x:Name="RemoveImageButton" Style="{StaticResource DangerSmallButton}" Icon="{ui:SymbolIcon ImageOff24}" Content="Xóa ảnh" Click="RemoveImage_Click"/>
                                     </WrapPanel>
                                     <TextBlock Text="Nội dung câu hỏi" Style="{StaticResource FieldLabel}" VerticalAlignment="Center" Margin="0"/>
                                 </DockPanel>
@@ -261,7 +267,7 @@
                                         <TextBlock x:Name="OptionsHint" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,10"/>
                                         <StackPanel x:Name="OptionsPanel"/>
                                         <WrapPanel x:Name="OptionTools" Margin="0,6,0,0">
-                                            <ui:Button x:Name="AddOptionButton" Style="{StaticResource SmallButton}" Icon="{ui:SymbolIcon Add24}" Content="Thêm phương án" Click="AddOption_Click" Margin="0,0,12,0"/>
+                                            <ui:Button x:Name="AddOptionButton" Style="{StaticResource SuccessSmallButton}" Icon="{ui:SymbolIcon Add24}" Content="Thêm phương án" Click="AddOption_Click" Margin="0,0,12,0"/>
                                             <CheckBox x:Name="MultiBox" Content="Nhiều đáp án đúng" Click="Multi_Click" VerticalAlignment="Center"/>
                                         </WrapPanel>
                                     </StackPanel>

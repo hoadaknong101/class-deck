@@ -72,10 +72,13 @@
         <!-- ═════ Bộ lọc ═════ -->
         <Border DockPanel.Dock="Top" Style="{StaticResource SettingsCard}" Padding="18,12,18,4">
             <DockPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="0,0,0,8">
-                    <ui:Button Icon="{ui:SymbolIcon Add24}" Content="Thêm khối" Click="AddGrade_Click" Margin="0,0,8,0"
+                <!-- cao bằng ô chọn của bộ lọc và cùng lề dưới, nên thẳng hàng với hàng lọc đầu tiên -->
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,0,0,8">
+                    <ui:Button Style="{StaticResource SuccessButton}" Icon="{ui:SymbolIcon Add24}" Content="Thêm khối" Click="AddGrade_Click" Margin="0,0,8,0"
+                               Height="{Binding ActualHeight, ElementName=SubjectFilter}" VerticalContentAlignment="Center"
                                ToolTip="Thêm khối ngoài 6–12 (vd. khối tiểu học, lớp chuyên)"/>
-                    <ui:Button Icon="{ui:SymbolIcon ArrowReset24}" Content="Đặt lại lọc" Click="ResetFilter_Click"/>
+                    <ui:Button Icon="{ui:SymbolIcon ArrowReset24}" Content="Đặt lại lọc" Click="ResetFilter_Click"
+                               Height="{Binding ActualHeight, ElementName=SubjectFilter}" VerticalContentAlignment="Center"/>
                 </StackPanel>
                 <StackPanel>
                     <WrapPanel>
@@ -117,16 +120,16 @@
             <Border Grid.Column="0" Style="{StaticResource SettingsCard}" Margin="0" Padding="14,14,14,12">
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Top" Text="Danh sách lớp học" Style="{StaticResource CardTitle}" Margin="2,0,0,10"/>
-                    <ui:Button DockPanel.Dock="Top" Appearance="Primary" HorizontalAlignment="Stretch" Icon="{ui:SymbolIcon ArrowImport24}"
+                    <ui:Button Style="{StaticResource PrimaryButton}" DockPanel.Dock="Top" HorizontalAlignment="Stretch" Icon="{ui:SymbolIcon ArrowImport24}"
                                Content="Nhập từ Excel / vnEdu…" Click="Import_Click" Margin="0,0,0,6"
                                ToolTip="Đọc file danh sách lớp xuất từ vnEdu (.xls) hoặc file Excel (.xlsx) có cột Họ và tên, Mã học sinh, Ngày sinh, Giới tính"/>
                     <ui:Button DockPanel.Dock="Top" HorizontalAlignment="Stretch" Icon="{ui:SymbolIcon ArrowDownload24}"
                                Content="Tải file mẫu (vnEdu)…" Click="Template_Click" Margin="0,0,0,10"/>
                     <Grid DockPanel.Dock="Bottom" Margin="0,10,0,0">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="1.4*"/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
-                        <ui:Button Icon="{ui:SymbolIcon Add24}" Content="Thêm lớp" Click="AddClass_Click" HorizontalAlignment="Stretch" Margin="0,0,4,0"/>
+                        <ui:Button Style="{StaticResource SuccessButton}" Icon="{ui:SymbolIcon Add24}" Content="Thêm lớp" Click="AddClass_Click" HorizontalAlignment="Stretch" Margin="0,0,4,0"/>
                         <ui:Button x:Name="EditClassButton" Icon="{ui:SymbolIcon Edit24}" Content="Sửa" Click="EditClass_Click" HorizontalAlignment="Stretch" Margin="2,0" Grid.Column="1"/>
-                        <ui:Button x:Name="DeleteClassButton" Icon="{ui:SymbolIcon Delete24}" Content="Xóa" Click="DeleteClass_Click" HorizontalAlignment="Stretch" Margin="4,0,0,0" Grid.Column="2"/>
+                        <ui:Button Style="{StaticResource DangerButton}" x:Name="DeleteClassButton" Icon="{ui:SymbolIcon Delete24}" Content="Xóa" Click="DeleteClass_Click" HorizontalAlignment="Stretch" Margin="4,0,0,0" Grid.Column="2"/>
                     </Grid>
                     <ListBox x:Name="ClassList" SelectionChanged="ClassList_Changed" AutomationProperties.Name="Danh sách lớp"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled" MouseDoubleClick="ClassList_DoubleClick">
@@ -178,57 +181,57 @@
                         <TextBlock x:Name="GridTitle" Style="{StaticResource CardTitle}" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
                     </DockPanel>
                     <WrapPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
-                        <ui:Button x:Name="AddStudentButton" Appearance="Primary" Icon="{ui:SymbolIcon PersonAdd24}" Content="Thêm học sinh" Click="AddStudent_Click" Margin="0,0,8,6"/>
-                        <ui:Button x:Name="QuickAddButton" Icon="{ui:SymbolIcon PeopleAdd24}" Content="Thêm nhanh nhiều HS" Click="QuickAdd_Click" Margin="0,0,8,6"
+                        <ui:Button Style="{StaticResource SuccessButton}" x:Name="AddStudentButton" Icon="{ui:SymbolIcon PersonAdd24}" Content="Thêm học sinh" Click="AddStudent_Click" Margin="0,0,8,6"/>
+                        <ui:Button Style="{StaticResource SuccessButton}" x:Name="QuickAddButton" Icon="{ui:SymbolIcon PeopleAdd24}" Content="Thêm nhanh nhiều HS" Click="QuickAdd_Click" Margin="0,0,8,6"
                                    ToolTip="Dán danh sách (mỗi dòng một học sinh) từ Excel hoặc Word"/>
                         <ui:Button x:Name="EditStudentButton" Icon="{ui:SymbolIcon Edit24}" Content="Sửa thông tin" Click="EditStudent_Click" Margin="0,0,8,6"/>
                         <ui:Button x:Name="MergeButton" Icon="{ui:SymbolIcon PeopleSwap24}" Content="Gộp hồ sơ trùng" Click="Merge_Click" Margin="0,0,8,6"
                                    ToolTip="Gộp học sinh trùng mã, hoặc trùng họ tên và ngày sinh, trong cùng lớp"/>
                         <ui:Button x:Name="DeleteStudentButton" Style="{StaticResource DangerButton}" Icon="{ui:SymbolIcon Delete24}" Content="Xóa học sinh" Click="DeleteStudent_Click" Margin="0,0,16,6"/>
-                        <ui:Button x:Name="ExportButton" Icon="{ui:SymbolIcon DocumentTable24}" Content="Xuất Excel…" Click="Export_Click" Margin="0,0,8,6"/>
+                        <ui:Button Style="{StaticResource PrimaryButton}" x:Name="ExportButton" Icon="{ui:SymbolIcon DocumentTable24}" Content="Xuất Excel…" Click="Export_Click" Margin="0,0,8,6"/>
                     </WrapPanel>
-                    <!-- Xếp máy theo phòng đang mở (thay trang Học sinh cũ) -->
-                    <Border x:Name="SeatBar" DockPanel.Dock="Bottom" Margin="0,8,0,0" Padding="12,8,12,2" CornerRadius="6"
-                            Background="{DynamicResource SubtleFillColorSecondaryBrush}">
-                        <DockPanel>
-                            <TextBlock x:Name="SeatHint" DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,0,0,6"/>
-                            <WrapPanel>
-                                <ui:Button x:Name="SeatAutoButton" Icon="{ui:SymbolIcon ArrowSort24}" Content="Xếp máy tự động" Click="SeatAuto_Click" Margin="0,0,8,6"
-                                           ToolTip="Xếp lần lượt học sinh chưa có máy (theo STT) vào các máy còn trống của phòng"/>
-                                <ui:Button x:Name="SeatEditButton" Icon="{ui:SymbolIcon Desktop24}" Content="Đổi máy…" Click="SeatEdit_Click" Margin="0,0,8,6"
-                                           ToolTip="Chọn máy cho học sinh đang chọn (máy đã có người thì đổi chỗ hai em)"/>
-                                <ui:Button x:Name="SeatClearButton" Icon="{ui:SymbolIcon DismissCircle24}" Content="Bỏ xếp máy" Click="SeatClear_Click" Margin="0,0,8,6"
-                                           ToolTip="Bỏ máy của học sinh đang chọn (không chọn ai thì bỏ của cả lớp)"/>
-                                <ui:Button x:Name="TeachButton" Icon="{ui:SymbolIcon HatGraduation24}" Content="Đang dạy lớp này" Click="Teach_Click" Margin="0,0,8,6"
-                                           ToolTip="Đặt làm lớp đang dạy: tên học sinh hiện trên ô máy ở trang Phòng máy, bài nộp xếp vào thư mục lớp"/>
-                            </WrapPanel>
-                        </DockPanel>
-                    </Border>
-                    <DataGrid x:Name="Grid" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False"
+                    <DataGrid x:Name="Grid" FrozenColumnCount="3" HorizontalScrollBarVisibility="Auto" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False"
                               SelectionMode="Extended" MouseDoubleClick="Grid_DoubleClick" SelectionChanged="Grid_SelectionChanged"
                               AutomationProperties.Name="Danh sách học sinh">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="STT" Binding="{Binding Number}" Width="56"/>
-                            <DataGridTextColumn Header="Mã HS" Binding="{Binding Code}" Width="120"/>
-                            <DataGridTextColumn Header="Họ và tên" Binding="{Binding FullName}" Width="*" MinWidth="200">
+                            <DataGridTextColumn Header="STT" Binding="{Binding Number}" Width="52" MinWidth="52"/>
+                            <DataGridTextColumn Header="Mã HS" Binding="{Binding Code}" Width="104" MinWidth="104"/>
+                            <DataGridTextColumn Header="Họ và tên" Binding="{Binding FullName}" Width="*" MinWidth="170">
                                 <DataGridTextColumn.ElementStyle>
                                     <Style TargetType="TextBlock"><Setter Property="FontWeight" Value="SemiBold"/></Style>
                                 </DataGridTextColumn.ElementStyle>
                             </DataGridTextColumn>
-                            <DataGridTextColumn x:Name="MachineColumn" Header="Máy" Binding="{Binding Machine}" Width="90">
-                                <DataGridTextColumn.ElementStyle>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="FontWeight" Value="SemiBold"/>
-                                        <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
-                                    </Style>
-                                </DataGridTextColumn.ElementStyle>
-                            </DataGridTextColumn>
-                            <DataGridTextColumn Header="Ngày sinh" Binding="{Binding BirthDate}" Width="110"/>
-                            <DataGridTextColumn Header="Giới tính" Binding="{Binding Gender}" Width="90"/>
-                            <DataGridTextColumn Header="Khối" Binding="{Binding GradeText}" Width="80"/>
-                            <DataGridTextColumn Header="Lớp" Binding="{Binding ClassName}" Width="80"/>
-                            <DataGridTextColumn Header="Môn" Binding="{Binding Subject}" Width="100"/>
-                            <DataGridTextColumn Header="Năm học" Binding="{Binding SchoolYear}" Width="100"/>
+                            <DataGridTextColumn Header="Ngày sinh" Binding="{Binding BirthDate}" Width="104" MinWidth="104"/>
+                            <DataGridTextColumn Header="Giới tính" Binding="{Binding Gender}" Width="88" MinWidth="88"/>
+                            <!-- Khối / Lớp / Môn: nhãn màu (nền nhạt, chữ đậm cùng tông) để dễ phân biệt khi xem tất cả các lớp -->
+                            <DataGridTemplateColumn Header="Khối" Width="84" MinWidth="84" SortMemberPath="GradeText">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Border CornerRadius="10" Padding="9,2" Background="#EDE9FE" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding GradeText}" Foreground="#5B21B6" FontWeight="SemiBold" FontSize="12.5"/>
+                                        </Border>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Lớp" Width="68" MinWidth="68" SortMemberPath="ClassName">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Border CornerRadius="10" Padding="9,2" Background="#DBEAFE" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding ClassName}" Foreground="#1E40AF" FontWeight="SemiBold" FontSize="12.5"/>
+                                        </Border>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Môn" Width="100" MinWidth="100" SortMemberPath="Subject">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Border CornerRadius="10" Padding="9,2" Background="#DCFCE7" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Subject}" Foreground="#166534" FontWeight="SemiBold" FontSize="12.5"/>
+                                        </Border>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Năm học" Binding="{Binding SchoolYear}" Width="96" MinWidth="96"/>
                         </DataGrid.Columns>
                     </DataGrid>
                 </DockPanel>
