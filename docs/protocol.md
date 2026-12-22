@@ -69,7 +69,7 @@ Trình cài HS → broadcast  {"t":"discover","v":1,"room":"*"}
 Mọi Console → unicast     {"t":"teacher","v":1,"room":"<phòng của nó>","port":47743,"fp":"<64 hex>","name":"<tên GV>"}
 ```
 
-- `room = "*"`: mọi Console trả lời bằng phòng của chính nó. Trình cài HS (`installer\scripts\find-rooms.ps1`) hiện danh sách phòng đang mở: chọn phòng thì điền luôn vân tay và IP máy GV (`teacherHints`). Trả lời chỉ chứa thông tin công khai.
+- `room = "*"`: mọi Console trả lời bằng phòng của chính nó. `installer\scripts\find-rooms.ps1` liệt kê các phòng đang mở (dùng khi chẩn đoán; từ 12/2026 trình cài HS không dò máy GV nữa, chỉ ghi tên phòng rồi Helper tự ghép). Trả lời chỉ chứa thông tin công khai.
 - Máy GV đang tắt: gõ tên phòng, để trống vân tay. `student.json` khi đó có `teacherFingerprint: ""` = **chưa ghép đôi**: máy không tin GV nào, Helper từ chối mọi lệnh ký (`not-configured`), Agent không kết nối và chỉ đọc lại `student.json` sau mỗi lần dò.
 - **Ghép đôi (trust on first use)** do Helper (SYSTEM) làm, mỗi 10 giây khi chưa ghép (`TeacherPairing`):
   1. hỏi tên phòng (IP gợi ý + broadcast, không ai trả lời thì quét dải như bước 4), bỏ trả lời từ chính máy HS (loopback và mọi IP của máy, để học sinh không tự dựng Console giả trên máy mình);
