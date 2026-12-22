@@ -232,7 +232,8 @@ public sealed partial class AgentClient
             cfg.TeacherFingerprint = disk.TeacherFingerprint;
             cfg.NextTeacherFingerprint = disk.NextTeacherFingerprint;
             cfg.TeacherHints = disk.TeacherHints;
-            // Bộ kiểm lệnh dựng lúc chưa ghép chỉ tin danh sách khóa rỗng: dựng lại, nếu không mọi lệnh GV (kể cả xem màn hình) bị từ chối.
+            // Bộ kiểm chữ ký lệnh được dựng lúc khởi động, khi máy chưa có vân tay GV nào: phải dựng lại, nếu không mọi lệnh
+            // (xem màn hình, tin nhắn, giao bài…) đều bị từ chối tới khi Agent khởi động lại, dù TLS vẫn kết nối được.
             _verifier = BuildVerifier();
             _log.LogInformation("Đã ghép đôi với máy GV phòng {Room}, vân tay {Fp}.", cfg.RoomId, Fingerprint.Pretty(cfg.TeacherFingerprint));
             return true;
