@@ -79,7 +79,9 @@
                         <TextBlock Text="Bài được giao" Style="{StaticResource CardTitle}"/>
                     </DockPanel>
                     <DataGrid x:Name="AssignmentGrid" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single"
-                              HeadersVisibility="Column" CanUserAddRows="False" MouseDoubleClick="AssignmentGrid_DoubleClick">
+                              HeadersVisibility="Column" CanUserAddRows="False" MouseDoubleClick="AssignmentGrid_DoubleClick"
+                              ColumnHeaderStyle="{StaticResource TableHeader}" CellStyle="{StaticResource TableCell}" AlternationCount="2"
+                              Background="White" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#E5E7EB" BorderBrush="#E5E7EB" BorderThickness="1">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Bài" Binding="{Binding Title}" Width="*"/>
                             <DataGridTextColumn Header="Nhận lúc" Binding="{Binding Received}" Width="110"/>
