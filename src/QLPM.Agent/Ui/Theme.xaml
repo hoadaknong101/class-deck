@@ -80,8 +80,8 @@
             </Setter.Value>
         </Setter>
     </Style>
-    <!-- Bảng: cùng kiểu với bảng ở máy giáo viên (tiêu đề xanh đậm chữ trắng, dòng xen kẽ, dòng chọn xanh).
-         Máy học sinh luôn ở giao diện sáng nên dùng màu sáng của Console (Common/TableTheme.cs). -->
+
+    <!-- Bảng: cùng kiểu với bảng ở Console (tiêu đề xanh đậm chữ trắng, dòng xen kẽ, dòng chọn nổi bật). Máy HS luôn ở giao diện sáng -->
     <Style x:Key="TableHeader" TargetType="DataGridColumnHeader">
         <Setter Property="Background" Value="#1E3A8A"/>
         <Setter Property="Foreground" Value="White"/>
@@ -92,17 +92,18 @@
         <Setter Property="HorizontalContentAlignment" Value="Left"/>
         <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
-    <!-- Khuôn dòng/ô của WPF-UI không vẽ Background nên tô ở ô bằng khuôn riêng -->
-    <Style x:Key="TableCell" TargetType="DataGridCell" BasedOn="{StaticResource DefaultDataGridCellStyle}">
+    <Style x:Key="TableCell" TargetType="DataGridCell">
         <Setter Property="Padding" Value="8,0"/>
+        <Setter Property="MinHeight" Value="34"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="IsTabStop" Value="False"/>
         <Setter Property="Background" Value="White"/>
         <Setter Property="Foreground" Value="#1F2937"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="DataGridCell">
-                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
-                        <ContentPresenter VerticalAlignment="{TemplateBinding VerticalContentAlignment}" SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
+                    <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                        <ContentPresenter VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
                     </Border>
                 </ControlTemplate>
             </Setter.Value>
@@ -118,18 +119,5 @@
                 <Setter Property="Background" Value="#C7D7FE"/>
             </DataTrigger>
         </Style.Triggers>
-    </Style>
-    <!-- Không BasedOn {x:Type DataGrid}: giống hệt cách Console đang hiển thị (khuôn DataGrid chuẩn + màu đặt tường minh) -->
-    <Style TargetType="DataGrid">
-        <Setter Property="ColumnHeaderStyle" Value="{StaticResource TableHeader}"/>
-        <Setter Property="CellStyle" Value="{StaticResource TableCell}"/>
-        <Setter Property="AlternationCount" Value="2"/>
-        <Setter Property="Background" Value="White"/>
-        <Setter Property="RowBackground" Value="Transparent"/>
-        <Setter Property="Foreground" Value="#1F2937"/>
-        <Setter Property="BorderBrush" Value="#E5E7EB"/>
-        <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="GridLinesVisibility" Value="Horizontal"/>
-        <Setter Property="HorizontalGridLinesBrush" Value="#E5E7EB"/>
     </Style>
 </ResourceDictionary>
