@@ -1,3 +1,4 @@
+using QLPM.Ui;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
@@ -83,7 +84,7 @@ public partial class ExamImportWindow : Wpf.Ui.Controls.FluentWindow
             return;
         }
         if (_items.Count > 0 && _items.Any(i => i.Touched) &&
-            MessageBox.Show(this, "Nạp lại file sẽ bỏ các chỉnh sửa đã làm ở danh sách bên dưới. Tiếp tục?", Title, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            FluentMessageBox.Show(this, "Nạp lại file sẽ bỏ các chỉnh sửa đã làm ở danh sách bên dưới. Tiếp tục?", Title, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             return;
         var cursor = System.Windows.Input.Mouse.OverrideCursor;
         System.Windows.Input.Mouse.OverrideCursor = System.Windows.Input.Cursors.Wait;
@@ -359,7 +360,7 @@ public partial class ExamImportWindow : Wpf.Ui.Controls.FluentWindow
         }
     }
 
-    private void Help_Click(object sender, RoutedEventArgs e) => MessageBox.Show(this,
+    private void Help_Click(object sender, RoutedEventArgs e) => FluentMessageBox.Show(this,
         "WORD (.docx; .doc cần Microsoft Word)\n" +
         "• Dòng đầu (chữ đậm) là tên đề; dòng \"Môn: Tin học - Lớp 8 | Thời gian: 45 phút\" điền môn, lớp, phút.\n" +
         "• \"PHẦN I/II/III …\" chia phần. Mỗi câu bắt đầu bằng \"Câu 1.\".\n" +
@@ -376,7 +377,7 @@ public partial class ExamImportWindow : Wpf.Ui.Controls.FluentWindow
         "Bấm \"File mẫu\" để lấy file mẫu đúng định dạng.",
         "Cách soạn đề để nhận dạng đúng", MessageBoxButton.OK, MessageBoxImage.Information);
 
-    private void Warn(string text) => MessageBox.Show(this, text, Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+    private void Warn(string text) => FluentMessageBox.Show(this, text, Title, MessageBoxButton.OK, MessageBoxImage.Warning);
 
     // ───────────── Mô hình hiển thị ─────────────
 

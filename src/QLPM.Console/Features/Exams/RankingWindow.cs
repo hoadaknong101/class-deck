@@ -1,3 +1,4 @@
+using QLPM.Ui;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -421,12 +422,12 @@ public sealed class RankingWindow : Wpf.Ui.Controls.FluentWindow
     {
         var sessions = ScopeRuns().SelectMany(_book.SessionsOf).Where(s => s.Results.Values.Any(r => r.Final)).ToList();
         int submitted = sessions.Sum(s => s.Results.Values.Count(r => r.Final));
-        if (submitted == 0) { MessageBox.Show(this, "Chưa có bài nộp.", Title, MessageBoxButton.OK, MessageBoxImage.Information); return; }
-        if (MessageBox.Show(this, $"Gửi điểm tới máy của {submitted} HS đã nộp ({sessions.Count} ca)? Máy đã tắt hoặc HS đã rời ca trước sẽ không nhận được.",
+        if (submitted == 0) { FluentMessageBox.Show(this, "Chưa có bài nộp.", Title, MessageBoxButton.OK, MessageBoxImage.Information); return; }
+        if (FluentMessageBox.Show(this, $"Gửi điểm tới máy của {submitted} HS đã nộp ({sessions.Count} ca)? Máy đã tắt hoặc HS đã rời ca trước sẽ không nhận được.",
                 "Công bố điểm", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         int ok = 0;
         foreach (var s in sessions) ok += await _host.PublishQuizAsync(s, ReviewModes.Score);
-        MessageBox.Show(this, $"Đã gửi điểm tới {ok}/{submitted} máy.", "Công bố điểm", MessageBoxButton.OK, MessageBoxImage.Information);
+        FluentMessageBox.Show(this, $"Đã gửi điểm tới {ok}/{submitted} máy.", "Công bố điểm", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
     private string FileBase => AssignmentLimits.SafeFolderName("Xep hang - " + _title, "xep-hang") + $" {DateTime.Now:yyyyMMdd}";
@@ -462,7 +463,7 @@ public sealed class RankingWindow : Wpf.Ui.Controls.FluentWindow
             using var stream = File.Create(dialog.FileName);
             encoder.Save(stream);
         }
-        catch (IOException ex) { MessageBox.Show(this, "Không lưu được ảnh: " + ex.Message, Title, MessageBoxButton.OK, MessageBoxImage.Warning); }
+        catch (IOException ex) { FluentMessageBox.Show(this, "Không lưu được ảnh: " + ex.Message, Title, MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
 
     private void Excel_Click(object sender, RoutedEventArgs e)
@@ -471,7 +472,7 @@ public sealed class RankingWindow : Wpf.Ui.Controls.FluentWindow
         var dialog = new SaveFileDialog { Filter = "Excel (*.xlsx)|*.xlsx", FileName = FileBase + ".xlsx" };
         if (dialog.ShowDialog(this) != true) return;
         try { QLPM.Reports.QuizExcel.ExportRanking(dialog.FileName, _title, _subtitle, _stats); }
-        catch (IOException ex) { MessageBox.Show(this, "Không ghi được file (đang mở trong Excel?): " + ex.Message, Title, MessageBoxButton.OK, MessageBoxImage.Warning); }
+        catch (IOException ex) { FluentMessageBox.Show(this, "Không ghi được file (đang mở trong Excel?): " + ex.Message, Title, MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
 
     /// <summary>In: chụp bảng rồi chia theo chiều dọc thành nhiều trang khổ giấy đã chọn.</summary>

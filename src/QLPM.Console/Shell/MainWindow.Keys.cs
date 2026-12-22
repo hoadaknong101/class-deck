@@ -1,3 +1,4 @@
+using QLPM.Ui;
 using System.IO;
 using System.Security.Cryptography;
 using System.Windows;
@@ -70,7 +71,7 @@ public partial class MainWindow
     private void RotateKey_Click(object sender, RoutedEventArgs e)
     {
         if (_identity is null || _rotation is not null) return;
-        if (MessageBox.Show(this,
+        if (FluentMessageBox.Show(this,
                 "Tạo khóa giáo viên mới và chuyển các máy học sinh sang khóa mới qua mạng.\n\n"
                 + "1. Mỗi máy học sinh đang bật nhận khóa mới (lệnh ký bằng khóa hiện tại). Trong lúc đổi, máy tin cả hai khóa.\n"
                 + "2. Mở lần lượt từng phòng để các máy nhận khóa mới.\n"
@@ -90,7 +91,7 @@ public partial class MainWindow
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException)
         {
-            MessageBox.Show(this, "Không tạo được khóa mới: " + ex.Message, "Đổi khóa giáo viên", MessageBoxButton.OK, MessageBoxImage.Error);
+            FluentMessageBox.Show(this, "Không tạo được khóa mới: " + ex.Message, "Đổi khóa giáo viên", MessageBoxButton.OK, MessageBoxImage.Error);
             return;
         }
         UpdateRotationUi();
@@ -153,7 +154,7 @@ public partial class MainWindow
             ? $"Đã có {_rotation.Confirmed.Count} máy nhận khóa mới."
             : $"{missing.Count} máy của phòng {_settings.RoomId} CHƯA nhận khóa mới ({string.Join(", ", missing.Take(10))}{(missing.Count > 10 ? ", …" : "")}). "
               + "Sau khi hoàn tất, các máy này không nhận lệnh nữa tới khi được cài lại student.json mới.";
-        if (MessageBox.Show(this, warn + "\n\nCác phòng khác: chỉ những máy đã nhận khóa mới mới vào được.\n\nConsole sẽ dùng khóa mới và mở lại phòng. Khóa cũ được cất vào file sao lưu trên máy này. Hoàn tất?",
+        if (FluentMessageBox.Show(this, warn + "\n\nCác phòng khác: chỉ những máy đã nhận khóa mới mới vào được.\n\nConsole sẽ dùng khóa mới và mở lại phòng. Khóa cũ được cất vào file sao lưu trên máy này. Hoàn tất?",
                 "Hoàn tất đổi khóa", MessageBoxButton.OKCancel, missing.Count == 0 ? MessageBoxImage.Question : MessageBoxImage.Warning) != MessageBoxResult.OK) return;
 
         var old = _identity;
@@ -164,7 +165,7 @@ public partial class MainWindow
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException)
         {
-            MessageBox.Show(this, "Không lưu được khóa mới: " + ex.Message, "Hoàn tất đổi khóa", MessageBoxButton.OK, MessageBoxImage.Error);
+            FluentMessageBox.Show(this, "Không lưu được khóa mới: " + ex.Message, "Hoàn tất đổi khóa", MessageBoxButton.OK, MessageBoxImage.Error);
             return;
         }
         _audit.Append("identity.rotated", new { from = old.Fingerprint, to = _nextIdentity.Fingerprint, confirmed = _rotation.Confirmed.Count, missing });
@@ -180,7 +181,7 @@ public partial class MainWindow
     private void RotationCancel_Click(object sender, RoutedEventArgs e)
     {
         if (_rotation is null) return;
-        if (MessageBox.Show(this, $"Hủy đổi khóa? Khóa mới sẽ bị xóa. {_rotation.Confirmed.Count} máy đã nhận vẫn giữ nó trong danh sách tin tới khi đổi khóa lần sau, nhưng không ai còn giữ khóa riêng đó.",
+        if (FluentMessageBox.Show(this, $"Hủy đổi khóa? Khóa mới sẽ bị xóa. {_rotation.Confirmed.Count} máy đã nhận vẫn giữ nó trong danh sách tin tới khi đổi khóa lần sau, nhưng không ai còn giữ khóa riêng đó.",
                 "Hủy đổi khóa", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         _audit.Append("identity.rotation.cancelled", new { next = _rotation.NextFingerprint, confirmed = _rotation.Confirmed.Count });
         _nextIdentity?.Dispose();
@@ -208,7 +209,7 @@ public partial class MainWindow
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException or ArgumentException)
         {
-            MessageBox.Show(this, "Không xuất được khóa: " + ex.Message, "Xuất khóa giáo viên", MessageBoxButton.OK, MessageBoxImage.Error);
+            FluentMessageBox.Show(this, "Không xuất được khóa: " + ex.Message, "Xuất khóa giáo viên", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -223,16 +224,16 @@ public partial class MainWindow
         try { imported = TeacherIdentity.ImportPfx(dialog.FileName, prompt.Password!); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException)
         {
-            MessageBox.Show(this, "Không nạp được khóa (sai mật khẩu hoặc không phải file khóa GV): " + ex.Message, "Nhập khóa giáo viên", MessageBoxButton.OK, MessageBoxImage.Error);
+            FluentMessageBox.Show(this, "Không nạp được khóa (sai mật khẩu hoặc không phải file khóa GV): " + ex.Message, "Nhập khóa giáo viên", MessageBoxButton.OK, MessageBoxImage.Error);
             return;
         }
         if (Fingerprint.Matches(imported.Fingerprint, _identity.Fingerprint))
         {
             imported.Dispose();
-            MessageBox.Show(this, "Console đang dùng đúng khóa này rồi.", "Nhập khóa giáo viên", MessageBoxButton.OK, MessageBoxImage.Information);
+            FluentMessageBox.Show(this, "Console đang dùng đúng khóa này rồi.", "Nhập khóa giáo viên", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
-        if (MessageBox.Show(this, $"Dùng khóa {Fingerprint.Pretty(imported.Fingerprint)[..23]}… thay cho khóa hiện tại?\n\n"
+        if (FluentMessageBox.Show(this, $"Dùng khóa {Fingerprint.Pretty(imported.Fingerprint)[..23]}… thay cho khóa hiện tại?\n\n"
                 + "Chỉ máy học sinh đã cài student.json có vân tay này mới nhận lệnh. Khóa hiện tại được cất vào file sao lưu trên máy này.",
                 "Nhập khóa giáo viên", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK)
         {
@@ -247,7 +248,7 @@ public partial class MainWindow
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException)
         {
             imported.Dispose();
-            MessageBox.Show(this, "Không lưu được khóa: " + ex.Message, "Nhập khóa giáo viên", MessageBoxButton.OK, MessageBoxImage.Error);
+            FluentMessageBox.Show(this, "Không lưu được khóa: " + ex.Message, "Nhập khóa giáo viên", MessageBoxButton.OK, MessageBoxImage.Error);
             return;
         }
         _audit.Append("identity.imported", new { from = _identity.Fingerprint, to = imported.Fingerprint, path = dialog.FileName });

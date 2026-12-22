@@ -1,3 +1,4 @@
+using QLPM.Ui;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
@@ -319,8 +320,8 @@ public partial class ExamLibraryPage : HostedPage
         var sel = Selected;
         if (sel.Count == 0) return;
         string what = sel.Count == 1 ? $"đề \"{sel[0].Title}\"" : $"{sel.Count} đề";
-        if (MessageBox.Show(OwnerWindow!, $"Xóa {what}?\n\nĐề được chuyển vào Thùng rác (nút Khác → Thùng rác), lấy lại được.",
-                "Xóa đề", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        if (!FluentMessageBox.Confirm(OwnerWindow, "Xóa đề", $"Xóa {what}?\n\nĐề được chuyển vào Thùng rác (nút Khác → Thùng rác), lấy lại được.",
+                "Xóa", FluentMessageBox.Kind.Danger)) return;
         foreach (var r in sel)
             if (Try(() => { _library.Delete(r.Paper); return null; }) is { } error) { Warn(error); break; }
         Reload(null);
@@ -420,11 +421,11 @@ public partial class ExamLibraryPage : HostedPage
         string text = $"Kết quả nhập {files.Count} tệp:\n\n" + string.Join("\n", report);
         if (needCheck.Count > 0)
         {
-            if (MessageBox.Show(OwnerWindow!, text + $"\n\nMở lần lượt {needCheck.Count} file cần sửa để kiểm tra và chọn đáp án?", "Nhập đề",
+            if (FluentMessageBox.Show(OwnerWindow!, text + $"\n\nMở lần lượt {needCheck.Count} file cần sửa để kiểm tra và chọn đáp án?", "Nhập đề",
                     MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
                 foreach (var f in needCheck) OpenImport(f);
         }
-        else MessageBox.Show(OwnerWindow!, text, "Nhập đề", MessageBoxButton.OK, MessageBoxImage.Information);
+        else FluentMessageBox.Show(OwnerWindow!, text, "Nhập đề", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
     /// <summary>Cửa sổ Nhập đề (nhận dạng, kiểm tra, chọn đáp án); lưu xong thì chọn đề mới.</summary>
@@ -525,5 +526,5 @@ public partial class ExamLibraryPage : HostedPage
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return "Không ghi được tệp đề: " + ex.Message; }
     }
 
-    private void Warn(string text) => MessageBox.Show(OwnerWindow!, text, "Thư viện đề thi", MessageBoxButton.OK, MessageBoxImage.Warning);
+    private void Warn(string text) => FluentMessageBox.Show(OwnerWindow!, text, "Thư viện đề thi", MessageBoxButton.OK, MessageBoxImage.Warning);
 }

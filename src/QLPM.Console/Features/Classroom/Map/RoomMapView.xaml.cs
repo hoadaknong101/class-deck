@@ -1,3 +1,4 @@
+using QLPM.Ui;
 using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
@@ -500,7 +501,7 @@ public partial class RoomMapView : UserControl
         }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
         {
-            MessageBox.Show(Window.GetWindow(this), "Không lưu được sơ đồ: " + ex.Message, "Sơ đồ phòng", MessageBoxButton.OK, MessageBoxImage.Error);
+            FluentMessageBox.Show(Window.GetWindow(this), "Không lưu được sơ đồ: " + ex.Message, "Sơ đồ phòng", MessageBoxButton.OK, MessageBoxImage.Error);
             return;
         }
         _savedJson = _layout.ToJson();
@@ -512,7 +513,7 @@ public partial class RoomMapView : UserControl
     private void Cancel_Click(object sender, RoutedEventArgs e)
     {
         if (_historyIndex > 0 &&
-            MessageBox.Show(Window.GetWindow(this), "Bỏ các thay đổi trên sơ đồ?", "Sơ đồ phòng",
+            FluentMessageBox.Show(Window.GetWindow(this), "Bỏ các thay đổi trên sơ đồ?", "Sơ đồ phòng",
                 MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         if (_history.Count > 0 && RoomLayout.Parse(_history[0]) is { } original) _layout = original;
         SetEditing(false);

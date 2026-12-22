@@ -1,3 +1,4 @@
+using QLPM.Ui;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
@@ -196,7 +197,7 @@ public partial class DevicesPage : HostedPage
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            MessageBox.Show(OwnerWindow!, "Không ghi được file: " + ex.Message, "QLPM", MessageBoxButton.OK, MessageBoxImage.Warning);
+            FluentMessageBox.Show(OwnerWindow!, "Không ghi được file: " + ex.Message, "QLPM", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 }
