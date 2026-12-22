@@ -79,17 +79,28 @@
                 </StackPanel>
                 <StackPanel>
                     <WrapPanel>
-                        <TextBlock Text="Môn học" Style="{StaticResource FilterLabel}"/>
-                        <ComboBox x:Name="SubjectFilter" Style="{StaticResource FilterBox}" SelectionChanged="Filter_Changed" AutomationProperties.Name="Lọc theo môn học"/>
-                        <TextBlock Text="Năm học" Style="{StaticResource FilterLabel}"/>
-                        <ComboBox x:Name="YearFilter" Style="{StaticResource FilterBox}" Width="150" SelectionChanged="Filter_Changed" AutomationProperties.Name="Lọc theo năm học"/>
-                        <TextBlock Text="Khối" Style="{StaticResource FilterLabel}"/>
-                        <ComboBox x:Name="GradeFilter" Style="{StaticResource FilterBox}" Width="160" SelectionChanged="GradeFilter_Changed" AutomationProperties.Name="Lọc theo khối"
-                                  ToolTip="Số trong ngoặc: số lớp của khối (theo môn, năm học đang lọc)"/>
-                        <TextBlock Text="Lớp" Style="{StaticResource FilterLabel}"/>
-                        <ComboBox x:Name="ClassFilter" Style="{StaticResource FilterBox}" Width="200" SelectionChanged="ClassFilter_Changed" AutomationProperties.Name="Chọn lớp"/>
-                        <TextBlock Text="Giới tính" Style="{StaticResource FilterLabel}"/>
-                        <ComboBox x:Name="GenderFilter" Style="{StaticResource FilterBox}" Width="120" SelectionChanged="Filter_Changed" AutomationProperties.Name="Lọc theo giới tính"/>
+                        <!-- mỗi nhãn đi cùng ô chọn của nó: khi cửa sổ hẹp, cả cặp xuống dòng, nhãn không bị bỏ lại -->
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Môn học" Style="{StaticResource FilterLabel}"/>
+                            <ComboBox x:Name="SubjectFilter" Style="{StaticResource FilterBox}" SelectionChanged="Filter_Changed" AutomationProperties.Name="Lọc theo môn học"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Năm học" Style="{StaticResource FilterLabel}"/>
+                            <ComboBox x:Name="YearFilter" Style="{StaticResource FilterBox}" Width="150" SelectionChanged="Filter_Changed" AutomationProperties.Name="Lọc theo năm học"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Khối" Style="{StaticResource FilterLabel}"/>
+                            <ComboBox x:Name="GradeFilter" Style="{StaticResource FilterBox}" Width="160" SelectionChanged="GradeFilter_Changed" AutomationProperties.Name="Lọc theo khối"
+                                      ToolTip="Số trong ngoặc: số lớp của khối (theo môn, năm học đang lọc)"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Lớp" Style="{StaticResource FilterLabel}"/>
+                            <ComboBox x:Name="ClassFilter" Style="{StaticResource FilterBox}" Width="200" SelectionChanged="ClassFilter_Changed" AutomationProperties.Name="Chọn lớp"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Giới tính" Style="{StaticResource FilterLabel}"/>
+                            <ComboBox x:Name="GenderFilter" Style="{StaticResource FilterBox}" Width="120" SelectionChanged="Filter_Changed" AutomationProperties.Name="Lọc theo giới tính"/>
+                        </StackPanel>
                     </WrapPanel>
                 </StackPanel>
             </DockPanel>
