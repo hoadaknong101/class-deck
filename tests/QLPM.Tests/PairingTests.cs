@@ -192,6 +192,11 @@ public class PairingTests : IAsyncLifetime
         paired.TeacherFingerprint = a.Identity.Fingerprint; // Helper ghép xong, ghi file
         onDisk = paired;
         await Wait.UntilAsync(() => a.Server.Students.Any(s => s.MachineName == "PC-MOI"), TimeSpan.FromSeconds(15), "Agent kết nối sau khi ghép");
+
+        // Lệnh ký bằng khóa GV vừa ghép phải được nhận (trước đây bộ kiểm lệnh vẫn giữ danh sách khóa rỗng lúc chưa ghép:
+        // kết nối được nhưng mọi lệnh bị từ chối, ô máy mãi "Chờ ảnh màn hình").
+        var ping = await a.Server.SendCommandAsync("PC-MOI", CommandTypes.AgentPing, timeout: TimeSpan.FromSeconds(10));
+        Assert.True(ping.Ok, ping.Error);
     }
 
     [Fact]

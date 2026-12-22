@@ -232,6 +232,8 @@ public sealed partial class AgentClient
             cfg.TeacherFingerprint = disk.TeacherFingerprint;
             cfg.NextTeacherFingerprint = disk.NextTeacherFingerprint;
             cfg.TeacherHints = disk.TeacherHints;
+            // Bộ kiểm lệnh dựng lúc chưa ghép chỉ tin danh sách khóa rỗng: dựng lại, nếu không mọi lệnh GV (kể cả xem màn hình) bị từ chối.
+            _verifier = BuildVerifier();
             _log.LogInformation("Đã ghép đôi với máy GV phòng {Room}, vân tay {Fp}.", cfg.RoomId, Fingerprint.Pretty(cfg.TeacherFingerprint));
             return true;
         }
