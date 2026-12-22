@@ -120,4 +120,9 @@
             </DataTrigger>
         </Style.Triggers>
     </Style>
+    <!-- Dòng: khuôn DataGridRow chuẩn (không vạch nhấn và lề trái của WPF-UI khi chọn) để chữ thẳng cột với tiêu đề, giống Console -->
+    <Style x:Key="TableRow" TargetType="DataGridRow">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+    </Style>
 </ResourceDictionary>
