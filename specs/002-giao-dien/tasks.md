@@ -17,11 +17,11 @@ Làm theo thứ tự. Xong thì đổi `[ ]` thành `[x]` trong cùng commit.
 
 ## Đợt B. Đọc được ở giao diện tối
 
-- [ ] **T004** Sửa mọi dòng ở `research.md` mục 2: đồng hồ dùng `AccentTextFillColorPrimaryBrush`, còn dưới 5 phút dùng `SystemFillColorCriticalBrush`; cột Cảnh báo dùng `TagErrorTextBrush`; dòng lỗi dùng `ErrorText`; số thống kê dùng màu chữ thường, chỉ icon có màu; các chỗ còn lại theo `mau-sac.md` mục 1. (FR-010, FR-013)
+- [x] **T004** Sửa mọi dòng ở `research.md` mục 2: đồng hồ dùng `AccentTextFillColorPrimaryBrush`, còn dưới 5 phút dùng `SystemFillColorCriticalBrush`; cột Cảnh báo dùng `TagErrorTextBrush`; dòng lỗi dùng `ErrorText`; số thống kê dùng màu chữ thường, chỉ icon có màu; các chỗ còn lại theo `mau-sac.md` mục 1. (FR-010, FR-013)
   - Xong khi: chụp ca thi đang chạy ở sáng và tối, có một dòng cảnh báo và một dòng đang chọn, đọc được hết.
-- [ ] **T005** Thay `FindResource("…Brush")` bằng `SetResourceReference` ở các file Exams của Console. (FR-011)
+- [x] **T005** Thay `FindResource("…Brush")` bằng `SetResourceReference` ở các file Exams của Console. (FR-011)
   - Xong khi: mở từng cửa sổ, đổi sáng sang tối, chữ đổi theo ngay.
-- [ ] **T006** Cố định màu nhấn theo `mau-sac.md` mục 2. (FR-010)
+- [x] **T006** Cố định màu nhấn theo `mau-sac.md` mục 2. (FR-010)
   - Xong khi: đặt Windows màu hồng, mở Console ở Sáng, Tối, Theo Windows, đổi qua lại, nút lọc vẫn xanh.
 
 ## Đợt C. Gom kiểu

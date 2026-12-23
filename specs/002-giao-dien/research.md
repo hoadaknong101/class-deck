@@ -60,6 +60,10 @@ Lần đếm từ là đếm thô trong chuỗi, gồm cả chuỗi ghi log.
 
 Trang Giao bài và Bài nộp hiện lệch nhiều (nút thường, emoji). Hai trang này bị thay ở 001 nên không sửa riêng.
 
+### Còn mờ sau đợt B
+
+Đo trên Windows với dữ liệu giả, sửa ở T008: chữ A đến D trong vòng tròn ở Theo dõi bài thi (2,6 đến 3,3:1), "Chưa có ảnh màn hình" (3,75:1), chữ trên thanh cam ở giao diện tối (3,7:1); ở Soạn đề giao diện sáng, dòng thiếu đáp án (4,36:1) và dòng tên phần (4,45:1).
+
 ### Luật cố ý khác giao diện hiện tại
 
 Đối chiếu lại từng luật với code (lần soát thứ hai, cùng ngày). Đây là chỗ luật đúng ý muốn nhưng màn hình cũ chưa theo. Người đọc đừng lấy màn hình cũ làm mẫu ở các điểm này.
