@@ -272,7 +272,7 @@ public partial class ExamImportWindow : Wpf.Ui.Controls.FluentWindow
         StatKinds.Text = n == 0 ? "" : string.Join(" · ", ExamQuestionKinds.All
             .Select(k => (_items.Count(i => i.Question.Kind == k), ExamQuestionKinds.Short(k))).Where(x => x.Item1 > 0).Select(x => $"{x.Item2} {x.Item1}"));
         StatMissing.Text = n == 0 ? "" : ok == n ? "đủ đáp án" : $"{n - ok} câu cần sửa";
-        StatMissing.Foreground = ok == n ? (Brush)FindResource("TextFillColorSecondaryBrush") : Brushes.Firebrick;
+        StatMissing.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, ok == n ? "TextFillColorSecondaryBrush" : "SystemFillColorCriticalBrush");
         StatHint.Text = _path is null ? "Chờ nạp file đề" : $"Tổng {ExamText.FormatPoints(Math.Round(_items.Sum(i => i.Question.Points), 2))} điểm";
         EmptyPanel.Visibility = n == 0 ? Visibility.Visible : Visibility.Collapsed;
         PreviewButton.IsEnabled = EditorButton.IsEnabled = n > 0;
@@ -383,9 +383,6 @@ public partial class ExamImportWindow : Wpf.Ui.Controls.FluentWindow
 
     public sealed class QuestionVm : INotifyPropertyChanged
     {
-        private static readonly Brush OkBack = Frozen(0x1A, 0x16, 0xA3, 0x4A), OkFore = Frozen(0xFF, 0x15, 0x80, 0x3D);
-        private static readonly Brush BadBack = Frozen(0x1A, 0xDC, 0x26, 0x26), BadFore = Frozen(0xFF, 0xB9, 0x1C, 0x1C);
-        private static readonly Brush WarnBack = Frozen(0x1F, 0xD9, 0x77, 0x06), WarnFore = Frozen(0xFF, 0xB4, 0x53, 0x09);
         private string? _answer;
 
         public QuestionVm(ExamQuestion q)
@@ -438,8 +435,8 @@ public partial class ExamImportWindow : Wpf.Ui.Controls.FluentWindow
             _ when Question.Kind == ExamQuestionKinds.ShortAnswer && string.IsNullOrWhiteSpace(Question.Answer) => "Chưa có đáp án – gõ vào ô Đáp án",
             _ => char.ToUpper(Error[0]) + Error[1..],
         };
-        public Brush StatusBackground => Error is not null ? BadBack : AllFalse ? WarnBack : OkBack;
-        public Brush StatusForeground => Error is not null ? BadFore : AllFalse ? WarnFore : OkFore;
+        /// <summary>Loại nhãn trạng thái ("error", "warn", "ok"), XAML chọn màu theo giao diện sáng/tối.</summary>
+        public string StatusKey => Error is not null ? "error" : AllFalse ? "warn" : "ok";
 
         /// <summary>Bấm một phương án: nhiều lựa chọn = thêm/bỏ đáp án đó (bấm nhiều phương án để có nhiều đáp án); Đúng/Sai = đổi Đ ↔ S của ý đó.</summary>
         public void Toggle(int index)
@@ -454,7 +451,7 @@ public partial class ExamImportWindow : Wpf.Ui.Controls.FluentWindow
         public void Update()
         {
             Error = ExamText.CheckQuestion(Question);
-            Changed(nameof(Error), nameof(StatusText), nameof(StatusBackground), nameof(StatusForeground));
+            Changed(nameof(Error), nameof(StatusText), nameof(StatusKey));
         }
 
         private void Changed(params string[] names)
@@ -463,13 +460,6 @@ public partial class ExamImportWindow : Wpf.Ui.Controls.FluentWindow
         }
 
         public event PropertyChangedEventHandler? PropertyChanged;
-
-        private static Brush Frozen(byte a, byte r, byte g, byte b)
-        {
-            var brush = new SolidColorBrush(Color.FromArgb(a, r, g, b));
-            brush.Freeze();
-            return brush;
-        }
 
         private static BitmapSource? Decode(byte[]? bytes)
         {

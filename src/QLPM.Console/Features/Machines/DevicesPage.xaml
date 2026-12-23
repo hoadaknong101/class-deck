@@ -49,7 +49,7 @@
                             <Setter Property="TextWrapping" Value="Wrap"/>
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding HasWarning}" Value="True">
-                                    <Setter Property="Foreground" Value="#F59E0B"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource TagWarnTextBrush}"/>
                                     <Setter Property="FontWeight" Value="SemiBold"/>
                                 </DataTrigger>
                             </Style.Triggers>

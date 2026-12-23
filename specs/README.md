@@ -7,7 +7,7 @@ Mỗi tính năng một thư mục `specs/<số 3 chữ số>-<tên-ngắn>/`. B
 | Số | Tính năng | Trạng thái |
 | --- | --- | --- |
 | [001](001-giao-bai/spec.md) | Giao bài: gom Giao bài và Bài nộp vào một màn hình, nộp muộn, chấm và trả bài, bản nháp, bài mẫu | Đã duyệt (Andy, 2026-12-23), chưa bắt đầu code |
-| [002](002-giao-dien/spec.md) | Quy tắc giao diện cho mọi màn hình: màu, chữ, bố cục, thành phần, câu chữ | Bản nháp, chờ Andy duyệt |
+| [002](002-giao-dien/spec.md) | Quy tắc giao diện cho mọi màn hình: màu, chữ, bố cục, thành phần, câu chữ | Đang làm: đợt A và B |
 
 Trạng thái đi theo thứ tự: Bản nháp, Đã duyệt, Đang làm, Xong. Chỉ Andy chuyển sang Đã duyệt.
 

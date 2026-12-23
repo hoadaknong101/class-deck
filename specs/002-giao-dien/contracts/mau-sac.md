@@ -26,9 +26,14 @@ Tên bút là hợp đồng. Mã màu ghi để kiểm tra và để thêm vào 
 
 ## 2. Màu nhấn
 
-Cố định `#1D4ED8` cho cả sáng và tối, WPF-UI tự tính các sắc còn lại.
+Cố định xanh QLPM trong Console, không theo màu Windows. Khai báo ở `Common/AccentTheme.cs`, được gọi lại mỗi lần đổi giao diện.
 
-Hiện `ApplicationThemeManager.Apply` và `SystemThemeWatcher.Watch` được gọi với `updateAccent` mặc định là `true`, nên màu nhấn lấy theo Windows. Muốn cố định thì truyền `false` ở cả bốn chỗ gọi trong `MainWindow.xaml.cs` (hai `Apply`, `ApplySystemTheme`, `Watch`) và gọi `ApplicationAccentColorManager.Apply` với màu trên mỗi lần đổi giao diện.
+| Dùng cho | Sáng | Tối |
+| --- | --- | --- |
+| Nền nhấn (`AccentFillColorDefaultBrush`) | `#1D4ED8`, chữ trắng | `#93C5FD`, chữ đen |
+| Chữ nhấn (`AccentTextFillColorPrimaryBrush`) | `#1E40AF` | `#93C5FD` |
+
+Chế độ tương phản cao của Windows thì vẫn theo màu Windows. Mọi chỗ gọi `ApplicationThemeManager.Apply`, `ApplySystemTheme`, `SystemThemeWatcher.Watch` PHẢI truyền `false` cho tham số màu nhấn.
 
 ## 3. Nút theo vai trò
 
@@ -43,7 +48,7 @@ Nền đậm cố định ở cả hai giao diện, chữ trắng. Chỉ khai b�
 
 `AmberButton` khai báo trong `QuizPage.xaml`, chỉ cho nút `Thống kê & xếp hạng`. Không dùng ở nút khác.
 
-Máy HS chưa có ba kiểu này, đang dùng `Appearance="Primary"` (xanh `#0067C0`). Giữ vậy tới khi làm T003.
+Máy HS có cùng ba kiểu trong `src/QLPM.Agent/Ui/Theme.xaml`. Sửa màu thì sửa cả hai nơi.
 
 ## 4. Bảng và nhãn
 
@@ -66,9 +71,9 @@ Nhãn gồm nền và chữ cùng nhóm. Chữ của nhóm cũng dùng được 
 | `TagGrade` | Khối | `#EDE9FE` / `#5B21B6` | `#3B2F6B` / `#DDD6FE` | có |
 | `TagClass` | Lớp; trạng thái đang diễn ra | `#DBEAFE` / `#1E40AF` | `#1E3A5F` / `#BFDBFE` | có |
 | `TagSubject` | Môn; trạng thái xong, tốt | `#DCFCE7` / `#166534` | `#1A4330` / `#BBF7D0` | có |
-| `TagWarn` | muộn, chờ, cần để ý | `#FEF3C7` / `#92400E` | `#4A3410` / `#FDE68A` | thêm ở 001 T014 hoặc T002, việc nào làm trước |
-| `TagError` | lỗi, vi phạm, mất kết nối | `#FEE2E2` / `#991B1B` | `#551F1F` / `#FECACA` | như trên |
-| `TagNeutral` | chưa bắt đầu, đã đóng | `#E2E8F0` / `#334155` | `#374151` / `#E2E8F0` | T002 |
+| `TagWarn` | muộn, chờ, cần để ý | `#FEF3C7` / `#92400E` | `#4A3410` / `#FDE68A` | có |
+| `TagError` | lỗi, vi phạm, mất kết nối | `#FEE2E2` / `#991B1B` | `#551F1F` / `#FECACA` | có |
+| `TagNeutral` | chưa bắt đầu, đã đóng | `#E2E8F0` / `#334155` | `#374151` / `#E2E8F0` | có |
 
 Tên bút là `<Nhóm>Brush` (nền) và `<Nhóm>TextBrush` (chữ). Chữ trên nền nhãn của mọi nhóm đạt từ 6,3:1. Chữ `TagWarn`, `TagError`, `TagSubject` đặt thẳng trên dòng bảng đạt từ 4,9:1 ở mọi trạng thái dòng.
 
@@ -91,7 +96,7 @@ Chức năng mới chọn màu của nhóm gần nghĩa nhất. Không thêm mà
 
 ## 6. Chỗ được ghi cứng màu
 
-1. `App.xaml`, `Common/TableTheme.cs`, `src/QLPM.Agent/Ui/Theme.xaml`: nơi khai báo.
+1. `App.xaml`, `Common/TableTheme.cs`, `Common/AccentTheme.cs`, `src/QLPM.Agent/Ui/Theme.xaml`: nơi khai báo.
 2. Màu icon và nền ô icon lấy đúng bảng mục 5.
 3. Chữ trắng trên nền đậm cố định: dải đầu cửa sổ Theo dõi bài thi, lớp phủ trên ảnh màn hình.
 4. Nền quanh ảnh màn hình học sinh (`#0F172A`, `#202020`).

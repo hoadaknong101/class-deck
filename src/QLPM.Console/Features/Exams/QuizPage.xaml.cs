@@ -523,8 +523,9 @@ public partial class QuizPage : HostedPage
         {
             var color = (Color)ColorConverter.ConvertFromString(specs[i].Color);
             var brush = new SolidColorBrush(color);
-            _statLabels[i] = new TextBlock { Text = specs[i].Label, FontSize = 12, Foreground = (Brush)FindResource("TextFillColorSecondaryBrush"), TextWrapping = TextWrapping.Wrap };
-            _statValues[i] = new TextBlock { Text = "—", FontSize = 20, FontWeight = FontWeights.Bold, Foreground = brush };
+            _statLabels[i] = new TextBlock { Text = specs[i].Label, FontSize = 12, TextWrapping = TextWrapping.Wrap };
+            _statLabels[i].SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+            _statValues[i] = new TextBlock { Text = "—", FontSize = 20, FontWeight = FontWeights.Bold };
             var tile = new Border
             {
                 Width = 34, Height = 34, CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center,
@@ -536,12 +537,14 @@ public partial class QuizPage : HostedPage
             DockPanel.SetDock(tile, Dock.Left);
             body.Children.Add(tile);
             body.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { _statLabels[i], _statValues[i] } });
-            StatsPanel.Children.Add(new Border
+            var card = new Border
             {
-                Background = (Brush)FindResource("CardBackgroundFillColorDefaultBrush"), BorderBrush = brush,
+                BorderBrush = brush,
                 BorderThickness = new Thickness(4, 0, 0, 0), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 10, 10, 10),
                 Margin = new Thickness(4, 4, 4, 0), Child = body,
-            });
+            };
+            card.SetResourceReference(Border.BackgroundProperty, "CardBackgroundFillColorDefaultBrush");
+            StatsPanel.Children.Add(card);
         }
     }
 
@@ -579,6 +582,7 @@ public partial class QuizPage : HostedPage
     {
         string pill, text, sub = "";
         string color;
+        bool hurry = false; // còn dưới 5 phút
         if (record is null)
         {
             (pill, color, text) = ("CHƯA MỞ CA THI", "#64748B", "Chọn đề kiểm tra, lớp ở bên trái rồi bấm [Mở ca thi]");
@@ -592,7 +596,7 @@ public partial class QuizPage : HostedPage
             if (record.InLobby)
             {
                 int ready = record.Joined.Count;
-                (pill, color) = ($"PHÒNG CHỜ · CA {record.Session}", "#D97706");
+                (pill, color) = ($"PHÒNG CHỜ · CA {record.Session}", "#B45309");
                 text = $"Học sinh đang chọn tên: {ready}/{record.LobbyMachines.Count} máy sẵn sàng. Đủ thì bấm [Bắt đầu tính giờ].";
                 ClockLabel.Text = "CHƯA TÍNH GIỜ";
                 ClockText.Text = $"{record.Args.DurationMinutes:00}:00";
@@ -607,7 +611,7 @@ public partial class QuizPage : HostedPage
             else
             {
                 var deadline = record.DeadlineAt(now);
-                (pill, color) = record.IsPaused ? ($"TẠM DỪNG · CA {record.Session}", "#D97706") : ($"ĐANG THI · CA {record.Session}", "#DC2626");
+                (pill, color) = record.IsPaused ? ($"TẠM DỪNG · CA {record.Session}", "#B45309") : ($"ĐANG THI · CA {record.Session}", "#DC2626");
                 text = record.IsPaused ? $"Đã tạm dừng lúc {record.PausedAt!.Value.ToLocalTime():HH:mm}: đồng hồ trên các máy đứng yên. Bấm [Tiếp tục] để làm tiếp."
                     : $"Đang làm bài từ {record.StartedAt.ToLocalTime():HH:mm}, hết giờ lúc {deadline.ToLocalTime():HH:mm}."
                       + (record.LateLimitMinutes > 0 && now - record.StartedAt < TimeSpan.FromMinutes(record.LateLimitMinutes)
@@ -616,9 +620,10 @@ public partial class QuizPage : HostedPage
                 if (left < TimeSpan.Zero) left = TimeSpan.Zero;
                 ClockLabel.Text = record.IsPaused ? "ĐANG TẠM DỪNG" : "THỜI GIAN CÒN LẠI";
                 ClockText.Text = Format(left);
-                ClockText.Foreground = new SolidColorBrush(left < TimeSpan.FromMinutes(5) ? Color.FromRgb(0xDC, 0x26, 0x26) : Color.FromRgb(0x1E, 0x40, 0xAF));
+                hurry = left < TimeSpan.FromMinutes(5);
             }
         }
+        ClockText.SetResourceReference(TextBlock.ForegroundProperty, hurry ? "SystemFillColorCriticalBrush" : "AccentTextFillColorPrimaryBrush");
         StatusPillText.Text = pill;
         StatusPill.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(color));
         StatusText.Text = text;
@@ -734,13 +739,14 @@ public partial class QuizPage : HostedPage
 
     private enum RowKind { NoName, Ready, Late, Working, Submitted, Offline, Missed, NotYet }
 
+    // Nền nhãn trạng thái, chữ trắng: mọi màu đạt tương phản từ 4,5:1
     private static readonly Dictionary<RowKind, Brush> KindBrush = new()
     {
-        [RowKind.NoName] = Frozen(0x94, 0xA3, 0xB8),
-        [RowKind.Ready] = Frozen(0x05, 0x96, 0x69),
-        [RowKind.Late] = Frozen(0xD9, 0x77, 0x06),
+        [RowKind.NoName] = Frozen(0x64, 0x74, 0x8B),
+        [RowKind.Ready] = Frozen(0x04, 0x78, 0x57),
+        [RowKind.Late] = Frozen(0xB4, 0x53, 0x09),
         [RowKind.Working] = Frozen(0x25, 0x63, 0xEB),
-        [RowKind.Submitted] = Frozen(0x16, 0xA3, 0x4A),
+        [RowKind.Submitted] = Frozen(0x15, 0x80, 0x3D),
         [RowKind.Offline] = Frozen(0xDC, 0x26, 0x26),
         [RowKind.Missed] = Frozen(0xB9, 0x1C, 0x1C),
         [RowKind.NotYet] = Frozen(0x64, 0x74, 0x8B),

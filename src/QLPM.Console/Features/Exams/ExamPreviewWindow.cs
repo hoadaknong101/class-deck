@@ -56,11 +56,13 @@ public sealed class ExamPreviewWindow : Wpf.Ui.Controls.FluentWindow
         var root = new DockPanel();
         root.Children.Add(bar);
         root.Children.Add(footer);
-        root.Children.Add(new Border
+        var sheet = new Border
         {
             Child = _viewer, Margin = new Thickness(20, 4, 20, 0), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1),
-            BorderBrush = (Brush)FindResource("CardStrokeColorDefaultBrush"), Background = Brushes.White,
-        });
+            Background = Brushes.White,
+        };
+        sheet.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
+        root.Children.Add(sheet);
         Content = root;
         Render();
     }

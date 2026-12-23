@@ -133,7 +133,7 @@ public sealed class FluentMessageBox : Wpf.Ui.Controls.FluentWindow
             Margin = new Thickness(_buttons.Children.Count == 0 ? 0 : 8, 0, 0, 0), IsDefault = isDefault, IsCancel = isCancel };
         if (kind is { } k)
         {
-            // Console có sẵn kiểu nút theo vai trò (App.xaml); máy HS không có thì dùng màu của WPF-UI
+            // Kiểu nút theo vai trò có ở App.xaml (Console) và Ui/Theme.xaml (máy HS); thiếu thì dùng màu của WPF-UI
             string key = k switch { Kind.Danger => "DangerButton", Kind.Success => "SuccessButton", _ => "PrimaryButton" };
             if (TryFindResource(key) is Style style) button.Style = style;
             else button.Appearance = k switch

@@ -10,6 +10,8 @@ Chạy ở gốc repo, trong Git Bash hoặc Linux, sau khi đã commit. Lệnh 
 bash specs/002-giao-dien/kiem-tra.sh
 ```
 
+Rồi chạy test `UiStyleTests`. Nó đếm lỗi của từng file: màn hình mới phải bằng 0, file cũ không được vượt số trong `tests/QLPM.Tests/UiStyleDebt.txt`. Sửa bớt nợ thì hạ số trong file đó. Không nâng số để test xanh.
+
 Mỗi dòng in ra là một chỗ nghi sai. Sửa, hoặc ghi lý do trong PR. Lệnh chỉ bắt lỗi viết trên một dòng, không thay mục 2.
 
 ## 2. Tự kiểm bằng mắt

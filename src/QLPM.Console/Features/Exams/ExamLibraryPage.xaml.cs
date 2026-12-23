@@ -57,7 +57,7 @@ public partial class ExamLibraryPage : HostedPage
 
     /// <summary>Một câu ở khung xem nhanh.</summary>
     public sealed record QuickItem(string Head, string Text, string? Part, Visibility PartVisibility, ImageSource? Thumb, Visibility ThumbVisibility,
-        string Answer, Brush AnswerBrush, string Detail);
+        string Answer, bool HasAnswer, string Detail);
 
     public ExamLibraryPage(ExamLibrary library, Func<IReadOnlyList<string>> grades, Action<ExamPaper>? useForExam,
         QLPM.Console.Features.Ai.AiService? ai = null, Action? openAiSettings = null)
@@ -193,8 +193,6 @@ public partial class ExamLibraryPage : HostedPage
 
     // ───────────── Xem nhanh ─────────────
 
-    private static readonly Brush AnswerOk = Frozen(0x16, 0xA3, 0x4A), AnswerMissing = Frozen(0xD9, 0x77, 0x06);
-    private static Brush Frozen(byte r, byte g, byte b) { var br = new SolidColorBrush(Color.FromRgb(r, g, b)); br.Freeze(); return br; }
     private string? _quickId;
 
     private void ShowQuick(ExamPaper? p)
@@ -226,7 +224,7 @@ public partial class ExamLibraryPage : HostedPage
             string? level = ExamQuestion.Levels.FirstOrDefault(l => l.Code == q.Level).Name ?? q.Level;
             return new QuickItem($"Câu {n}.", q.Text.ReplaceLineEndings(" "), q.Part, showPart ? Visibility.Visible : Visibility.Collapsed,
                 thumb, thumb is null ? Visibility.Collapsed : Visibility.Visible,
-                ok ? "Đáp án: " + answer : "Chưa có đáp án / cần sửa", ok ? AnswerOk : AnswerMissing,
+                ok ? "Đáp án: " + answer : "Chưa có đáp án / cần sửa", ok,
                 string.Join(" · ", new[] { ExamQuestionKinds.Label(q.Kind), ExamText.FormatPoints(q.Points) + " đ", level, q.Topic }.Where(s => !string.IsNullOrWhiteSpace(s))));
         }).ToList();
     }

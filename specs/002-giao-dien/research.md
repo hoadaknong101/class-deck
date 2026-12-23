@@ -9,7 +9,9 @@
 - Mọi bảng Console dùng kiểu chung. `Table*`, `Tag*` có đủ sáng và tối.
 - Phần lớn nút thêm, xóa, lưu đã đúng kiểu vai trò.
 
-## 2. Chữ khó đọc ở giao diện tối (lỗi thật, nên sửa trước)
+## 2. Chữ khó đọc ở giao diện tối
+
+Số đo trước khi sửa. Đợt B đã sửa các chỗ trong hai bảng dưới.
 
 | Chỗ | Màu ghi cứng | Tương phản ở tối | Ở sáng |
 | --- | --- | --- | --- |
@@ -33,6 +35,8 @@ Có chỗ kém cả ở giao diện sáng:
 Ngoài ra ô icon thống kê ở Quản lý lớp học và dải tiêu đề nhóm, khung nhật ký ở Thi trắc nghiệm có nền nhạt ghi cứng. Chúng đọc được nhưng thành mảng sáng chói trên giao diện tối.
 
 ## 3. Hai màu xanh, một màu theo Windows
+
+Hiện trạng trước đợt B.
 
 `ApplicationThemeManager.Apply(theme, backdrop, updateAccent = true)` lấy màu nhấn từ Windows. Nút lọc, công tắc, ô đánh dấu, vạch menu theo màu đó. `PrimaryButton` thì cố định `#1D4ED8`. Máy để Windows màu mặc định thì hai xanh chỉ hơi khác nhau nên khó thấy. Máy để màu khác thì hai thứ lệch hẳn. Ảnh chụp màn hình trên máy Andy không lộ lỗi này. (LR-1)
 

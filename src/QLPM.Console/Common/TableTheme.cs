@@ -30,6 +30,13 @@ public static class TableTheme
         ("TagClassTextBrush",       0xFF1E40AF, 0xFFBFDBFE),
         ("TagSubjectBrush",         0xFFDCFCE7, 0xFF1A4330),
         ("TagSubjectTextBrush",     0xFF166534, 0xFFBBF7D0),
+        // Nhãn trạng thái: cần để ý / lỗi, vi phạm / chưa bắt đầu, đã đóng
+        ("TagWarnBrush",            0xFFFEF3C7, 0xFF4A3410),
+        ("TagWarnTextBrush",        0xFF92400E, 0xFFFDE68A),
+        ("TagErrorBrush",           0xFFFEE2E2, 0xFF551F1F),
+        ("TagErrorTextBrush",       0xFF991B1B, 0xFFFECACA),
+        ("TagNeutralBrush",         0xFFE2E8F0, 0xFF374151),
+        ("TagNeutralTextBrush",     0xFF334155, 0xFFE2E8F0),
     ];
 
     public static void Apply(Wpf.Ui.Appearance.ApplicationTheme theme)

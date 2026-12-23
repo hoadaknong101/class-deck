@@ -460,7 +460,7 @@
                                 <TextBlock x:Name="SelectionText" Margin="16,0,0,10" VerticalAlignment="Bottom" FontSize="14"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                                 <TextBlock x:Name="PresentStatsText" Margin="16,0,0,10" VerticalAlignment="Bottom" FontSize="14"
-                                           Foreground="#7C3AED" AutomationProperties.Name="Số liệu buổi chiếu"/>
+                                           Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" AutomationProperties.Name="Số liệu buổi chiếu"/>
                             </StackPanel>
                         </DockPanel>
 

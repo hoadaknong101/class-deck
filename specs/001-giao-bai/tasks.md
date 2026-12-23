@@ -59,7 +59,7 @@
 
 ## A3. Màn hình
 
-- [ ] **T014** Thêm bút `TagWarnBrush`, `TagWarnTextBrush`, `TagErrorBrush`, `TagErrorTextBrush` vào `Common/TableTheme.cs` và `App.xaml`, đủ sáng và tối.
+- [x] **T014** (đã làm ở 002 T002) Thêm bút `TagWarnBrush`, `TagWarnTextBrush`, `TagErrorBrush`, `TagErrorTextBrush` vào `Common/TableTheme.cs` và `App.xaml`, đủ sáng và tối.
   - Xong khi: chữ trên nền tương phản ít nhất 4,5:1 ở cả hai giao diện.
 - [ ] **T015** Trong `MainWindow.xaml.cs`: tạo `AssignmentDispatcher`, cho `MainWindow` làm `AssignmentsPage.IHost`, `Give_Click` và `CollectAsync` cũ gọi dispatcher. Chưa bỏ trang nào. Ghi `RoomId` khi tạo bài.
   - Bắn `MachinesChanged` ở nơi đang gọi `UpdateCommandButtons`.

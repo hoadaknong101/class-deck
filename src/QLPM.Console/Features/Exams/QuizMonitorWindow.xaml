@@ -102,7 +102,7 @@
                         </Border>
                         <!-- Trạng thái -->
                         <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8" CornerRadius="11" Padding="8,3,10,3"
-                                Background="{Binding StatusBrush}">
+                                Background="{Binding PillBrush}">
                             <StackPanel Orientation="Horizontal">
                                 <ui:SymbolIcon Symbol="{Binding StatusIcon}" Filled="True" FontSize="14" Foreground="White" Margin="0,0,5,0"/>
                                 <TextBlock Text="{Binding StatusText}" FontSize="12" FontWeight="SemiBold" Foreground="White"/>

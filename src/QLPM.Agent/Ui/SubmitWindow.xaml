@@ -37,7 +37,7 @@
             <TextBlock x:Name="StatusText" Margin="0,14,0,0" Visibility="Collapsed" TextWrapping="Wrap"/>
 
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
-                <ui:Button x:Name="SendButton" Appearance="Primary" Icon="{ui:SymbolIcon ArrowUpload24}" Content="Nộp bài"
+                <ui:Button x:Name="SendButton" Style="{StaticResource PrimaryButton}" Icon="{ui:SymbolIcon ArrowUpload24}" Content="Nộp bài"
                            MinWidth="110" IsDefault="True" Click="Send_Click"/>
                 <ui:Button Content="Đóng" MinWidth="96" Margin="8,0,0,0" IsCancel="True" Click="Close_Click"/>
             </StackPanel>

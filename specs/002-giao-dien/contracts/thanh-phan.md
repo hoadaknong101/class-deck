@@ -19,7 +19,7 @@ Cửa sổ Console đặt `FontSize="15"`, cửa sổ Agent `14`, riêng màn h�
 
 Thang chữ: **12, 13, 14, 15, 16, 20, 22, 30**. Icon: **18** (trong dòng), **20** (menu, đầu thẻ nhỏ), **22** (đầu thẻ), **24** (ô 44), **26** (ô số liệu ở cửa sổ theo dõi thi), **28** (ô 48). Icon trong `ui:Button` để mặc định. Màn hình trình chiếu cho cả lớp nhìn (Xếp hạng, Gọi ngẫu nhiên) được dùng cỡ lớn hơn.
 
-`FieldLabel`, `StatValue`, `FilterLabel`, `FilterBox` hiện chưa có trong `App.xaml` mà nằm rải ở từng trang. PR đầu tiên cần thì thêm vào `App.xaml` theo T002:
+`FieldLabel`, `StatValue`, `FilterLabel`, `FilterBox` có trong `App.xaml`. Vài trang cũ còn khai báo bản riêng trùng tên (T007). Màn hình mới dùng bản chung:
 
 ```xml
 <Style x:Key="FieldLabel" TargetType="TextBlock">

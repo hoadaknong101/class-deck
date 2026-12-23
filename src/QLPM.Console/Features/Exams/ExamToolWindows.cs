@@ -375,7 +375,7 @@ public sealed class RandomExamWindow : ExamToolWindow
             for (int c = 0; c < 5; c++)
             {
                 bool over = (ReadInt(_cells[r, c], 0, ExamPaper.MaxQuestions) ?? 0) > ExamVariants.Available(_pool, Kinds[r], LevelCodes[c]);
-                _have[r, c].Foreground = over ? new SolidColorBrush(Color.FromRgb(0xDC, 0x26, 0x26)) : (Brush)FindResource("TextFillColorPrimaryBrush");
+                _have[r, c].SetResourceReference(TextBlock.ForegroundProperty, over ? "SystemFillColorCriticalBrush" : "TextFillColorPrimaryBrush");
                 _have[r, c].Opacity = over ? 1 : 0.7;
                 _have[r, c].ToolTip = over ? "Thư viện không đủ câu cho ô này" : null;
             }

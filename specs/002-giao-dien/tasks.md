@@ -2,17 +2,17 @@
 
 **Đọc trước**: [spec.md](spec.md), [plan.md](plan.md), [contracts/](contracts/)
 
-Làm theo thứ tự. Xong thì đổi `[ ]` thành `[x]` trong cùng commit. Chưa bắt đầu khi đặc tả còn là Bản nháp.
+Làm theo thứ tự. Xong thì đổi `[ ]` thành `[x]` trong cùng commit.
 
 ## Đợt A. Nền
 
-- [ ] **T001** **Test** Viết `tests/QLPM.Tests/UiStyleTests.cs` theo `plan.md`. (FR-002, FR-010, FR-011, FR-044, FR-048)
+- [x] **T001** **Test** Viết `tests/QLPM.Tests/UiStyleTests.cs` theo `plan.md`. (FR-002, FR-010, FR-011, FR-044, FR-048)
   - Đếm theo file: màu ghi cứng ngoài danh sách ở `mau-sac.md` mục 6; gán `FindResource("…Brush")`; `x:Key` ở trang trùng tên với `App.xaml`; `MessageBox.Show` không phải `FluentMessageBox`; emoji trong `Content`, `Text`, `Header`.
   - Test nữa: mọi khóa trong `TableTheme.Palette` có trong `App.xaml` với cùng giá trị sáng.
   - Xong khi: xanh trên `main` với bảng nợ hiện tại; thêm thử một `Foreground="#FF0000"` vào một trang thì đỏ.
-- [ ] **T002** Thêm `FieldLabel`, `StatValue`, `FilterLabel`, `FilterBox` vào `App.xaml` và bút `TagWarn*`, `TagError*`, `TagNeutral*` vào `App.xaml`, `TableTheme.cs`, với giá trị ở `contracts/`. Phần nào 001 đã thêm thì bỏ qua. (FR-001, FR-012, FR-014)
+- [x] **T002** Thêm `FieldLabel`, `StatValue`, `FilterLabel`, `FilterBox` vào `App.xaml` và bút `TagWarn*`, `TagError*`, `TagNeutral*` vào `App.xaml`, `TableTheme.cs`, với giá trị ở `contracts/`. Phần nào 001 đã thêm thì bỏ qua. (FR-001, FR-012, FR-014)
   - Xong khi: build được, màn hình cũ không đổi.
-- [ ] **T003** Thêm `PrimaryButton`, `SuccessButton`, `DangerButton`, `DialogButton` vào `src/QLPM.Agent/Ui/Theme.xaml`, đổi bốn chỗ `Appearance="Primary"` trong Agent. (FR-004, FR-040)
+- [x] **T003** Thêm `PrimaryButton`, `SuccessButton`, `DangerButton`, `DialogButton` vào `src/QLPM.Agent/Ui/Theme.xaml`, đổi bốn chỗ `Appearance="Primary"` trong Agent. (FR-004, FR-040)
   - Xong khi: nút Nộp bài cùng màu với nút Lưu của Console; `FluentMessageBox` trên máy HS dùng cùng kiểu.
 
 ## Đợt B. Đọc được ở giao diện tối

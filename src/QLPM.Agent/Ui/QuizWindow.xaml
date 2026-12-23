@@ -32,7 +32,7 @@
 
         <!-- Chân trang: nút nộp -->
         <Border DockPanel.Dock="Bottom" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Padding="24,14">
-            <ui:Button x:Name="SubmitButton" Appearance="Primary" HorizontalAlignment="Right" MinWidth="140" Padding="16,8"
+            <ui:Button x:Name="SubmitButton" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right" MinWidth="140" Padding="16,8"
                        Icon="{ui:SymbolIcon Send24}" Click="Submit_Click"/>
         </Border>
 

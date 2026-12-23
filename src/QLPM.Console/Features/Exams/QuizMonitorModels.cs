@@ -35,6 +35,16 @@ public static class MonitorPalette
         _ => Gray,
     };
 
+    // Nền nhãn có chữ trắng: đậm hơn màu thanh tiến độ để chữ đạt tương phản 4,5:1
+    private static readonly Brush PillGreen = Frozen(0x15, 0x80, 0x3D), PillGray = Frozen(0x64, 0x74, 0x8B);
+
+    public static Brush Pill(MonitorState s) => s switch
+    {
+        MonitorState.Submitted => PillGreen,
+        MonitorState.Waiting => PillGray,
+        _ => For(s),
+    };
+
     /// <summary>Màu theo tỉ lệ đúng: xanh từ 70%, cam từ 40%, đỏ dưới 40%.</summary>
     public static Brush ForRate(double rate) => rate >= 0.7 ? Green : rate >= 0.4 ? Amber : Red;
 }
@@ -83,11 +93,12 @@ public sealed class MonitorCard(string machine, StudentRow? row) : INotifyProper
         {
             if (_state == value) return;
             _state = value;
-            Raise(); Raise(nameof(StatusBrush)); Raise(nameof(StatusIcon)); Raise(nameof(NeedsAttention));
+            Raise(); Raise(nameof(StatusBrush)); Raise(nameof(PillBrush)); Raise(nameof(StatusIcon)); Raise(nameof(NeedsAttention));
         }
     }
 
     public Brush StatusBrush => MonitorPalette.For(_state);
+    public Brush PillBrush => MonitorPalette.Pill(_state);
     public SymbolRegular StatusIcon => _state switch
     {
         MonitorState.Working => SymbolRegular.Edit24,

@@ -60,9 +60,9 @@ internal partial class NoticeWindow : Wpf.Ui.Controls.FluentWindow
             Content = text,
             MinWidth = 96,
             Margin = new System.Windows.Thickness(Buttons.Children.Count == 0 ? 0 : 8, 0, 0, 0),
-            Appearance = primary ? Wpf.Ui.Controls.ControlAppearance.Primary : Wpf.Ui.Controls.ControlAppearance.Secondary,
             IsDefault = primary,
         };
+        if (primary) button.Style = (System.Windows.Style)FindResource("PrimaryButton");
         if (icon is { } s) button.Icon = new Wpf.Ui.Controls.SymbolIcon(s);
         button.Click += (_, _) => onClick();
         Buttons.Children.Add(button);

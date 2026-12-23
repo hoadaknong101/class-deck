@@ -19,7 +19,7 @@ public sealed class PollWindow : Wpf.Ui.Controls.FluentWindow
         FontFamily = new System.Windows.Media.FontFamily("Consolas"), FontSize = 13,
         Text = "Bạn hiểu bài hôm nay đến mức nào?\nA. Hiểu hết\nB. Hiểu phần lớn\nC. Còn nhiều chỗ chưa hiểu\n",
     };
-    private readonly TextBlock _error = new() { Foreground = System.Windows.Media.Brushes.Firebrick, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
+    private readonly TextBlock _error = new() { Style = (Style)System.Windows.Application.Current.FindResource("ErrorText"), Margin = new Thickness(0, 8, 0, 0) };
     private readonly Wpf.Ui.Controls.Button _start = new() { Content = "Bắt đầu bình chọn", Style = (Style)System.Windows.Application.Current.FindResource("PrimaryButton"), Margin = new Thickness(8, 0, 0, 0) };
 
     /// <summary>Mã bình chọn đã mở (để trang mở cửa sổ theo dõi).</summary>
@@ -46,12 +46,13 @@ public sealed class PollWindow : Wpf.Ui.Controls.FluentWindow
         body.Children.Add(_title);
         body.Children.Add(new TextBlock { Text = "Câu hỏi và các lựa chọn (A. B. C. …)", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 6) });
         body.Children.Add(_question);
-        body.Children.Add(new TextBlock
+        var hint = new TextBlock
         {
             Text = "Gửi tới các máy đang chọn ở Phòng máy (không chọn máy nào: mọi máy trực tuyến). Không chấm điểm, kết quả hiện ngay.",
             TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, 6, 0, 0),
-            Foreground = (System.Windows.Media.Brush)FindResource("TextFillColorSecondaryBrush"),
-        });
+        };
+        hint.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+        body.Children.Add(hint);
         body.Children.Add(_error);
         body.Children.Add(buttons);
         var root = new DockPanel();
