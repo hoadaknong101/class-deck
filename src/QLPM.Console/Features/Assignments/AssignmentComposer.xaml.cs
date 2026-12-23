@@ -188,7 +188,7 @@ public partial class AssignmentComposer : UserControl
             ShowError(error, text);
             if (text is null) return;
             // Đưa con trỏ chỉ cuộn tới ô nhập; cuộn thêm để thấy cả dòng lỗi bên dưới
-            focus ??= () => { focusInput(); Dispatcher.BeginInvoke(error.BringIntoView, System.Windows.Threading.DispatcherPriority.Background); };
+            focus ??= () => { focusInput(); Dispatcher.BeginInvoke(() => error.BringIntoView(), System.Windows.Threading.DispatcherPriority.Background); };
         }
         Field(TitleError, TitleInput.Text.Trim().Length is 0 or > AssignmentLimits.MaxTitle ? $"Hãy đặt tên bài (tối đa {AssignmentLimits.MaxTitle} ký tự)." : null, () => TitleInput.Focus());
         Field(ClassError, ClassInput.Text.Trim().Length > MaxClassName ? $"Tên lớp tối đa {MaxClassName} ký tự." : null, () => ClassInput.Focus());
