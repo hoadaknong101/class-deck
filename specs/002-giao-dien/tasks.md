@@ -36,5 +36,5 @@ Làm theo thứ tự. Xong thì đổi `[ ]` thành `[x]` trong cùng commit. Ch
 
 ## Đợt D. Câu chữ
 
-- [ ] **T012** Thống nhất từ theo `cau-chu.md`. Phần gọi giáo viên đợi LR-5 chốt. Không đổi tên thư mục, tên file, khóa JSON đã lưu trên máy (ví dụ `C:\QLPM\Tệp từ giáo viên`). (FR-050 đến FR-054)
+- [ ] **T012** Thống nhất từ theo `cau-chu.md`. Không đổi tên thư mục, tên file, khóa JSON đã lưu trên máy (ví dụ `C:\QLPM\Tệp từ giáo viên`). (FR-050 đến FR-054)
   - Xong khi: test hiện có vẫn xanh. Test nào so chuỗi hiển thị thì sửa theo và ghi trong PR.

@@ -6,7 +6,7 @@
 | --- | --- |
 | file | tệp |
 | em (nói với học sinh) | bạn, các bạn |
-| anh/chị (nói với giáo viên), hoặc bỏ chủ ngữ `[CẦN LÀM RÕ LR-5]` | bạn, thầy/cô |
+| anh/chị (nói với giáo viên), hoặc bỏ chủ ngữ | bạn, thầy/cô |
 | muộn | trễ |
 | máy trực tuyến | máy online, máy đang bật |
 | Hủy | Huỷ, Cancel, Bỏ qua |

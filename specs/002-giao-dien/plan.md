@@ -23,7 +23,7 @@ Không dùng test này để thay việc xem ảnh chụp.
 
 | Nguyên tắc | Kết quả |
 | --- | --- |
-| I. Đặc tả có trước | Đạt. Còn LR-5 chưa chốt, ghi `[CẦN LÀM RÕ]` |
+| I. Đặc tả có trước | Đạt. Không còn điều chưa chốt |
 | II đến V | Không đụng tới |
 | VI. Giao diện thống nhất | Đạt. Chi tiết hóa nguyên tắc này |
 | VII. Luật ở Core | Không có luật nghiệp vụ. Đợt C bỏ `Brush` khỏi lớp dữ liệu của màn hình |

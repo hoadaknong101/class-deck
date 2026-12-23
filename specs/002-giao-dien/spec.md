@@ -105,7 +105,7 @@ Code mới PHẢI theo cả ba loại sau khi đặc tả được duyệt. Code
 | LR-2 | Gọi học sinh là "em" hay "bạn"? | "em" (Andy, 2026-12-23) | `cau-chu.md` mục 1, T012 |
 | LR-3 | "file" hay "tệp"? | "file" (Andy, 2026-12-23) | `cau-chu.md` mục 1, T012 |
 | LR-4 | Máy HS có cần giao diện tối không? | Không, chỉ giao diện sáng. Nguyên tắc VI của constitution đã sửa theo, bản 1.0.1 (Andy, 2026-12-23) | FR-013, constitution |
-| LR-5 | `[CẦN LÀM RÕ]` Gọi giáo viên là "anh/chị" hay "bạn"? Console hiện gọi "bạn" 4 chỗ, "anh/chị" 1 chỗ | Tạm dùng "anh/chị" hoặc bỏ chủ ngữ, như đặc tả 001 | `cau-chu.md` mục 1, T012 |
+| LR-5 | Gọi giáo viên là "anh/chị" hay "bạn"? Console hiện gọi "bạn" 4 chỗ, "anh/chị" 1 chỗ | "anh/chị", hoặc bỏ chủ ngữ (Andy, 2026-12-23) | `cau-chu.md` mục 1, T012 |
 
 ## 6. Tiêu chí thành công
 
