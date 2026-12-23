@@ -344,6 +344,4 @@ G2, G4, G5 chưa được Andy xác nhận. Sai G4 thì đổi mặc định ở
 
 | Ngày | Câu hỏi | Trả lời |
 | --- | --- | --- |
-| 2026-12-23 | Theo dõi theo học sinh hay chỉ theo máy? | [CẦN LÀM RÕ: chờ Andy. Đề xuất theo học sinh, làm ở đợt C. Nếu chỉ theo máy thì bỏ US-6, FR-080 đến FR-087 và đợt C.] |
-
-Đợt A và B không phụ thuộc câu trả lời này.
+| 2026-12-23 | Theo dõi theo học sinh hay chỉ theo máy? | Andy chọn **theo học sinh, làm sau**: US-6, FR-080 đến FR-087 nằm ở đợt C, làm sau khi gom màn hình. |

@@ -114,7 +114,7 @@
 
 # Đợt C. Theo học sinh
 
-**Chỉ làm khi Andy chọn theo học sinh** (mục Làm rõ của `spec.md`).
+Andy đã chọn theo học sinh ngày 2026-12-23 (mục Làm rõ của `spec.md`). Làm sau điểm dừng B.
 
 - [ ] **T050** **Test** rồi code `Roster` trong `AssignmentRecord` và `AssignmentArgs`, `Validate` thêm `bad-roster`. (FR-080, FR-086)
   - Ca test: sửa lớp sau khi giao không đổi bài; JSON gửi máy HS không có `StudentId`, mã, ngày sinh.

@@ -122,7 +122,7 @@ public interface IHost
 | **B** | Thư mục riêng, báo lỗi thu, trạng thái trên máy HS | FR-070 đến FR-077 | Máy GV và máy HS |
 | **C** | Theo dõi theo học sinh | FR-080 đến FR-087 | Máy GV và máy HS |
 
-Mỗi đợt là một PR chạy được. Gộp B và C vào một lần cài máy HS nếu Andy duyệt C trước khi B phát hành.
+Mỗi đợt là một PR chạy được. Gộp B và C vào một lần cài máy HS nếu C làm xong trước khi B phát hành.
 
 ## 6. File thay đổi
 
