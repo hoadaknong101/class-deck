@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | **Mã** | 001-giao-bai |
-| **Trạng thái** | Bản 2. Andy đã đồng ý phạm vi (mục 2) ngày 2026-12-23. Phần thêm ở bản 2 chờ Andy xem lại |
+| **Trạng thái** | Đã duyệt. Andy duyệt bản 2 ngày 2026-12-23. Chưa bắt đầu code |
 | **Ngày** | 2026-12-23 |
 | **Dựa trên code** | `main` tại `ee752a1` (bản 0.2.0) |
 | **Yêu cầu gốc** | "Hiện tại nó đang được chia ra thành 2 màn hình, Giao bài và Bài nộp. Bây giờ tôi muốn gom nó thành một màn hình thành chức năng "Giao bài", bỏ màn hình Bài nộp đi." (Andy, 2026-12-23) |
@@ -494,3 +494,4 @@ G2, G5, G6, G7, G9 chưa được Andy xác nhận riêng.
 | 2026-12-23 | Tự giao cho máy vào sau, tự thu khi hết giờ, hẹn giờ giao? | Hiểu theo lời Andy "sửa lại như sau": ba việc này được thay bằng đánh dấu nộp muộn và thông báo, nên vẫn ngoài phạm vi. |
 | 2026-12-23 | Hai HS chung máy nộp chung hay nộp riêng? | Không hỏi, hỗ trợ cả hai (FR-088 đến FR-090). |
 | 2026-12-23 | Buổi sau HS nhận kết quả bằng cách nào? | Andy chọn **học sinh chọn tên** (FR-111, FR-112). Trong buổi thì vẫn gửi thẳng về máy vừa nộp. |
+| 2026-12-23 | Duyệt bản 2? | Andy duyệt. |
