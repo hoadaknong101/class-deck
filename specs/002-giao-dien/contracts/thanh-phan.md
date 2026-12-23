@@ -17,7 +17,7 @@ Cửa sổ Console đặt `FontSize="15"`, cửa sổ Agent `14`, riêng màn h�
 | Số thống kê | `StatValue` | 22 | SemiBold |
 | Đồng hồ, số lớn để nhìn từ xa | | 30 | Bold |
 
-Thang chữ: **12, 13, 14, 15, 16, 20, 22, 30**. Icon: **18** (trong dòng), **20** (menu, đầu thẻ nhỏ), **22** (đầu thẻ), **24** (ô 44), **28** (ô 48). Icon trong `ui:Button` để mặc định. Màn hình trình chiếu cho cả lớp nhìn (Xếp hạng, Gọi ngẫu nhiên) được dùng cỡ lớn hơn.
+Thang chữ: **12, 13, 14, 15, 16, 20, 22, 30**. Icon: **18** (trong dòng), **20** (menu, đầu thẻ nhỏ), **22** (đầu thẻ), **24** (ô 44), **26** (ô số liệu ở cửa sổ theo dõi thi), **28** (ô 48). Icon trong `ui:Button` để mặc định. Màn hình trình chiếu cho cả lớp nhìn (Xếp hạng, Gọi ngẫu nhiên) được dùng cỡ lớn hơn.
 
 `FieldLabel`, `StatValue`, `FilterLabel`, `FilterBox` hiện chưa có trong `App.xaml` mà nằm rải ở từng trang. PR đầu tiên cần thì thêm vào `App.xaml` theo T002:
 
@@ -43,7 +43,7 @@ Thang chữ: **12, 13, 14, 15, 16, 20, 22, 30**. Icon: **18** (trong dòng), **2
 
 ## 2. Khoảng cách và bo góc
 
-Thang: **0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 24**.
+Thang: **0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 24**, thêm **32** cho một chỗ duy nhất: thụt nội dung dưới tiêu đề thẻ có icon. Khoảng 95% giá trị trong XAML hiện có nằm trong thang này.
 
 | Chỗ | Giá trị |
 | --- | --- |
@@ -52,13 +52,17 @@ Thang: **0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 24**.
 | Trong thẻ | `18,14` (có sẵn trong kiểu) |
 | Lề nội dung hộp thoại Console | trái, phải, dưới 20 |
 | Lề nội dung cửa sổ Agent | `24,4,24,24` |
+| Nội dung dưới tiêu đề thẻ có icon 22 | thụt trái 32 (icon 22 + khe 10), như trang Cài đặt |
 | Giữa hai nút | 8 |
 | Hàng nút tự xuống dòng | mỗi nút `Margin="0,0,8,6"` trong `WrapPanel` |
 | Nhãn tới ô nhập của nó | 4 |
 | Ô nhập tới nhãn kế | 12 |
+| Hàng `CheckBox`, `RadioButton` xếp dọc | 4 đến 6 |
 | Trên hàng nút cuối hộp thoại | 12 |
 
-Bo góc: **4** nút, ô chọn; **6** khung danh sách, mục menu; **8** thẻ; **10** ô icon, nhãn trạng thái; **12** khung nổi bật lớn.
+Nhiều hộp cũ đặt lề nhãn `0,12,0,0` và để ô nhập tự chừa 4 px phía trên. Nhìn giống nhau; khi đổi sang `FieldLabel` thì bỏ 4 px ở ô nhập, nếu không sẽ thành 8.
+
+Bo góc: **2, 3** vạch, thanh mảnh; **4** nút, ô chọn; **6** khung danh sách, mục menu; **8** thẻ; **10** ô icon, nhãn trạng thái; **12** khung nổi bật lớn.
 
 ## 3. Trang trong Console
 
@@ -76,7 +80,7 @@ Bo góc: **4** nút, ô chọn; **6** khung danh sách, mục menu; **8** thẻ;
 - Mở bằng `OpenPage(khóa, tên, icon, trang)`. Trang không có tiêu đề riêng, không có lề trái.
 - Thứ tự từ trên xuống: thống kê, bộ lọc, nội dung.
 - Danh sách và chi tiết: danh sách bên trái 300 px. Vùng trang hẹp hơn 900 px thì còn 240 px.
-- Biểu mẫu một cột: `MaxWidth="760"`, canh trái, trong `ScrollViewer`.
+- Biểu mẫu một cột: `MaxWidth="760"`, canh trái, trong `ScrollViewer`. Trang Cài đặt là 860.
 - Ô tìm nằm bên phải tiêu đề thẻ, rộng 240, có icon `Search24` và `PlaceholderText`.
 - Nhãn lọc đi cùng ô lọc trong một `StackPanel` ngang, các cặp nằm trong `WrapPanel`.
 - Mục menu mới: `Button` kiểu `NavItem`, icon kiểu `NavIcon`, `ToolTip` mô tả một câu, `AutomationProperties.Name` trùng chữ hiển thị.
@@ -134,7 +138,13 @@ Cần cửa sổ riêng thì theo khung này:
 | Hủy, đóng | `DialogButton` | không icon |
 | Lệnh trên thanh công cụ | `ToolCommand` + `ToolIconTile` + `ToolLabel` | mục 5 của `mau-sac.md` |
 | Lọc nhanh, đổi kiểu xem | `RadioButton` kiểu `ThemeChoice` | |
+| Bắt đầu tính giờ ca thi | xanh lá (`SuccessToolButton`) | `Play24` |
+| Thống kê & xếp hạng | `AmberButton` | `Trophy24` |
+| Thoát QLPM, trong hộp hỏi | `Kind.Danger` | |
 
+- Ba dòng cuối là ngoại lệ đang có, giữ nguyên và không mở rộng sang chỗ khác.
+- Nút mở danh sách lệnh (`Khác`, `File mẫu`): `ui:Button` có `ContextMenu`, bấm chuột trái cũng mở. Chữ trên nút là danh từ hoặc động từ, không có `…`; từng mục trong danh sách theo FR-053.
+- Thanh lệnh nhiều nhóm như ca thi: mỗi nhóm một nhãn bên trái và một `WrapPanel`.
 - Nút có màu hoặc có icon phải là `ui:Button`. `Button` thường không nhận ba kiểu vai trò.
 - Không dùng `Appearance="Primary|Success|Danger"` trong Console: màu khác với kiểu vai trò.
 - FR-041 và FR-040 va nhau khi một hàng có cả xuất và nhập (đều là hành động). Khi đó tô nút dùng thường nhất, nút kia để mặc định.
@@ -149,6 +159,8 @@ Cần cửa sổ riêng thì theo khung này:
 ```
 
 - Không đặt lại `ColumnHeaderStyle`, `CellStyle`, `RowStyle`, `AlternationCount`, `Background` trong Console. Trong Agent phải gắn tay `TableHeader`, `TableCell`, `TableRow` như `StudentHomeWindow`.
+- `RowHeight` để mặc định. Bảng nhiều dòng phải nhìn hết cả lớp (giám sát thi, bảng điểm) được đặt 30 đến 34.
+- Trạng thái đơn giản có thể dùng chấm tròn 8 px cạnh chữ như bảng Nhật ký. Trạng thái cần nổi bật thì dùng nhãn.
 - Mỗi cột có `Width` và `MinWidth`. Đúng một cột chính dùng `Width="*"`. Tổng `MinWidth` lớn hơn chỗ trống thì cho cuộn ngang và đặt `FrozenColumnCount` cho các cột nhận diện.
 - Cột tên người `SemiBold`. Số, ngày, giờ để trái như chữ.
 - Tiêu đề cột ngắn, không viết tắt trừ từ trong `cau-chu.md`.
@@ -171,6 +183,12 @@ Cần cửa sổ riêng thì theo khung này:
 - Lỗi hiện dưới ô sai bằng `ErrorText`, và đưa con trỏ tới ô sai đầu tiên. Không báo lỗi nhập bằng hộp thoại.
 - `ListBoxItem` tự dựng phải `BasedOn` kiểu mặc định và chừa 14 px bên phải cho thanh cuộn nổi.
 - Chữ phụ trong dòng `ListBox` dùng `Opacity="0.85"` thay `HintText`, để đọc được trên nền đang chọn. Đây là chỗ duy nhất được làm nhạt chữ bằng `Opacity`.
+
+- Chọn một trong vài lựa chọn: `RadioButton` thường khi mỗi lựa chọn là một câu, `ThemeChoice` khi là một, hai từ, `ComboBox` khi quá năm lựa chọn.
+- Bật, tắt có hiệu lực ngay: `ToggleSwitch`, nằm bên phải thẻ. Đánh dấu rồi mới bấm nút để áp dụng: `CheckBox`.
+- Ngày: `DatePicker` với `Language="vi-VN"` và `SelectedDateFormat="Short"`.
+- Tab (`TabControl`) dùng để tách phần việc lớn trong một trang, như Thi trắc nghiệm. Không lồng quá hai tầng. Lọc dữ liệu của cùng một bảng thì dùng `ThemeChoice`, không dùng tab.
+- Tiến độ đo được dùng `ProgressBar` và luôn kèm số.
 
 ## 8. Chuyển động
 

@@ -65,14 +65,14 @@ Code mới PHẢI theo cả ba loại sau khi đặc tả được duyệt. Code
 
 ### Bố cục
 
-- **FR-030** [Code] Trang trong Console PHẢI kế thừa `HostedPage` và mở bằng `OpenPage`. Trang KHÔNG tự vẽ tiêu đề trang, vì `OpenPage` đã vẽ.
+- **FR-030** [Code] Trang mới trong Console PHẢI kế thừa `HostedPage` và mở bằng `OpenPage`. Trang KHÔNG tự vẽ tiêu đề trang, vì `OpenPage` đã vẽ. Phòng máy, Nhật ký, Cài đặt nằm sẵn trong `MainWindow.xaml` và tự đặt `PageTitle`; giữ nguyên, không thêm trang kiểu này.
 - **FR-031** [Andy] Cửa sổ chính rộng 1100 × 660 vẫn PHẢI dùng được hết chức năng: không nút nào bị cắt, hàng nút tự xuống dòng, vùng dài có thanh cuộn.
 - **FR-032** [Code] Cửa sổ PHẢI là `FluentWindow` có `TitleBar`, nền Mica, góc bo. Cửa sổ có chủ thì mở giữa cửa sổ chủ.
 - **FR-033** [Code] Nhóm nội dung PHẢI nằm trong thẻ (`SettingsCard`, trên Agent là `Card`). KHÔNG lồng thẻ trong thẻ.
 
 ### Thành phần
 
-- **FR-040** [Andy] Nút theo vai trò: thêm, tạo mới là `SuccessButton`; xóa dữ liệu là `DangerButton`; hành động (lưu, gửi, xuất, nhập, giao, thu, mở) là `PrimaryButton`; còn lại để mặc định.
+- **FR-040** [Andy] Nút theo vai trò: thêm, tạo mới là `SuccessButton`; xóa dữ liệu là `DangerButton`; hành động (lưu, gửi, xuất, nhập, giao, thu, mở) là `PrimaryButton`; còn lại để mặc định. Ngoại lệ đang có ở `thanh-phan.md` mục 5.
 - **FR-041** [Mới] Một hàng nút NÊN có tối đa một `PrimaryButton`. Nhiều nút cùng vai trò thì chỉ nút dùng thường xuyên nhất được tô.
 - **FR-042** [Code] Nút xóa, bỏ KHÔNG ĐƯỢC là nút mặc định khi gõ Enter.
 - **FR-043** [Andy] Bảng PHẢI là `DataGrid` với kiểu chung, tiêu đề xanh đậm chữ trắng, dòng xen kẽ.
@@ -80,21 +80,22 @@ Code mới PHẢI theo cả ba loại sau khi đặc tả được duyệt. Code
 - **FR-045** [Mới] Hộp hỏi PHẢI dùng `Confirm` với nút mang tên hành động ("Thu bài", "Xóa"), không dùng cặp Có, Không.
 - **FR-046** [Mới] Thao tác bị khóa mà người dùng không tự thấy lý do PHẢI ghi lý do trong `ToolTip`, kèm `ToolTipService.ShowOnDisabled="True"`.
 - **FR-047** [Mới] Danh sách, bảng khi trống PHẢI có một câu nói vì sao trống và bấm gì tiếp. Việc chạy lâu hơn 1 giây PHẢI có chữ báo đang làm gì.
-- **FR-048** [Code] Icon PHẢI là `SymbolIcon`. KHÔNG dùng emoji hay ký tự hình (📂, ✕, ⏹) thay icon.
+- **FR-048** [Mới] Icon PHẢI là `SymbolIcon`. KHÔNG dùng emoji hay ký tự hình (📂, ✕, ⏹) thay icon trên nút, tiêu đề. Ký tự `✔`, `✗`, `⚠` được đứng đầu một câu trạng thái có chữ ("✔ đã nộp"), như code đang làm.
 
 ### Câu chữ
 
 - **FR-050** [Andy] Chữ trên màn hình viết tiếng Việt có dấu.
 - **FR-051** [Code] Dùng đúng từ trong [contracts/cau-chu.md](contracts/cau-chu.md). Một khái niệm một từ.
-- **FR-052** [Code] Viết hoa chữ đầu câu, không viết hoa từng từ. Chỉ nhãn nhóm ở menu (`SectionHeader`) và nhãn trạng thái ca thi viết hoa hết.
+- **FR-052** [Code] Viết hoa chữ đầu câu, không viết hoa từng từ. Chỉ nhãn nhóm ở menu (`SectionHeader`), nhãn trạng thái và nhãn đồng hồ của ca thi viết hoa hết. Tiêu đề bảng giám sát ở Thi trắc nghiệm đang viết hoa hết là chỗ lệch.
 - **FR-053** [Code] Nút mở thêm hộp hoặc chọn file có dấu `…` ở cuối. Dùng ký tự `…`, không dùng ba dấu chấm.
 - **FR-054** [Mới] Báo lỗi PHẢI nói điều gì hỏng và làm gì tiếp. Không chỉ in thông báo lỗi của .NET.
 
 ### Bàn phím và trợ năng
 
-- **FR-060** [Code] Nút chỉ có icon PHẢI có `AutomationProperties.Name` và `ToolTip`. Ô nhập, ô chọn, bảng PHẢI có `AutomationProperties.Name`.
+- **FR-060** [Code] Nút chỉ có icon PHẢI có `AutomationProperties.Name` và `ToolTip`. Ô chọn PHẢI có `AutomationProperties.Name`.
 - **FR-061** [Code] Hộp thoại nhập PHẢI đặt con trỏ vào ô đầu tiên khi mở, Esc là hủy.
-- **FR-062** [Mới] Mọi thao tác bằng chuột PHẢI làm được bằng bàn phím. KHÔNG xóa khung focus.
+- **FR-062** [Mới] Mọi thao tác bằng chuột PHẢI làm được bằng bàn phím. KHÔNG xóa khung focus, trừ vùng nhận phím trực tiếp là sơ đồ phòng và màn hình điều khiển từ xa.
+- **FR-063** [Mới] Ô nhập, ô mật khẩu, bảng PHẢI có `AutomationProperties.Name`. Hiện mới 27/61 ô nhập và 2/13 bảng có.
 
 ## 5. Làm rõ
 
@@ -103,7 +104,7 @@ Code mới PHẢI theo cả ba loại sau khi đặc tả được duyệt. Code
 | Mã | Câu hỏi | Tạm dùng, vì sao | Sửa ở |
 | --- | --- | --- | --- |
 | LR-1 | `[CẦN LÀM RÕ]` Màu nhấn (nút lọc đang chọn, công tắc, vạch menu) theo màu Windows của từng máy hay cố định xanh QLPM? | Cố định `#1D4ED8`. Hiện màu này theo Windows: máy để Windows màu hồng thì nút lọc hồng còn nút Lưu vẫn xanh | `mau-sac.md` mục 2, T006 |
-| LR-2 | `[CẦN LÀM RÕ]` Gọi học sinh là "em" hay "bạn"? Hiện máy HS dùng lẫn cả hai | "em" với học sinh, "anh/chị" với giáo viên. Đặc tả 001 đã viết vậy | `cau-chu.md` mục 1, T012 |
+| LR-2 | `[CẦN LÀM RÕ]` Gọi học sinh là "em" hay "bạn"? Hiện máy HS dùng lẫn cả hai | "em" với học sinh, "anh/chị" với giáo viên. Đặc tả 001 đã viết vậy, còn Console hiện gọi giáo viên là "bạn" 4 chỗ, "anh/chị" 1 chỗ | `cau-chu.md` mục 1, T012 |
 | LR-3 | `[CẦN LÀM RÕ]` "file" hay "tệp"? Hiện dùng lẫn | "file". Đang chiếm khoảng 7 trên 10 chỗ, và 001 dùng "file" | `cau-chu.md` mục 1, T012 |
 | LR-4 | `[CẦN LÀM RÕ]` Máy HS có cần giao diện tối không? Constitution VI đòi mọi màn hình đọc được ở cả hai, nhưng Agent chỉ có giao diện sáng | Agent chỉ sáng. Muốn giữ thì sửa nguyên tắc VI thành "màn hình Console" | FR-013, constitution |
 

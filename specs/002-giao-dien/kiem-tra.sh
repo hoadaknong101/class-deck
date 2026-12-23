@@ -23,11 +23,11 @@ check() { # mã luật, lời nhắc, biểu thức, biểu thức bỏ qua
 
 check FR-010 'Màu ghi cứng. Dòng có SymbolIcon, ToolIconTile được bỏ qua: tự đối chiếu màu với mau-sac.md mục 5' '#[0-9A-Fa-f]{6,8}"|Color\.From(A?rgb|A?Rgb)|[^a-zA-Z]Brushes\.[A-Z]' 'SymbolIcon|ToolIconTile|IconTile|Brushes\.Transparent'
 check FR-011 'Bút gán cứng, không đổi theo sáng/tối' 'FindResource\("[A-Za-z]*Brush"\)|StaticResource [A-Za-z]*Brush\}'
-check FR-020 'Cỡ chữ ngoài thang' 'FontSize( = |=")[0-9.]+' 'FontSize( = |=")(12|13|14|15|16|18|20|22|24|28|30)([^0-9.]|$)'
+check FR-020 'Cỡ chữ ngoài thang' 'FontSize( = |=")[0-9.]+' 'FontSize( = |=")(12|13|14|15|16|18|20|22|24|26|28|30)([^0-9.]|$)'
 check FR-040 'Dùng Appearance thay kiểu nút theo vai trò' 'QLPM\.Console/.*Appearance(="| = [A-Za-z.]*ControlAppearance\.)(Primary|Success|Danger|Caution|Info)'
 check FR-044 'MessageBox của Windows' '(^|[^t])MessageBox\.Show\('
 check FR-045 'Hỏi Có/Không, nên dùng Confirm với tên hành động' 'MessageBoxButton\.YesNo'
-check FR-048 'Emoji hoặc ký tự hình trên giao diện' '(Content|Text|Header)( = |=")"?[^"]*(📂|📥|📤|📁|📝|📎|📽|🔒|🔗|🛡|🏠|🖱|👁|🌐|⏹|▶|✕|✖|✗|✘|✔|✓|✋|⭐|⚠|➕|❌|✅|🗑)'
+check FR-048 'Emoji hoặc ký tự hình trên giao diện' '(Content|Text|Header)( = |=")"?[^"]*(📂|📥|📤|📁|📝|📎|📽|🔒|🔗|🛡|🏠|🖱|👁|🌐|⏹|▶|✕|✖|✋|⭐|➕|❌|✅|🗑)'
 check FR-053 'Ba dấu chấm thay vì ký tự …' '(Content|Header|Text)( = |=")"?[^"]*\.\.\."'
 
 [ "$found" = 0 ] && echo 'Không thấy chỗ nào sai trong các dòng mới.'

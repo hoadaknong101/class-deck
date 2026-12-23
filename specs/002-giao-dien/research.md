@@ -48,13 +48,28 @@ Ngoài ra ô icon thống kê ở Quản lý lớp học và dải tiêu đề n
 | Cỡ chữ và icon | khoảng 22 giá trị khác nhau, có 12,5 và 14,5 |
 | Bo góc | 17 giá trị, từ 1 tới 17 |
 | Hộp hỏi | 22 chỗ dùng Có / Không, 9 chỗ dùng nút có tên hành động |
-| Thứ tự nút | đa số nút chính trước. Nhập đề và Sơ đồ phòng để Hủy trước |
+| Thứ tự nút | đa số nút chính trước. Nhập đề, Sơ đồ phòng và Chọn máy chiếu để Hủy trước |
 | Nút ghi emoji | `📂`, `📥` (Bài nộp), `⏹` (Bài giảng), `✕` (Trò chuyện AI) |
 | Từ | "file" khoảng 129 lần, "tệp" 52 lần. Agent gọi học sinh lúc "bạn", lúc "em", có khi trong cùng một luồng thi |
 
 Lần đếm từ là đếm thô trong chuỗi, gồm cả chuỗi ghi log.
 
 Trang Giao bài và Bài nộp hiện lệch nhiều (nút thường, emoji). Hai trang này bị thay ở 001 nên không sửa riêng.
+
+### Luật cố ý khác giao diện hiện tại
+
+Đối chiếu lại từng luật với code (lần soát thứ hai, cùng ngày). Đây là chỗ luật đúng ý muốn nhưng màn hình cũ chưa theo. Người đọc đừng lấy màn hình cũ làm mẫu ở các điểm này.
+
+| Luật | Hiện tại | Sửa ở |
+| --- | --- | --- |
+| FR-040: thu, mở là xanh dương | Ở ca thi, `Kết thúc & thu bài`, `Đưa HS vào thi` là nút mặc định | T011 |
+| FR-041: một nút xanh mỗi hàng | Thư viện đề, Phòng máy, Thi, Trình soạn đề có nhiều nút xanh trên một màn hình | T010 |
+| `IsDefault` không đặt cho việc gửi tới máy HS | Gửi tin, Gửi file, Giao bài, Cài phần mềm, Cấu hình mạng, Chặn web đều đang nhận Enter | T011 |
+| FR-046: nút khóa có lý do | 34 chỗ khóa sẵn trong XAML, một chỗ bật `ShowOnDisabled` | T011 |
+| FR-052: không viết hoa hết | "BẢNG GIÁM SÁT & THỐNG KÊ THÍ SINH…" | T011 |
+| FR-063: tên trợ năng | thiếu ở 34/61 ô nhập, 11/13 bảng | T011 |
+| Không đặt lại `ColumnHeaderStyle` | bốn bảng ở Thi trắc nghiệm đặt lại đúng giá trị chung, thừa nhưng không sai màu | T007 |
+| Thang khoảng cách | khoảng 5% giá trị lệch: 5, 1, 9, 3, 7 | T011 |
 
 ## 5. Va chạm giữa các luật có sẵn
 

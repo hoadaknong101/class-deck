@@ -19,7 +19,8 @@ Tên bút là hợp đồng. Mã màu ghi để kiểm tra và để thêm vào 
 | Nền rê chuột, nhấn của phần tử trong suốt | `SubtleFillColorSecondaryBrush`, `SubtleFillColorTertiaryBrush` | |
 | Nền phần đang chọn | `AccentFillColorDefaultBrush`, chữ `TextOnAccentFillColorPrimaryBrush` | |
 | Bảng | `Table*`, có sẵn trong kiểu chung | không gắn lại |
-| Chữ màu và nhãn trong bảng | `Tag*TextBrush` | mục 4. Không dùng `SystemFillColor*` trong bảng, vì dòng đang chọn có nền khác |
+| Chữ màu và nhãn trong bảng | `Tag*TextBrush` | mục 4. Không dùng `SystemFillColor*` cho chữ trong bảng, vì dòng đang chọn có nền khác |
+| Chấm trạng thái (`Ellipse`), kể cả trong bảng | `SystemFillColorSuccessBrush`, `…Caution…`, `…Critical…`, `…Neutral…` | luôn có chữ đứng cạnh |
 
 `TextFillColorTertiaryBrush` và `TextFillColorDisabledBrush` không đủ tương phản cho chữ cần đọc. Chỉ dùng cho icon trang trí và phần tử bị khóa.
 
@@ -38,6 +39,9 @@ Nền đậm cố định ở cả hai giao diện, chữ trắng. Chỉ khai b�
 | `PrimaryButton` | `#1D4ED8` | `#1E40AF` | `#1E3A8A` | 6,7:1 |
 | `SuccessButton` | `#15803D` | `#166534` | `#14532D` | 5,0:1 |
 | `DangerButton` | `#B91C1C` | `#991B1B` | `#7F1D1D` | 6,5:1 |
+| `AmberButton` (riêng Thi trắc nghiệm) | `#B45309` | `#92400E` | `#78350F` | 5,0:1 |
+
+`AmberButton` khai báo trong `QuizPage.xaml`, chỉ cho nút `Thống kê & xếp hạng`. Không dùng ở nút khác.
 
 Máy HS chưa có ba kiểu này, đang dùng `Appearance="Primary"` (xanh `#0067C0`). Giữ vậy tới khi làm T003.
 
@@ -80,10 +84,10 @@ Icon tô đặc (`Filled="True"`), mỗi chức năng một màu, giống nhau �
 | Thư viện đề, Helper | `#4F46E5` | Sửa chữa, đóng trình duyệt | `#EA580C` |
 | Lớp học, nhắn tin, Internet | `#0891B2` | Cài phần mềm | `#DB2777` |
 | Thiết bị, mạng, chuyển phòng | `#0284C7` | Nguồn | `#E11D48` |
-| Chiếu máy HS, ping | `#0D9488` | Bật máy | `#CA8A04` |
+| Chiếu máy HS, ping | `#0D9488` | Bật máy, khóa giáo viên | `#CA8A04` |
 | AI, nhật ký | `#9333EA` | Cài đặt, việc phụ | `#64748B` |
 
-Chức năng mới chọn màu của nhóm gần nghĩa nhất. Không thêm màu.
+Chức năng mới chọn màu của nhóm gần nghĩa nhất. Không thêm màu. Code đang có vài màu ngoài bảng (`#0F766E`, `#6366F1`, `#6B7280`, `#F59E0B`, `#059669`), sửa ở T011.
 
 ## 6. Chỗ được ghi cứng màu
 
@@ -93,6 +97,7 @@ Chức năng mới chọn màu của nhóm gần nghĩa nhất. Không thêm mà
 4. Nền quanh ảnh màn hình học sinh (`#0F172A`, `#202020`).
 5. Vùng xem trước trang in: nền trắng, chữ đen.
 6. `FluentMessageBox`: bốn màu ô icon theo loại thông báo.
+7. `AmberButton` trong `QuizPage.xaml`.
 
 Ngoài danh sách này thì phải thêm vào đây trước, trong cùng PR, kèm lý do.
 

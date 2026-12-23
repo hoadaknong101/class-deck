@@ -36,7 +36,7 @@ Tên kỹ thuật (Helper, Ping, Agent, SHA-256) chỉ hiện ở màn hình qu�
 
 - Chi tiết lỗi của .NET để cuối câu sau dấu hai chấm, hoặc chỉ ghi log.
 - Câu trọn có dấu chấm. Nút, nhãn, tiêu đề không có.
-- Không dùng dấu chấm than, trừ lời gọi học sinh ("Giáo viên gọi em!").
+- Không dùng dấu chấm than, trừ lời gọi học sinh ("Giáo viên gọi em!"). Code còn hai chỗ: "Sai khóa máy!", "Cảm ơn!".
 
 ## 3. Số, ngày, giờ
 
