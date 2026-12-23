@@ -85,7 +85,7 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
     /// <summary>Một dòng ở danh sách câu (bọc câu đang soạn).</summary>
     public sealed class QuestionItem(ExamQuestion q) : INotifyPropertyChanged
     {
-        private static readonly Brush Ok = Frozen(0x16, 0xA3, 0x4A), Missing = Frozen(0xD9, 0x77, 0x06), Bad = Frozen(0xDC, 0x26, 0x26);
+        private static readonly Brush Ok = Frozen(0x15, 0x80, 0x3D), Missing = Frozen(0xB4, 0x53, 0x09), Bad = Frozen(0xDC, 0x26, 0x26);
         private static Brush Frozen(byte r, byte g, byte b) { var br = new SolidColorBrush(Color.FromRgb(r, g, b)); br.Freeze(); return br; }
 
         public ExamQuestion Q { get; } = q;

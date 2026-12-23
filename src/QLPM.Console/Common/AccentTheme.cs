@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Windows.Media;
 using Wpf.Ui.Appearance;
 
@@ -9,6 +10,7 @@ namespace QLPM.Console.Common;
 /// </summary>
 public static class AccentTheme
 {
+    private const string PrimaryBrushKey = "SystemAccentColorPrimaryBrush";
     private static readonly Color Blue = Rgb(0x1D4ED8);
 
     // Sáng: nền nhấn dùng sắc đầu, chữ nhấn dùng sắc giữa. Tối: cả hai dùng sắc giữa (chữ trên nền nhấn màu đen).
@@ -19,11 +21,34 @@ public static class AccentTheme
     {
         if (theme == ApplicationTheme.HighContrast)
         {
+            Application.Current.Resources.Remove(PrimaryBrushKey);
             ApplicationAccentColorManager.ApplySystemAccent();
+        }
+        else
+        {
+            var (primary, secondary, tertiary) = theme == ApplicationTheme.Dark ? Dark : Light;
+            ApplicationAccentColorManager.Apply(Blue, primary, secondary, tertiary);
+            // WPF-UI không đổi bút này theo màu nhấn (vạch menu, viền máy đang chọn dùng nó)
+            var brush = new SolidColorBrush(primary);
+            brush.Freeze();
+            Application.Current.Resources[PrimaryBrushKey] = brush;
+        }
+        ReloadThemeDictionary();
+    }
+
+    /// <summary>
+    /// Bút của công tắc, nút tròn trong từ điển giao diện WPF-UI lấy màu nhấn một lần lúc nạp rồi giữ nguyên. WPF-UI nạp từ điển
+    /// trước khi báo đổi giao diện, nên đặt màu nhấn xong phải nạp lại để các bút đó nhận màu mới (kể cả khi Windows tự đổi sáng/tối).
+    /// </summary>
+    private static void ReloadThemeDictionary()
+    {
+        var merged = Application.Current.Resources.MergedDictionaries;
+        for (int i = 0; i < merged.Count; i++)
+        {
+            if (merged[i].Source is not { } source || !source.ToString().Contains("Wpf.Ui;component/Resources/Theme/", StringComparison.OrdinalIgnoreCase)) continue;
+            merged[i] = new ResourceDictionary { Source = source };
             return;
         }
-        var (primary, secondary, tertiary) = theme == ApplicationTheme.Dark ? Dark : Light;
-        ApplicationAccentColorManager.Apply(Blue, primary, secondary, tertiary);
     }
 
     private static Color Rgb(int v) => Color.FromRgb((byte)(v >> 16), (byte)(v >> 8), (byte)v);

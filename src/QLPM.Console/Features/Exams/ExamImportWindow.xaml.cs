@@ -480,7 +480,6 @@ public partial class ExamImportWindow : Wpf.Ui.Controls.FluentWindow
 
     public sealed class OptionVm(QuestionVm owner, int index, string text) : INotifyPropertyChanged
     {
-        private static readonly Brush TrueBrush = Brushes.ForestGreen, FalseBrush = Brushes.SlateGray;
         public QuestionVm Owner { get; } = owner;
         public int Index { get; } = index;
         public string Text { get; } = text;
@@ -488,11 +487,10 @@ public partial class ExamImportWindow : Wpf.Ui.Controls.FluentWindow
         public string Label => TrueFalse ? $"{(char)('a' + Index)}) " : $"{(char)('A' + Index)}. ";
         public bool IsCorrect => Owner.Question.Correct.Contains(Index);
         public string Badge => TrueFalse ? (IsCorrect ? "Đúng" : "Sai") : "Đáp án";
-        public Brush BadgeBackground => IsCorrect ? TrueBrush : FalseBrush;
         public Visibility BadgeVisibility => TrueFalse || IsCorrect ? Visibility.Visible : Visibility.Collapsed;
         public void Changed()
         {
-            foreach (var n in new[] { nameof(IsCorrect), nameof(Badge), nameof(BadgeBackground), nameof(BadgeVisibility) })
+            foreach (var n in new[] { nameof(IsCorrect), nameof(Badge), nameof(BadgeVisibility) })
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(n));
         }
         public event PropertyChangedEventHandler? PropertyChanged;

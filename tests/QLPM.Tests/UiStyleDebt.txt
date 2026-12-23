@@ -20,7 +20,6 @@
 1 FR-010 src/QLPM.Console/Features/Exams/ExamEditorWindow.xaml.cs
 1 FR-010 src/QLPM.Console/Features/Exams/ExamImages.cs
 6 FR-010 src/QLPM.Console/Features/Exams/ExamImportWindow.xaml
-2 FR-010 src/QLPM.Console/Features/Exams/ExamImportWindow.xaml.cs
 4 FR-010 src/QLPM.Console/Features/Exams/ExamLibraryPage.xaml
 1 FR-010 src/QLPM.Console/Features/Exams/ExamToolWindows.cs
 1 FR-010 src/QLPM.Console/Features/Exams/QuizMonitorModels.cs

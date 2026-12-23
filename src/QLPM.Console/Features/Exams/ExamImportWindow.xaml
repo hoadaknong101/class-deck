@@ -18,6 +18,7 @@
         <!-- Một phương án / ý: bấm để đánh dấu đúng -->
         <Style x:Key="OptionButton" TargetType="Button">
             <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
             <Setter Property="HorizontalAlignment" Value="Stretch"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             <Setter Property="Margin" Value="0,2"/>
@@ -229,9 +230,21 @@
                                                     <DataTemplate>
                                                         <Button Style="{StaticResource OptionButton}" Click="Option_Click" Tag="{Binding}">
                                                             <DockPanel>
-                                                                <Border DockPanel.Dock="Right" CornerRadius="9" Padding="10,1" Visibility="{Binding BadgeVisibility}"
-                                                                        Background="{Binding BadgeBackground}">
-                                                                    <TextBlock Text="{Binding Badge}" FontSize="12" FontWeight="SemiBold" Foreground="White"/>
+                                                                <Border DockPanel.Dock="Right" CornerRadius="9" Padding="10,1" Visibility="{Binding BadgeVisibility}">
+                                                                    <Border.Style>
+                                                                        <Style TargetType="Border">
+                                                                            <Setter Property="Background" Value="{DynamicResource TagNeutralBrush}"/>
+                                                                            <Setter Property="TextElement.Foreground" Value="{DynamicResource TagNeutralTextBrush}"/>
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding IsCorrect}" Value="True">
+                                                                                    <Setter Property="Background" Value="{DynamicResource TagSubjectBrush}"/>
+                                                                                    <Setter Property="TextElement.Foreground" Value="{DynamicResource TagSubjectTextBrush}"/>
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </Border.Style>
+                                                                    <TextBlock Text="{Binding Badge}" FontSize="12" FontWeight="SemiBold"
+                                                                               Foreground="{Binding (TextElement.Foreground), RelativeSource={RelativeSource AncestorType=Border}}"/>
                                                                 </Border>
                                                                 <TextBlock TextWrapping="Wrap" VerticalAlignment="Center">
                                                                     <Run Text="{Binding Label, Mode=OneWay}" FontWeight="SemiBold"/>
