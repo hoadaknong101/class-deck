@@ -18,7 +18,7 @@ Giao bài
 │ [+ Soạn bài mới]         │ Bài 3 - Tính tổng dãy số            [Đang nhận bài]│
 │ [Tìm tên bài, lớp      ] │ Lớp 10A1 · giao 08:05 23/12 · hạn 08:45            │
 │ [Tất cả ▾] [Phòng này ▾] │                                                   │
-│ ┌──────────────────────┐ │ [Đã nhận 27/28] [Đã nộp 12] [Nộp trễ 1]           │
+│ ┌──────────────────────┐ │ [Đã nhận 27/28] [Đã nộp 12] [Nộp muộn 1]           │
 │ │ Bài 3 - Tính tổng…   │ │ [Chưa nộp 15] [Có lỗi 1]                          │
 │ │ 10A1 · 08:05 23/12   │ │                                                   │
 │ │ 12/28 đã nộp         │ │ [Thu bài] [Nhắc nộp bài] [Giao tiếp cho 1 máy]    │
@@ -33,6 +33,7 @@ Giao bài
 ```
 
 - Cột trái rộng 300 px. Cột phải lấy phần còn lại. Vùng trang hẹp hơn 900 px thì cột trái còn 240 px, hàng nút tự xuống dòng (`WrapPanel`).
+- Từ đợt E, cạnh nút Soạn bài mới có nút `Bài mẫu` mở kho (mục 10).
 - Soạn bài thì form thay toàn bộ phần bên phải. Danh sách bên trái vẫn dùng được. Bấm một bài khi đang soạn dở thì xem bài đó, và nút trên cùng bên trái đổi thành `Tiếp tục soạn`.
 
 ## 3. Danh sách bài
@@ -42,10 +43,13 @@ Giao bài
 | Nút | `Soạn bài mới` (`SuccessButton`, icon `Add24`) |
 | Ô tìm | gợi ý `Tìm tên bài, lớp` |
 | Lọc trạng thái | `Tất cả`, `Đang nhận bài`, `Đã đóng` |
+| Lọc trạng thái, từ đợt E | thêm `Bản nháp (<n>)`, chỉ hiện khi có bản nháp |
 | Lọc phòng | `Phòng này`, `Mọi phòng` |
 | Dòng 1 | tên bài, cắt bằng dấu ba chấm, tên đầy đủ khi rê chuột |
 | Dòng 2 | `<lớp> · HH:mm dd/MM`. Không lớp thì bỏ phần lớp. `Mọi phòng` thì thêm tên phòng |
 | Dòng 3 | `<đã nộp>/<tổng> đã nộp` |
+| Dòng 3, từ đợt D | thêm ` · đã chấm <n>` khi có bài đã chấm |
+| Dòng bản nháp | tên hoặc `(chưa đặt tên)`, `Lưu lúc HH:mm dd/MM`, nhãn `Bản nháp` |
 | Trạng thái | `Đang giao`, `Đang nhận bài`, `Quá hạn` (qua hạn mà còn nhận), `Đã đóng` |
 | Lọc không ra gì | `Không có bài nào khớp.` kèm nút `Bỏ lọc` |
 | Chưa có bài | `Chưa giao bài nào. Bấm Soạn bài mới để bắt đầu.` |
@@ -84,7 +88,7 @@ Giao bài
 
 **Lý do khóa nút giao:** `Chưa mở phòng.`, `Không có máy trực tuyến.`, `Đang giao bài khác, chờ xong rồi giao tiếp.`
 
-Hủy khi form đã có nội dung khác lúc mở: `Bỏ bài đang soạn?`, nút `Bỏ` (đỏ) và `Soạn tiếp`.
+Hủy khi form đã có nội dung khác lúc mở: `Bỏ bài đang soạn?`, nút `Bỏ` (đỏ) và `Soạn tiếp`. Từ đợt E thay bằng hộp ở mục 10.
 
 ## 5. Chi tiết bài
 
@@ -102,6 +106,10 @@ Hủy khi form đã có nội dung khác lúc mở: `Bỏ bài đang soạn?`, n
 Bài không thuộc phòng đang mở: các nút tới máy bị khóa, có dòng `Bài này của phòng <tên>. Mở phòng đó để thu bài hoặc giao tiếp.`
 
 **Bảng:** cột `Máy` 110, `Học sinh` 170, `Trạng thái` 200, `Lúc` 80, `File` phần còn lại, `Mã kiểm tra` 130. Chọn nhiều dòng được. Máy không trực tuyến thêm chữ `(tắt)` sau tên máy khi bài thuộc phòng đang mở. Chữ trạng thái theo `data-model.md` mục 4, màu chữ phụ trợ lấy từ `TagSubjectTextBrush` (đã nộp) và bút mới `TagWarnTextBrush`, `TagErrorTextBrush` khai báo đủ sáng và tối trong `TableTheme.cs`.
+
+Chữ `Nộp muộn 7 phút` dùng `TagWarnTextBrush`, `Chưa nộp, quá hạn` dùng `TagErrorTextBrush`. Không chỉ dựa vào màu: chữ luôn đủ nghĩa.
+
+Từ đợt C, dòng theo máy có hai em ghi `Ng. Văn A, Trần Thị B (muộn)`. Dòng theo học sinh có cột `STT`, `Học sinh`, `Máy`, rồi các cột như trên. Bài nộp chung thêm ` · chung với <tên>` ở cột Máy.
 
 Từ đợt B, dòng GV thu có `WorkFiles = 0` thêm ` · chưa có file mới hoặc bị sửa`. `Skipped > 0` thì thêm ` · bỏ <n> file không đọc được`.
 
@@ -131,7 +139,11 @@ Từ đợt B, dòng GV thu có `WorkFiles = 0` thêm ` · chưa có file mới 
 | Cửa sổ Nộp bài | bài đã đóng: nút `Nộp bài` khóa, dòng `Giáo viên đã đóng nhận bài này.` | B |
 | Cửa sổ Nộp bài | mở từ bài khác thì chuyển sang bài đó, bỏ danh sách file đang chọn. Đang gửi thì không chuyển | B |
 | Gia hạn, đóng | bóng thông báo: `Bài "<tên>": hạn nộp mới HH:mm.`, `Bài "<tên>" đã đóng nhận bài.` | B |
-| Cửa sổ bài mới và Nộp bài | `Họ tên của em`: ô chọn `<số>. <tên>`, gõ để tìm, mục cuối `Tên em không có ở đây` mở ô gõ tay | C |
+| Cửa sổ bài mới và Nộp bài | `Họ tên của em`: ô chọn `<số>. <tên>`, gõ để tìm, mục cuối `Tên em không có ở đây` mở ô gõ tay. Bên dưới có nút `+ Bạn ngồi cùng máy`, bấm thì hiện ô thứ hai và nút `Bỏ` | C |
+| Cửa sổ Nộp bài | trên nút nộp ghi rõ: `Bài này nộp cho: <tên 1>` hoặc `<tên 1> và <tên 2>` | C |
+| Cửa sổ Nộp bài | chọn cùng một tên hai lần: `Hai bạn phải khác nhau.`, nút nộp khóa | C |
+| Hết giờ | cửa sổ thông báo có sẵn (`NoticeWindow`), chữ ở `giao-thuc.md` mục 10 | A |
+| Nhận bài đã chấm | cửa sổ mới, mục 9 | D |
 
 Lý do lỗi thu chỉ hiện cho HS như hiện nay. Không thêm cửa sổ.
 
@@ -141,3 +153,79 @@ Lý do lỗi thu chỉ hiện cho HS như hiện nay. Không thêm cửa sổ.
 - `Ctrl+N` trong trang mở form. `F5` không làm gì vì bảng tự cập nhật.
 - `Enter` trên một dòng bảng mở thư mục, như nhấp đúp.
 - Mọi nút chỉ có icon phải có `AutomationProperties.Name`. Ô số liệu là nút bấm được, tên đọc là cả chữ lẫn số.
+- Trong khung chấm: `Enter` ở ô Điểm lưu và sang em kế. `Ctrl+Enter` trong ô Nhận xét cũng vậy. `Alt+↑`, `Alt+↓` chuyển em.
+
+## 9. Chấm và trả bài (D)
+
+**Khung chấm.** Chi tiết bài có nút `Chấm bài` (mặc định, bấm được khi có dòng). Bấm thì khung rộng 320 px mở bên phải bảng, theo dòng đang chọn. Vùng trang hẹp hơn 900 px thì khung nằm dưới bảng.
+
+```
+┌ Chấm bài ──────────────────── ✕ ┐
+│ 12. Nguyễn Văn A                 │
+│ Nộp chung với 13. Trần Thị B     │
+│ [ ] Chấm riêng từng em           │
+│ Nộp muộn 7 phút · PC05 · lần 2   │
+│ [Mở bài nộp]                     │
+│ Điểm (0 đến 10)  [ 8,5 ]         │
+│ Nhận xét                         │
+│ [                              ] │
+│ File đã chữa  [Thêm file…]       │
+│ Đã lưu 09:12 · Đã chấm           │
+│ [◀ Em trước]        [Em sau ▶]   │
+└──────────────────────────────────┘
+```
+
+| Phần | Chữ |
+| --- | --- |
+| Cột mới trong bảng | `Điểm` 70, `Chấm` 150 (chữ trạng thái ở `data-model.md` mục 8) |
+| Lọc bảng | `Mọi trạng thái chấm`, `Chưa chấm`, `Đã chấm, chưa trả`, `Đã trả`, `Có bài mới sau khi chấm` |
+| Điểm sai | `Điểm từ 0 đến 10, tối đa hai số lẻ.` Không lưu, không sang em khác khi bấm Enter |
+| Quá cỡ file chữa | `Tối đa 5 file, tổng 50 MB.` |
+| Bài mới sau khi chấm | `Em đã nộp lại lúc HH:mm, sau khi anh/chị chấm.` |
+| Nút | `Trả bài` hoặc `Trả bài <n> em` (Primary), `Nhận theo tên` / `Dừng nhận theo tên`, trong `Thêm`: `Xuất bảng điểm…` |
+
+`Chấm riêng từng em` tắt đi khi hai em đang khác điểm thì hỏi: `Dùng điểm của <tên đang chọn> cho cả hai em?`
+
+**Hộp Trả bài:** tiêu đề `Trả bài`.
+
+```
+Trả kết quả bài "<tên>" cho <n> em ngay bây giờ?
+Kết quả hiện trên máy các em vừa nộp. Chỉ trả khi lớp <lớp> còn ngồi ở máy.
+<m> em chưa nhận được: <k> em máy không kết nối, <k> em đã nộp quá 60 phút, …
+<c> em chưa chấm.
+```
+
+Nút `Trả bài <n> em`, `Nhận theo tên` (chỉ khi bài có danh sách), `Hủy`. n = 0 thì không có nút đầu.
+
+**Nhận theo tên:** dải trên bảng ghi `Đang cho nhận bài theo tên: <n>/<tổng> em đã nhận.` và nút `Dừng`. Menu chuột phải của em đang giữ tên có `Gỡ khỏi máy <máy>`. Bắt đầu thì hỏi: `Mọi máy trực tuyến sẽ hiện danh sách tên của lớp <lớp>. Tiếp tục?`
+
+**Máy học sinh**
+
+| Màn hình | Nội dung |
+| --- | --- |
+| Chọn tên | `Bài "<tên>" đã chấm xong. Em chọn tên mình để xem.` Danh sách tên, ô tìm, tên có máy khác giữ thì mờ và ghi `đang xem ở máy khác`. Chọn được tối đa hai tên. Nút `Xem kết quả` |
+| Che trước | `Kết quả bài "<tên>" của <tên HS>`, nút `Xem`, nút `Không phải em` (đóng, với nhận theo tên thì nhả tên) |
+| Kết quả | tên HS, `Điểm: 8,5`, nhận xét, danh sách file với nút `Lưu…`, nút `Đóng`. Không có điểm thì bỏ dòng Điểm |
+
+Lỗi chọn tên: `taken`: `Tên này đang được xem ở máy khác. Nếu không phải bạn em, hãy báo thầy cô.` `closed`: `Thầy cô đã dừng nhận bài theo tên.`
+
+**Bảng điểm Excel:** trang `Bảng điểm`, cột `STT`, `Họ và tên`, `Máy`, `Trạng thái nộp`, `Muộn (phút)`, `Điểm`, `Nhận xét`, `Trạng thái chấm`. Bài không có danh sách thì mỗi máy một dòng. Tên file gợi ý `Bảng điểm - <bài> - <lớp>.xlsx`. Điểm ghi dạng số. Ô bắt đầu bằng `=`, `+`, `-`, `@` ghi dạng chữ.
+
+## 10. Bản nháp và bài mẫu (E)
+
+| Chỗ | Chữ |
+| --- | --- |
+| Dưới form | `Đã lưu nháp HH:mm:ss`, lỗi thì `Chưa lưu được bản nháp: <lý do>.` |
+| Hủy form | `Giữ bản nháp "<tên>" để soạn tiếp sau?`, nút `Giữ bản nháp`, `Bỏ bản nháp`, `Soạn tiếp` |
+| Xóa nháp | `Xóa bản nháp "<tên>"?`, nút `Xóa` (đỏ), `Hủy` |
+| File không còn | `Không tìm thấy "<đường dẫn>". Cắm lại USB hoặc bỏ file này.`, nút `Tìm lại` cạnh file |
+| Hạn đã qua | `Giờ hết hạn trong bản nháp đã qua, hãy chọn lại.` |
+| Quá 100 bản nháp | `Đã có 100 bản nháp. Hãy xóa bớt để bản này được lưu.` |
+| Nút trong form và trong `Thêm` của chi tiết bài | `Cất thành bài mẫu…` |
+| Hộp cất bài mẫu | ô `Tên bài mẫu`, `Khối`, `Môn`, dòng `Chép <n> file, <m> MB vào kho.`, nút `Cất`, `Hủy` |
+| Trùng tên | `Đã có bài mẫu "<tên>".`, nút `Thay bản cũ`, `Cất thành bản riêng`, `Hủy`. Bản riêng thêm ` (2)` vào tên |
+| Kho bài mẫu | cột `Tên`, `Khối`, `Môn`, `File`, `Dung lượng`, `Sửa lúc`. Ô tìm, lọc khối, lọc môn. Nút `Dùng bài mẫu` (Primary), `Sửa…`, `Xóa` (đỏ), `Xem mục đã xóa` |
+| Kho trống | `Chưa có bài mẫu. Mở một bài đã giao rồi chọn Thêm, Cất thành bài mẫu.` |
+| Mẫu hỏng | nhãn `Thiếu file: <tên>`, nút Dùng bị khóa, vẫn sửa và xóa được |
+
+Kho bài mẫu mở ở phần bên phải của trang, như form. Khối và môn lấy từ các giá trị trong Quản lý lớp học, gõ thêm được.

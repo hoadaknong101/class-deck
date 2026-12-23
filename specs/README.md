@@ -6,7 +6,7 @@ Mỗi tính năng một thư mục `specs/<số 3 chữ số>-<tên-ngắn>/`. B
 
 | Số | Tính năng | Trạng thái |
 | --- | --- | --- |
-| [001](001-giao-bai/spec.md) | Giao bài: gom Giao bài và Bài nộp vào một màn hình | Bản nháp, chờ duyệt |
+| [001](001-giao-bai/spec.md) | Giao bài: gom Giao bài và Bài nộp vào một màn hình, nộp muộn, chấm và trả bài, bản nháp, bài mẫu | Đã duyệt phạm vi, bản 2 chờ Andy xem lại. Chưa bắt đầu code |
 
 Trạng thái đi theo thứ tự: Bản nháp, Đã duyệt, Đang làm, Xong. Chỉ Andy chuyển sang Đã duyệt.
 

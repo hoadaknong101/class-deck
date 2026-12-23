@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | **Mã** | 001-giao-bai |
-| **Trạng thái** | Bản nháp, chờ Andy duyệt |
+| **Trạng thái** | Bản 2. Andy đã đồng ý phạm vi (mục 2) ngày 2026-12-23. Phần thêm ở bản 2 chờ Andy xem lại |
 | **Ngày** | 2026-12-23 |
 | **Dựa trên code** | `main` tại `ee752a1` (bản 0.2.0) |
 | **Yêu cầu gốc** | "Hiện tại nó đang được chia ra thành 2 màn hình, Giao bài và Bài nộp. Bây giờ tôi muốn gom nó thành một màn hình thành chức năng "Giao bài", bỏ màn hình Bài nộp đi." (Andy, 2026-12-23) |
@@ -17,26 +17,32 @@ Giao bài và thu bài là một việc, nhưng giáo viên (GV) phải làm ở
 - Không có máy trực tuyến thì mục Giao bài bị khóa.
 - Thu bài lỗi thì chỉ máy HS thấy. GV tưởng HS chưa nộp.
 
+Ngoài ra, chấm và trả bài hiện làm hoàn toàn ngoài phần mềm, và bài soạn dở mất khi tắt Console.
+
 Gom hai trang vào một chỗ mà giữ nguyên các điểm trên thì chỉ đỡ một lần bấm. Vì vậy đặc tả này gồm cả phần sửa luồng.
 
 ## 2. Mục tiêu và phạm vi
 
-**Mục tiêu.** Một màn hình "Giao bài" cho cả vòng đời một bài: soạn, giao, theo dõi, nhắc, thu, đóng, xem lại.
+**Mục tiêu.** Một màn hình "Giao bài" cho cả vòng đời một bài: soạn, giao, theo dõi, nhắc, thu, đóng, chấm, trả bài.
 
 **Trong phạm vi**
 
 - Màn hình Giao bài trên Console, bỏ trang và mục menu Bài nộp.
 - Luồng nhận và nộp bài trên máy HS, chỉ những chỗ cần cho luồng trên chạy đúng.
 - Phần giao thức mà hai điều trên cần.
+- Chấm điểm, nhận xét, trả bài cho HS. *(Andy thêm, 2026-12-23)*
+- Đánh dấu máy và học sinh nộp muộn, kể cả khi hai HS ngồi chung một máy. Hiện thông báo cho HS khi hết giờ. *(Andy thêm)*
+- Lưu bản nháp qua lần mở Console sau. Kho bài mẫu. *(Andy thêm)*
 
 **Ngoài phạm vi** (muốn làm thì mở đặc tả riêng)
 
-- Chấm điểm, nhận xét, trả bài cho HS.
-- Tự giao cho máy vào phòng sau, tự thu bài khi hết giờ, hẹn giờ giao.
-- Lưu bản nháp qua lần mở Console sau. Kho bài mẫu.
-- Phát hiện chép bài. Xem trước nội dung bài nộp trong Console.
+- Tự giao cho máy vào phòng sau, tự thu bài khi hết giờ, hẹn giờ giao. Máy vào sau vẫn nhận được khi GV bấm giao tiếp (FR-023).
+- Phát hiện chép bài. Xem trước nội dung bài nộp trong Console: GV mở file bằng Word, Excel như hiện nay.
 - Bài về nhà nhiều ngày. Máy HS chỉ nhớ bài 24 giờ.
 - Tự dọn bài làm của lớp trước trên máy HS.
+- Thang điểm khác 10, tiêu chí chấm (rubric), hệ số, chấm tự động, đưa điểm thẳng lên vnEdu, gộp với Tiến bộ HS của phần thi.
+- Nhóm từ ba HS trở lên trên một máy.
+- Chia sẻ kho bài mẫu giữa các máy GV.
 - Gửi tệp (`FilePushWindow`), Thi trắc nghiệm, Bình chọn: giữ nguyên.
 
 **Không đổi:** thư mục `C:\QLPM\Bài nộp`, lối tắt "QLPM - Bài nộp" ngoài Desktop, tên trang "Bài nộp" trong file Excel báo cáo. Đó là nơi chứa dữ liệu, không phải màn hình.
@@ -51,6 +57,11 @@ Gom hai trang vào một chỗ mà giữ nguyên các điểm trên thì chỉ �
 | Tự nộp | HS bấm Nộp bài |
 | GV thu | GV yêu cầu máy HS nén thư mục bài và gửi về |
 | Lần nộp | Một lượt tự nộp hoặc GV thu. Một máy có thể có nhiều lần |
+| Người nộp | Một hoặc hai HS đứng tên một lần nộp |
+| Nộp muộn | Lần nộp cuối do HS tự nộp, máy GV nhận sau hạn |
+| Bản nháp | Bài đang soạn, chưa giao |
+| Bài mẫu | Nội dung bài cất lại để dùng nhiều lần, không gắn lớp hay máy |
+| Trả bài | Cho HS xem điểm, nhận xét và file đã chữa của chính mình |
 | Đang nhận bài / Đã đóng | Bài còn hay hết nhận bài tự nộp |
 
 ## 4. Luồng tổng thể
@@ -58,7 +69,7 @@ Gom hai trang vào một chỗ mà giữ nguyên các điểm trên thì chỉ �
 ```mermaid
 flowchart TD
     A[Bấm Giao bài ở menu] --> B[Danh sách bài và chi tiết bài mới nhất]
-    B --> C[Soạn bài mới]
+    B --> C[Soạn bài mới, mở bản nháp hoặc bài mẫu]
     B --> D[Chọn một bài cũ]
     C --> E{Hợp lệ và có máy nhận?}
     E -- Không --> C
@@ -75,7 +86,12 @@ flowchart TD
     G --> L[Thu bài]
     L --> G
     G --> M[Đóng nhận bài]
-    M --> N[Mở thư mục, xem lại, nhân bản, xóa]
+    G --> Q[Hết giờ: báo HS chưa nộp, đánh dấu nộp muộn]
+    Q --> J
+    M --> N[Chấm điểm, nhận xét]
+    L --> N
+    N --> O[Trả bài cho HS]
+    O --> R[Xuất bảng điểm, cất thành bài mẫu, xóa]
 ```
 
 Trên máy HS:
@@ -96,6 +112,15 @@ sequenceDiagram
         GV->>HS: Lệnh thu bài
         HS->>GV: Thư mục bài đã nén, hoặc lý do không thu được
         HS->>S: Báo giáo viên đã thu bài
+    end
+    opt Hết giờ mà còn em chưa nộp
+        GV->>HS: Thông báo hết giờ
+        HS->>S: Hiện thông báo
+    end
+    opt GV trả bài
+        GV->>HS: Kết quả của người nộp trên máy này
+        HS->>S: Điểm, nhận xét, file đã chữa
+        HS-->>GV: Đã hiện cho học sinh
     end
 ```
 
@@ -131,13 +156,13 @@ GV soạn, chọn máy, giao, rồi thấy ngay kết quả từng máy và gử
 
 ### US-3. Theo dõi và thu bài (P1)
 
-GV nhìn một bảng để biết ai đã nộp, nộp trễ, chưa nộp, rồi thu bài các máy còn lại.
+GV nhìn một bảng để biết ai đã nộp, nộp muộn, chưa nộp, rồi thu bài các máy còn lại.
 
 **Vì sao P1:** thay thế trang Bài nộp, không được mất chức năng nào của trang đó.
 **Thử riêng:** giao cho ba máy, một máy tự nộp, một máy được thu, một máy tắt.
 
 1. **Cho** đang mở chi tiết bài, **khi** một HS nộp, **thì** dòng của máy đó và số liệu tự cập nhật.
-2. **Cho** hạn đã qua, **khi** HS nộp, **thì** dòng hiện "Nộp trễ" kèm giờ.
+2. **Cho** hạn đã qua, **khi** HS nộp, **thì** dòng hiện "Nộp muộn" kèm giờ nộp và số phút muộn.
 3. **Cho** 5 máy trực tuyến đã nhận mà chưa nộp, **khi** GV bấm Thu bài và xác nhận, **thì** 5 dòng hiện "Đang thu", rồi từng dòng thành "GV thu" hoặc "Lỗi thu".
 4. **Cho** GV chọn một máy đã nộp, **khi** bấm Thu bài, **thì** máy đó được thu thêm một lần, lần nộp cũ còn nguyên.
 5. **Cho** một máy có 3 lần nộp, **khi** GV mở "Các lần nộp", **thì** thấy đủ 3 lần với giờ, kiểu, file, mã kiểm tra và mở được từng thư mục.
@@ -148,7 +173,7 @@ GV nhìn một bảng để biết ai đã nộp, nộp trễ, chưa nộp, rồ
 1. **Cho** bài đang nhận, **khi** GV đóng nhận bài, **thì** HS tự nộp sau đó bị từ chối với câu "giáo viên không còn nhận bài này".
 2. **Cho** bài đã đóng, **khi** GV thu bài, **thì** vẫn thu được.
 3. **Cho** bài bật "Tự đóng khi hết hạn", **khi** qua hạn, **thì** bài thành Đã đóng, kể cả khi Console bị tắt lúc đó.
-4. **Cho** bài sắp hết hạn, **khi** GV gia hạn 10 phút, **thì** bài nộp trong 10 phút thêm không bị tính trễ.
+4. **Cho** bài sắp hết hạn, **khi** GV gia hạn 10 phút, **thì** bài nộp trong 10 phút thêm không bị tính là muộn.
 5. **Cho** GV dạy lớp sau cùng bài đó, **khi** bấm Nhân bản, **thì** form có sẵn tên, hướng dẫn, file kèm. Giao xong là một bài mới.
 6. **Cho** GV xóa bài, **khi** xác nhận, **thì** bài biến khỏi danh sách, thư mục bài nộp trên đĩa còn nguyên.
 
@@ -175,9 +200,48 @@ GV chọn lớp có danh sách thì bảng liệt kê theo tên HS, không theo 
 4. **Cho** GV thu bài của máy chưa chọn tên, **khi** bài về, **thì** bài nằm ở nhóm "Chưa rõ học sinh" và GV gán được cho một HS.
 5. **Cho** lớp chưa có danh sách, **khi** GV giao, **thì** bảng theo máy như US-3.
 
+### US-7. Nộp muộn, hết giờ, hai học sinh một máy (P1 phần theo máy, P2 phần theo học sinh)
+
+GV biết máy nào và em nào nộp muộn, kể cả khi hai em ngồi chung. HS biết đã hết giờ.
+
+**Thử riêng:** giao bài hạn 2 phút cho hai máy, một máy nộp đúng giờ, một máy nộp sau hạn với hai tên.
+
+1. **Cho** hạn 08:45, **khi** PC02 nộp lúc 08:52, **thì** dòng PC02 hiện "Nộp muộn 7 phút".
+2. **Cho** hạn đã tới và PC03 chưa nộp, **khi** đồng hồ máy GV qua hạn, **thì** máy PC03 hiện thông báo hết giờ, còn máy đã nộp thì không.
+3. **Cho** bài bật tự đóng, **khi** hết giờ, **thì** thông báo nói bài sắp đóng và em nào chưa nộp được thì báo giáo viên.
+4. **Cho** An và Bình ngồi chung PC05, **khi** nộp một bài đứng tên cả hai lúc đã quá hạn, **thì** cả An và Bình đều hiện "Nộp muộn".
+5. **Cho** An và Bình ngồi chung PC05 nhưng làm hai bài riêng, **khi** An nộp đúng giờ và Bình nộp sau hạn, **thì** An "Đã nộp", Bình "Nộp muộn".
+6. **Cho** An nộp mà chỉ ghi tên mình, **khi** GV xem, **thì** Bình vẫn "Chưa nộp".
+7. **Cho** GV gia hạn sau khi đã báo hết giờ, **khi** hạn mới tới, **thì** HS chưa nộp được báo lại một lần.
+
+### US-8. Chấm và trả bài (P2)
+
+GV chấm từng em ngay trên bảng bài nộp, rồi trả điểm, nhận xét và file đã chữa.
+
+**Thử riêng:** chấm ba bài, trả hai bài trong buổi, trả bài còn lại ở buổi sau trên máy khác.
+
+1. **Cho** An đã nộp, **khi** GV chọn An, mở file, nhập 8,5 và nhận xét, **thì** dòng An hiện 8,5 và "Đã chấm", HS chưa thấy gì.
+2. **Cho** An và Bình nộp chung, **khi** GV nhập điểm cho An, **thì** Bình nhận cùng điểm và nhận xét. GV tách riêng được.
+3. **Cho** An nộp lại sau khi đã chấm, **khi** GV xem, **thì** dòng An ghi "Có bài mới sau khi chấm", điểm cũ còn nguyên.
+4. **Cho** đang trong buổi học, **khi** GV bấm Trả bài, **thì** kết quả hiện trên máy em đó vừa nộp.
+5. **Cho** buổi học sau, An ngồi máy khác, **khi** GV mở nhận bài và An chọn tên mình, **thì** máy đó hiện kết quả của An, không hiện của em khác.
+6. **Cho** An nộp đã quá 60 phút hoặc máy đó đã nhận bài của lớp khác, **khi** GV bấm Trả bài, **thì** kết quả không tự gửi về máy đó, và GV được gợi ý mở nhận theo tên.
+7. **Cho** GV sửa điểm sau khi trả, **khi** xem bảng, **thì** dòng ghi "Đã sửa, chưa trả lại".
+8. **Cho** GV cần nộp điểm, **khi** bấm Xuất bảng điểm, **thì** có file Excel đủ cả em chưa nộp.
+
+### US-9. Bản nháp và kho bài mẫu (P2)
+
+**Thử riêng:** chỉ cần Console, không cần máy HS.
+
+1. **Cho** GV đang soạn dở, **khi** Console bị tắt đột ngột rồi mở lại, **thì** bản nháp còn, thiếu nhiều nhất 3 giây gõ cuối.
+2. **Cho** có ba bản nháp, **khi** mở một bản và giao, **thì** bản đó thành bài đã giao, hai bản kia còn nguyên.
+3. **Cho** file kèm của bản nháp nằm ở USB đã rút, **khi** mở bản nháp, **thì** file đó ghi "không tìm thấy" và nút giao bị khóa tới khi bỏ hoặc chọn lại.
+4. **Cho** một bài đã giao, **khi** GV cất thành bài mẫu, **thì** kho có tên, hướng dẫn, file kèm, và không có tên HS, máy hay bài nộp.
+5. **Cho** năm sau dạy lại, **khi** GV chọn bài mẫu, **thì** form mở với đủ nội dung. Sửa trong form không đổi bài mẫu.
+
 ## 6. Yêu cầu chức năng
 
-Cột Đợt: A chỉ cập nhật Console, B và C cần cài lại máy HS (xem `plan.md`).
+Cột Đợt: A và E chỉ cập nhật Console. B, C, D cần cài lại máy HS (xem `plan.md`).
 
 ### Màn hình
 
@@ -221,21 +285,26 @@ Cột Đợt: A chỉ cập nhật Console, B và C cần cài lại máy HS (xe
 | FR-030 | Bảng PHẢI có mọi máy nhận và mọi máy đã nộp, với cột: Máy, Học sinh, Trạng thái, Lúc, File, Mã kiểm tra. | A |
 | FR-031 | Trạng thái PHẢI theo bảng ưu tiên ở `data-model.md` mục 4, tính tại một nơi duy nhất, dùng chung cho màn hình và báo cáo Excel. | A |
 | FR-032 | Dòng PHẢI cập nhật trong 2 giây sau khi có bài nộp hoặc kết quả giao, và giữ nguyên dòng đang chọn, vị trí cuộn. | A |
-| FR-033 | Chi tiết PHẢI có dải số liệu: Đã nhận, Đã nộp, Nộp trễ, Chưa nộp, Có lỗi. Bấm một số thì bảng lọc theo nhóm đó. | A |
+| FR-033 | Chi tiết PHẢI có dải số liệu: Đã nhận, Đã nộp, Nộp muộn, Chưa nộp, Có lỗi. Bấm một số thì bảng lọc theo nhóm đó. | A |
 | FR-034 | GV PHẢI xem được mọi lần nộp của một máy và mở thư mục từng lần. Nhấp đúp một dòng mở thư mục lần mới nhất. | A |
 | FR-035 | GV PHẢI mở được thư mục bài nộp của cả bài. | A |
 | FR-036 | Trạng thái trực tuyến và các thao tác tới máy PHẢI chỉ áp dụng khi phòng đang mở là phòng của bài. Bài cũ không ghi phòng thì coi như thuộc phòng đang mở. | A |
+| FR-037 | Trạng thái Nộp muộn PHẢI ghi số phút muộn so với hạn hiện hành, làm tròn lên. Từ 60 phút ghi giờ và phút, từ 24 giờ ghi số ngày. | A |
+| FR-038 | Quá hạn mà chưa nộp thì trạng thái PHẢI là "Chưa nộp, quá hạn", để phân biệt với bài còn giờ. | A |
 
 ### Thu và nhắc
 
 | Mã | Yêu cầu | Đợt |
 | --- | --- | --- |
-| FR-040 | Không chọn dòng nào thì Thu bài PHẢI nhắm tới mọi máy trực tuyến đã nhận bài và chưa nộp. Có chọn dòng thì nhắm tới các máy đang chọn, kể cả máy đã nộp. | A |
+| FR-040 | Không chọn dòng nào thì Thu bài PHẢI nhắm tới mọi máy trực tuyến đã nhận bài và chưa nộp. Có chọn dòng thì nhắm tới các máy đang chọn, kể cả máy đã nộp. Từ đợt C, máy có em đã chọn tên mà chưa đứng tên lần nộp nào cũng tính là chưa nộp. | A, C |
 | FR-041 | Trước khi thu, hệ thống PHẢI hỏi lại, ghi số máy và số máy bị bỏ qua vì không trực tuyến. | A |
 | FR-042 | Máy đang thu PHẢI hiện "Đang thu". Sau 5 phút không có kết quả thì hiện "Lỗi thu: quá giờ". | A |
 | FR-043 | Lỗi từ lệnh thu PHẢI hiện trên dòng của máy đó. | A |
 | FR-044 | Thu thêm KHÔNG ĐƯỢC ghi đè hay xóa lần nộp trước. | A |
 | FR-045 | Nhắc nộp bài PHẢI gửi tin nhắn tới các máy trực tuyến đã nhận mà chưa nộp. GV sửa được nội dung trước khi gửi. | A |
+| FR-046 | Khi tới hạn, Console PHẢI gửi thông báo hết giờ trong 5 giây tới các máy trực tuyến đã nhận mà chưa nộp. Từ đợt C gồm cả máy còn em chưa nộp. | A |
+| FR-047 | Mỗi hạn chỉ báo một lần cho mỗi bài. Đặt lại hạn thì hạn mới được báo. Console mở lại sau hạn quá 2 phút thì KHÔNG báo bù. | A |
+| FR-048 | Nội dung thông báo PHẢI nói rõ em còn nộp được (bị tính nộp muộn) hay bài sẽ đóng sau 30 giây. | A |
 
 ### Đóng, gia hạn, xóa
 
@@ -245,7 +314,7 @@ Cột Đợt: A chỉ cập nhật Console, B và C cần cài lại máy HS (xe
 | FR-051 | Bài đã đóng PHẢI từ chối bài tự nộp. Máy HS PHẢI hiện "giáo viên không còn nhận bài này", kể cả Agent bản cũ. | A |
 | FR-052 | Bài đã đóng PHẢI vẫn nhận bài GV thu, nếu GV đã yêu cầu thu máy đó trong 10 phút gần nhất. | A |
 | FR-053 | Bài bật tự đóng PHẢI đóng sau hạn 30 giây, tính theo giờ máy GV, không phụ thuộc Console có đang mở lúc đó. 30 giây là để bài nộp sát giờ kịp truyền xong. | A |
-| FR-054 | GV PHẢI đặt lại được hạn của bài đang nhận. Nộp trễ PHẢI tính lại theo hạn mới. | A |
+| FR-054 | GV PHẢI đặt lại được hạn của bài đang nhận. Nộp muộn PHẢI tính lại theo hạn mới. | A |
 | FR-055 | Xóa bài PHẢI hỏi lại và nói rõ thư mục bài nộp không bị xóa. Bản ghi chuyển vào nơi lưu bài đã xóa. Bản chép file kèm bị xóa. | A |
 | FR-056 | Không xóa được bài khi đang giao hoặc đang thu bài đó. | A |
 
@@ -283,6 +352,53 @@ Cột Đợt: A chỉ cập nhật Console, B và C cần cài lại máy HS (xe
 | FR-085 | GV PHẢI gán được một lần nộp cho HS khác. Việc này ghi vào nhật ký và không đổi tên thư mục đã lưu. | C |
 | FR-086 | HS trùng họ tên trong lớp PHẢI phân biệt được bằng số thứ tự. Máy HS KHÔNG ĐƯỢC nhận mã học sinh hay ngày sinh. | C |
 | FR-087 | Báo cáo Excel PHẢI có cả HS chưa nộp khi bài có danh sách. | C |
+| FR-088 | Khi nộp và khi chọn tên, HS PHẢI ghi được một hoặc hai người nộp. Người thứ hai là tùy chọn. KHÔNG ĐƯỢC trùng một người hai lần. | C |
+| FR-089 | Mỗi người nộp của một lần nộp PHẢI nhận cùng trạng thái, số phút muộn, file và mã kiểm tra của lần nộp đó. | C |
+| FR-090 | Hai HS chung máy nộp hai bài riêng thì mỗi em PHẢI có trạng thái riêng. Em không đứng tên lần nộp nào PHẢI hiện "Chưa nộp". | C |
+| FR-091 | Bảng theo máy PHẢI hiện đủ tên các em đã chọn tên hoặc đã nộp ở máy đó, và ghi rõ em nào nộp muộn. | C |
+| FR-092 | Bài GV thu PHẢI đứng tên các em đã chọn tên trên máy đó mà chưa nộp. Nếu các em đó đều đã nộp thì đứng tên tất cả. | C |
+
+### Chấm và trả bài
+
+| Mã | Yêu cầu | Đợt |
+| --- | --- | --- |
+| FR-100 | GV PHẢI chấm được từng HS khi bài có danh sách, từng máy khi bài không có danh sách. Chấm được cả em chưa nộp. | D |
+| FR-101 | Điểm PHẢI từ 0 đến 10, tối đa hai chữ số lẻ, nhận cả dấu phẩy và dấu chấm. Được để trống điểm nếu có nhận xét hoặc file chữa. | D |
+| FR-102 | Hai em nộp chung thì mặc định PHẢI nhận cùng điểm, nhận xét và file chữa. GV PHẢI tách riêng được từng em. | D |
+| FR-103 | Điểm và nhận xét PHẢI tự lưu khi rời ô, khi sang em khác và khi rời trang. | D |
+| FR-104 | Kết quả chấm PHẢI gắn với lần nộp được chấm. Có lần nộp mới hơn thì PHẢI báo "Có bài mới sau khi chấm" và giữ điểm cũ. | D |
+| FR-105 | Mỗi dòng PHẢI có trạng thái chấm: Chưa chấm, Đã chấm, Đã trả, Đã sửa chưa trả lại, Lỗi trả. Lọc được theo trạng thái này. | D |
+| FR-106 | GV PHẢI đính kèm được file đã chữa: tối đa 5 file, tổng 50 MB, chép vào kho riêng lúc chọn. | D |
+| FR-107 | HS KHÔNG ĐƯỢC thấy điểm, nhận xét, file chữa trước khi GV bấm trả bài. | D |
+| FR-108 | Trước khi trả, hệ thống PHẢI hỏi lại và ghi: số em sẽ nhận ngay, số em chưa nhận được và lý do, số em chưa chấm. | D |
+| FR-109 | Một máy HS chỉ được nhận kết quả của các em nhận bài trên máy đó. Hai em nộp chung mà cùng kết quả thì hiện chung, khác kết quả thì mỗi em một phần có tên. | D |
+| FR-110 | Trả ngay về máy em đó nộp gần nhất chỉ được phép khi: lần nộp đó trong 60 phút gần nhất, máy trực tuyến, đúng phòng, và máy chưa nhận bài của lớp khác kể từ lần nộp. Máy HS PHẢI hiện tên người nhận trước, bấm Xem mới thấy điểm. | D |
+| FR-111 | Buổi khác hoặc máy khác, GV PHẢI mở được nhận bài theo tên: máy trong phòng hiện danh sách các em đã được chấm, HS chọn tên thì chỉ máy đó hiện kết quả của em đó. Chỉ dùng cho bài có danh sách. | D |
+| FR-112 | Khi nhận theo tên, mỗi em chỉ nhận trên một máy tại một thời điểm. GV PHẢI thấy em nào nhận ở máy nào và gỡ được lượt chọn nhầm. Một máy nhận được cho hai em. | D |
+| FR-113 | Điểm và nhận xét KHÔNG ĐƯỢC ghi xuống đĩa máy HS. File chữa chỉ được lưu khi HS bấm lưu. Đóng cửa sổ thì bản tạm bị xóa. | D |
+| FR-114 | Kết quả trả từng em PHẢI được lưu trên máy GV. Trả lỗi thì hiện lý do và trả lại được. | D |
+| FR-115 | GV PHẢI xuất được bảng điểm Excel của một bài: STT, họ tên, máy, trạng thái nộp, số phút muộn, điểm, nhận xét. Báo cáo Excel chung có thêm cột Điểm và Nhận xét. | D |
+| FR-116 | Chấm, sửa điểm, trả bài PHẢI ghi nhật ký: bài, em, điểm cũ, điểm mới. Không ghi nội dung nhận xét. | D |
+| FR-117 | Xóa bài đã chấm PHẢI cảnh báo số em đã chấm. Điểm đi theo bản ghi bài đã xóa. | D |
+| FR-118 | Máy HS chưa có bản mới thì KHÔNG ĐƯỢC gửi kết quả tới. Hộp hỏi ở FR-108 ghi lý do "máy cần cài bản mới". | D |
+
+### Bản nháp và kho bài mẫu
+
+| Mã | Yêu cầu | Đợt |
+| --- | --- | --- |
+| FR-120 | Form có nội dung PHẢI tự lưu thành bản nháp trong 3 giây sau thay đổi cuối. Form chưa ai sửa gì thì không tạo bản nháp. | E |
+| FR-121 | GV PHẢI có nhiều bản nháp cùng lúc, xem ở bộ lọc "Bản nháp" trong danh sách bài, mở và xóa được từng bản. | E |
+| FR-122 | Mở bản nháp PHẢI đủ mọi ô của form, trừ phạm vi máy, vốn tính lại theo máy trực tuyến. Hạn dạng "đến giờ" đã qua thì để trống và báo. | E |
+| FR-123 | Bản nháp lưu đường dẫn file kèm, không chép file. File không còn thì PHẢI ghi rõ và khóa nút giao. | E |
+| FR-124 | Giao thành công thì bản nháp đó PHẢI bị xóa. Tạo bài lỗi thì bản nháp còn nguyên. | E |
+| FR-125 | Từ đợt E, Hủy form PHẢI hỏi: giữ bản nháp hay bỏ. Mặc định là giữ. Thay cho câu hỏi của FR-008. | E |
+| FR-130 | GV PHẢI cất được bài mẫu từ form đang soạn và từ bài đã giao. | E |
+| FR-131 | Bài mẫu PHẢI có: tên, hướng dẫn, file kèm (bản chép), dung lượng nộp, số phút làm bài nếu có, khối và môn (tùy chọn). KHÔNG ĐƯỢC có lớp, máy, HS, bài nộp, điểm. | E |
+| FR-132 | Kho PHẢI tìm được theo tên, lọc theo khối và môn, và ghi dung lượng từng bài. | E |
+| FR-133 | Dùng bài mẫu PHẢI mở form có sẵn nội dung. Sửa trong form không đổi bài mẫu. | E |
+| FR-134 | GV PHẢI sửa và xóa được bài mẫu. Xóa thì chuyển vào thư mục "Đã xóa" và lấy lại được. | E |
+| FR-135 | Tên bài mẫu trùng thì PHẢI hỏi: thay bản cũ, hoặc cất thành bản riêng. Thay thì bản cũ vào "Đã xóa". | E |
+| FR-136 | Bài mẫu hỏng hoặc thiếu file PHẢI bị đánh dấu, không làm hỏng cả kho. | E |
 
 ## 7. Giới hạn
 
@@ -298,6 +414,13 @@ Cột Đợt: A chỉ cập nhật Console, B và C cần cài lại máy HS (xe
 | Danh sách lớp | tối đa 200 HS | đang có |
 | Gửi song song | 5 máy | đang có |
 | Tên lớp | tối đa 40 ký tự | mới, theo Quản lý lớp học |
+| Người nộp một lần | 1 đến 2 HS | mới, theo yêu cầu của Andy |
+| Điểm | 0 đến 10, hai chữ số lẻ | mới |
+| Nhận xét | tối đa 2000 ký tự | mới |
+| Trả thẳng về máy | trong 60 phút sau lần nộp | mới |
+| File đã chữa | tối đa 5 file, tổng 50 MB mỗi em | mới |
+| Bản nháp | tối đa 100 bản | mới |
+| Bài mẫu | tối đa 1000 bài, file kèm như bài thường | mới |
 
 ## 8. Trường hợp biên
 
@@ -316,6 +439,17 @@ Cột Đợt: A chỉ cập nhật Console, B và C cần cài lại máy HS (xe
 | HS xóa thư mục bài rồi GV thu | Lỗi thu: không còn thư mục bài. |
 | Thư mục bài rỗng khi thu | Lỗi thu: chưa có file nào. Không tạo lần nộp rỗng. |
 | Máy chưa được duyệt | Không nằm trong số máy nhận. |
+| Hai em chung máy, một em nộp rồi về | Em kia "Chưa nộp". Máy vẫn được nhắc, được báo hết giờ và thu được. |
+| Em nộp đúng giờ rồi nộp lại sau hạn | Tính theo lần cuối: "Nộp muộn". Các lần nộp vẫn cho thấy lần đúng giờ. |
+| Bình nộp chung với An, rồi tự nộp riêng | Bình theo lần riêng, An theo lần chung. |
+| GV thu sau hạn | "GV thu", không tính nộp muộn, vì không biết em làm xong lúc nào. |
+| HS đang mở cửa sổ khác khi hết giờ | Cửa sổ thông báo nằm trên cùng, như tin nhắn GV hiện nay. |
+| Máy HS tắt lúc hết giờ | Không nhận thông báo. Không gửi bù khi máy bật lại. |
+| Em nghỉ học được GV chấm 0 | Được. Trạng thái nộp vẫn "Chưa nộp". |
+| Trả bài khi máy HS đang trong ca thi | Không gửi tới máy đang thi. Ghi lý do "đang thi". |
+| HS chọn nhầm tên khi nhận bài | GV gỡ lượt chọn, cửa sổ trên máy đó đóng lại. Nội dung đã lỡ xem thì không rút lại được. |
+| HS đang gửi bài dở đúng lúc hết hạn | Vẫn có thể thấy thông báo hết giờ. Bài tới sau hạn thì tính nộp muộn, kể cả muộn vài giây. |
+| Đĩa đầy khi lưu nháp hoặc điểm | Hiện lỗi ngay trên form hoặc ô chấm, giữ nội dung trên màn hình, thử lại ở lần sửa sau. |
 
 ## 9. Tiêu chí thành công
 
@@ -328,20 +462,35 @@ Cột Đợt: A chỉ cập nhật Console, B và C cần cài lại máy HS (xe
 | SC-005 | Mọi việc làm được ở trang Bài nộp cũ vẫn làm được ở trang mới. | Bảng đối chiếu ở `research.md` mục 2 |
 | SC-006 | Hai lớp nhận bài trùng tên trên một máy: bài thu của lớp sau không có file của lớp trước. | Test đầu-cuối ở đợt B |
 
+| SC-007 | GV nhìn bảng biết đúng em nào, máy nào nộp muộn và muộn bao lâu, kể cả máy có hai em. | `quickstart.md` K13 |
+| SC-008 | Máy HS chưa nộp hiện thông báo trong 5 giây sau hạn. | `quickstart.md` K13 |
+| SC-009 | Chấm một em (chọn, nhập điểm, sang em kế) làm được chỉ bằng bàn phím. | `quickstart.md` K14 |
+| SC-010 | Trong mọi kịch bản trả bài, không máy nào hiện kết quả của em không nhận bài ở máy đó. | Test đợt D, K14, K15 |
+| SC-011 | Tắt ngang Console khi đang soạn: mất tối đa 3 giây gõ cuối. | `quickstart.md` K16 |
+
 SC-001 đến SC-004 là mục tiêu đặt ra, chưa có số đo của bản hiện tại để so.
 
 ## 10. Giả định
 
-- G1. Mỗi máy có một HS tại một thời điểm.
+- G1. Mỗi máy có một hoặc hai HS tại một thời điểm (Andy, 2026-12-23).
 - G2. Một GV dùng một Console. Không có hai Console cùng giữ một bài.
 - G3. HS chọn nhầm tên là lỗi của HS, không cần chặn (Andy chốt ngày 2026-12-21 cho phần thi, áp dụng lại ở đây).
-- G4. GV chấp nhận bài nộp trễ có đánh dấu, trừ khi bật tự đóng.
+- G4. GV chấp nhận bài nộp muộn có đánh dấu, trừ khi bật tự đóng (khớp với yêu cầu đánh dấu nộp muộn của Andy).
 - G5. Máy GV có đủ đĩa cho bản chép file kèm, tối đa 500 MB mỗi bài.
+- G6. Thang điểm 10, giống phần thi.
+- G7. Hai em nộp chung thì thường cùng điểm. Tách riêng là ngoại lệ.
+- G8. Chọn tên không phải đăng nhập. Một em có thể cố ý chọn tên bạn để xem điểm. Phần mềm giảm rủi ro bằng cách mỗi tên một máy và GV thấy ai ở máy nào, không chặn được hẳn.
+- G9. Trong 60 phút sau khi nộp, lớp đó thường còn ngồi ở máy. Con số này là ước đoán, chưa đo ở trường. Đổi tiết mà lớp sau chưa nhận bài nào thì vẫn có thể gửi nhầm chỗ, nên hộp xác nhận hỏi lại và máy HS hiện tên trước, điểm sau.
+- G10. Thông báo hết giờ chỉ gửi khi Console đang mở và máy HS đang kết nối.
 
-G2, G4, G5 chưa được Andy xác nhận. Sai G4 thì đổi mặc định ở FR-014, không ảnh hưởng phần khác.
+G2, G5, G6, G7, G9 chưa được Andy xác nhận riêng.
 
 ## 11. Làm rõ
 
 | Ngày | Câu hỏi | Trả lời |
 | --- | --- | --- |
 | 2026-12-23 | Theo dõi theo học sinh hay chỉ theo máy? | Andy chọn **theo học sinh, làm sau**: US-6, FR-080 đến FR-087 nằm ở đợt C, làm sau khi gom màn hình. |
+| 2026-12-23 | Phạm vi ở mục 2? | Andy: đưa vào chấm điểm, nhận xét, trả bài; đánh dấu máy và học sinh nộp muộn (một máy có thể có hai HS), báo HS khi hết giờ; bản nháp và kho bài mẫu. Phần còn lại đồng ý. |
+| 2026-12-23 | Tự giao cho máy vào sau, tự thu khi hết giờ, hẹn giờ giao? | Hiểu theo lời Andy "sửa lại như sau": ba việc này được thay bằng đánh dấu nộp muộn và thông báo, nên vẫn ngoài phạm vi. |
+| 2026-12-23 | Hai HS chung máy nộp chung hay nộp riêng? | Không hỏi, hỗ trợ cả hai (FR-088 đến FR-090). |
+| 2026-12-23 | Buổi sau HS nhận kết quả bằng cách nào? | Andy chọn **học sinh chọn tên** (FR-111, FR-112). Trong buổi thì vẫn gửi thẳng về máy vừa nộp. |

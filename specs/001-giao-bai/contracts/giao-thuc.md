@@ -2,7 +2,7 @@
 
 Bổ sung cho mục 11 của `docs/protocol.md`. Khi làm xong đợt nào thì chép phần của đợt đó sang `docs/protocol.md`.
 
-**Đợt A không đổi giao thức.** Chỉ dùng lại `assignment.give`, `assignment.collect`, `msg.show`, `submit`, `submit-ack`.
+**Đợt A và E không đổi giao thức.** Chỉ dùng lại `assignment.give`, `assignment.collect`, `msg.show`, `submit`, `submit-ack`.
 
 ## 1. Giao và giao tiếp (A)
 
@@ -13,6 +13,8 @@ Agent 0.2.0 nhận lại một `id` đã có thì chép thêm file "(2)". Vì v�
 ## 2. Mã khả năng mới (B)
 
 `AgentCaps.Assignments2 = "assign2"`, Agent báo trong `hello.caps`. Có mã này nghĩa là Agent hiểu mục 3, 4 và 6.
+
+`AgentCaps.Assignments3 = "assign3"` (đợt D): Agent hiểu mục 11.
 
 Danh sách `caps` bị cắt ở 16 mục (`TeacherServer.cs`, hàm `Snapshot`). Hiện có 4.
 
@@ -60,9 +62,18 @@ public sealed record RosterName(int No, string Name);
 
 - Tối đa 200 mục, tên 1 đến 80 ký tự, `No` từ 1 đến 200 và không trùng. Sai thì `bad-roster`. Tên dài hơn 80 thì Console cắt trước khi gửi.
 - Không gửi mã HS, ngày sinh, `StudentId`.
-- `SubmitMessage` thêm ở cuối `int? StudentNo = null`.
-- Console khớp HS theo thứ tự: `StudentNo` có trong danh sách và tên khớp `QuizNames.Same`; rồi tên khớp đúng một HS. Không được thì để `StudentNo = null`.
-- Bài tự nộp không khớp vào nhóm "Ngoài danh sách". Bài GV thu không khớp vào nhóm "Chưa rõ học sinh".
+- `SubmitMessage` thêm ở cuối `List<Submitter>? Submitters = null`: một hoặc hai người, tên 1 đến 80 ký tự. Sai số lượng, trùng số thứ tự hoặc trùng cả hai tên tự gõ thì Console trả `bad-submitters`. `StudentName` vẫn được điền (`data-model.md` mục 2).
+- `AssignmentArgs` thêm `bool ReportNames = false`, Console mới luôn đặt `true`. Khi có cờ này, mỗi lần HS chọn hoặc đổi tên, Agent gửi thông điệp mới `"assignment-names"`:
+
+```csharp
+public sealed record AssignmentNamesMessage(string AssignmentId, List<Submitter> Names) : Message;
+```
+
+- `assignment-names` nằm sau `IsAuthorized`. Console bỏ qua nếu máy không nhận bài đó hoặc danh sách sai. Agent gửi lại một lần sau mỗi lần kết nối lại cho các bài còn nhớ.
+- Bài không có danh sách thì HS vẫn gõ được một hoặc hai tên.
+- Console khớp từng người nộp: `No` có trong danh sách và tên khớp `QuizNames.Same`; rồi tên khớp đúng một HS. Không được thì đặt `No = null`. Hai người khớp vào cùng một HS thì giữ một.
+- Agent cũ không có `Submitters`: tạo một người từ `StudentName`. Không tự tách chuỗi có dấu cộng hay dấu phẩy, vì dễ tách sai. GV gán hai em bằng tay (FR-085).
+- Bài tự nộp mà không người nào khớp vào nhóm "Ngoài danh sách". Bài GV thu không khớp vào nhóm "Chưa rõ học sinh". Khớp một trong hai thì bài nằm ở dòng em khớp, tên kia nằm ở "Ngoài danh sách".
 
 ## 7. Mã lỗi
 
@@ -79,6 +90,13 @@ public sealed record RosterName(int No, string Name);
 | `too-large` | Agent | thư mục bài vượt `<N>` MB |
 | `empty-folder` | Agent, mới | chưa có file nào trong thư mục bài |
 | `no-folder` | Agent, mới | không còn thư mục bài |
+| `bad-submitters` | Console | tên người nộp không hợp lệ |
+| `too-old` | Console, trả bài | đã nộp quá 60 phút, hãy mở nhận theo tên |
+| `other-class` | Console, trả bài | máy đã nhận bài của lớp khác |
+| `other-room` | Console, trả bài | bài của phòng khác |
+| `in-exam` | Console, trả bài | máy đang thi |
+| `old-version` | Console, trả bài | máy cần cài bản mới |
+| `no-submission` | Console, trả bài | chưa nộp nên không biết máy, hãy mở nhận theo tên |
 | `unknown-command` | Agent | máy học sinh cần cài bản mới |
 | mã khác | | lỗi không rõ (`<mã>`) |
 
@@ -93,6 +111,9 @@ Bảng này nằm trong `AssignmentStatus.ErrorText(code, maxSubmitMB)` ở Core
 | 0.2.0 | Mới (B) | Không gửi `collect-report` vì không có cờ. Trường thêm trong `submit` bị bỏ qua |
 | Mới (C) | 0.2.0 hoặc B | `roster` bị bỏ qua. HS gõ tên, Console khớp theo tên |
 | Mới (C) | Mới (C) | Đủ |
+| Mới (D) | Chưa có `assign3` | Không gửi gói nào ở mục 11. Trả bài ghi `old-version` |
+| Cũ hơn D | Mới (D) | Không có lệnh mở nhận bài nên Agent không gửi `return-pick` |
+| Trước C | Mới (C) | Không có `ReportNames` nên không gửi `assignment-names` |
 
 ## 9. Nhật ký hoạt động
 
@@ -105,4 +126,77 @@ Bảng này nằm trong `AssignmentStatus.ErrorText(code, maxSubmitMB)` ở Core
 | `assignment.due` | `id`, `due` | A |
 | `assignment.remind` | `id`, `machines` | A |
 | `assignment.delete` | `id`, `title`, số lần nộp | A |
-| `assignment.assign-student` | `id`, `submission`, `studentNo` | C |
+| `assignment.due-notice` | `id`, `due`, `machines` | A |
+| `assignment.assign-student` | `id`, `submission`, `students` (số thứ tự) | C |
+| `assignment.grade` | `id`, `key`, `old`, `new` (điểm), `commentChanged`, `filesChanged` | D |
+| `assignment.return` | `id`, `key`, `machine`, `revision`, `ok`, `error` | D |
+| `assignment.return-open`, `assignment.return-close` | `id` | D |
+| `assignment.template-save`, `assignment.template-delete` | `id`, `title` | E |
+
+`assignment.grade` ghi một dòng khi GV rời ô, không ghi từng phím. Nội dung nhận xét không bao giờ vào nhật ký.
+
+## 10. Báo hết giờ (A)
+
+Dùng `msg.show` có sẵn, nên Agent 0.2.0 hiện được. Lệnh gửi song song, không gửi lại khi lỗi.
+
+| Bài | Chữ |
+| --- | --- |
+| Còn nhận sau hạn | `Đã hết giờ nộp bài "<tên>". Em nào chưa nộp thì nộp ngay, bài sẽ bị đánh dấu nộp muộn.` |
+| Bật tự đóng | `Đã hết giờ nộp bài "<tên>". Bài đóng nhận sau 30 giây. Em nào chưa nộp được thì báo thầy cô.` |
+
+Console kiểm bằng hẹn giờ 2 giây ở `MainWindow`, chạy cả khi trang Giao bài không mở. Chỉ báo cho bài thuộc phòng đang mở. Không gửi tới máy đang thi.
+
+## 11. Trả bài (D)
+
+Kết quả đi bằng thông điệp thường, **không** bằng lệnh ký. `SendCommandAsync` ghi nguyên `args` vào nhật ký GV, nên nhận xét sẽ nằm vĩnh viễn trong nhật ký. Phần thi đã làm như vậy với `quiz-review`. Đường truyền vẫn là TLS và Agent chỉ nhận từ Console đã xác thực.
+
+```csharp
+// Console → Agent, "assignment-result"
+public sealed record AssignmentResultMessage(string DeliveryId, string AssignmentId, string Title, string? ClassName, List<ResultItem> Items) : Message;
+public sealed record ResultItem(List<string> Names, decimal? Score, string? Comment, List<AssignmentFile> Files);
+
+// Agent → Console, "assignment-result-ack"
+public sealed record AssignmentResultAckMessage(string DeliveryId, bool Ok, string? Error = null) : Message;
+
+// Agent → Console, "return-pick". Rỗng là bỏ chọn
+public sealed record ReturnPickMessage(string AssignmentId, List<int> Nos) : Message;
+
+// Console → Agent, "return-state"
+public sealed record ReturnStateMessage(string AssignmentId, List<int> Mine, List<int> Taken, string? Error = null) : Message;
+```
+
+Lệnh ký: `assignment.return-open` với `ReturnOpenArgs(string AssignmentId, string Title, string? ClassName, List<RosterName> Roster)`, và `assignment.return-close` với `ReturnCloseArgs(string AssignmentId)`. `Roster` chỉ gồm các em đã có kết quả, không kèm điểm.
+
+**Trả thẳng**
+
+1. Console gom kết quả theo máy đích. Hai em cùng lần nộp và cùng kết quả thì một `ResultItem` hai tên, khác kết quả thì hai mục.
+2. Gửi file đã chữa bằng `blob`, rồi `assignment-result`. `Items` từ 1 đến 2 mục.
+3. Agent kiểm đủ file và SHA-256, mở cửa sổ, trả ack. Lỗi thì trả ack `file-incomplete` hoặc `hash-mismatch` và xóa file tạm.
+4. Ack OK: `SetReturned`. Lỗi hoặc quá 60 giây kể từ lúc gửi xong: `SetReturnError`. `DeliveryId` lạ thì bỏ qua.
+
+**Nhận theo tên**
+
+```mermaid
+sequenceDiagram
+    participant GV as Console
+    participant M as Máy học sinh
+    GV->>M: assignment.return-open (tên các em có kết quả)
+    M->>GV: return-pick [12]
+    alt số 12 chưa máy nào giữ
+        GV->>M: return-state mine=[12]
+        GV->>M: blob, assignment-result (chỉ của số 12)
+        M-->>GV: assignment-result-ack
+    else đã có máy giữ
+        GV->>M: return-state error=taken
+    end
+    GV->>M: assignment.return-close
+```
+
+- Console kiểm: phiên đang mở, máy đã duyệt và nằm trong số máy được mời, tối đa hai số, số có trong `Roster` đã gửi. Mã từ chối: `closed`, `taken`, `not-in-roster`, `too-many`.
+- GV gỡ lượt chọn: Console gửi `return-state` với `Mine` rỗng. Agent đóng cửa sổ kết quả và quay về danh sách tên.
+- Máy vào phòng khi phiên đang mở, hoặc mất kết nối rồi vào lại, thì được gửi lại `return-open` và `return-state`.
+- Mất kết nối không tự nhả tên, vì máy có thể vẫn đang hiện kết quả.
+
+**Kiểm ở Agent:** `Items` quá 2, `Names` quá 2, điểm ngoài 0 đến 10, nhận xét quá 2000 ký tự, quá 5 file hoặc 50 MB thì bỏ gói và trả ack `bad-args`. Tên file kiểm như file giao bài.
+
+**File trên máy HS:** nằm ở thư mục tạm của Agent, xóa khi đóng cửa sổ, khi có kết quả khác, và khi Agent khởi động. HS bấm Lưu thì mới chép ra nơi em chọn.
