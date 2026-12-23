@@ -26,7 +26,7 @@ Tên bút là hợp đồng. Mã màu ghi để kiểm tra và để thêm vào 
 
 ## 2. Màu nhấn
 
-`[CẦN LÀM RÕ LR-1]` Tạm dùng: cố định `#1D4ED8` cho cả sáng và tối, WPF-UI tự tính các sắc còn lại.
+Cố định `#1D4ED8` cho cả sáng và tối, WPF-UI tự tính các sắc còn lại.
 
 Hiện `ApplicationThemeManager.Apply` và `SystemThemeWatcher.Watch` được gọi với `updateAccent` mặc định là `true`, nên màu nhấn lấy theo Windows. Muốn cố định thì truyền `false` ở cả bốn chỗ gọi trong `MainWindow.xaml.cs` (hai `Apply`, `ApplySystemTheme`, `Watch`) và gọi `ApplicationAccentColorManager.Apply` với màu trên mỗi lần đổi giao diện.
 
@@ -104,5 +104,5 @@ Ngoài danh sách này thì phải thêm vào đây trước, trong cùng PR, k�
 ## 7. Sáng, tối
 
 - Console có Sáng, Tối, Theo Windows, đổi ngay khi đang mở. Màn hình phải đúng ngay sau khi đổi, không cần mở lại (FR-011).
-- Agent chỉ có giao diện sáng `[CẦN LÀM RÕ LR-4]`. Vẫn dùng bút, không ghi màu, để sau này bật được giao diện tối.
+- Agent chỉ có giao diện sáng (LR-4). Vẫn dùng bút, không ghi màu, để sau này bật được giao diện tối.
 - Kiểm tương phản ở bốn nền: thẻ, dòng bảng thường, dòng xen kẽ, dòng đang chọn.

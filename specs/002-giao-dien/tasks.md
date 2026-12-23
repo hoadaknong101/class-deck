@@ -21,7 +21,7 @@ Làm theo thứ tự. Xong thì đổi `[ ]` thành `[x]` trong cùng commit. Ch
   - Xong khi: chụp ca thi đang chạy ở sáng và tối, có một dòng cảnh báo và một dòng đang chọn, đọc được hết.
 - [ ] **T005** Thay `FindResource("…Brush")` bằng `SetResourceReference` ở các file Exams của Console. (FR-011)
   - Xong khi: mở từng cửa sổ, đổi sáng sang tối, chữ đổi theo ngay.
-- [ ] **T006** Cố định màu nhấn theo `mau-sac.md` mục 2. Chỉ làm khi LR-1 chọn như đề xuất. (FR-010)
+- [ ] **T006** Cố định màu nhấn theo `mau-sac.md` mục 2. (FR-010)
   - Xong khi: đặt Windows màu hồng, mở Console ở Sáng, Tối, Theo Windows, đổi qua lại, nút lọc vẫn xanh.
 
 ## Đợt C. Gom kiểu
@@ -36,5 +36,5 @@ Làm theo thứ tự. Xong thì đổi `[ ]` thành `[x]` trong cùng commit. Ch
 
 ## Đợt D. Câu chữ
 
-- [ ] **T012** Thống nhất từ theo `cau-chu.md` sau khi LR-2, LR-3 chốt. Không đổi tên thư mục, tên file, khóa JSON đã lưu trên máy (ví dụ `C:\QLPM\Tệp từ giáo viên`). (FR-050 đến FR-054)
+- [ ] **T012** Thống nhất từ theo `cau-chu.md`. Phần gọi giáo viên đợi LR-5 chốt. Không đổi tên thư mục, tên file, khóa JSON đã lưu trên máy (ví dụ `C:\QLPM\Tệp từ giáo viên`). (FR-050 đến FR-054)
   - Xong khi: test hiện có vẫn xanh. Test nào so chuỗi hiển thị thì sửa theo và ghi trong PR.

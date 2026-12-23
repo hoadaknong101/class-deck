@@ -43,7 +43,7 @@ Trường học không cập nhật mọi máy cùng lúc, nên Console mới g�
 - Bảng PHẢI dùng kiểu chung trong `App.xaml` (`TableHeader`, `DataGrid` mặc định) và bút `Table*`, `Tag*` của `Common/TableTheme.cs`. KHÔNG ĐƯỢC ghi cứng màu trong bảng.
 - Nút theo vai trò: `SuccessButton` để thêm, tạo mới; `DangerButton` để xóa; `PrimaryButton` cho hành động chính. Nút khác dùng kiểu mặc định.
 - Hộp thoại PHẢI dùng `QLPM.Ui.FluentMessageBox` (xóa dùng `Kind.Danger`). KHÔNG ĐƯỢC dùng `MessageBox` của Windows. Hộp chọn file của Windows được phép.
-- Màn hình PHẢI đọc được ở giao diện sáng và tối, và ở cửa sổ rộng 1100 px.
+- Màn hình Console PHẢI đọc được ở giao diện sáng và tối, và ở cửa sổ rộng 1100 px. Màn hình máy HS chỉ có giao diện sáng.
 - Trạng thái PHẢI có chữ, không chỉ phân biệt bằng màu hay ký hiệu.
 
 ## VII. Luật nghiệp vụ nằm ở Core và có test
@@ -63,4 +63,4 @@ Trường học không cập nhật mọi máy cùng lúc, nên Console mới g�
 
 Chỉ sửa khi Andy đồng ý. Tăng số bản: số đầu khi bỏ hoặc đảo nguyên tắc, số giữa khi thêm nguyên tắc, số cuối khi sửa câu chữ. Sau khi sửa, rà lại các đặc tả đang làm dở.
 
-**Bản**: 1.0.0 · **Lập ngày**: 2026-12-23 · **Trạng thái**: chờ Andy duyệt
+**Bản**: 1.0.1 · **Lập ngày**: 2026-12-23 · **Trạng thái**: chờ Andy duyệt

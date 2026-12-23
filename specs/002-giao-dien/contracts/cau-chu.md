@@ -4,9 +4,9 @@
 
 | Dùng | Không dùng |
 | --- | --- |
-| file `[CẦN LÀM RÕ LR-3]` | tệp |
-| em (nói với học sinh) `[CẦN LÀM RÕ LR-2]` | bạn, các bạn |
-| anh/chị (nói với giáo viên), hoặc bỏ chủ ngữ | bạn, thầy/cô |
+| file | tệp |
+| em (nói với học sinh) | bạn, các bạn |
+| anh/chị (nói với giáo viên), hoặc bỏ chủ ngữ `[CẦN LÀM RÕ LR-5]` | bạn, thầy/cô |
 | muộn | trễ |
 | máy trực tuyến | máy online, máy đang bật |
 | Hủy | Huỷ, Cancel, Bỏ qua |

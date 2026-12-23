@@ -23,13 +23,13 @@ Không dùng test này để thay việc xem ảnh chụp.
 
 | Nguyên tắc | Kết quả |
 | --- | --- |
-| I. Đặc tả có trước | Đạt. Bốn điều chưa chốt ghi `[CẦN LÀM RÕ]` |
+| I. Đặc tả có trước | Đạt. Còn LR-5 chưa chốt, ghi `[CẦN LÀM RÕ]` |
 | II đến V | Không đụng tới |
-| VI. Giao diện thống nhất | Chi tiết hóa nguyên tắc này. Riêng máy HS chỉ có giao diện sáng thì chưa đạt, xem LR-4 |
+| VI. Giao diện thống nhất | Đạt. Chi tiết hóa nguyên tắc này |
 | VII. Luật ở Core | Không có luật nghiệp vụ. Đợt C bỏ `Brush` khỏi lớp dữ liệu của màn hình |
 | VIII. Báo đúng | PR ghi rõ ảnh chụp ở giao diện nào, cỡ nào |
 
-Đề nghị sửa constitution, chờ Andy đồng ý: thêm vào nguyên tắc VI câu "Chi tiết ở `specs/002-giao-dien`", và giới hạn yêu cầu sáng, tối cho Console nếu LR-4 chọn như đề xuất. Đặc tả này chưa sửa file đó.
+Theo LR-4, nguyên tắc VI đã giới hạn yêu cầu giao diện tối cho Console (constitution 1.0.1). Còn một đề nghị chờ Andy đồng ý: thêm vào nguyên tắc VI câu "Chi tiết ở `specs/002-giao-dien`".
 
 ## Rủi ro
 

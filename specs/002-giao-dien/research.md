@@ -73,7 +73,7 @@ Trang Giao bài và Bài nộp hiện lệch nhiều (nút thường, emoji). Ha
 
 ## 5. Va chạm giữa các luật có sẵn
 
-- **Constitution VI và Agent.** Luật đòi mọi màn hình đọc được ở sáng và tối, còn `WpfHost.Init` cố định giao diện sáng. Hoặc sửa luật, hoặc làm giao diện tối cho Agent. (LR-4)
+- **Constitution VI và Agent.** Luật đòi mọi màn hình đọc được ở sáng và tối, còn `WpfHost.Init` cố định giao diện sáng. Andy chọn sửa luật. (LR-4)
 - **"Xuất, nhập đều xanh dương" và một nút chính.** Theo đúng quy ước 22/12 thì Thư viện đề có bốn nút xanh dương cùng lúc (Nhập, Nạp gói đề, Xuất, Tổ chức thi), nên không nút nào nổi. FR-041 chỉ là NÊN để không đảo quyết định của Andy.
 - **Tên bút `TagSubject` dùng cho "Đã nộp".** 001 đã chọn vậy. Tên không khớp nghĩa nhưng màu đúng, nên giữ thay vì thêm bút trùng màu.
 - **`TableTheme` coi mọi chế độ tương phản cao là giao diện tối**, kể cả nền trắng. Hiếm gặp, ghi lại để biết, chưa có việc nào trong `tasks.md`.

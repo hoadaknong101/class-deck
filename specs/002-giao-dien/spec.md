@@ -52,7 +52,7 @@ Code mới PHẢI theo cả ba loại sau khi đặc tả được duyệt. Code
 - **FR-010** [Andy, mở rộng] KHÔNG ĐƯỢC ghi cứng màu (`#RRGGBB`, `Brushes.*`, `Color.FromRgb`) cho chữ, nền, viền, ở cả XAML và C#. Dùng bút trong [contracts/mau-sac.md](contracts/mau-sac.md). Ngoại lệ là danh sách ở mục 6 của file đó.
 - **FR-011** [Mới] Bút PHẢI gắn bằng `DynamicResource` trong XAML và `SetResourceReference` trong C#. KHÔNG ĐƯỢC gán kết quả `FindResource("…Brush")`: màu đó đứng yên khi người dùng đổi sáng, tối.
 - **FR-012** [Mới] Bút mới PHẢI có đủ giá trị sáng và tối trong `Common/TableTheme.cs`, và giá trị sáng trong `App.xaml`.
-- **FR-013** [Mới] Chữ PHẢI đạt tương phản 4,5:1 với nền ở cả sáng và tối, kể cả trên dòng bảng đang chọn. Icon không có chữ đi kèm và viền của ô nhập PHẢI đạt 3:1. Phần tử bị khóa được miễn.
+- **FR-013** [Mới] Chữ PHẢI đạt tương phản 4,5:1 với nền ở cả sáng và tối (máy HS chỉ cần sáng), kể cả trên dòng bảng đang chọn. Icon không có chữ đi kèm và viền của ô nhập PHẢI đạt 3:1. Phần tử bị khóa được miễn.
 - **FR-014** [Andy] Bảng, nhãn PHẢI dùng bút `Table*`, `Tag*`.
 - **FR-015** [Code] Trạng thái PHẢI đọc được khi bỏ màu đi: luôn có chữ.
 
@@ -99,14 +99,13 @@ Code mới PHẢI theo cả ba loại sau khi đặc tả được duyệt. Code
 
 ## 5. Làm rõ
 
-Đang chờ Andy. Cột giữa là cách đặc tả tạm dùng, đổi ý thì chỉ sửa chỗ ghi ở cột cuối.
-
-| Mã | Câu hỏi | Tạm dùng, vì sao | Sửa ở |
+| Mã | Câu hỏi | Kết quả | Ghi ở |
 | --- | --- | --- | --- |
-| LR-1 | `[CẦN LÀM RÕ]` Màu nhấn (nút lọc đang chọn, công tắc, vạch menu) theo màu Windows của từng máy hay cố định xanh QLPM? | Cố định `#1D4ED8`. Hiện màu này theo Windows: máy để Windows màu hồng thì nút lọc hồng còn nút Lưu vẫn xanh | `mau-sac.md` mục 2, T006 |
-| LR-2 | `[CẦN LÀM RÕ]` Gọi học sinh là "em" hay "bạn"? Hiện máy HS dùng lẫn cả hai | "em" với học sinh, "anh/chị" với giáo viên. Đặc tả 001 đã viết vậy, còn Console hiện gọi giáo viên là "bạn" 4 chỗ, "anh/chị" 1 chỗ | `cau-chu.md` mục 1, T012 |
-| LR-3 | `[CẦN LÀM RÕ]` "file" hay "tệp"? Hiện dùng lẫn | "file". Đang chiếm khoảng 7 trên 10 chỗ, và 001 dùng "file" | `cau-chu.md` mục 1, T012 |
-| LR-4 | `[CẦN LÀM RÕ]` Máy HS có cần giao diện tối không? Constitution VI đòi mọi màn hình đọc được ở cả hai, nhưng Agent chỉ có giao diện sáng | Agent chỉ sáng. Muốn giữ thì sửa nguyên tắc VI thành "màn hình Console" | FR-013, constitution |
+| LR-1 | Màu nhấn (nút lọc đang chọn, công tắc, vạch menu) theo màu Windows của từng máy hay cố định xanh QLPM? | Cố định `#1D4ED8` (Andy, 2026-12-23) | `mau-sac.md` mục 2, T006 |
+| LR-2 | Gọi học sinh là "em" hay "bạn"? | "em" (Andy, 2026-12-23) | `cau-chu.md` mục 1, T012 |
+| LR-3 | "file" hay "tệp"? | "file" (Andy, 2026-12-23) | `cau-chu.md` mục 1, T012 |
+| LR-4 | Máy HS có cần giao diện tối không? | Không, chỉ giao diện sáng. Nguyên tắc VI của constitution đã sửa theo, bản 1.0.1 (Andy, 2026-12-23) | FR-013, constitution |
+| LR-5 | `[CẦN LÀM RÕ]` Gọi giáo viên là "anh/chị" hay "bạn"? Console hiện gọi "bạn" 4 chỗ, "anh/chị" 1 chỗ | Tạm dùng "anh/chị" hoặc bỏ chủ ngữ, như đặc tả 001 | `cau-chu.md` mục 1, T012 |
 
 ## 6. Tiêu chí thành công
 
