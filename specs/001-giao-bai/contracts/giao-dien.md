@@ -1,6 +1,6 @@
 # Hợp đồng giao diện: Giao bài
 
-Chữ trong bảng là chữ hiển thị chính xác. Quy ước chung ở nguyên tắc VI của constitution.
+Chữ trong bảng là chữ hiển thị chính xác. Quy ước chung ở nguyên tắc VI của constitution và [002-giao-dien](../../002-giao-dien/spec.md).
 
 ## 1. Menu
 

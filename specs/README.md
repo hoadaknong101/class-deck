@@ -7,6 +7,7 @@ Mỗi tính năng một thư mục `specs/<số 3 chữ số>-<tên-ngắn>/`. B
 | Số | Tính năng | Trạng thái |
 | --- | --- | --- |
 | [001](001-giao-bai/spec.md) | Giao bài: gom Giao bài và Bài nộp vào một màn hình, nộp muộn, chấm và trả bài, bản nháp, bài mẫu | Đã duyệt (Andy, 2026-12-23), chưa bắt đầu code |
+| [002](002-giao-dien/spec.md) | Quy tắc giao diện cho mọi màn hình: màu, chữ, bố cục, thành phần, câu chữ | Bản nháp, chờ Andy duyệt |
 
 Trạng thái đi theo thứ tự: Bản nháp, Đã duyệt, Đang làm, Xong. Chỉ Andy chuyển sang Đã duyệt.
 
@@ -23,6 +24,8 @@ Trạng thái đi theo thứ tự: Bản nháp, Đã duyệt, Đang làm, Xong. 
 | `quickstart.md` | Thử bằng tay thế nào? | |
 
 Các file mâu thuẫn nhau thì `spec.md` đúng. Constitution đứng trên `spec.md`.
+
+Riêng 002 áp dụng cho mọi màn hình. Phần giao diện của đặc tả khác chỉ ghi điều riêng của tính năng. Khác với 002 thì phải nói rõ là ngoại lệ và lý do.
 
 ## Quy trình
 
