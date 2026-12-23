@@ -10,7 +10,8 @@ Dự án làm theo Spec-Driven: đặc tả có trước, code làm theo đặc 
 2. Đọc [specs/README.md](specs/README.md) để biết quy trình và tìm thư mục đặc tả của tính năng.
 3. Đọc trong thư mục đó theo thứ tự: `spec.md`, `plan.md`, `research.md`, `data-model.md`, `contracts/`, `tasks.md`, `quickstart.md`.
 4. Làm từng việc trong `tasks.md` theo thứ tự, đánh dấu `[x]` khi việc đó đạt điều kiện "Xong khi".
-5. Code và đặc tả lệch nhau thì dừng lại. Sửa đặc tả trước (hoặc hỏi Andy nếu là thay đổi hành vi), rồi mới sửa code.
+5. Việc có đụng tới giao diện thì đọc thêm [specs/002-giao-dien](specs/002-giao-dien/spec.md) trước khi viết XAML, và kiểm theo [quickstart.md](specs/002-giao-dien/quickstart.md) của nó trước khi mở PR.
+6. Code và đặc tả lệch nhau thì dừng lại. Sửa đặc tả trước (hoặc hỏi Andy nếu là thay đổi hành vi), rồi mới sửa code.
 
 Sửa lỗi nhỏ không đổi hành vi đã đặc tả thì không cần tạo đặc tả mới.
 
@@ -47,6 +48,7 @@ Trên Linux, phần lớn `EndToEndTests` và vài test về tên file, đườn
 
 ## Quy ước hay bị quên
 
+- Giao diện: không ghi cứng màu, không tự tạo kiểu khi đã có kiểu chung. Tra ở [màu](specs/002-giao-dien/contracts/mau-sac.md), [thành phần](specs/002-giao-dien/contracts/thanh-phan.md), [câu chữ](specs/002-giao-dien/contracts/cau-chu.md).
 - Chữ trên giao diện, chú thích code, commit và PR viết tiếng Việt có dấu.
 - Một số file có BOM UTF-8. Giữ nguyên mã hóa và kiểu xuống dòng của file đang sửa.
 - Thêm kiểu thông điệp mới thì bên bản cũ sẽ **ngắt kết nối** khi nhận nó. Xem nguyên tắc III của constitution.
