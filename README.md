@@ -38,6 +38,7 @@ installer/         Hai trình cài Inno Setup (Giáo viên, Học sinh), xem ins
 tools/             build, ký mã, script cài và gỡ máy HS bằng tay, firewall máy GV, máy ảo thử nghiệm
 docs/protocol.md   Đặc tả giao thức và giới hạn đã biết
 docs/ban-giao/     Tài liệu hướng dẫn cài đặt để bàn giao (Word)
+specs/             Đặc tả tính năng theo Spec-Driven, xem specs/README.md. AI Agent đọc AGENTS.md trước
 ```
 
 NuGet cache nằm trong `.nuget/` của repo (cấu hình ở `nuget.config`) để khỏi chiếm ổ C:.
