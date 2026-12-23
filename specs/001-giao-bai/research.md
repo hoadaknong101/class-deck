@@ -60,7 +60,7 @@ Cột "Chắc tới đâu": *Đã chạy* là có thử, *Đọc code* là suy t
 - **Đã loại:** hai tab "Giao" và "Nộp" trong một trang. Chỉ đổi chỗ sự chia đôi, GV vẫn phải tự chuyển.
 - **Đã loại:** form là cửa sổ riêng. Che bảng theo dõi và không giữ được nội dung khi GV cần nhìn Phòng máy.
 
-### Q2. Chia ba đợt, đợt đầu không cần cài lại máy HS
+### Q2. Chia đợt, đợt đầu không cần cài lại máy HS
 
 - **Vì sao:** cài lại cả phòng máy là phần tốn công nhất với trường. Yêu cầu gốc làm xong được chỉ bằng Console.
 - **Cái giá:** sau đợt A, P2 và P3 chưa hết. P3 được giảm nhẹ bằng hạn chờ 5 phút, P2 thì còn nguyên.
@@ -92,6 +92,36 @@ Cột "Chắc tới đâu": *Đã chạy* là có thử, *Đọc code* là suy t
 - **Vì sao:** nguyên tắc V. HS trùng tên phân biệt bằng số thứ tự.
 - **Khác phần thi:** Thi theo ca so khớp bằng tên (`QuizNames.Same`) nên hai HS trùng tên trong lớp không tách được. Đặc tả này không sửa phần thi.
 
+### Q8. Hai học sinh một máy là một lần nộp có hai người
+
+- **Chọn:** lần nộp mang danh sách một hoặc hai người. Hai em làm riêng thì nộp hai lần.
+- **Đã loại:** ghi tên hai em vào một ô chữ. Console không biết em nào, không đánh dấu muộn từng em được.
+- **Cái giá:** đợt A chưa làm được phần từng em, vì máy HS bản cũ chỉ gửi một ô tên.
+
+### Q9. Báo hết giờ từ Console, không hẹn giờ trên máy HS
+
+- **Vì sao:** chạy ngay ở đợt A với Agent cũ, dùng một đồng hồ, gia hạn thì không phải hủy hẹn ở từng máy.
+- **Cái giá:** Console tắt hoặc máy HS mất mạng lúc đó thì không có thông báo.
+
+### Q10. Kết quả chấm đi bằng thông điệp thường, không bằng lệnh ký
+
+- **Vì sao:** `TeacherServer.SendCommandAsync` (dòng 252) ghi nguyên `args` vào nhật ký, nên nhận xét về HS sẽ nằm trong nhật ký không xóa được. Phần thi cũng gửi điểm bằng `quiz-review`, không ký.
+- **Cái giá:** mất chữ ký từng gói. Agent vẫn chỉ nhận qua TLS từ Console đã xác thực, và gói này chỉ hiện chữ và file, không làm gì khác trên máy.
+
+### Q11. Trả thẳng trong 60 phút, sau đó học sinh chọn tên
+
+- **Vì sao:** máy phòng tin học đổi người mỗi tiết. Gửi theo máy sau khi lớp đã về thì lộ điểm cho lớp khác. Andy chọn cách chọn tên ngày 2026-12-23.
+- **Còn hở:** em cố ý chọn tên bạn thì xem được điểm bạn. Muốn chặn hẳn cần mã riêng cho từng em, và phải phát, quên, cấp lại mã.
+
+### Q12. Bản nháp lưu đường dẫn, bài mẫu chép file
+
+- **Vì sao:** bản nháp tự lưu liên tục, chép file mỗi lần thì tốn đĩa và chậm. Bài mẫu dùng lại sau nhiều tháng nên phải giữ bản riêng.
+- **Đã loại:** dùng chính bài đã giao làm mẫu. Xóa bài thì mất mẫu, và bài có dữ liệu HS.
+
+### Q13. Điểm nằm trong bản ghi bài, không nối vào Tiến bộ HS
+
+- **Vì sao:** Tiến bộ HS tính từ kết quả thi trắc nghiệm. Trộn điểm thực hành cho nộp chung hai em vào đó sẽ làm sai ý nghĩa số liệu. Muốn gộp thì cần đặc tả riêng.
+
 ## 5. Điểm yếu của việc gom màn hình
 
 Để Andy cân nhắc khi duyệt:
@@ -100,6 +130,9 @@ Cột "Chắc tới đâu": *Đã chạy* là có thử, *Đọc code* là suy t
 - **Mất lối tắt tới bài nộp.** GV quen mục Bài nộp sẽ tìm không ra ở lần đầu. Mô tả khi rê chuột của mục Giao bài phải nhắc tới bài nộp.
 - **Chưa có số liệu dùng thật.** Repo không có ghi nhận nào về việc GV dùng hai trang này ra sao trong phòng thật. Các tiêu chí SC là mục tiêu, không phải so sánh.
 - **Trùng một phần với Thi theo ca.** Danh sách lớp, chọn tên, theo dõi từng máy đã có bản riêng cho thi. Đợt C dùng lại `ClassBook` và `QuizNames` nhưng không gom hai luồng, vì gom sẽ kéo cả phần thi vào rủi ro.
+- **Phạm vi bản 2 lớn hơn nhiều so với yêu cầu gom màn hình.** Đợt A đủ đáp ứng yêu cầu gốc. Đợt D là một chức năng mới cỡ phần công bố điểm của Thi trắc nghiệm. Nên giao đợt A cho GV dùng trước rồi mới làm tiếp, vì cách họ chấm bài thật có thể khác giả định ở đây.
+- **Chưa biết GV có chấm từng bài thực hành trên máy hay không.** Nếu họ chấm miệng khi đi quanh lớp thì phần file đã chữa ít giá trị.
+- **Nộp chung mà cùng điểm** không cho biết em nào thực sự làm. Phần mềm không giải quyết được việc này.
 
 ## 6. Kiểm chứng môi trường
 

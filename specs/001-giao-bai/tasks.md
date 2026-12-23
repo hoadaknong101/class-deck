@@ -4,11 +4,11 @@
 
 ## Cách dùng
 
-- Làm theo thứ tự số. `[P]` là làm song song được với việc `[P]` liền kề.
+- Làm theo thứ tự xuất hiện trong file. T028, T029 được thêm sau nên số không liền. `[P]` là làm song song được với việc `[P]` liền kề.
 - Việc có chữ **Test** làm trước. Phải thấy test đỏ vì đúng lý do rồi mới viết code.
 - Xong thì đổi `[ ]` thành `[x]` trong cùng commit với code.
 - Kẹt vì đặc tả thiếu hoặc sai thì ghi vào phần "Làm rõ" của `spec.md` rồi hỏi Andy. Không tự chọn.
-- Không bắt đầu đợt sau khi điểm dừng của đợt trước chưa đạt.
+- Không bắt đầu đợt sau khi điểm dừng của đợt trước chưa đạt. Riêng đợt E chỉ cần điểm dừng A.
 - Cột "Nơi chạy" của test: Linux chạy được test Core không dính tên file Windows. Test đầu-cuối cần Windows.
 
 ---
@@ -35,10 +35,11 @@
   - Ca test: đóng thì từ chối tự nộp; đóng mà có yêu cầu thu 9 phút trước thì nhận; 11 phút trước thì từ chối; thu lần hai còn đủ hai lần; file tạm thứ hai không tồn tại thì không còn thư mục dở và không có lần nộp; máy `failed` nộp bài thì thành `delivered`.
 - [ ] **T008** **Test** rồi code `SaveFiles`, `FilePaths`, `AddRecipients`, `SetDelivery`, `MarkCollect`, `SetCollectError`, `Delete`. (FR-019, FR-023, FR-055)
   - Ca test: sửa file gốc sau `SaveFiles` không đổi bản chép; xóa bài thì JSON sang `deleted\`, thư mục nộp còn; `delivered` không xuống `failed`; mở lại sổ không nạp bài trong `deleted\`.
-- [ ] **T009** [P] **Test** rồi code `src/QLPM.Core/Classroom/AssignmentStatus.cs`. (FR-031, FR-033)
+- [ ] **T009** [P] **Test** rồi code `src/QLPM.Core/Classroom/AssignmentStatus.cs`. (FR-031, FR-033, FR-037, FR-038)
   - Một ca `[Theory]` cho mỗi dòng của bảng ở `data-model.md` mục 4, thêm ca "(lần N)", ca đang thu mà đã có bài cũ, và mọi mã lỗi ở `contracts/giao-thuc.md` mục 7.
+  - `LateText`: 1 giây, 7 phút, 59 phút 30 giây, 65 phút, 25 giờ. GV thu sau hạn không phải nộp muộn. Gia hạn thì hết muộn.
 - [ ] **T010** [P] Đổi `src/QLPM.Reports/ReportWorkbook.cs` dùng `AssignmentStatus.Rows`. (FR-031)
-  - Xong khi: test báo cáo cũ xanh, bốn chữ trạng thái cũ giữ nguyên, tên trang vẫn là "Bài nộp". Máy lỗi giao ghi "Lỗi giao: …" thay vì "Chưa nộp".
+  - Xong khi: test báo cáo cũ xanh, chữ "Nộp trễ" thành "Nộp muộn <bao lâu>", tên trang vẫn là "Bài nộp". Máy lỗi giao ghi "Lỗi giao: …" thay vì "Chưa nộp".
 
 ## A2. Gửi và thu
 
@@ -51,6 +52,10 @@
   - Xong khi: T011 xanh trên Windows.
 - [ ] **T013** **Test** tải: 40 máy nộp đồng thời, mỗi máy 3 file, một luồng đọc `Rows` liên tục. (FR-061, SC-003)
   - Xong khi: đủ 40 bài, mỗi thư mục 3 file, không lỗi. Gọi thẳng `Accept`, không cần mạng.
+
+- [ ] **T028** **Test** rồi code `TakeDueNotices` và `NotifyDueAsync`. (FR-046, FR-047, FR-048)
+  - Ca test với `TimeProvider` giả: tới hạn thì trả đúng một lần; gọi hai luồng cùng lúc vẫn một lần; đọc lại từ đĩa không báo lại; gia hạn thì báo ở hạn mới; quá 2 phút thì đánh dấu mà không gửi; bài đã đóng tay thì không gửi; máy đã nộp không nằm trong đích; hai câu chữ khác nhau theo tự đóng.
+  - Xong khi: test xanh, và `TakeDueNotices` lưu xuống đĩa trước khi gửi.
 
 ## A3. Màn hình
 
@@ -71,6 +76,8 @@
 - [ ] **T020** Thao tác: Thu bài, Nhắc, Giao tiếp, Mở thư mục. (FR-017, FR-023 đến FR-025, FR-034, FR-035, FR-040 đến FR-045)
 - [ ] **T021** Thao tác: Đóng, Mở lại, Đặt hạn, Nhân bản, Xem hướng dẫn, Xóa. (FR-026, FR-050 đến FR-056)
 - [ ] **T022** [P] `SubmissionHistoryWindow.cs` cho Các lần nộp. (FR-034)
+- [ ] **T029** Hẹn giờ 2 giây ở `MainWindow` gọi `NotifyDueAsync` với phòng đang mở, bỏ máy đang thi. Dừng khi đóng phòng. (FR-046)
+  - Xong khi: chạy thử hạn 1 phút, trang đang mở là Phòng máy, máy HS vẫn hiện thông báo trong 5 giây. Lỗi gửi không làm dừng hẹn giờ.
 - [ ] **T023** Menu: `Give_Click` chỉ mở trang. Bỏ `GiveButton.IsEnabled`, `SubmissionsButton`, `Submissions_Click`, khóa `submissions` trong `SyncNav`. Xóa bốn file của hai trang cũ và code thừa trong `MainWindow`. (FR-001, FR-002)
   - Xong khi: `git grep -nE "SubmissionsPage|GiveAssignmentPage|SubmissionsButton|\"submissions\"" -- src` không ra gì, và mục 2 của `research.md` đối chiếu đủ.
 
@@ -78,10 +85,10 @@
 
 - [ ] **T024** [P] Cập nhật `docs/protocol.md` mục 11 (đóng nhận bài, giao tiếp, lưu trữ) và `README.md` (Chức năng, bảng Dữ liệu). Kiểm tài liệu Word bàn giao.
 - [ ] **T025** Chạy toàn bộ test trên Windows. So với T001.
-- [ ] **T026** Chạy `quickstart.md` K1 đến K7 bằng một Console và ít nhất một Agent 0.2.0. Chụp trang ở giao diện sáng, tối, và cửa sổ 1100 × 660. Ảnh không có tên HS thật.
+- [ ] **T026** Chạy `quickstart.md` K1 đến K7 và K13 (phần đợt A) bằng một Console và ít nhất một Agent 0.2.0. Chụp trang ở giao diện sáng, tối, và cửa sổ 1100 × 660. Ảnh không có tên HS thật.
 - [ ] **T027** Cập nhật trạng thái ở `specs/README.md`. Mở PR.
 
-**Điểm dừng A:** SC-001, SC-002, SC-003, SC-005 đạt. Một mục menu, không mất chức năng cũ, Agent 0.2.0 vẫn chạy.
+**Điểm dừng A:** SC-001, SC-002, SC-003, SC-005, SC-008 đạt, SC-007 đạt phần theo máy. Một mục menu, không mất chức năng cũ, Agent 0.2.0 vẫn chạy.
 
 ---
 
@@ -118,18 +125,73 @@ Andy đã chọn theo học sinh ngày 2026-12-23 (mục Làm rõ của `spec.md
 
 - [ ] **T050** **Test** rồi code `Roster` trong `AssignmentRecord` và `AssignmentArgs`, `Validate` thêm `bad-roster`. (FR-080, FR-086)
   - Ca test: sửa lớp sau khi giao không đổi bài; JSON gửi máy HS không có `StudentId`, mã, ngày sinh.
-- [ ] **T051** **Test** rồi code khớp HS theo `contracts/giao-thuc.md` mục 6. (FR-083, FR-084, FR-086)
-  - Ca test: hai HS trùng tên có `StudentNo`; trùng tên mà không có số thì không khớp; tên gõ Unicode tổ hợp; số đúng mà tên khác.
-- [ ] **T052** `AssignmentStatus.StudentRows`: một dòng mỗi HS, hai nhóm cuối bảng. (FR-082 đến FR-084)
+- [ ] **T058** **Test** rồi code `Submitter`, `Submitters` trong `SubmitMessage`, `SubmissionRecord`, `ReceivedAssignment`, và mã `bad-submitters`. (FR-088, FR-089)
+  - Ca test: một người, hai người, ba người (từ chối), trùng số, trùng tên gõ tay; `StudentName` ghép đúng; hai tên dài không làm tên thư mục vượt giới hạn; `SubmitMessage` của bản B không có trường mới vẫn được nhận.
+- [ ] **T051**
+  - Ca test: hai HS trùng tên có `No`; trùng tên mà không có số thì không khớp; tên gõ Unicode tổ hợp; số đúng mà tên khác; hai người khớp cùng một HS; "An + Bình" từ Agent cũ không bị tự tách.
+- [ ] **T052** **Test** rồi code `AssignmentStatus.StudentRows`: một dòng mỗi HS, hai nhóm cuối bảng. (FR-082 đến FR-084, FR-089, FR-090)
+  - Ca test: nộp chung và muộn thì hai dòng đều muộn; hai lần nộp riêng trên một máy, một đúng giờ, một muộn; chỉ An đứng tên thì Bình "Chưa nộp"; Bình nộp chung rồi nộp riêng.
   - HS chưa nộp không có máy, nên trạng thái giao từng máy chỉ xem ở Theo máy. Dải số liệu Đã nhận vẫn đếm máy.
-- [ ] **T053** Form gửi `ClassId` và danh sách khi lớp chọn từ `ClassBook` có HS. Lớp gõ tay thì không có danh sách. (FR-080)
-- [ ] **T054** Agent: lưu tên theo bài, ô chọn tên ở `NoticeWindow` và `SubmitWindow`, bài GV thu dùng tên đã chọn. (FR-081)
-- [ ] **T055** Console: nút chuyển Theo học sinh và Theo máy, `Gán cho học sinh…`, nhật ký. (FR-082, FR-085)
+- [ ] **T059** **Test** rồi code `assignment-names`, cờ `ReportNames`, `SetNames`, `NeedsSubmission`. (FR-040, FR-046, FR-091, FR-092)
+  - Ca test: máy chưa duyệt gửi thì bị bỏ; máy không nhận bài gửi thì bị bỏ; không có cờ thì Agent không gửi; kết nối lại thì gửi lại; An nộp một mình, Bình đã chọn tên thì máy vẫn là đích thu, nhắc, báo hết giờ; bài thu sau đó đứng tên Bình.
+- [ ] **T053**
+- [ ] **T054** Agent: lưu người nộp theo bài, ô chọn tên và nút bạn ngồi cùng máy ở `NoticeWindow` và `SubmitWindow`, bài GV thu dùng tên đã chọn theo FR-092. (FR-081, FR-088, FR-092)
+- [ ] **T055** Console: nút chuyển Theo học sinh và Theo máy, cột Học sinh nhiều tên, `Gán cho học sinh…` chọn được một hoặc hai em, nhật ký. (FR-082, FR-085, FR-091)
   - Ở Theo học sinh, Thu bài khi không chọn dòng vẫn nhắm các máy chưa nộp như FR-040. Chọn dòng HS chưa có máy thì bỏ qua và nói rõ.
 - [ ] **T056** Báo cáo Excel có HS chưa nộp. (FR-087)
-- [ ] **T057** Tài liệu, test Windows, `quickstart.md` K11, K12. Mở PR.
+- [ ] **T057** Tài liệu, test Windows, `quickstart.md` K11, K12, K13. Mở PR.
 
-**Điểm dừng C:** US-6 đạt đủ năm kịch bản.
+**Điểm dừng C:** US-6 và US-7 đạt đủ kịch bản, SC-007 đạt.
+
+---
+
+# Đợt D. Chấm và trả bài
+
+Trước khi bắt đầu: hỏi 2 đến 3 GV đã dùng đợt A xem họ chấm bài thực hành thế nào, ghi vào "Làm rõ" của `spec.md`. Khác giả định thì sửa đặc tả trước.
+
+- [ ] **T060** **Test** rồi code kiểu và hàm chấm trong `AssignmentGrades.cs`, `Assignments.cs` theo `data-model.md` mục 8. (FR-100 đến FR-102, FR-104, FR-105)
+  - Ca test: `8,5`, `8.5`, `10`, `10,01`, `-1`, `8,555`, `abc`; nhận xét không điểm; nộp chung ghi cho cả hai; tách riêng thì không; lưu lại giá trị cũ không tăng `Revision`; nộp lại sau khi chấm thì có cờ và điểm còn; chấm em chưa nộp; đọc lại từ đĩa; JSON đợt C không có `Grades` vẫn mở được.
+- [ ] **T061** **Test** rồi code kho file đã chữa. (FR-106)
+  - Ca test: file thứ 6, tổng 51 MB, sửa file gốc sau khi thêm, hai em cùng tên file, bỏ file, xóa bài thì `graded\<id>` chuyển sang `deleted\graded\<id>` cùng bản ghi.
+- [ ] **T062** **Test** rồi code `ReturnTargets`. (FR-109, FR-110, FR-118)
+  - Một ca cho mỗi lý do ở `data-model.md` mục 8, ca đúng 60 phút, ca hai em cùng máy cùng kết quả và khác kết quả.
+- [ ] **T063** **Test** rồi code `ReturnSession`: chọn, tranh chấp, gỡ, đổi tên, hai em một máy. (FR-111, FR-112)
+  - Ca test: hai máy cùng chọn một tên đồng thời, đúng một máy được; ba tên thì từ chối; tên không có kết quả thì từ chối; máy không được mời thì bỏ.
+- [ ] **T064** Thêm `AgentCaps.Assignments3`, hai lệnh, bốn thông điệp theo `contracts/giao-thuc.md` mục 11. (FR-109, FR-111, FR-118)
+  - **Test** tuần tự hóa và kiểm giới hạn từng trường. Danh sách `caps` vẫn dưới 16.
+- [ ] **T065** **Test** đầu-cuối rồi code `ReturnDispatcher.cs` và phần nhận ở `TeacherServer`. (FR-107, FR-110 đến FR-112, FR-114)
+  - Ca test: chỉ máy đích nhận gói; ack lỗi và quá 60 giây thành `Lỗi trả`; sửa điểm trong lúc gửi thành `Đã sửa, chưa trả lại`; máy thiếu `assign3` không nhận gói nào và không bị ngắt kết nối; chấm xong mà chưa trả thì không có gói nào chứa điểm.
+- [ ] **T066** Agent: nhận kết quả, kiểm file, dọn thư mục tạm. (FR-113)
+  - Ca test: sau khi đóng cửa sổ và sau khi khởi động lại, tìm toàn bộ thư mục dữ liệu Agent không thấy chuỗi nhận xét hay file chữa.
+- [ ] **T067** `ResultWindow`, `ReturnPickWindow` ở Agent, nối trong `AgentTray`. (FR-109 đến FR-113)
+- [ ] **T068** `GradePanel` ở Console, cột Điểm và Chấm, lọc, phím tắt. (FR-100 đến FR-106, SC-009)
+  - Xong khi: chấm 5 em liên tiếp không dùng chuột. Tắt Console ngay sau khi rời ô, mở lại vẫn còn điểm.
+- [ ] **T069** Trả bài, Nhận theo tên, gỡ tên, trả lại khi lỗi. (FR-107, FR-108, FR-110 đến FR-112, FR-114, FR-118)
+- [ ] **T070** [P] **Test** rồi code `GradeExcel.cs` và hai cột mới ở `ReportWorkbook.cs`. (FR-115)
+  - Ca test: em chưa nộp có dòng; điểm là số; nhận xét bắt đầu bằng `=` không thành công thức.
+- [ ] **T071** Nhật ký, cảnh báo khi xóa bài có điểm. (FR-116, FR-117)
+  - **Test**: chấm và trả một bài có nhận xét `NHAN-XET-THU`, tìm trong nhật ký không thấy chuỗi đó.
+- [ ] **T072** `docs/protocol.md`, `README.md`, test Windows, `quickstart.md` K14, K15. Mở PR.
+
+**Điểm dừng D:** US-8 đạt đủ tám kịch bản, SC-009, SC-010 đạt.
+
+---
+
+# Đợt E. Bản nháp và kho bài mẫu (chỉ cập nhật Console)
+
+- [ ] **T080** **Test** rồi code `AssignmentDrafts.cs`. (FR-120, FR-121, FR-123)
+  - Ca test: lưu và đọc lại; file nháp hỏng không làm hỏng danh sách; bản thứ 101 bị từ chối; giá trị chưa hợp lệ vẫn lưu được; đang ghi mà tắt ngang thì bản trước còn.
+- [ ] **T081** Nối vào `AssignmentComposer`: chờ 1 giây sau thay đổi cuối rồi lưu, và lưu ngay khi rời trang hoặc đóng Console. (FR-120, FR-122, FR-123, SC-011)
+  - Đang gõ liên tục thì vẫn lưu mỗi 3 giây.
+- [ ] **T082** Danh sách: bộ lọc Bản nháp, mở, xóa. Giao xong xóa nháp. Hộp Hủy mới. (FR-121, FR-124, FR-125)
+  - Xong khi: lỗi đầy đĩa lúc tạo bài thì bản nháp còn. Hộp Hủy cần ba nút, dùng `FluentMessageBox.Choose` của T017.
+- [ ] **T083** **Test** rồi code `AssignmentTemplates.cs`. (FR-130, FR-131, FR-134 đến FR-136)
+  - Ca test: tạo từ bài đã giao có bài nộp và điểm, JSON mẫu không chứa tên máy, lớp, HS; trùng tên; thay bản cũ; xóa rồi lấy lại; thiếu file; sai SHA-256; lỗi chép giữa chừng không để lại thư mục dở; tên bài có ký tự cấm của Windows.
+- [ ] **T084** `TemplatesPanel`: danh sách, tìm, lọc, sửa, xóa, mục đã xóa. (FR-132, FR-134, FR-136)
+- [ ] **T085** Cất thành bài mẫu từ form và từ chi tiết bài. Dùng bài mẫu mở form. (FR-130, FR-133, FR-135)
+- [ ] **T086** Tài liệu: `README.md` (bảng Dữ liệu thêm `C:\QLPM\Bài mẫu`). Test Windows, `quickstart.md` K16, K17. Mở PR.
+
+**Điểm dừng E:** US-9 đạt đủ năm kịch bản, SC-011 đạt.
 
 ---
 
@@ -150,7 +212,9 @@ Andy đã chọn theo học sinh ngày 2026-12-23 (mục Làm rõ của `spec.md
 | FR-032, FR-033 | T009, T019 | K3 |
 | FR-034, FR-035 | T020, T022 | K3 |
 | FR-036 | T003, T019 | K7 |
-| FR-040 đến FR-045 | T007, T012, T020 | K4 |
+| FR-037, FR-038 | T009, T019 | K13 |
+| FR-040 đến FR-045 | T007, T012, T020, T059 | K4 |
+| FR-046 đến FR-048 | T028, T029, T059 | K13 |
 | FR-050 đến FR-056 | T006, T007, T008, T021 | K5 |
 | FR-060 | T002, T003 | K6 |
 | FR-061 | T004, T005, T013 | K8 |
@@ -163,6 +227,19 @@ Andy đã chọn theo học sinh ngày 2026-12-23 (mục Làm rõ của `spec.md
 | FR-076 | T040 | K9 |
 | FR-077 | T033, T034, T041, T043 | K10 |
 | FR-080 đến FR-087 | T050 đến T056 | K11, K12 |
+| FR-088 đến FR-092 | T052, T054, T055, T058, T059 | K13 |
+| FR-100 đến FR-105 | T060, T068 | K14 |
+| FR-106 | T061, T068 | K14 |
+| FR-107, FR-108 | T065, T069 | K14 |
+| FR-109, FR-110 | T062, T064, T065, T067, T069 | K14 |
+| FR-111, FR-112 | T063 đến T065, T067, T069 | K15 |
+| FR-113 | T066, T067 | K15 |
+| FR-114 | T065, T069 | K14 |
+| FR-115 | T070 | K14 |
+| FR-116, FR-117 | T071 | K14 |
+| FR-118 | T062, T064, T065, T069 | K14 |
+| FR-120 đến FR-125 | T080 đến T082 | K16 |
+| FR-130 đến FR-136 | T083 đến T085 | K17 |
 
 # Thứ tự phụ thuộc
 
@@ -177,5 +254,9 @@ flowchart LR
     T016 --> T018 --> T019 --> T020 --> T023
     T019 --> T021 --> T023
     T017 --> T020
-    T022 --> T023 --> A((Điểm dừng A)) --> B((Đợt B)) --> C((Đợt C))
+    T009 --> T028
+    T012 --> T028 --> T029
+    T015 --> T029 --> T023
+    T022 --> T023 --> A((Điểm dừng A)) --> B((Đợt B)) --> C((Đợt C)) --> D((Đợt D))
+    A --> E((Đợt E))
 ```
