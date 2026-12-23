@@ -36,7 +36,6 @@
 1 FR-011 src/QLPM.Agent/Ui/QuizWindow.xaml.cs
 1 FR-048 src/QLPM.Agent/Ui/QuizWindow.xaml.cs
 1 FR-048 src/QLPM.Console/Features/Ai/ChatPage.xaml
-2 FR-048 src/QLPM.Console/Features/Assignments/SubmissionsPage.xaml
 2 FR-048 src/QLPM.Console/Features/Classroom/Map/RoomMapView.xaml
 1 FR-048 src/QLPM.Console/Features/Lessons/LessonPage.xaml
 2 FR-048 src/QLPM.Console/Shell/MainWindow.xaml

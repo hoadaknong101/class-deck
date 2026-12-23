@@ -1,0 +1,151 @@
+namespace QLPM.Core.Classroom;
+
+/// <summary>Nhóm số liệu của một dòng. Một dòng có thể thuộc nhiều nhóm (nộp muộn cũng là đã nộp).</summary>
+[Flags]
+public enum AssignmentGroups { None = 0, Received = 1, Submitted = 2, Late = 4, NotSubmitted = 8, Error = 16 }
+
+/// <summary>Một máy trong bảng theo dõi bài. <see cref="Last"/> là lần nộp mới nhất, <see cref="Attempts"/> là số lần nộp.</summary>
+public sealed record AssignmentRow(string Machine, string Code, string Text, AssignmentGroups Groups, SubmissionRecord? Last, int Attempts);
+
+public sealed record AssignmentCounts(int Total, int Received, int Submitted, int Late, int NotSubmitted, int Error);
+
+/// <summary>
+/// Trạng thái từng máy của một bài, tính ở một nơi duy nhất cho màn hình Giao bài và báo cáo Excel.
+/// Thứ tự ưu tiên theo specs/001-giao-bai/data-model.md mục 4.
+/// </summary>
+public static class AssignmentStatus
+{
+    public const string Collecting = "collecting", CollectFailed = "collect-failed", Collected = "collected", Late = "late", Submitted = "submitted",
+        Sending = "sending", Failed = "failed", Pending = "pending", Overdue = "overdue", NotSubmitted = "not-submitted";
+
+    /// <summary>Yêu cầu thu quá khoảng này mà chưa có bài về thì coi là lỗi.</summary>
+    public static readonly TimeSpan CollectTimeout = TimeSpan.FromMinutes(5);
+
+    public static IReadOnlyList<AssignmentRow> Rows(AssignmentRecord record, DateTimeOffset now, IReadOnlySet<string>? sending = null)
+    {
+        var submissions = record.Submissions.GroupBy(s => s.Machine, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.OrderBy(s => s.ReceivedAt).ToList(), StringComparer.OrdinalIgnoreCase);
+        return record.Machines.Concat(record.Recipients.Select(r => r.Machine)).Concat(submissions.Keys)
+            .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase)
+            .Select(machine => Row(record, machine, submissions.GetValueOrDefault(machine) ?? [], now, sending)).ToList();
+    }
+
+    private static AssignmentRow Row(AssignmentRecord record, string machine, List<SubmissionRecord> submissions, DateTimeOffset now, IReadOnlySet<string>? sending)
+    {
+        var recipient = record.Recipient(machine);
+        var last = submissions.LastOrDefault();
+        var (code, text, groups) = Base(record, recipient, last, submissions.Count, now, sending is not null && sending.Contains(machine));
+        if (recipient?.Delivery == DeliveryStates.Delivered) groups |= AssignmentGroups.Received;
+
+        if (recipient?.CollectRequestedAt is { } asked && (last is null || asked > last.ReceivedAt))
+        {
+            string? error = recipient.CollectError ?? (now - asked > CollectTimeout ? "collect-timeout" : null);
+            if (error is null) (code, text) = (Collecting, "Đang thu");
+            else
+            {
+                (code, text) = (CollectFailed, "Lỗi thu: " + ErrorText(error, record.Args.MaxSubmitMB));
+                groups |= AssignmentGroups.Error;
+                if (last is null) groups |= AssignmentGroups.NotSubmitted;
+            }
+        }
+        return new AssignmentRow(machine, code, text, groups, last, submissions.Count);
+    }
+
+    private static (string Code, string Text, AssignmentGroups Groups) Base(AssignmentRecord record, AssignmentRecipient? recipient, SubmissionRecord? last, int attempts,
+        DateTimeOffset now, bool sending)
+    {
+        if (last is not null)
+        {
+            string suffix = attempts > 1 ? $" (lần {attempts})" : "";
+            if (last.Collected) return (Collected, "GV thu" + suffix, AssignmentGroups.Submitted);
+            if (LateBy(record, last) is { } late) return (Late, $"Nộp muộn {LateText(late)}{suffix}", AssignmentGroups.Submitted | AssignmentGroups.Late);
+            return (Submitted, "Đã nộp" + suffix, AssignmentGroups.Submitted);
+        }
+        if (sending) return (Sending, "Đang gửi", AssignmentGroups.None);
+        return recipient?.Delivery switch
+        {
+            DeliveryStates.Failed => (Failed, "Lỗi giao: " + ErrorText(recipient.Error, record.Args.MaxSubmitMB), AssignmentGroups.Error),
+            DeliveryStates.Pending => (Pending, "Chờ giao", AssignmentGroups.None),
+            _ when record.Args.Due is { } due && now > due => (Overdue, "Chưa nộp, quá hạn", AssignmentGroups.NotSubmitted),
+            _ => (NotSubmitted, "Chưa nộp", AssignmentGroups.NotSubmitted),
+        };
+    }
+
+    /// <summary>Muộn bao lâu so với hạn hiện hành. Null là không muộn; bài GV thu không tính muộn.</summary>
+    public static TimeSpan? LateBy(AssignmentRecord record, SubmissionRecord submission) =>
+        !submission.Collected && record.Args.Due is { } due && submission.ReceivedAt > due ? submission.ReceivedAt - due : null;
+
+    /// <summary>"7 phút" (làm tròn lên), "1 giờ 05 phút", từ 24 giờ thì "2 ngày".</summary>
+    public static string LateText(TimeSpan late)
+    {
+        long minutes = Math.Max(1, (long)Math.Ceiling(late.TotalMinutes));
+        return minutes < 60 ? $"{minutes} phút"
+            : minutes < 24 * 60 ? $"{minutes / 60} giờ {minutes % 60:00} phút"
+            : $"{minutes / (24 * 60)} ngày";
+    }
+
+    public static AssignmentCounts Count(IReadOnlyList<AssignmentRow> rows)
+    {
+        int Of(AssignmentGroups g) => rows.Count(r => r.Groups.HasFlag(g));
+        return new AssignmentCounts(rows.Count, Of(AssignmentGroups.Received), Of(AssignmentGroups.Submitted), Of(AssignmentGroups.Late),
+            Of(AssignmentGroups.NotSubmitted), Of(AssignmentGroups.Error));
+    }
+
+    /// <summary>Máy đang giữ bài mà chưa nộp lần nào: đích của Thu bài, Nhắc nộp bài và báo hết giờ.</summary>
+    public static bool NeedsSubmission(AssignmentRecord record, string machine) =>
+        record.Recipient(machine) is { } r && DeliveryStates.HasAssignment(r.Delivery)
+        && !record.Submissions.Any(s => string.Equals(s.Machine, machine, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Máy đang giữ bài, đã nộp hay chưa.</summary>
+    public static bool HasAssignment(AssignmentRecord record, string machine) =>
+        record.Recipient(machine) is { } r && DeliveryStates.HasAssignment(r.Delivery);
+
+    /// <summary>Mã lỗi giao, thu thành chữ cho GV (specs/001-giao-bai/contracts/giao-thuc.md mục 7).</summary>
+    public static string ErrorText(string? code, int maxSubmitMB) => code switch
+    {
+        "offline" => "máy không kết nối",
+        "not-approved" => "máy chưa được duyệt",
+        "send-failed" => "mất kết nối khi gửi",
+        "timeout" => "máy không trả lời",
+        "collect-timeout" => "quá giờ",
+        "missing-files" => "không còn bản chép file kèm trên máy giáo viên",
+        "file-incomplete" or "hash-mismatch" => "file bị lỗi khi gửi",
+        "not-yet-valid" or "expired" => "đồng hồ máy học sinh sai giờ",
+        "unknown-assignment" => "máy không còn giữ bài này",
+        "handler-error" or "io-error" => "máy học sinh không đọc hoặc ghi được file",
+        "too-large" => $"thư mục bài vượt {maxSubmitMB} MB",
+        "empty-folder" => "chưa có file nào trong thư mục bài",
+        "no-folder" => "không còn thư mục bài",
+        "unknown-command" => "máy học sinh cần cài bản mới",
+        _ => $"lỗi không rõ ({code ?? "không có mã"})",
+    };
+
+    public static int SubmittedCount(AssignmentRecord record) =>
+        record.Submissions.Select(s => s.Machine).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+
+    /// <summary>Trạng thái của cả bài trong danh sách.</summary>
+    public static string StateText(AssignmentRecord record, DateTimeOffset now, bool giving) =>
+        giving ? "Đang giao" : record.IsClosed(now) ? "Đã đóng" : record.Args.Due is { } due && now > due ? "Quá hạn" : "Đang nhận bài";
+
+    /// <summary>Máy trực tuyến mà giao tiếp sẽ gửi: chưa có trong bài, lỗi giao hoặc chưa gửi. Máy đã nhận không gửi lại.</summary>
+    public static IReadOnlyList<string> ResendTargets(AssignmentRecord record, IEnumerable<string> online) =>
+        online.Where(m => record.Recipient(m) is null or { Delivery: DeliveryStates.Failed or DeliveryStates.Pending }).ToList();
+}
+
+/// <summary>Đọc hạn nộp GV gõ: sau N phút, hoặc đến giờ HH:mm trong ngày. Lỗi trả bằng mã.</summary>
+public static class AssignmentDue
+{
+    public const int MaxMinutes = 1440;
+
+    public static (DateTimeOffset? Due, string? Error) After(string? minutes, DateTimeOffset now) =>
+        int.TryParse(minutes?.Trim(), out int m) && m is >= 1 and <= MaxMinutes ? (now.AddMinutes(m), null) : (null, "bad-minutes");
+
+    /// <param name="now">Giờ địa phương của máy GV.</param>
+    public static (DateTimeOffset? Due, string? Error) At(string? time, DateTimeOffset now)
+    {
+        if (!TimeOnly.TryParseExact(time?.Trim(), ["H:mm", "HH:mm", "H'h'mm"], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var t))
+            return (null, "bad-time");
+        var due = new DateTimeOffset(now.Date + t.ToTimeSpan(), now.Offset);
+        return due > now ? (due, null) : (null, "past-time");
+    }
+}

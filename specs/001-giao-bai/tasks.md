@@ -19,26 +19,26 @@
 
 - [ ] **T001** Chạy build và test ở mốc hiện tại, ghi số test đạt và lỗi vào mô tả PR.
   - Xong khi: có con số để so sau này. Số trên Linux có sẵn ở `research.md` mục 6.
-- [ ] **T002** **Test** Tạo `tests/QLPM.Tests/AssignmentFlowTests.cs`: mở JSON của bản 0.2.0. (FR-060)
+- [x] **T002** **Test** Tạo `tests/QLPM.Tests/AssignmentFlowTests.cs`: mở JSON của bản 0.2.0. (FR-060)
   - Viết tay một file JSON đúng dạng bản 0.2.0 (không có `Recipients`, `RoomId`), hai máy, một máy đã nộp.
   - Xong khi: khẳng định `unknown` cho máy chưa nộp, `delivered` cho máy đã nộp, bài nộp còn đủ.
-- [ ] **T003** Thêm kiểu và trường đợt A vào `src/QLPM.Core/Classroom/Assignments.cs` theo `data-model.md` mục 1 đến 3. (FR-022, FR-036, FR-060)
+- [x] **T003** Thêm kiểu và trường đợt A vào `src/QLPM.Core/Classroom/Assignments.cs` theo `data-model.md` mục 1 đến 3. (FR-022, FR-036, FR-060)
   - Xong khi: T002 xanh, test `AssignmentTests` cũ không đổi kết quả so với T001.
-- [ ] **T004** **Test** Đọc và ghi đồng thời. (FR-061)
+- [x] **T004** **Test** Đọc và ghi đồng thời. (FR-061)
   - 40 luồng, mỗi luồng `Accept` 5 lần, trong khi một luồng liên tục `Get(id)` rồi duyệt `Submissions` và `Recipients`.
   - Xong khi: test đỏ trên code cũ với `InvalidOperationException`.
-- [ ] **T005** Cho `All`, `Get`, `Add`, sự kiện trả bản sao. Thêm sự kiện `Changed`. (FR-061)
+- [x] **T005** Cho `All`, `Get`, `Add`, sự kiện trả bản sao. Thêm sự kiện `Changed`. (FR-061)
   - Xong khi: T004 xanh. Sửa bản sao không làm đổi sổ.
-- [ ] **T006** **Test** rồi code `Close`, `Reopen`, `SetDue`, `IsClosed` theo `data-model.md` mục 5. (FR-050, FR-053, FR-054)
+- [x] **T006** **Test** rồi code `Close`, `Reopen`, `SetDue`, `IsClosed` theo `data-model.md` mục 5. (FR-050, FR-053, FR-054)
   - Ca test với `TimeProvider` giả: đúng hạn, hạn + 30 giây (còn nhận), hạn + 31 giây (đóng), mở lại, đặt hạn trong quá khứ (lỗi), đặt hạn cho bài đã đóng (lỗi), đọc lại từ đĩa.
-- [ ] **T007** **Test** rồi code `Accept` theo `data-model.md` mục 7. (FR-044, FR-051, FR-052, FR-062)
+- [x] **T007** **Test** rồi code `Accept` theo `data-model.md` mục 7. (FR-044, FR-051, FR-052, FR-062)
   - Ca test: đóng thì từ chối tự nộp; đóng mà có yêu cầu thu 9 phút trước thì nhận; 11 phút trước thì từ chối; thu lần hai còn đủ hai lần; file tạm thứ hai không tồn tại thì không còn thư mục dở và không có lần nộp; máy `failed` nộp bài thì thành `delivered`.
-- [ ] **T008** **Test** rồi code `SaveFiles`, `FilePaths`, `AddRecipients`, `SetDelivery`, `MarkCollect`, `SetCollectError`, `Delete`. (FR-019, FR-023, FR-055)
+- [x] **T008** **Test** rồi code `SaveFiles`, `FilePaths`, `AddRecipients`, `SetDelivery`, `MarkCollect`, `SetCollectError`, `Delete`. (FR-019, FR-023, FR-055)
   - Ca test: sửa file gốc sau `SaveFiles` không đổi bản chép; xóa bài thì JSON sang `deleted\`, thư mục nộp còn; `delivered` không xuống `failed`; mở lại sổ không nạp bài trong `deleted\`.
-- [ ] **T009** [P] **Test** rồi code `src/QLPM.Core/Classroom/AssignmentStatus.cs`. (FR-031, FR-033, FR-037, FR-038)
+- [x] **T009** [P] **Test** rồi code `src/QLPM.Core/Classroom/AssignmentStatus.cs`. (FR-031, FR-033, FR-037, FR-038)
   - Một ca `[Theory]` cho mỗi dòng của bảng ở `data-model.md` mục 4, thêm ca "(lần N)", ca đang thu mà đã có bài cũ, và mọi mã lỗi ở `contracts/giao-thuc.md` mục 7.
   - `LateText`: 1 giây, 7 phút, 59 phút 30 giây, 65 phút, 25 giờ. GV thu sau hạn không phải nộp muộn. Gia hạn thì hết muộn.
-- [ ] **T010** [P] Đổi `src/QLPM.Reports/ReportWorkbook.cs` dùng `AssignmentStatus.Rows`. (FR-031)
+- [x] **T010** [P] Đổi `src/QLPM.Reports/ReportWorkbook.cs` dùng `AssignmentStatus.Rows`. (FR-031)
   - Xong khi: test báo cáo cũ xanh, chữ "Nộp trễ" thành "Nộp muộn <bao lâu>", tên trang vẫn là "Bài nộp". Máy lỗi giao ghi "Lỗi giao: …" thay vì "Chưa nộp".
 
 ## A2. Gửi và thu
@@ -50,10 +50,10 @@
   - Gửi từ `FilePaths`. Mỗi máy một bộ `TransferId`. Đang gửi thì `IsGiving`. Lệnh thu lỗi thì `SetCollectError`.
   - Nhắc dùng `CommandTypes.MessageShow`.
   - Xong khi: T011 xanh trên Windows.
-- [ ] **T013** **Test** tải: 40 máy nộp đồng thời, mỗi máy 3 file, một luồng đọc `Rows` liên tục. (FR-061, SC-003)
+- [x] **T013** **Test** tải: 40 máy nộp đồng thời, mỗi máy 3 file, một luồng đọc `Rows` liên tục. (FR-061, SC-003)
   - Xong khi: đủ 40 bài, mỗi thư mục 3 file, không lỗi. Gọi thẳng `Accept`, không cần mạng.
 
-- [ ] **T028** **Test** rồi code `TakeDueNotices` và `NotifyDueAsync`. (FR-046, FR-047, FR-048)
+- [x] **T028** **Test** rồi code `TakeDueNotices` và `NotifyDueAsync`. (FR-046, FR-047, FR-048)
   - Ca test với `TimeProvider` giả: tới hạn thì trả đúng một lần; gọi hai luồng cùng lúc vẫn một lần; đọc lại từ đĩa không báo lại; gia hạn thì báo ở hạn mới; quá 2 phút thì đánh dấu mà không gửi; bài đã đóng tay thì không gửi; máy đã nộp không nằm trong đích; hai câu chữ khác nhau theo tự đóng.
   - Xong khi: test xanh, và `TakeDueNotices` lưu xuống đĩa trước khi gửi.
 
@@ -61,29 +61,29 @@
 
 - [x] **T014** (đã làm ở 002 T002) Thêm bút `TagWarnBrush`, `TagWarnTextBrush`, `TagErrorBrush`, `TagErrorTextBrush` vào `Common/TableTheme.cs` và `App.xaml`, đủ sáng và tối.
   - Xong khi: chữ trên nền tương phản ít nhất 4,5:1 ở cả hai giao diện.
-- [ ] **T015** Trong `MainWindow.xaml.cs`: tạo `AssignmentDispatcher`, cho `MainWindow` làm `AssignmentsPage.IHost`, `Give_Click` và `CollectAsync` cũ gọi dispatcher. Chưa bỏ trang nào. Ghi `RoomId` khi tạo bài.
+- [x] **T015** Trong `MainWindow.xaml.cs`: tạo `AssignmentDispatcher`, cho `MainWindow` làm `AssignmentsPage.IHost`, `Give_Click` và `CollectAsync` cũ gọi dispatcher. Chưa bỏ trang nào. Ghi `RoomId` khi tạo bài.
   - Bắn `MachinesChanged` ở nơi đang gọi `UpdateCommandButtons`.
   - Đổi `assignment-closed` thành `unknown-assignment` trong `SubmissionHandler` theo `contracts/giao-thuc.md` mục 5. Đợt A chưa có mã `assign2` nên đổi cho mọi máy.
   - Xong khi: hai trang cũ vẫn chạy như trước.
-- [ ] **T016** Viết `AssignmentComposer.xaml(.cs)`. (FR-010 đến FR-018, FR-026)
+- [x] **T016** Viết `AssignmentComposer.xaml(.cs)`. (FR-010 đến FR-018, FR-026)
   - Đầu vào: giá trị ban đầu hoặc bài để nhân bản. Đầu ra: sự kiện `Submitted(ComposeResult)` và `Cancelled`.
   - `ComposeResult`: `Args`, đường dẫn file, `CloseAtDue`, `ClassName`, danh sách máy đã chốt.
   - Tính SHA-256 ngoài luồng giao diện, từ bản chép.
   - Xong khi: mọi dòng ở bảng lỗi `contracts/giao-dien.md` mục 4 thử ra đúng chữ.
-- [ ] **T017** [P] Thêm `FluentMessageBox.Choose` trong `src/Shared`: hai lựa chọn có tên riêng và Hủy. (FR-024)
-- [ ] **T018** Viết `AssignmentsPage.xaml(.cs)`: khung, danh sách, tìm, lọc, chọn sẵn, màn hình trống, giữ form. (FR-003 đến FR-008)
-- [ ] **T019** Chi tiết: tiêu đề, dải số liệu, bảng cập nhật theo dòng, hẹn giờ 5 giây. (FR-030 đến FR-036)
-- [ ] **T020** Thao tác: Thu bài, Nhắc, Giao tiếp, Mở thư mục. (FR-017, FR-023 đến FR-025, FR-034, FR-035, FR-040 đến FR-045)
-- [ ] **T021** Thao tác: Đóng, Mở lại, Đặt hạn, Nhân bản, Xem hướng dẫn, Xóa. (FR-026, FR-050 đến FR-056)
-- [ ] **T022** [P] `SubmissionHistoryWindow.cs` cho Các lần nộp. (FR-034)
+- [x] **T017** [P] Thêm `FluentMessageBox.Choose` trong `src/Shared`: hai lựa chọn có tên riêng và Hủy. (FR-024)
+- [x] **T018** Viết `AssignmentsPage.xaml(.cs)`: khung, danh sách, tìm, lọc, chọn sẵn, màn hình trống, giữ form. (FR-003 đến FR-008)
+- [x] **T019** Chi tiết: tiêu đề, dải số liệu, bảng cập nhật theo dòng, hẹn giờ 5 giây. (FR-030 đến FR-036)
+- [x] **T020** Thao tác: Thu bài, Nhắc, Giao tiếp, Mở thư mục. (FR-017, FR-023 đến FR-025, FR-034, FR-035, FR-040 đến FR-045)
+- [x] **T021** Thao tác: Đóng, Mở lại, Đặt hạn, Nhân bản, Xem hướng dẫn, Xóa. (FR-026, FR-050 đến FR-056)
+- [x] **T022** [P] `SubmissionHistoryWindow.cs` cho Các lần nộp. (FR-034)
 - [ ] **T029** Hẹn giờ 2 giây ở `MainWindow` gọi `NotifyDueAsync` với phòng đang mở, bỏ máy đang thi. Dừng khi đóng phòng. (FR-046)
   - Xong khi: chạy thử hạn 1 phút, trang đang mở là Phòng máy, máy HS vẫn hiện thông báo trong 5 giây. Lỗi gửi không làm dừng hẹn giờ.
-- [ ] **T023** Menu: `Give_Click` chỉ mở trang. Bỏ `GiveButton.IsEnabled`, `SubmissionsButton`, `Submissions_Click`, khóa `submissions` trong `SyncNav`. Xóa bốn file của hai trang cũ và code thừa trong `MainWindow`. (FR-001, FR-002)
+- [x] **T023** Menu: `Give_Click` chỉ mở trang. Bỏ `GiveButton.IsEnabled`, `SubmissionsButton`, `Submissions_Click`, khóa `submissions` trong `SyncNav`. Xóa bốn file của hai trang cũ và code thừa trong `MainWindow`. (FR-001, FR-002)
   - Xong khi: `git grep -nE "SubmissionsPage|GiveAssignmentPage|SubmissionsButton|\"submissions\"" -- src` không ra gì, và mục 2 của `research.md` đối chiếu đủ.
 
 ## A4. Hoàn tất đợt A
 
-- [ ] **T024** [P] Cập nhật `docs/protocol.md` mục 11 (đóng nhận bài, giao tiếp, lưu trữ) và `README.md` (Chức năng, bảng Dữ liệu). Kiểm tài liệu Word bàn giao.
+- [x] **T024** [P] Cập nhật `docs/protocol.md` mục 11 (đóng nhận bài, giao tiếp, lưu trữ) và `README.md` (Chức năng, bảng Dữ liệu). Kiểm tài liệu Word bàn giao.
 - [ ] **T025** Chạy toàn bộ test trên Windows. So với T001.
 - [ ] **T026** Chạy `quickstart.md` K1 đến K7 và K13 (phần đợt A) bằng một Console và ít nhất một Agent 0.2.0. Chụp trang ở giao diện sáng, tối, và cửa sổ 1100 × 660. Ảnh không có tên HS thật.
 - [ ] **T027** Cập nhật trạng thái ở `specs/README.md`. Mở PR.

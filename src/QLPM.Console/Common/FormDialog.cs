@@ -13,7 +13,8 @@ public sealed class FormDialog : Wpf.Ui.Controls.FluentWindow
     private readonly TextBlock _error = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
     private Control? _firstInput;
 
-    public FormDialog(Window? owner, string title, string okText, double width = 480)
+    /// <param name="enterConfirms">Đặt false khi nút chính gửi tới máy học sinh, để gõ Enter không gửi nhầm.</param>
+    public FormDialog(Window? owner, string title, string okText, double width = 480, bool enterConfirms = true)
     {
         Owner = owner;
         Title = title;
@@ -31,7 +32,7 @@ public sealed class FormDialog : Wpf.Ui.Controls.FluentWindow
         var panel = new StackPanel { Margin = new Thickness(20, 0, 20, 20) };
         panel.Children.Add(_fields);
         panel.Children.Add(_error);
-        var ok = new Wpf.Ui.Controls.Button { Content = okText, Style = (Style)System.Windows.Application.Current.FindResource("PrimaryButton"), MinWidth = 96, IsDefault = true };
+        var ok = new Wpf.Ui.Controls.Button { Content = okText, Style = (Style)System.Windows.Application.Current.FindResource("PrimaryButton"), MinWidth = 96, IsDefault = enterConfirms };
         ok.Click += (_, _) =>
         {
             string? error = Validate?.Invoke();
@@ -126,6 +127,13 @@ public sealed class FormDialog : Wpf.Ui.Controls.FluentWindow
         _fields.Children.Add(grid);
         if (left is Control c) _firstInput ??= c;
         return (left, right);
+    }
+
+    /// <summary>Thêm một khối tự dựng (vd. ô chọn hạn nộp). <paramref name="focus"/> nhận con trỏ khi mở.</summary>
+    public void AddElement(FrameworkElement element, Control? focus = null)
+    {
+        _fields.Children.Add(element);
+        _firstInput ??= focus;
     }
 
     public void ShowError(string text) => _error.Text = text;

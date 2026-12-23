@@ -113,23 +113,82 @@ public sealed record SubmissionRecord(
     string Receipt,
     bool Collected);
 
+/// <summary>Kết quả gửi bài tới một máy.</summary>
+public static class DeliveryStates
+{
+    public const string Pending = "pending";      // chưa gửi, hoặc Console tắt giữa chừng
+    public const string Delivered = "delivered";  // máy HS xác nhận
+    public const string Failed = "failed";
+    public const string Unknown = "unknown";      // bài từ bản 0.2.0, không biết đã nhận chưa
+
+    /// <summary>Coi như máy đang giữ bài: thu, nhắc và báo hết giờ được.</summary>
+    public static bool HasAssignment(string state) => state is Delivered or Unknown;
+}
+
+/// <summary>Trạng thái nhận bài của một máy.</summary>
+public sealed class AssignmentRecipient
+{
+    public required string Machine { get; init; }
+    public string Delivery { get; set; } = DeliveryStates.Pending;
+    /// <summary>Mã lỗi giao, khi <see cref="Delivery"/> là failed.</summary>
+    public string? Error { get; set; }
+    public DateTimeOffset? DeliveredAt { get; set; }
+    /// <summary>Lần yêu cầu thu gần nhất.</summary>
+    public DateTimeOffset? CollectRequestedAt { get; set; }
+    /// <summary>Mã lỗi của lần thu gần nhất.</summary>
+    public string? CollectError { get; set; }
+
+    internal AssignmentRecipient Clone() => (AssignmentRecipient)MemberwiseClone();
+}
+
 /// <summary>Bài đã giao và các bài nộp, lưu thành JSON để mở lại Console vẫn còn.</summary>
 public sealed class AssignmentRecord
 {
-    public required AssignmentArgs Args { get; init; }
+    /// <summary>Bài tự đóng vẫn nhận thêm chừng này sau hạn, để bài nộp sát giờ kịp truyền xong.</summary>
+    public static readonly TimeSpan DueGrace = TimeSpan.FromSeconds(30);
+
+    /// <summary><c>Args.Due</c> là hạn hiện hành (GV gia hạn thì đổi).</summary>
+    public required AssignmentArgs Args { get; set; }
     public DateTimeOffset GivenAt { get; init; }
     /// <summary>Lớp lúc giao bài (vd. 10A1): bài nộp nằm trong Bài nộp\&lt;lớp&gt;\&lt;bài&gt;.</summary>
     public string? ClassName { get; init; }
+    /// <summary>Tên mọi máy nhận, luôn khớp với <see cref="Recipients"/>. Giữ để Console bản cũ đọc được.</summary>
     public List<string> Machines { get; init; } = [];
     public List<SubmissionRecord> Submissions { get; init; } = [];
+    /// <summary>Phòng lúc giao. Null là bài từ bản cũ.</summary>
+    public string? RoomId { get; init; }
+    public List<AssignmentRecipient> Recipients { get; init; } = [];
+    public bool CloseAtDue { get; set; }
+    /// <summary>Lúc GV đóng nhận bài. Null là GV chưa đóng.</summary>
+    public DateTimeOffset? ClosedAt { get; set; }
+    /// <summary>Hạn đã báo hết giờ. Khác <c>Args.Due</c> thì hạn hiện hành chưa báo.</summary>
+    public DateTimeOffset? DueNoticeFor { get; set; }
+
+    public bool IsClosed(DateTimeOffset now) => ClosedAt is not null || (CloseAtDue && Args.Due is { } due && now > due + DueGrace);
+
+    public AssignmentRecipient? Recipient(string machine) =>
+        Recipients.FirstOrDefault(r => string.Equals(r.Machine, machine, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Bản sao để đưa ra ngoài sổ: luồng mạng thêm bài nộp vào bản gốc bất cứ lúc nào.</summary>
+    internal AssignmentRecord Clone() => new()
+    {
+        Args = Args, GivenAt = GivenAt, ClassName = ClassName, RoomId = RoomId, CloseAtDue = CloseAtDue, ClosedAt = ClosedAt, DueNoticeFor = DueNoticeFor,
+        Machines = [.. Machines], Submissions = [.. Submissions], Recipients = Recipients.Select(r => r.Clone()).ToList(),
+    };
 }
 
 /// <summary>
 /// Console: giữ danh sách bài đã giao và nhận bài nộp vào C:\QLPM\Bài nộp\&lt;bài&gt;\&lt;máy&gt; - &lt;tên HS&gt;\.
-/// Mỗi lần nộp lại tạo thư mục mới (không ghi đè bài cũ).
+/// Mỗi lần nộp lại tạo thư mục mới (không ghi đè bài cũ). An toàn đa luồng; mọi bản ghi trả ra là bản sao.
+/// Hàm trả chuỗi: mã lỗi, null là thành công.
 /// </summary>
 public sealed class AssignmentBook
 {
+    /// <summary>Bài đã đóng vẫn nhận bài GV thu nếu GV yêu cầu thu trong khoảng này.</summary>
+    public static readonly TimeSpan CollectWindow = TimeSpan.FromMinutes(10);
+    /// <summary>Console mở lại sau hạn quá khoảng này thì không báo hết giờ bù.</summary>
+    public static readonly TimeSpan DueNoticeWindow = TimeSpan.FromMinutes(2);
+
     private readonly string _stateDir;
     private readonly string _submissionsRoot;
     private readonly TimeProvider _time;
@@ -147,22 +206,54 @@ public sealed class AssignmentBook
             try
             {
                 var record = JsonSerializer.Deserialize<AssignmentRecord>(File.ReadAllText(file), QlpmJson.Options);
-                if (record?.Args.Validate() is null && record is not null) _records[record.Args.Id] = record;
+                if (record?.Args.Validate() is null && record is not null)
+                {
+                    FillRecipients(record);
+                    _records[record.Args.Id] = record;
+                }
+                else _broken.Add(file);
             }
-            catch (Exception ex) when (ex is IOException or JsonException) { }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { _broken.Add(file); }
         }
     }
 
+    private readonly List<string> _broken = [];
+
+    /// <summary>File bài không đọc được lúc mở sổ. File vẫn còn trên đĩa.</summary>
+    public IReadOnlyList<string> BrokenFiles => _broken;
+
+    /// <summary>Bài từ bản 0.2.0 chỉ có tên máy: không biết đã nhận chưa, trừ máy đã nộp.</summary>
+    private static void FillRecipients(AssignmentRecord record)
+    {
+        foreach (var machine in record.Machines.Concat(record.Submissions.Select(s => s.Machine)))
+        {
+            if (record.Recipient(machine) is not null) continue;
+            bool submitted = record.Submissions.Any(s => string.Equals(s.Machine, machine, StringComparison.OrdinalIgnoreCase));
+            AddRecipient(record, machine, submitted ? DeliveryStates.Delivered : DeliveryStates.Unknown);
+        }
+    }
+
+    private static AssignmentRecipient AddRecipient(AssignmentRecord record, string machine, string state)
+    {
+        var recipient = new AssignmentRecipient { Machine = machine, Delivery = state };
+        record.Recipients.Add(recipient);
+        if (!record.Machines.Contains(machine, StringComparer.OrdinalIgnoreCase)) record.Machines.Add(machine);
+        return recipient;
+    }
+
     public event Action<AssignmentRecord, SubmissionRecord>? SubmissionAdded;
+
+    /// <summary>Id bài vừa đổi (kể cả bị xóa). Bắn ở luồng bất kỳ, ngoài khóa.</summary>
+    public event Action<string>? Changed;
 
     public string SubmissionsRoot => _submissionsRoot;
 
     public IReadOnlyList<AssignmentRecord> All
     {
-        get { lock (_lock) return _records.Values.OrderByDescending(r => r.GivenAt).ToList(); }
+        get { lock (_lock) return _records.Values.OrderByDescending(r => r.GivenAt).Select(r => r.Clone()).ToList(); }
     }
 
-    public AssignmentRecord? Get(string id) { lock (_lock) return _records.GetValueOrDefault(id); }
+    public AssignmentRecord? Get(string id) { lock (_lock) return _records.GetValueOrDefault(id)?.Clone(); }
 
     public string FolderOf(AssignmentArgs args, string? className = null)
     {
@@ -173,54 +264,244 @@ public sealed class AssignmentBook
 
     public string FolderOf(AssignmentRecord record) => FolderOf(record.Args, record.ClassName);
 
-    public AssignmentRecord Add(AssignmentArgs args, IEnumerable<string> machines, string? className = null)
+    // ───────────── Giao bài ─────────────
+
+    public AssignmentRecord Add(AssignmentArgs args, IEnumerable<string> machines, string? className = null, string? roomId = null, bool closeAtDue = false)
     {
         var record = new AssignmentRecord
         {
-            Args = args, GivenAt = _time.GetUtcNow(), Machines = machines.ToList(),
+            Args = args, GivenAt = _time.GetUtcNow(), RoomId = roomId, CloseAtDue = closeAtDue && args.Due is not null,
             ClassName = string.IsNullOrWhiteSpace(className) ? null : className.Trim(),
         };
+        foreach (var machine in machines.Distinct(StringComparer.OrdinalIgnoreCase)) AddRecipient(record, machine, DeliveryStates.Pending);
+        AssignmentRecord copy;
         lock (_lock)
         {
-            _records[args.Id] = record;
             Save(record);
+            _records[args.Id] = record;
+            copy = record.Clone();
         }
         Directory.CreateDirectory(FolderOf(record));
-        return record;
+        Changed?.Invoke(args.Id);
+        return copy;
     }
+
+    private string FilesDir(string id) => Path.Combine(_stateDir, "files", id);
+
+    private static string StoredName(int index, string name) => $"{index:00}-{name}";
+
+    /// <summary>
+    /// Chép file kèm vào kho riêng của bài, để GV sửa hay rút USB sau đó không ảnh hưởng việc giao và giao tiếp.
+    /// Lỗi thì xóa phần đã chép rồi ném lại. Trả đường dẫn bản chép, cùng thứ tự.
+    /// </summary>
+    public IReadOnlyList<string> SaveFiles(string id, IReadOnlyList<(string Path, string Name)> files)
+    {
+        if (!StreamIds.IsValid(id)) throw new ArgumentException("id bài không hợp lệ", nameof(id));
+        if (files.FirstOrDefault(f => !AssignmentLimits.IsSafeName(f.Name)) is { Name: not null } bad) throw new ArgumentException("tên file không hợp lệ: " + bad.Name, nameof(files));
+        if (files.Count == 0) return [];
+        string dir = FilesDir(id);
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var saved = new List<string>();
+            for (int i = 0; i < files.Count; i++)
+            {
+                string target = Path.Combine(dir, StoredName(i, files[i].Name));
+                File.Copy(files[i].Path, target);
+                File.SetAttributes(target, FileAttributes.Normal); // file gốc chỉ đọc thì bản chép vẫn xóa được
+                saved.Add(target);
+            }
+            return saved;
+        }
+        catch { DiscardFiles(id); throw; }
+    }
+
+    /// <summary>Bỏ bản chép của một bài chưa tạo xong hoặc đã xóa.</summary>
+    public void DiscardFiles(string id)
+    {
+        if (!StreamIds.IsValid(id)) return;
+        try { if (Directory.Exists(FilesDir(id))) Directory.Delete(FilesDir(id), recursive: true); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
+    /// <summary>Bản chép file kèm theo thứ tự <c>Args.Files</c>. Null nếu thiếu file (bài từ bản cũ, hoặc kho bị xóa tay).</summary>
+    public IReadOnlyList<string>? FilePaths(AssignmentRecord record)
+    {
+        var paths = record.Args.Files.Select((f, i) => Path.Combine(FilesDir(record.Args.Id), StoredName(i, f.Name))).ToList();
+        return paths.All(File.Exists) ? paths : null;
+    }
+
+    public string? AddRecipients(string id, IEnumerable<string> machines) => Update(id, record =>
+    {
+        foreach (var machine in machines)
+            if (record.Recipient(machine) is null) AddRecipient(record, machine, DeliveryStates.Pending);
+        return null;
+    });
+
+    /// <summary>Máy đã nhận thì không bị hạ xuống lỗi: giao tiếp lỗi không làm mất bài đang có trên máy.</summary>
+    public string? SetDelivery(string id, string machine, string state, string? error = null) => Update(id, record =>
+    {
+        if (record.Recipient(machine) is not { } r) return "unknown-machine";
+        if (r.Delivery == DeliveryStates.Delivered) return null;
+        r.Delivery = state;
+        r.Error = state == DeliveryStates.Failed ? error ?? "send-failed" : null;
+        if (state == DeliveryStates.Delivered) r.DeliveredAt = _time.GetUtcNow();
+        return null;
+    });
+
+    // ───────────── Thu bài, đóng, hạn ─────────────
+
+    public string? MarkCollect(string id, IEnumerable<string> machines) => Update(id, record =>
+    {
+        foreach (var machine in machines)
+            if (record.Recipient(machine) is { } r) (r.CollectRequestedAt, r.CollectError) = (_time.GetUtcNow(), null);
+        return null;
+    });
+
+    public string? SetCollectError(string id, string machine, string error) => Update(id, record =>
+    {
+        if (record.Recipient(machine) is not { } r) return "unknown-machine";
+        r.CollectError = error;
+        return null;
+    });
+
+    public string? Close(string id) => Update(id, record => { record.ClosedAt ??= _time.GetUtcNow(); return null; });
+
+    /// <summary>Mở lại thì tắt tự đóng, nếu không bài quá hạn sẽ đóng lại ngay.</summary>
+    public string? Reopen(string id) => Update(id, record => { (record.ClosedAt, record.CloseAtDue) = (null, false); return null; });
+
+    /// <summary>Đặt lại hạn của bài đang nhận. Null là không hạn.</summary>
+    public string? SetDue(string id, DateTimeOffset? due) => Update(id, record =>
+    {
+        var now = _time.GetUtcNow();
+        if (record.IsClosed(now)) return "assignment-closed";
+        if (due is { } d && d <= now) return "bad-due";
+        record.Args = record.Args with { Due = due };
+        if (due is null) record.CloseAtDue = false;
+        return null;
+    });
+
+    /// <summary>
+    /// Các bài của phòng vừa tới hạn cần báo hết giờ. Đánh dấu đã báo (và ghi xuống đĩa) trong cùng một lần khóa nên mỗi hạn chỉ trả một lần.
+    /// Quá hạn lâu rồi (Console vừa mở lại) hoặc GV đã đóng thì chỉ đánh dấu.
+    /// </summary>
+    public IReadOnlyList<AssignmentRecord> TakeDueNotices(string roomId)
+    {
+        var now = _time.GetUtcNow();
+        var due = new List<AssignmentRecord>();
+        lock (_lock)
+            foreach (var record in _records.Values)
+            {
+                if (record.Args.Due is not { } d || now < d || record.DueNoticeFor == d || !InRoom(record, roomId)) continue;
+                record.DueNoticeFor = d;
+                // Không ghi được thì vẫn giữ dấu trong bộ nhớ: báo thiếu một lần sau khi mở lại còn hơn nhắc học sinh mỗi 2 giây.
+                try { Save(record); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+                if (record.ClosedAt is null && now - d <= DueNoticeWindow) due.Add(record.Clone());
+            }
+        return due;
+    }
+
+    /// <summary>Bài cũ không ghi phòng thì coi như thuộc phòng đang mở.</summary>
+    public static bool InRoom(AssignmentRecord record, string? roomId) =>
+        roomId is not null && (record.RoomId is null || string.Equals(record.RoomId, roomId, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Chuyển bản ghi sang "deleted" và bỏ bản chép file kèm. Thư mục bài nộp giữ nguyên.</summary>
+    public string? Delete(string id)
+    {
+        lock (_lock)
+        {
+            if (!_records.TryGetValue(id, out var record)) return "unknown-assignment";
+            if (AssignmentStatus.Rows(record, _time.GetUtcNow()).Any(r => r.Code == AssignmentStatus.Collecting)) return "collecting";
+            string deleted = Path.Combine(_stateDir, "deleted");
+            Directory.CreateDirectory(deleted);
+            File.Move(Path.Combine(_stateDir, id + ".json"), Path.Combine(deleted, id + ".json"), overwrite: true);
+            _records.Remove(id);
+        }
+        DiscardFiles(id);
+        Changed?.Invoke(id);
+        return null;
+    }
+
+    /// <summary>Đổi một bản sao, ghi xuống đĩa rồi mới thay vào sổ: ghi lỗi thì sổ còn nguyên như trên đĩa.</summary>
+    private string? Update(string id, Func<AssignmentRecord, string?> change)
+    {
+        lock (_lock)
+        {
+            if (!_records.TryGetValue(id, out var record)) return "unknown-assignment";
+            var next = record.Clone();
+            if (change(next) is { } error) return error;
+            Save(next);
+            _records[id] = next;
+        }
+        Changed?.Invoke(id);
+        return null;
+    }
+
+    // ───────────── Nhận bài nộp ─────────────
 
     /// <summary>
     /// Lưu bài nộp. <paramref name="tempPaths"/> là file tạm đã kiểm SHA-256, cùng thứ tự với <c>message.Files</c>.
-    /// Trả mã lỗi, hoặc null và bản ghi.
+    /// Trả mã lỗi, hoặc null và bản ghi. Lỗi ghi đĩa thì xóa phần dở và ném lại.
     /// </summary>
     public (string? Error, SubmissionRecord? Record) Accept(string machine, SubmitMessage message, IReadOnlyList<string> tempPaths)
     {
-        AssignmentRecord? record;
-        lock (_lock) record = _records.GetValueOrDefault(message.AssignmentId);
+        var record = Get(message.AssignmentId);
         if (record is null) return ("unknown-assignment", null);
         string? error = AssignmentLimits.ValidateFiles(message.Files, record.Args.MaxSubmitBytes, allowEmpty: false);
         if (error is not null) return (error, null);
         if (!StreamIds.IsValid(message.SubmissionId)) return ("bad-id", null);
+        var now = _time.GetUtcNow();
+        if (record.IsClosed(now) && !(message.Collected && record.Recipient(machine)?.CollectRequestedAt is { } asked && now - asked <= CollectWindow))
+            return ("assignment-closed", null);
 
         string student = AssignmentLimits.SafeFolderName(message.StudentName, "(không tên)");
-        var now = _time.GetUtcNow();
         string folder = Path.Combine(FolderOf(record),
             $"{AssignmentLimits.SafeFolderName(machine, "may")} - {student} - {now.ToLocalTime():yyyyMMdd-HHmmss}");
-        if (Directory.Exists(folder)) folder += "-" + message.SubmissionId[..4];
-        Directory.CreateDirectory(folder);
-        for (int i = 0; i < tempPaths.Count; i++)
-            File.Move(tempPaths[i], Path.Combine(folder, message.Files[i].Name));
-
-        var submission = new SubmissionRecord(message.SubmissionId, machine, (message.StudentName ?? "").Trim(), now, folder,
-            message.Files.Select(f => f.Name).ToList(), message.Files.Sum(f => f.Size),
-            Receipt.Compute(message.AssignmentId, message.Files), message.Collected);
-        lock (_lock)
+        if (Directory.Exists(folder)) folder += "-" + message.SubmissionId[..8];
+        if (Directory.Exists(folder)) return ("bad-id", null); // cùng một lần nộp gửi lại: không đụng vào thư mục đã có
+        AssignmentRecord saved;
+        SubmissionRecord submission;
+        try
         {
-            record.Submissions.Add(submission);
-            Save(record);
+            Directory.CreateDirectory(folder);
+            for (int i = 0; i < tempPaths.Count; i++)
+                File.Move(tempPaths[i], Path.Combine(folder, message.Files[i].Name));
+
+            submission = new SubmissionRecord(message.SubmissionId, machine, (message.StudentName ?? "").Trim(), now, folder,
+                message.Files.Select(f => f.Name).ToList(), message.Files.Sum(f => f.Size),
+                Receipt.Compute(message.AssignmentId, message.Files), message.Collected);
+            lock (_lock)
+            {
+                if (!_records.TryGetValue(message.AssignmentId, out var current)) saved = null!; // GV vừa xóa bài
+                else
+                {
+                    var next = current.Clone();
+                    next.Submissions.Add(submission);
+                    var recipient = next.Recipient(machine) ?? AddRecipient(next, machine, DeliveryStates.Delivered);
+                    // Có bài nộp thì chắc chắn máy đã nhận bài, kể cả khi lúc giao bị coi là lỗi vì trả lời chậm
+                    if (recipient.Delivery != DeliveryStates.Delivered) (recipient.Delivery, recipient.Error, recipient.DeliveredAt) = (DeliveryStates.Delivered, null, now);
+                    recipient.CollectError = null;
+                    Save(next);
+                    _records[message.AssignmentId] = next;
+                    saved = next.Clone();
+                }
+            }
         }
-        SubmissionAdded?.Invoke(record, submission);
+        catch { RemoveFolder(folder); throw; }
+        if (saved is null)
+        {
+            RemoveFolder(folder);
+            return ("unknown-assignment", null);
+        }
+        SubmissionAdded?.Invoke(saved, submission);
+        Changed?.Invoke(message.AssignmentId);
         return (null, submission);
+    }
+
+    private static void RemoveFolder(string folder)
+    {
+        try { if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
     private void Save(AssignmentRecord record)

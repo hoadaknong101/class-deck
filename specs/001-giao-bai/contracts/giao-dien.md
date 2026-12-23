@@ -47,7 +47,7 @@ Giao bài
 | Lọc phòng | `Phòng này`, `Mọi phòng` |
 | Dòng 1 | tên bài, cắt bằng dấu ba chấm, tên đầy đủ khi rê chuột |
 | Dòng 2 | `<lớp> · HH:mm dd/MM`. Không lớp thì bỏ phần lớp. `Mọi phòng` thì thêm tên phòng |
-| Dòng 3 | `<đã nộp>/<tổng> đã nộp` |
+| Dòng 3 | `<đã nộp>/<tổng> đã nộp`, có hạn thì thêm ` · hạn HH:mm` (khác ngày thì thêm `dd/MM`) |
 | Dòng 3, từ đợt D | thêm ` · đã chấm <n>` khi có bài đã chấm |
 | Dòng bản nháp | tên hoặc `(chưa đặt tên)`, `Lưu lúc HH:mm dd/MM`, nhãn `Bản nháp` |
 | Trạng thái | `Đang giao`, `Đang nhận bài`, `Quá hạn` (qua hạn mà còn nhận), `Đã đóng` |
@@ -105,7 +105,11 @@ Hủy khi form đã có nội dung khác lúc mở: `Bỏ bài đang soạn?`, n
 
 Bài không thuộc phòng đang mở: các nút tới máy bị khóa, có dòng `Bài này của phòng <tên>. Mở phòng đó để thu bài hoặc giao tiếp.`
 
-**Bảng:** cột `Máy` 110, `Học sinh` 170, `Trạng thái` 200, `Lúc` 80, `File` phần còn lại, `Mã kiểm tra` 130. Chọn nhiều dòng được. Máy không trực tuyến thêm chữ `(tắt)` sau tên máy khi bài thuộc phòng đang mở. Chữ trạng thái theo `data-model.md` mục 4, màu chữ phụ trợ lấy từ `TagSubjectTextBrush` (đã nộp) và bút mới `TagWarnTextBrush`, `TagErrorTextBrush` khai báo đủ sáng và tối trong `TableTheme.cs`.
+**Dải số liệu:** nút chọn một, kiểu `ThemeChoice`: `Tất cả <n>`, `Đã nhận <a>/<n>`, `Đã nộp <n>`, `Nộp muộn <n>`, `Chưa nộp <n>`, `Có lỗi <n>`. `Tất cả` để bỏ lọc.
+
+**Dòng dưới hàng nút:** bài của phòng khác thì ghi lý do ở trên; đang chọn dòng thì `Đang chọn <n> máy. Bấm Esc để bỏ chọn.`; không thì kết quả thao tác gần nhất (`Đã nhắc 12 máy lúc 08:20.`).
+
+**Bảng:** cột `Máy` 110, `Học sinh` 170, `Trạng thái` 200, `Lúc` 80, `File` phần còn lại, `Mã kiểm tra` 130. Cột `Lúc` ghi `HH:mm`, khác ngày thì `dd/MM`. Chọn nhiều dòng được. Máy không trực tuyến thêm chữ `(tắt)` sau tên máy khi bài thuộc phòng đang mở. Chữ trạng thái theo `data-model.md` mục 4, màu chữ phụ trợ lấy từ `TagSubjectTextBrush` (đã nộp) và bút mới `TagWarnTextBrush`, `TagErrorTextBrush` khai báo đủ sáng và tối trong `TableTheme.cs`.
 
 Chữ `Nộp muộn 7 phút` dùng `TagWarnTextBrush`, `Chưa nộp, quá hạn` dùng `TagErrorTextBrush`. Không chỉ dựa vào màu: chữ luôn đủ nghĩa.
 
@@ -125,7 +129,7 @@ Từ đợt B, dòng GV thu có `WorkFiles = 0` thêm ` · chưa có file mới 
 | Nhắc | `Nhắc nộp bài` | ô chữ có sẵn `Các em nộp bài "<tên>" nhé.` Có hạn thì thêm ` Hạn nộp: HH:mm.` | `Gửi cho <n> máy`, `Hủy` |
 | Giao tiếp có máy mới | `Giao tiếp` | `<a> máy chưa nhận được bài và <b> máy mới vào phòng.` kèm danh sách máy mới | `Giao tất cả`, `Chỉ máy chưa nhận`, `Hủy` |
 | Đóng | `Đóng nhận bài` | `Đóng nhận bài "<tên>"?` / `Còn <n> máy chưa nộp. Học sinh sẽ không tự nộp được nữa, anh/chị vẫn thu bài được.` | `Đóng nhận bài`, `Hủy` |
-| Đặt hạn | `Đặt lại hạn nộp` | ba cách như form | `Lưu`, `Hủy` |
+| Đặt hạn | `Đặt lại hạn nộp` | ba cách như form. Tới hết đợt A có dòng `Máy học sinh vẫn hiện hạn cũ. Anh/chị nhắn cho các em biết hạn mới.` | `Lưu`, `Hủy` |
 | Xóa | `Xóa bài` | `Xóa bài "<tên>" khỏi danh sách?` / `<n> lần nộp trong thư mục <đường dẫn> vẫn được giữ. Bản chép file kèm (<m> MB) sẽ bị xóa.` | `Xóa` (đỏ), `Hủy` |
 | Thư mục không còn | `Mở thư mục` | `Không còn thư mục bài nộp này. Có thể nó đã bị xóa hoặc chuyển đi.` | `Đóng` |
 
@@ -151,7 +155,8 @@ Lý do lỗi thu chỉ hiện cho HS như hiện nay. Không thêm cửa sổ.
 
 - Tab đi theo thứ tự: danh sách, hàng nút, bảng. Trong form theo thứ tự ở mục 4.
 - `Ctrl+N` trong trang mở form. `F5` không làm gì vì bảng tự cập nhật.
-- `Enter` trên một dòng bảng mở thư mục, như nhấp đúp.
+- `Enter` trên một dòng bảng mở thư mục, như nhấp đúp. `Esc` trong bảng bỏ chọn mọi dòng.
+- Hộp Thu bài, Giao tiếp, Nhắc, Đóng nhận bài: gõ `Enter` không làm nút chính.
 - Mọi nút chỉ có icon phải có `AutomationProperties.Name`. Ô số liệu là nút bấm được, tên đọc là cả chữ lẫn số.
 - Trong khung chấm: `Enter` ở ô Điểm lưu và sang em kế. `Ctrl+Enter` trong ô Nhận xét cũng vậy. `Alt+↑`, `Alt+↓` chuyển em.
 

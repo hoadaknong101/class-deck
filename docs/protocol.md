@@ -274,7 +274,10 @@ Mọi lệnh vẫn là lệnh ký (mục 4). File đi theo gói `blob` như M3, 
 - HS nộp tối đa 20 file, tổng ≤ `maxSubmitMB` (GV chọn, ≤ 200 MB). Tên file phải an toàn (không đường dẫn, không tên thiết bị DOS); máy HS kiểm trước, Console kiểm lại.
 - Console nhận file vào thư mục tạm của phiên (xóa khi máy rớt), kiểm SHA-256 từng file rồi chuyển vào `C:\QLPM\Bài nộp\<bài>\<máy> - <tên HS> - <yyyyMMdd-HHmmss>\`. Nộp lại tạo thư mục mới, không ghi đè.
 - **Mã kiểm tra** = 12 ký tự hex đầu của SHA-256(id bài + tên và SHA-256 từng file, xếp theo tên), dạng `AB12-CD34-EF56`. HS và GV cùng thấy; khi có tranh cãi "em nộp rồi", hai bên so mã. Audit ghi `assignment.submit` kèm SHA-256 từng file.
-- Danh sách bài và bài nộp lưu ở `%LocalAppData%\QLPM\assignments\<id>.json`, mở lại Console vẫn còn.
+- Danh sách bài, bài nộp và trạng thái nhận bài từng máy lưu ở `%LocalAppData%\QLPM\assignments\<id>.json`, mở lại Console vẫn còn. File kèm chép vào `assignments\files\<id>\` trước khi gửi, nên GV sửa hay xóa file gốc không ảnh hưởng. Xóa bài thì JSON chuyển sang `assignments\deleted\`, bản chép file kèm bị xóa, thư mục bài nộp giữ nguyên.
+- **Giao tiếp**: gửi lại `assignment.give` cùng `id` cho máy trực tuyến chưa nhận được hoặc mới vào phòng. Không gửi lại máy đã nhận.
+- **Đóng nhận bài**: Console từ chối bài tự nộp (trả `unknown-assignment` để máy HS bản 0.2.0 hiện đúng câu "giáo viên không còn nhận bài này"), nhưng vẫn nhận bài GV thu nếu đã gửi `assignment.collect` cho máy đó trong 10 phút gần nhất. Bài bật tự đóng thì đóng sau hạn 30 giây, theo giờ máy GV.
+- **Hết giờ**: Console gửi `message.show` tới máy đã nhận mà chưa nộp, mỗi hạn một lần, bỏ máy đang thi. Nộp sau hạn được đánh dấu nộp muộn theo giờ máy GV nhận.
 
 **Thi trắc nghiệm:**
 - Soạn đề bằng văn bản (dán từ Word hoặc mở `.txt`): dòng câu hỏi (`Câu 1:`, `1.`, `1)` hoặc câu thường), rồi `A.` `B.` … mỗi dòng một lựa chọn, `*` trước đáp án đúng. Nhiều `*` là câu chọn nhiều đáp án. `(2 điểm)` trong câu hỏi đặt điểm.

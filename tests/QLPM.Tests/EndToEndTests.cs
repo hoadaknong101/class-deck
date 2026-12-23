@@ -374,6 +374,37 @@ public class EndToEndTests : IAsyncLifetime
             CommandArgs.ToElement(new QLPM.Core.Classroom.CollectArgs(StreamIds.New())))).Error);
     }
 
+    /// <summary>Giao từ bản chép, máy vắng mặt thành lỗi riêng, giao tiếp chỉ gửi cho máy còn thiếu (001 FR-019 đến FR-023).</summary>
+    [Fact]
+    public async Task Dispatcher_Gives_Then_Resends_Only_To_Missing_Machines()
+    {
+        var book = new QLPM.Core.Classroom.AssignmentBook(_dir.File("gv-state"), _dir.File("gv-bai-nop"));
+        var dispatcher = new AssignmentDispatcher(book, () => _server, _audit, Log.Null);
+        var agent = StartAgent(Config());
+        await Wait.UntilAsync(() => _server.Students.Any(s => s.Online), TimeSpan.FromSeconds(10), "PC01 kết nối");
+
+        string de = _dir.File("de-bai.txt");
+        File.WriteAllText(de, "Đề bài");
+        string id = StreamIds.New();
+        string copy = Assert.Single(book.SaveFiles(id, [(de, "de-bai.txt")]));
+        var file = new QLPM.Core.Classroom.AssignmentFile(StreamIds.New(), "de-bai.txt", new FileInfo(copy).Length, QLPM.Core.Admin.DeployArgs.HashFile(copy));
+        book.Add(new QLPM.Core.Classroom.AssignmentArgs(id, "Bài giao tiếp", null, [file]), ["PC01", "PC99"], roomId: Room);
+        File.Delete(de); // GV xóa file gốc: vẫn gửi được từ bản chép
+
+        Assert.Equal((1, 2), await dispatcher.GiveAsync(id, ["PC01", "PC99"], resend: false));
+        Assert.Equal("delivered", book.Get(id)!.Recipient("PC01")!.Delivery);
+        Assert.Equal("offline", book.Get(id)!.Recipient("PC99")!.Error);
+
+        var late = StartAgent(Config(), "PC99");
+        await Wait.UntilAsync(() => _server.Students.Count(s => s.Online) == 2, TimeSpan.FromSeconds(10), "PC99 kết nối");
+        var targets = QLPM.Core.Classroom.AssignmentStatus.ResendTargets(book.Get(id)!, ["PC01", "PC99"]);
+        Assert.Equal(["PC99"], targets);
+        Assert.Equal((1, 1), await dispatcher.GiveAsync(id, targets, resend: true));
+        Assert.Equal("Đề bài", File.ReadAllText(Path.Combine(Assert.Single(late.Assignments).Folder, "de-bai.txt")));
+        Assert.Single(Directory.GetFiles(Assert.Single(agent.Assignments).Folder)); // PC01 không nhận thêm bản "(2)"
+        Assert.Single(book.All);
+    }
+
     [Fact]
     public async Task Strict_Exam_Lockdown_Reaches_Agent_And_Events_Reach_Teacher()
     {

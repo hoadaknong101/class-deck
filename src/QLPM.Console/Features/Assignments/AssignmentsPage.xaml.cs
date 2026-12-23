@@ -1,0 +1,621 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Data;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+using Microsoft.Extensions.Logging;
+using QLPM.Console.Common;
+using QLPM.Console.Shell;
+using QLPM.Core.Classroom;
+using QLPM.Core.Protocol;
+using QLPM.Core.Teacher;
+using QLPM.Ui;
+
+namespace QLPM.Console.Features.Assignments;
+
+/// <summary>
+/// Màn hình Giao bài: soạn, giao, theo dõi, nhắc, thu, đóng. Luật nằm ở <see cref="AssignmentBook"/>, <see cref="AssignmentStatus"/> và
+/// <see cref="AssignmentDispatcher"/>; trang chỉ hiển thị và hỏi lại GV. Đặc tả: specs/001-giao-bai.
+/// </summary>
+public partial class AssignmentsPage : HostedPage
+{
+    /// <summary>Phần của cửa sổ chính mà trang cần.</summary>
+    public interface IHost
+    {
+        /// <summary>Phòng đang mở, null khi chưa mở phòng.</summary>
+        string? CurrentRoomId { get; }
+        IReadOnlyList<string> OnlineMachines();
+        /// <summary>Máy đang chọn ở Phòng máy, chỉ máy trực tuyến.</summary>
+        IReadOnlyList<string> SelectedMachines();
+        IReadOnlyList<SchoolClass> Classes();
+        string DefaultClassName { get; }
+        string DefaultTitle { get; }
+        /// <summary>Máy vào, ra, đổi máy đang chọn, mở hoặc dừng phòng.</summary>
+        event Action? MachinesChanged;
+    }
+
+    private const double NarrowWidth = 900;
+    private readonly AssignmentBook _book;
+    private readonly AssignmentDispatcher _dispatcher;
+    private readonly IHost _host;
+    private readonly ILogger _log;
+    private readonly ObservableCollection<AssignmentItem> _items = [];
+    private readonly ObservableCollection<MachineItem> _rows = [];
+    private readonly ICollectionView _view;
+    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(5) }; // nộp muộn, quá hạn, tự đóng, thu quá giờ đổi theo thời gian
+    private string? _currentId;
+    private string? _roomId;
+    private string _note = "";
+    private AssignmentComposer? _composer;
+    private bool _composing, _syncing, _ready;
+    private AssignmentGroups _group;
+    private int _queued;
+
+    public AssignmentsPage(AssignmentBook book, AssignmentDispatcher dispatcher, IHost host, ILogger log)
+    {
+        InitializeComponent();
+        (_book, _dispatcher, _host, _log) = (book, dispatcher, host, log);
+        AssignmentList.ItemsSource = _items;
+        _view = new ListCollectionView(_rows) { Filter = r => _group == AssignmentGroups.None || ((MachineItem)r).Groups.HasFlag(_group) };
+        Grid.ItemsSource = _view;
+        _roomId = host.CurrentRoomId;
+        RoomFilter.SelectedIndex = _roomId is null ? 1 : 0;
+        _ready = true;
+
+        var visible = Visible();
+        _currentId = (visible.FirstOrDefault(r => !r.IsClosed(DateTimeOffset.UtcNow)) ?? visible.FirstOrDefault())?.Args.Id;
+        RefreshAll();
+
+        book.Changed += Book_Changed;
+        book.SubmissionAdded += Book_SubmissionAdded;
+        dispatcher.Changed += Book_Changed;
+        host.MachinesChanged += QueueRefresh;
+        _timer.Tick += (_, _) => { if (IsVisible) RefreshAll(); };
+        IsVisibleChanged += (_, _) => { if (IsVisible) RefreshAll(); };
+        _timer.Start();
+        Closed += (_, _) =>
+        {
+            _timer.Stop();
+            book.Changed -= Book_Changed;
+            book.SubmissionAdded -= Book_SubmissionAdded;
+            dispatcher.Changed -= Book_Changed;
+            host.MachinesChanged -= QueueRefresh;
+        };
+    }
+
+    // ───────────── Làm mới ─────────────
+
+    private void Book_Changed(string id) => QueueRefresh();
+
+    private void Book_SubmissionAdded(AssignmentRecord record, SubmissionRecord submission) => QueueRefresh();
+
+    /// <summary>Gọi từ luồng bất kỳ. Cả lớp nộp cùng lúc thì gộp thành vài lần làm mới.</summary>
+    private void QueueRefresh()
+    {
+        if (Interlocked.Exchange(ref _queued, 1) == 1) return;
+        Dispatcher.BeginInvoke(async () =>
+        {
+            await Task.Delay(200);
+            Interlocked.Exchange(ref _queued, 0);
+            if (IsVisible) RefreshAll();
+        });
+    }
+
+    private void RefreshAll()
+    {
+        if (!_ready) return;
+        if (_host.CurrentRoomId != _roomId) // vừa mở, dừng hoặc đổi phòng
+        {
+            _roomId = _host.CurrentRoomId;
+            _ready = false;
+            RoomFilter.SelectedIndex = _roomId is null ? 1 : 0;
+            _ready = true;
+        }
+        _composer?.UpdateTargets(_dispatcher.IsGiving);
+        RefreshList();
+        RefreshDetail();
+    }
+
+    private bool InRoom(AssignmentRecord record) => AssignmentBook.InRoom(record, _roomId);
+
+    private List<AssignmentRecord> Visible()
+    {
+        string search = SearchInput.Text.Trim();
+        var now = DateTimeOffset.UtcNow;
+        return _book.All.OrderByDescending(r => r.GivenAt).Where(r =>
+            (search.Length == 0 || r.Args.Title.Contains(search, StringComparison.CurrentCultureIgnoreCase) || r.ClassName?.Contains(search, StringComparison.CurrentCultureIgnoreCase) == true)
+            && (StateFilter.SelectedIndex <= 0 || r.IsClosed(now) == (StateFilter.SelectedIndex == 2))
+            && (RoomFilter.SelectedIndex == 1 || InRoom(r))).ToList();
+    }
+
+    private void RefreshList()
+    {
+        var records = Visible();
+        var now = DateTimeOffset.UtcNow;
+        _syncing = true;
+        try
+        {
+            if (!records.Select(r => r.Args.Id).SequenceEqual(_items.Select(i => i.Id)))
+            {
+                var old = _items.ToDictionary(i => i.Id);
+                _items.Clear();
+                foreach (var r in records) _items.Add(old.GetValueOrDefault(r.Args.Id) ?? new AssignmentItem(r.Args.Id));
+            }
+            for (int i = 0; i < records.Count; i++) _items[i].Update(records[i], now, _dispatcher.GivingId == records[i].Args.Id, showRoom: RoomFilter.SelectedIndex == 1);
+            // Đang soạn thì không tô bài nào, để bấm lại đúng bài đang xem vẫn mở được nó
+            AssignmentList.SelectedItem = _composing ? null : _items.FirstOrDefault(i => i.Id == _currentId);
+        }
+        finally { _syncing = false; }
+        bool filtered = SearchInput.Text.Trim().Length > 0 || StateFilter.SelectedIndex > 0 || RoomFilter.SelectedIndex == 0;
+        NoMatchPanel.Visibility = _items.Count == 0 && filtered && _book.All.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ComposeButton.Content = _composer is not null && !_composing ? "Tiếp tục soạn" : "Soạn bài mới";
+        ComposeButton.IsEnabled = !_composing;
+    }
+
+    private AssignmentRecord? Current => _currentId is { } id ? _book.Get(id) : null;
+
+    private void RefreshDetail()
+    {
+        var record = _composing ? null : Current;
+        ComposerHost.Visibility = _composing ? Visibility.Visible : Visibility.Collapsed;
+        DetailPanel.Visibility = record is not null ? Visibility.Visible : Visibility.Collapsed;
+        EmptyText.Visibility = record is null && !_composing ? Visibility.Visible : Visibility.Collapsed;
+        EmptyText.Text = _book.All.Count == 0 ? "Chưa giao bài nào. Bấm Soạn bài mới để bắt đầu." : "Chọn một bài ở danh sách bên trái.";
+        if (record is null) return;
+
+        var now = DateTimeOffset.UtcNow;
+        bool giving = _dispatcher.GivingId == record.Args.Id, inRoom = InRoom(record);
+        var online = Online(record);
+        var header = new AssignmentItem(record.Args.Id);
+        header.Update(record, now, giving, showRoom: false);
+        StateTag.DataContext = header;
+        TitleText.Text = record.Args.Title;
+        TitleText.ToolTip = record.Args.Title;
+        InfoText.Text = Describe(record, now);
+
+        var rows = AssignmentStatus.Rows(record, now, _dispatcher.SendingMachines(record.Args.Id));
+        bool regroup = false;
+        if (!rows.Select(r => r.Machine).SequenceEqual(_rows.Select(r => r.Machine), StringComparer.OrdinalIgnoreCase))
+        {
+            // Máy mới chen vào đúng chỗ, dòng cũ giữ nguyên đối tượng nên không mất dòng đang chọn
+            var wanted = rows.Select(r => r.Machine).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var gone in _rows.Where(r => !wanted.Contains(r.Machine)).ToList()) _rows.Remove(gone);
+            for (int i = 0; i < rows.Count; i++)
+                if (i >= _rows.Count || !string.Equals(_rows[i].Machine, rows[i].Machine, StringComparison.OrdinalIgnoreCase)) _rows.Insert(i, new MachineItem(rows[i].Machine));
+        }
+        for (int i = 0; i < rows.Count; i++)
+        {
+            regroup |= _rows[i].Groups != rows[i].Groups;
+            _rows[i].Update(rows[i], off: inRoom && !online.Contains(rows[i].Machine), now);
+        }
+        if (regroup && _group != AssignmentGroups.None) _view.Refresh();
+        NoRowsText.Visibility = _view.IsEmpty ? Visibility.Visible : Visibility.Collapsed;
+
+        var c = AssignmentStatus.Count(rows);
+        StatAll.Content = $"Tất cả {c.Total}";
+        StatReceived.Content = $"Đã nhận {c.Received}/{c.Total}";
+        StatSubmitted.Content = $"Đã nộp {c.Submitted}";
+        StatLate.Content = $"Nộp muộn {c.Late}";
+        StatMissing.Content = $"Chưa nộp {c.NotSubmitted}";
+        StatError.Content = $"Có lỗi {c.Error}";
+        RefreshActions(record, online, now);
+    }
+
+    private static string Describe(AssignmentRecord record, DateTimeOffset now)
+    {
+        var parts = new List<string>();
+        if (record.ClassName is { Length: > 0 } name) parts.Add(name.StartsWith("Lớp", StringComparison.CurrentCultureIgnoreCase) ? name : "Lớp " + name);
+        parts.Add($"giao {record.GivenAt.ToLocalTime():HH:mm dd/MM}");
+        parts.Add(record.Args.Due is { } due ? $"hạn {AssignmentItem.When(due, now)}" : "không hạn");
+        if (record.CloseAtDue && !record.IsClosed(now)) parts.Add("tự đóng khi hết hạn");
+        if (record.Args.Files.Count > 0) parts.Add($"{record.Args.Files.Count} file kèm");
+        return string.Join(" · ", parts);
+    }
+
+    private HashSet<string> Online(AssignmentRecord record) => InRoom(record) ? _host.OnlineMachines().ToHashSet(StringComparer.OrdinalIgnoreCase) : [];
+
+    private List<string> SelectedRowMachines() => Grid.SelectedItems.Cast<MachineItem>().Select(r => r.Machine).ToList();
+
+    /// <summary>FR-040: có chọn dòng thì các máy đó, không thì mọi máy đã nhận mà chưa nộp. Skipped là máy phải bỏ qua vì không trực tuyến.</summary>
+    private (List<string> Targets, int Skipped) CollectTargets(AssignmentRecord record, HashSet<string> online)
+    {
+        var selected = SelectedRowMachines();
+        var wanted = selected.Count > 0 ? selected.Where(m => AssignmentStatus.HasAssignment(record, m)).ToList()
+            : _rows.Select(r => r.Machine).Where(m => AssignmentStatus.NeedsSubmission(record, m)).ToList();
+        var targets = wanted.Where(online.Contains).ToList();
+        return (targets, wanted.Count - targets.Count);
+    }
+
+    private static List<string> RemindTargets(AssignmentRecord record, IEnumerable<string> online) => online.Where(m => AssignmentStatus.NeedsSubmission(record, m)).ToList();
+
+    private void RefreshActions(AssignmentRecord record, HashSet<string> online, DateTimeOffset now)
+    {
+        bool inRoom = InRoom(record), closed = record.IsClosed(now);
+        string? wrongRoom = inRoom ? null : _roomId is null ? "Chưa mở phòng." : $"Bài này của phòng {record.RoomId}.";
+        int selected = Grid.SelectedItems.Count;
+
+        int collect = CollectTargets(record, online).Targets.Count;
+        CollectButton.Content = selected > 0 ? $"Thu bài {collect} máy" : "Thu bài";
+        CollectButton.IsEnabled = collect > 0;
+        CollectButton.ToolTip = collect > 0 ? "Máy học sinh nén thư mục bài và gửi về" : wrongRoom ?? "Không có máy trực tuyến nào để thu.";
+
+        int remind = RemindTargets(record, online).Count;
+        RemindButton.IsEnabled = remind > 0;
+        RemindButton.ToolTip = remind > 0 ? $"Gửi tin nhắn tới {remind} máy chưa nộp" : wrongRoom ?? "Không có máy trực tuyến nào chưa nộp.";
+
+        int resend = AssignmentStatus.ResendTargets(record, online).Count;
+        ResendButton.Content = resend > 0 ? $"Giao tiếp cho {resend} máy" : "Giao tiếp";
+        ResendButton.IsEnabled = resend > 0 && !closed && !_dispatcher.IsGiving;
+        ResendButton.ToolTip = wrongRoom ?? (closed ? "Mở lại nhận bài để giao tiếp."
+            : _dispatcher.IsGiving ? "Đang giao bài, chờ xong rồi giao tiếp."
+            : resend == 0 ? "Mọi máy trực tuyến đã nhận bài."
+            : "Gửi cho máy trực tuyến chưa nhận được, không gửi lại máy đã nhận");
+
+        CloseButton.Content = closed ? "Mở lại nhận bài" : "Đóng nhận bài";
+        CloseButton.Icon = new Wpf.Ui.Controls.SymbolIcon(closed ? Wpf.Ui.Controls.SymbolRegular.LockOpen24 : Wpf.Ui.Controls.SymbolRegular.LockClosed24);
+        CloseButton.ToolTip = closed ? "Học sinh nộp được trở lại" : "Học sinh không tự nộp được nữa, giáo viên vẫn thu bài được";
+
+        NoteText.Text = !inRoom ? _roomId is null ? "Chưa mở phòng. Mở phòng để thu bài hoặc giao tiếp." : $"Bài này của phòng {record.RoomId}. Mở phòng đó để thu bài hoặc giao tiếp."
+            : selected > 0 ? $"Đang chọn {selected} máy. Bấm Esc để bỏ chọn."
+            : _note.Length > 0 ? _note
+            : "Bấm vào số liệu để lọc máy. Nhấp đúp một dòng để mở thư mục bài nộp của máy đó.";
+    }
+
+    // ───────────── Danh sách và khung ─────────────
+
+    private void Page_SizeChanged(object sender, SizeChangedEventArgs e) => ListColumn.Width = new GridLength(ActualWidth < NarrowWidth ? 240 : 300);
+
+    private void Page_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.N || Keyboard.Modifiers != ModifierKeys.Control) return;
+        e.Handled = true;
+        if (!_composing) Compose_Click(sender, e);
+    }
+
+    private void Filter_Changed(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true; // không để SelectionChanged nổi lên TabControl
+        if (_ready) RefreshList();
+    }
+
+    private void ClearFilter_Click(object sender, RoutedEventArgs e) => ClearFilter();
+
+    private void ClearFilter()
+    {
+        _ready = false;
+        SearchInput.Text = "";
+        StateFilter.SelectedIndex = 0;
+        RoomFilter.SelectedIndex = 1;
+        _ready = true;
+        RefreshList();
+    }
+
+    private void AssignmentList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        e.Handled = true;
+        if (!_syncing && AssignmentList.SelectedItem is AssignmentItem item) ShowAssignment(item.Id);
+    }
+
+    private void ShowAssignment(string? id)
+    {
+        if (id != _currentId)
+        {
+            _currentId = id;
+            _note = "";
+            _rows.Clear();
+            StatAll.IsChecked = true;
+        }
+        _composing = false;
+        RefreshAll();
+    }
+
+    private void Stat_Checked(object sender, RoutedEventArgs e)
+    {
+        if (!_ready || sender is not RadioButton { Tag: string tag }) return;
+        _group = Enum.Parse<AssignmentGroups>(tag);
+        _view.Refresh();
+        RefreshDetail();
+    }
+
+    private void Note(string text)
+    {
+        _note = text;
+        RefreshDetail();
+    }
+
+    // ───────────── Soạn và giao ─────────────
+
+    private void Compose_Click(object sender, RoutedEventArgs e)
+    {
+        if (_composer is null) OpenComposer(null);
+        else { _composing = true; RefreshAll(); }
+    }
+
+    private void OpenComposer(AssignmentRecord? source)
+    {
+        _composer = new AssignmentComposer(_book, _host, source);
+        _composer.Submitted += Composer_Submitted;
+        _composer.Cancelled += () => { _composer = null; ComposerHost.Content = null; ShowAssignment(_currentId); };
+        ComposerHost.Content = _composer;
+        _composing = true;
+        RefreshAll();
+    }
+
+    private async void Composer_Submitted(ComposeResult result)
+    {
+        string id = result.Args.Id;
+        if (_host.CurrentRoomId is not { } room)
+        {
+            _book.DiscardFiles(id);
+            _composer?.ShowGeneralError("Chưa mở phòng.");
+            return;
+        }
+        try { _book.Add(result.Args, result.Machines, result.ClassName, room, result.CloseAtDue); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _book.DiscardFiles(id);
+            _composer?.ShowGeneralError("Không lưu được bài: " + ex.Message);
+            return;
+        }
+        _composer = null;
+        ComposerHost.Content = null;
+        if (SearchInput.Text.Length > 0 || StateFilter.SelectedIndex > 0) // bài vừa giao phải thấy được trong danh sách
+        {
+            _ready = false;
+            SearchInput.Text = "";
+            StateFilter.SelectedIndex = 0;
+            _ready = true;
+        }
+        ShowAssignment(id);
+        await GiveAsync(id, result.Machines, resend: false);
+    }
+
+    private async Task GiveAsync(string id, IReadOnlyList<string> machines, bool resend)
+    {
+        try
+        {
+            var (ok, total) = await _dispatcher.GiveAsync(id, machines, resend);
+            if (total == 0) return;
+            string text = ok == total ? $"{ok} máy đã nhận bài lúc {DateTime.Now:HH:mm}." : $"{ok}/{total} máy nhận được bài. Bấm Giao tiếp để gửi lại cho máy còn thiếu.";
+            if (id == _currentId) Note(text);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Fail("Giao bài", ex); }
+    }
+
+    private void Fail(string caption, Exception ex)
+    {
+        _log.LogError("{Action}: không ghi được dữ liệu bài: {Error}", caption, ex.Message);
+        FluentMessageBox.Show(OwnerWindow, "Không ghi được dữ liệu bài xuống đĩa.\n\n" + ex.Message, caption, MessageBoxButton.OK, MessageBoxImage.Error);
+    }
+
+    private async void Resend_Click(object sender, RoutedEventArgs e)
+    {
+        if (Current is not { } record) return;
+        var targets = AssignmentStatus.ResendTargets(record, Online(record));
+        var newcomers = targets.Where(m => record.Recipient(m) is null).Order(StringComparer.OrdinalIgnoreCase).ToList();
+        var missing = targets.Except(newcomers).ToList();
+        if (newcomers.Count > 0 && missing.Count > 0)
+        {
+            bool? all = FluentMessageBox.Choose(OwnerWindow, "Giao tiếp", $"{missing.Count} máy chưa nhận được bài và {newcomers.Count} máy mới vào phòng.", "Giao tất cả", "Chỉ máy chưa nhận", newcomers);
+            if (all is null) return;
+            if (all == false) targets = missing;
+        }
+        else if (newcomers.Count > 0 && !FluentMessageBox.Confirm(OwnerWindow, "Giao tiếp", $"Giao bài \"{record.Args.Title}\" cho {newcomers.Count} máy mới vào phòng?",
+                     $"Giao cho {newcomers.Count} máy", details: newcomers, enterConfirms: false)) return;
+        await GiveAsync(record.Args.Id, targets, resend: true);
+    }
+
+    // ───────────── Thu và nhắc ─────────────
+
+    private async void Collect_Click(object sender, RoutedEventArgs e)
+    {
+        if (Current is not { } record) return;
+        var (targets, skipped) = CollectTargets(record, Online(record));
+        if (targets.Count == 0) return;
+        string text = $"Thu bài \"{record.Args.Title}\" từ {targets.Count} máy?\n\nMáy học sinh nén cả thư mục bài và gửi về. Học sinh thấy thông báo đã thu bài."
+                      + (skipped > 0 ? $"\n\n{skipped} máy không trực tuyến sẽ không thu được." : "");
+        if (!FluentMessageBox.Confirm(OwnerWindow, "Thu bài", text, "Thu bài", enterConfirms: false)) return;
+        try { await _dispatcher.CollectAsync(record.Args.Id, targets); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Fail("Thu bài", ex); }
+    }
+
+    private void Remind_Click(object sender, RoutedEventArgs e)
+    {
+        if (Current is { } record) Remind(record, RemindTargets(record, Online(record)));
+    }
+
+    private void RowRemind_Click(object sender, RoutedEventArgs e)
+    {
+        if (Current is not { } record) return;
+        var selected = SelectedRowMachines();
+        Remind(record, RemindTargets(record, Online(record)).Where(m => selected.Contains(m, StringComparer.OrdinalIgnoreCase)).ToList());
+    }
+
+    private async void Remind(AssignmentRecord record, List<string> targets)
+    {
+        if (targets.Count == 0) return;
+        var form = new FormDialog(OwnerWindow, "Nhắc nộp bài", $"Gửi cho {targets.Count} máy", 520, enterConfirms: false);
+        string text = $"Các em nộp bài \"{record.Args.Title}\" nhé." + (record.Args.Due is { } due && due > DateTimeOffset.UtcNow ? $" Hạn nộp: {AssignmentItem.When(due, DateTimeOffset.UtcNow)}." : "");
+        var box = form.AddTextBox("Nội dung", text, maxLength: 500);
+        form.Validate = () => box.Text.Trim().Length == 0 ? "Hãy nhập nội dung nhắc." : null;
+        if (form.ShowDialog() != true) return;
+        int ok = await _dispatcher.RemindAsync(record.Args.Id, targets, box.Text.Trim());
+        if (record.Args.Id == _currentId) Note(ok == targets.Count ? $"Đã nhắc {ok} máy lúc {DateTime.Now:HH:mm}." : $"Đã nhắc {ok}/{targets.Count} máy lúc {DateTime.Now:HH:mm}. Các máy còn lại không nhận được tin.");
+    }
+
+    // ───────────── Đóng, hạn, nhân bản, xóa ─────────────
+
+    /// <summary>Chạy một thao tác đổi sổ, báo lỗi bằng chữ.</summary>
+    private void Change(string caption, Func<string?> action)
+    {
+        try
+        {
+            string? text = action() switch
+            {
+                null => null,
+                "unknown-assignment" => "Bài này không còn trong danh sách.",
+                "assignment-closed" => "Bài đã đóng. Mở lại nhận bài rồi đặt hạn.",
+                "bad-due" => "Giờ hết hạn phải sau giờ hiện tại.",
+                "giving" => "Đang giao bài này. Chờ giao xong rồi xóa.",
+                "collecting" => "Đang thu bài này. Chờ thu xong rồi xóa.",
+                var code => $"Không làm được ({code}).",
+            };
+            if (text is not null) FluentMessageBox.Show(OwnerWindow, text, caption, MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Fail(caption, ex); }
+        RefreshAll();
+    }
+
+    private void CloseReopen_Click(object sender, RoutedEventArgs e)
+    {
+        if (Current is not { } record) return;
+        string id = record.Args.Id;
+        if (record.IsClosed(DateTimeOffset.UtcNow)) { Change("Mở lại nhận bài", () => _dispatcher.Reopen(id)); return; }
+        int missing = AssignmentStatus.Count(AssignmentStatus.Rows(record, DateTimeOffset.UtcNow)).NotSubmitted;
+        string text = $"Đóng nhận bài \"{record.Args.Title}\"?\n\n" + (missing > 0 ? $"Còn {missing} máy chưa nộp. " : "") + "Học sinh sẽ không tự nộp được nữa, anh/chị vẫn thu bài được.";
+        if (FluentMessageBox.Confirm(OwnerWindow, "Đóng nhận bài", text, "Đóng nhận bài", enterConfirms: false)) Change("Đóng nhận bài", () => _dispatcher.Close(id));
+    }
+
+    private void More_Click(object sender, RoutedEventArgs e)
+    {
+        if (MoreButton.ContextMenu is not { } menu) return;
+        menu.PlacementTarget = MoreButton;
+        menu.Placement = PlacementMode.Bottom;
+        menu.IsOpen = true;
+    }
+
+    private void More_Opened(object sender, RoutedEventArgs e)
+    {
+        bool closed = Current?.IsClosed(DateTimeOffset.UtcNow) == true;
+        DueItem.IsEnabled = !closed;
+        DueItem.ToolTip = closed ? "Mở lại nhận bài để đặt hạn." : null;
+    }
+
+    private void Due_Click(object sender, RoutedEventArgs e)
+    {
+        if (Current is not { } record) return;
+        var form = new FormDialog(OwnerWindow, "Đặt lại hạn nộp", "Lưu", 560);
+        form.AddText("Máy học sinh vẫn hiện hạn cũ. Anh/chị nhắn cho các em biết hạn mới.", hint: true);
+        var editor = new DueEditor { Margin = new Thickness(0, 12, 0, 0) };
+        if (record.Args.Due is { } old && old > DateTimeOffset.UtcNow && old.ToLocalTime().Date == DateTime.Today) editor.Show(old);
+        form.AddElement(editor);
+        DateTimeOffset? due = null;
+        form.Validate = () =>
+        {
+            (due, string? error) = editor.Read();
+            if (error is not null) editor.FocusInput();
+            return error;
+        };
+        if (form.ShowDialog() == true) Change("Đặt lại hạn nộp", () => _dispatcher.SetDue(record.Args.Id, due));
+    }
+
+    private void Duplicate_Click(object sender, RoutedEventArgs e)
+    {
+        if (Current is not { } record) return;
+        if (_composer?.IsDirty == true && !FluentMessageBox.Confirm(OwnerWindow, "Nhân bản", "Bỏ bài đang soạn?\n\nĐang có một bài soạn dở. Nhân bản sẽ thay bài đó.", "Bỏ", FluentMessageBox.Kind.Danger)) return;
+        OpenComposer(record);
+    }
+
+    private void ShowInstructions_Click(object sender, RoutedEventArgs e)
+    {
+        if (Current is not { } record) return;
+        string text = string.IsNullOrWhiteSpace(record.Args.Instructions) ? "Bài này không có hướng dẫn." : record.Args.Instructions!;
+        FluentMessageBox.ShowList(OwnerWindow, "Hướng dẫn và file kèm", $"{record.Args.Title}\n\n{text}" + (record.Args.Files.Count == 0 ? "\n\nKhông có file kèm." : ""),
+            record.Args.Files.Select(f => $"{f.Name} ({AttachedFile.FormatSize(f.Size)})").ToList());
+    }
+
+    private void Delete_Click(object sender, RoutedEventArgs e)
+    {
+        if (Current is not { } record) return;
+        string text = $"Xóa bài \"{record.Args.Title}\" khỏi danh sách?\n\n"
+            + (record.Submissions.Count > 0 ? $"{record.Submissions.Count} lần nộp trong thư mục {_book.FolderOf(record)} vẫn được giữ." : "Bài này chưa có lần nộp nào.")
+            + (record.Args.Files.Count > 0 ? $" Bản chép file kèm ({AttachedFile.FormatSize(record.Args.Files.Sum(f => f.Size))}) sẽ bị xóa." : "");
+        if (!FluentMessageBox.Confirm(OwnerWindow, "Xóa bài", text, "Xóa", FluentMessageBox.Kind.Danger)) return;
+        Change("Xóa bài", () => _dispatcher.Delete(record.Args.Id));
+        if (_book.Get(record.Args.Id) is null) ShowAssignment(Visible().FirstOrDefault()?.Args.Id);
+    }
+
+    // ───────────── Thư mục và bảng ─────────────
+
+    private void OpenFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (Current is not { } record) return;
+        string folder = _book.FolderOf(record);
+        try { Directory.CreateDirectory(folder); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Fail("Mở thư mục", ex); return; }
+        OpenFolder(OwnerWindow, folder);
+    }
+
+    internal static void OpenFolder(Window? owner, string folder)
+    {
+        if (Directory.Exists(folder)) Process.Start(new ProcessStartInfo("explorer.exe", $"\"{folder}\"") { UseShellExecute = true });
+        else FluentMessageBox.Show(owner, "Không còn thư mục bài nộp này. Có thể nó đã bị xóa hoặc chuyển đi.", "Mở thư mục", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private void OpenRowFolder(MachineItem? row)
+    {
+        if (row is null) return;
+        if (row.Last is { } last) OpenFolder(OwnerWindow, last.Folder);
+        else FluentMessageBox.Show(OwnerWindow, $"{row.Machine} chưa nộp bài nên chưa có thư mục.", "Mở thư mục", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private void Grid_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        e.Handled = true;
+        if (Current is { } record) RefreshActions(record, Online(record), DateTimeOffset.UtcNow);
+    }
+
+    private static DataGridRow? RowAt(object source)
+    {
+        var node = source as DependencyObject;
+        while (node is not null and not DataGridRow) node = node is Visual ? VisualTreeHelper.GetParent(node) : LogicalTreeHelper.GetParent(node);
+        return node as DataGridRow;
+    }
+
+    private void Grid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton == MouseButton.Left && RowAt(e.OriginalSource)?.Item is MachineItem row) OpenRowFolder(row);
+    }
+
+    private void Grid_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && Grid.SelectedItem is MachineItem row) OpenRowFolder(row);
+        else if (e.Key == Key.Escape && Grid.SelectedItems.Count > 0) Grid.UnselectAll();
+        else return;
+        e.Handled = true;
+    }
+
+    // Chuột phải vào dòng chưa chọn thì chọn riêng dòng đó, để lệnh trong menu không chạy cho máy khác
+    private void Grid_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (RowAt(e.OriginalSource) is not { IsSelected: false } row) return;
+        Grid.UnselectAll();
+        row.IsSelected = true;
+        row.Focus();
+    }
+
+    private void Grid_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        if (Current is not { } record || Grid.SelectedItem is not MachineItem row) { e.Handled = true; return; }
+        var online = Online(record);
+        var selected = SelectedRowMachines();
+        RowFolderItem.IsEnabled = selected.Count == 1 && row.Last is not null;
+        RowHistoryItem.IsEnabled = selected.Count == 1 && row.Last is not null;
+        RowCollectItem.IsEnabled = CollectTargets(record, online).Targets.Count > 0;
+        RowRemindItem.IsEnabled = RemindTargets(record, online).Any(m => selected.Contains(m, StringComparer.OrdinalIgnoreCase));
+    }
+
+    private void RowFolder_Click(object sender, RoutedEventArgs e) => OpenRowFolder(Grid.SelectedItem as MachineItem);
+
+    private void RowHistory_Click(object sender, RoutedEventArgs e)
+    {
+        if (Current is not { } record || Grid.SelectedItem is not MachineItem row) return;
+        new SubmissionHistoryWindow(record, row.Machine) { Owner = OwnerWindow }.ShowDialog();
+    }
+}

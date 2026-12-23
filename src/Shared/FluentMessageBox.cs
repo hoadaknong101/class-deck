@@ -208,15 +208,33 @@ public sealed class FluentMessageBox : Wpf.Ui.Controls.FluentWindow
 
     /// <summary>
     /// Hỏi xác nhận với nút hành động có tên riêng (vd. "Xóa" màu đỏ) và nút Hủy. Danh sách chi tiết hiện mỗi mục một dòng.
-    /// Với thao tác nguy hiểm, nút mặc định (Enter) là Hủy để tránh bấm nhầm.
+    /// Với thao tác nguy hiểm, hoặc <paramref name="enterConfirms"/> là false (gửi tới máy học sinh, thu bài), nút mặc định (Enter) là Hủy.
     /// </summary>
     public static bool Confirm(Window? owner, string caption, string text, string confirmText, Kind kind = Kind.Primary,
-        IReadOnlyList<string>? details = null, MessageBoxImage image = MessageBoxImage.Question, string cancelText = "Hủy")
+        IReadOnlyList<string>? details = null, MessageBoxImage image = MessageBoxImage.Question, string cancelText = "Hủy", bool enterConfirms = true)
     {
         var box = new FluentMessageBox(owner, caption, text, image, details, MessageBoxResult.Cancel);
-        bool danger = kind == Kind.Danger;
-        box.AddButton(confirmText, MessageBoxResult.OK, kind, !danger, false);
-        box.AddButton(cancelText, MessageBoxResult.Cancel, null, danger, true);
+        bool enter = enterConfirms && kind != Kind.Danger;
+        box.AddButton(confirmText, MessageBoxResult.OK, kind, enter, false);
+        box.AddButton(cancelText, MessageBoxResult.Cancel, null, !enter, true);
         return box.Run() == MessageBoxResult.OK;
+    }
+
+    /// <summary>Hỏi với hai lựa chọn có tên riêng và Hủy. True: lựa chọn đầu, false: lựa chọn sau, null: Hủy.</summary>
+    public static bool? Choose(Window? owner, string caption, string text, string firstText, string secondText, IReadOnlyList<string>? details = null)
+    {
+        var box = new FluentMessageBox(owner, caption, text, MessageBoxImage.Question, details, MessageBoxResult.Cancel);
+        box.AddButton(firstText, MessageBoxResult.Yes, Kind.Primary, false, false);
+        box.AddButton(secondText, MessageBoxResult.No, null, false, false);
+        box.AddButton("Hủy", MessageBoxResult.Cancel, null, true, true);
+        return box.Run() switch { MessageBoxResult.Yes => true, MessageBoxResult.No => false, _ => null };
+    }
+
+    /// <summary>Báo tin kèm danh sách, mỗi mục một dòng.</summary>
+    public static void ShowList(Window? owner, string caption, string text, IReadOnlyList<string> details)
+    {
+        var box = new FluentMessageBox(owner, caption, text, MessageBoxImage.Information, details, MessageBoxResult.OK);
+        box.AddButton("Đóng", MessageBoxResult.OK, Kind.Primary, true, true);
+        box.Run();
     }
 }

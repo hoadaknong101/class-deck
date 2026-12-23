@@ -169,7 +169,7 @@ Mọi hàm trả bản ghi đều trả **bản sao** (gồm bản sao các danh
 | Hàm | Đợt | Hành vi |
 | --- | --- | --- |
 | `Add(args, machines, className, roomId, closeAtDue)` | A | Thêm ba tham số tùy chọn ở cuối để test cũ còn chạy. Tạo `Recipients` ở `pending` |
-| `SaveFiles(id, paths)` | A | Chép vào kho. Lỗi thì xóa phần dở và ném `IOException` |
+| `SaveFiles(id, [(path, name)])` | A | Chép vào kho dưới tên `name`, trả đường dẫn bản chép. Lỗi thì xóa phần dở và ném `IOException` |
 | `FilePaths(record)` | A | Đường dẫn bản chép theo thứ tự `Args.Files`. Thiếu file thì trả `null` |
 | `AddRecipients(id, machines)` | A | Thêm máy chưa có, bỏ trùng không phân biệt hoa thường |
 | `SetDelivery(id, machine, state, error)` | A | Không hạ `delivered` xuống `failed` |
@@ -178,7 +178,9 @@ Mọi hàm trả bản ghi đều trả **bản sao** (gồm bản sao các danh
 | `Close`, `Reopen`, `SetDue` | A | Mục 5 |
 | `Delete(id)` | A | Chuyển JSON sang `deleted\`, xóa `files\<id>`. Từ đợt D chuyển `graded\<id>` sang `deleted\graded\<id>` |
 | `Accept(machine, message, tempPaths)` | sửa ở A | Mục 7 |
-| `TakeDueNotices(now)` | A | Trả các bài cần báo hết giờ và đánh dấu đã báo trong cùng một lần khóa |
+| `DiscardFiles(id)` | A | Bỏ bản chép của bài chưa giao được |
+| `BrokenFiles` | A | Tên các file JSON không đọc được khi mở sổ, để ghi nhật ký |
+| `TakeDueNotices(roomId)` | A | Trả các bài của phòng cần báo hết giờ và đánh dấu đã báo trong cùng một lần khóa |
 | `SetNames(id, machine, submitters)` | C | Tối đa hai, không trùng |
 | `AssignSubmitters(id, submissionId, nos)` | C | Một hoặc hai số thứ tự có trong `Roster` |
 | `SetGrade(id, key, score, comment)`, `AddGradedFiles`, `RemoveGradedFile`, `SplitGrade` | D | Mục 8 |

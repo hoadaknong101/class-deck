@@ -83,6 +83,8 @@ public sealed record AssignmentNamesMessage(string AssignmentId, List<Submitter>
 | `not-approved` | Console | máy chưa được duyệt |
 | `send-failed` | Console | mất kết nối khi gửi |
 | `timeout` | Console | máy không trả lời |
+| `collect-timeout` | Console | quá giờ |
+| `missing-files` | Console | không còn bản chép file kèm trên máy giáo viên |
 | `file-incomplete`, `hash-mismatch` | Agent | file bị lỗi khi gửi |
 | `not-yet-valid`, `expired` | Agent | đồng hồ máy học sinh sai giờ |
 | `unknown-assignment` | Agent | máy không còn giữ bài này |
