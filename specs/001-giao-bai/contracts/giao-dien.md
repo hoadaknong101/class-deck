@@ -32,7 +32,7 @@ Giao bài
 └──────────────────────────┴───────────────────────────────────────────────────┘
 ```
 
-- Cột trái rộng 300 px. Cột phải lấy phần còn lại. Vùng trang hẹp hơn 900 px thì cột trái còn 240 px, hàng nút tự xuống dòng (`WrapPanel`).
+- Cột trái rộng 300 px. Cột phải lấy phần còn lại. Vùng trang hẹp hơn 900 px thì cột trái còn 240 px, hàng nút tự xuống dòng (`WrapPanel`), hai ô lọc xếp dọc.
 - Từ đợt E, cạnh nút Soạn bài mới có nút `Bài mẫu` mở kho (mục 10).
 - Soạn bài thì form thay toàn bộ phần bên phải. Danh sách bên trái vẫn dùng được. Bấm một bài khi đang soạn dở thì xem bài đó, và nút trên cùng bên trái đổi thành `Tiếp tục soạn`.
 
@@ -69,6 +69,8 @@ Giao bài
 | 7 | `Dung lượng bài nộp tối đa (MB)` | ô số, mặc định 50 |
 | 8 | `Giao cho` | `Cả phòng (<n> máy trực tuyến)`, `Máy đang chọn (<n>)`, kèm danh sách tên máy |
 | 9 | | `Giao cho <n> máy` (`PrimaryButton`), `Hủy` |
+
+`Tên bài` và `Lớp` nằm cùng một hàng. Chưa có file kèm thì ẩn khung danh sách. Trong dãy nút của chi tiết bài chỉ `Thu bài` và `Thêm` có icon, để dãy nút vừa một dòng.
 
 `Máy đang chọn` bị khóa khi không có máy trực tuyến nào được chọn. `IsDefault` KHÔNG đặt cho nút giao: gõ Enter trong ô tên không được giao nhầm.
 

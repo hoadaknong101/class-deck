@@ -17,7 +17,7 @@
 
 ## A1. Nền
 
-- [ ] **T001** Chạy build và test ở mốc hiện tại, ghi số test đạt và lỗi vào mô tả PR.
+- [x] **T001** Chạy build và test ở mốc hiện tại, ghi số test đạt và lỗi vào mô tả PR.
   - Xong khi: có con số để so sau này. Số trên Linux có sẵn ở `research.md` mục 6.
 - [x] **T002** **Test** Tạo `tests/QLPM.Tests/AssignmentFlowTests.cs`: mở JSON của bản 0.2.0. (FR-060)
   - Viết tay một file JSON đúng dạng bản 0.2.0 (không có `Recipients`, `RoomId`), hai máy, một máy đã nộp.
@@ -43,10 +43,10 @@
 
 ## A2. Gửi và thu
 
-- [ ] **T011** **Test** đầu-cuối cho `AssignmentDispatcher` trong `EndToEndTests.cs`. (FR-020, FR-021, FR-022, FR-023)
+- [x] **T011** **Test** đầu-cuối cho `AssignmentDispatcher` trong `EndToEndTests.cs`. (FR-020, FR-021, FR-022, FR-023)
   - Giao cho PC01 đang kết nối và PC99 không có: PC01 `delivered`, PC99 `failed` với `offline`. Bật PC99 rồi giao tiếp: PC99 nhận, PC01 không nhận thêm lệnh nào, vẫn một bài.
   - Nơi chạy: Windows.
-- [ ] **T012** Viết `src/QLPM.Core/Teacher/AssignmentDispatcher.cs`, chuyển luật từ `GiveOneAsync` và `CollectAsync`. (FR-019 đến FR-023, FR-040, FR-043, FR-045, FR-063)
+- [x] **T012** Viết `src/QLPM.Core/Teacher/AssignmentDispatcher.cs`, chuyển luật từ `GiveOneAsync` và `CollectAsync`. (FR-019 đến FR-023, FR-040, FR-043, FR-045, FR-063)
   - Gửi từ `FilePaths`. Mỗi máy một bộ `TransferId`. Đang gửi thì `IsGiving`. Lệnh thu lỗi thì `SetCollectError`.
   - Nhắc dùng `CommandTypes.MessageShow`.
   - Xong khi: T011 xanh trên Windows.
@@ -84,7 +84,7 @@
 ## A4. Hoàn tất đợt A
 
 - [x] **T024** [P] Cập nhật `docs/protocol.md` mục 11 (đóng nhận bài, giao tiếp, lưu trữ) và `README.md` (Chức năng, bảng Dữ liệu). Kiểm tài liệu Word bàn giao.
-- [ ] **T025** Chạy toàn bộ test trên Windows. So với T001.
+- [x] **T025** Chạy toàn bộ test trên Windows. So với T001.
 - [ ] **T026** Chạy `quickstart.md` K1 đến K7 và K13 (phần đợt A) bằng một Console và ít nhất một Agent 0.2.0. Chụp trang ở giao diện sáng, tối, và cửa sổ 1100 × 660. Ảnh không có tên HS thật.
 - [ ] **T027** Cập nhật trạng thái ở `specs/README.md`. Mở PR.
 

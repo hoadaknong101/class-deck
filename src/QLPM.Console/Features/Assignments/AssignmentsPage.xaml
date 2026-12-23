@@ -63,22 +63,18 @@
                                HorizontalAlignment="Stretch" Margin="0,0,0,8" ToolTip="Soạn bài và giao cho máy học sinh (Ctrl+N)"/>
                     <ui:TextBox x:Name="SearchInput" PlaceholderText="Tìm tên bài, lớp" Icon="{ui:SymbolIcon Search24}" TextChanged="Filter_Changed" Margin="0,0,0,8"
                                 AutomationProperties.Name="Tìm tên bài, lớp"/>
-                    <Grid Margin="0,0,0,8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition/>
-                            <ColumnDefinition Width="8"/>
-                            <ColumnDefinition/>
-                        </Grid.ColumnDefinitions>
-                        <ComboBox x:Name="StateFilter" SelectedIndex="0" SelectionChanged="Filter_Changed" AutomationProperties.Name="Lọc theo trạng thái">
+                    <!-- Trang hẹp thì hai ô lọc xếp dọc để không cắt chữ -->
+                    <UniformGrid x:Name="FilterPanel" Columns="2" Margin="-4,0,-4,0">
+                        <ComboBox x:Name="StateFilter" SelectedIndex="0" Margin="4,0,4,8" SelectionChanged="Filter_Changed" AutomationProperties.Name="Lọc theo trạng thái">
                             <ComboBoxItem Content="Tất cả"/>
                             <ComboBoxItem Content="Đang nhận bài"/>
                             <ComboBoxItem Content="Đã đóng"/>
                         </ComboBox>
-                        <ComboBox x:Name="RoomFilter" Grid.Column="2" SelectedIndex="0" SelectionChanged="Filter_Changed" AutomationProperties.Name="Lọc theo phòng">
+                        <ComboBox x:Name="RoomFilter" SelectedIndex="0" Margin="4,0,4,8" SelectionChanged="Filter_Changed" AutomationProperties.Name="Lọc theo phòng">
                             <ComboBoxItem Content="Phòng này"/>
                             <ComboBoxItem Content="Mọi phòng"/>
                         </ComboBox>
-                    </Grid>
+                    </UniformGrid>
                 </StackPanel>
                 <Grid>
                     <ListBox x:Name="AssignmentList" SelectionChanged="AssignmentList_SelectionChanged" BorderThickness="0" IsSynchronizedWithCurrentItem="False"
@@ -141,10 +137,10 @@
                         <WrapPanel Margin="0,4,0,0">
                             <ui:Button x:Name="CollectButton" Style="{StaticResource PrimaryButton}" Icon="{ui:SymbolIcon ArrowDownload24}" Content="Thu bài" Click="Collect_Click"
                                        Margin="0,0,8,6" ToolTipService.ShowOnDisabled="True"/>
-                            <ui:Button x:Name="RemindButton" Style="{StaticResource ActionButton}" Icon="{ui:SymbolIcon Alert24}" Content="Nhắc nộp bài" Click="Remind_Click"/>
-                            <ui:Button x:Name="ResendButton" Style="{StaticResource ActionButton}" Icon="{ui:SymbolIcon Send24}" Content="Giao tiếp" Click="Resend_Click"/>
-                            <ui:Button x:Name="CloseButton" Style="{StaticResource ActionButton}" Icon="{ui:SymbolIcon LockClosed24}" Content="Đóng nhận bài" Click="CloseReopen_Click"/>
-                            <ui:Button Style="{StaticResource ActionButton}" Icon="{ui:SymbolIcon FolderOpen24}" Content="Mở thư mục" Click="OpenFolder_Click"
+                            <ui:Button x:Name="RemindButton" Style="{StaticResource ActionButton}" Content="Nhắc nộp bài" Click="Remind_Click"/>
+                            <ui:Button x:Name="ResendButton" Style="{StaticResource ActionButton}" Content="Giao tiếp" Click="Resend_Click"/>
+                            <ui:Button x:Name="CloseButton" Style="{StaticResource ActionButton}" Content="Đóng nhận bài" Click="CloseReopen_Click"/>
+                            <ui:Button Style="{StaticResource ActionButton}" Content="Mở thư mục" Click="OpenFolder_Click"
                                        ToolTip="Thư mục chứa bài nộp của cả bài"/>
                             <ui:Button x:Name="MoreButton" Style="{StaticResource ActionButton}" Icon="{ui:SymbolIcon ChevronDown24}" Content="Thêm" Click="More_Click"
                                        ToolTip="Đặt lại hạn nộp, nhân bản, xem hướng dẫn, xóa bài">
@@ -163,7 +159,7 @@
                     </StackPanel>
                     <Grid>
                         <DataGrid x:Name="Grid" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False" SelectionMode="Extended"
-                                  SelectionUnit="FullRow" IsSynchronizedWithCurrentItem="False" SelectionChanged="Grid_SelectionChanged" MouseDoubleClick="Grid_MouseDoubleClick"
+                                  SelectionUnit="FullRow" FrozenColumnCount="1" IsSynchronizedWithCurrentItem="False" SelectionChanged="Grid_SelectionChanged" MouseDoubleClick="Grid_MouseDoubleClick"
                                   PreviewKeyDown="Grid_PreviewKeyDown" PreviewMouseRightButtonDown="Grid_PreviewMouseRightButtonDown" ContextMenuOpening="Grid_ContextMenuOpening"
                                   AutomationProperties.Name="Trạng thái nộp bài từng máy">
                             <DataGrid.ContextMenu>

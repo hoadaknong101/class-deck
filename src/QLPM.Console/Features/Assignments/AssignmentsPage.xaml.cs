@@ -258,7 +258,6 @@ public partial class AssignmentsPage : HostedPage
             : "Gửi cho máy trực tuyến chưa nhận được, không gửi lại máy đã nhận");
 
         CloseButton.Content = closed ? "Mở lại nhận bài" : "Đóng nhận bài";
-        CloseButton.Icon = new Wpf.Ui.Controls.SymbolIcon(closed ? Wpf.Ui.Controls.SymbolRegular.LockOpen24 : Wpf.Ui.Controls.SymbolRegular.LockClosed24);
         CloseButton.ToolTip = closed ? "Học sinh nộp được trở lại" : "Học sinh không tự nộp được nữa, giáo viên vẫn thu bài được";
 
         NoteText.Text = !inRoom ? _roomId is null ? "Chưa mở phòng. Mở phòng để thu bài hoặc giao tiếp." : $"Bài này của phòng {record.RoomId}. Mở phòng đó để thu bài hoặc giao tiếp."
@@ -269,7 +268,12 @@ public partial class AssignmentsPage : HostedPage
 
     // ───────────── Danh sách và khung ─────────────
 
-    private void Page_SizeChanged(object sender, SizeChangedEventArgs e) => ListColumn.Width = new GridLength(ActualWidth < NarrowWidth ? 240 : 300);
+    private void Page_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        bool narrow = ActualWidth < NarrowWidth;
+        ListColumn.Width = new GridLength(narrow ? 240 : 300);
+        FilterPanel.Columns = narrow ? 1 : 2;
+    }
 
     private void Page_PreviewKeyDown(object sender, KeyEventArgs e)
     {

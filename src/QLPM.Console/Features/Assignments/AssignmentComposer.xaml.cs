@@ -151,8 +151,12 @@ public partial class AssignmentComposer : UserControl
         e.Handled = true;
     }
 
-    private void UpdateFilesHint() => FilesHint.Text = _files.Count == 0 ? "Kéo thả file vào đây cũng được."
-        : $"{_files.Count} file, {AttachedFile.FormatSize(_files.Sum(f => f.Size))}. Máy này giữ một bản chép tới khi xóa bài.";
+    private void UpdateFilesHint()
+    {
+        FileBox.Visibility = _files.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        FilesHint.Text = _files.Count == 0 ? "Kéo thả file vào đây cũng được."
+            : $"{_files.Count} file, {AttachedFile.FormatSize(_files.Sum(f => f.Size))}. Máy này giữ một bản chép tới khi xóa bài.";
+    }
 
     private static string CannotRead(string name) => $"Không đọc được file \"{name}\". Hãy đóng file rồi thử lại.";
 
@@ -182,11 +186,13 @@ public partial class AssignmentComposer : UserControl
         void Field(TextBlock error, string? text, Action focusInput)
         {
             ShowError(error, text);
-            if (text is not null) focus ??= focusInput;
+            if (text is null) return;
+            // Đưa con trỏ chỉ cuộn tới ô nhập; cuộn thêm để thấy cả dòng lỗi bên dưới
+            focus ??= () => { focusInput(); Dispatcher.BeginInvoke(error.BringIntoView, System.Windows.Threading.DispatcherPriority.Background); };
         }
         Field(TitleError, TitleInput.Text.Trim().Length is 0 or > AssignmentLimits.MaxTitle ? $"Hãy đặt tên bài (tối đa {AssignmentLimits.MaxTitle} ký tự)." : null, () => TitleInput.Focus());
         Field(ClassError, ClassInput.Text.Trim().Length > MaxClassName ? $"Tên lớp tối đa {MaxClassName} ký tự." : null, () => ClassInput.Focus());
-        Field(FilesError, CheckFiles(), () => FileList.Focus());
+        Field(FilesError, CheckFiles(), () => AddFilesButton.Focus());
         Field(DueError, Due.Read().Error, Due.FocusInput);
         Field(MaxSubmitError, int.TryParse(MaxSubmitInput.Text.Trim(), out int mb) && mb is >= 1 and <= AssignmentLimits.MaxSubmitMBLimit ? null
             : $"Nhập số từ 1 đến {AssignmentLimits.MaxSubmitMBLimit}.", () => MaxSubmitInput.Focus());
