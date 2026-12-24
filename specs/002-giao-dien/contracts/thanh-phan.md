@@ -165,7 +165,7 @@ Cần cửa sổ riêng thì theo khung này:
 - Trạng thái đơn giản có thể dùng chấm tròn 8 px cạnh chữ như bảng Nhật ký. Trạng thái cần nổi bật thì dùng nhãn.
 - Mỗi cột có `Width` và `MinWidth`. Đúng một cột chính dùng `Width="*"`. Tổng `MinWidth` lớn hơn chỗ trống thì cho cuộn ngang và đặt `FrozenColumnCount` cho các cột nhận diện.
 - Cột ngắn (số, giờ, trạng thái, tên dạng) dùng `Width="Auto"` kèm `MinWidth`, để cỡ chữ hoặc tiêu đề dài hơn không bị cắt. Cột chữ dài dùng `ElementStyle="{StaticResource TrimCell}"` (ba chấm, rê chuột xem đủ).
-- `TableFit.KeepAuto` (gắn sẵn cho mọi `DataGrid` trong `App.xaml`) giữ cột `Auto` đủ rộng khi bảng có cột `*`; cột cố định phải đặt `MinWidth` bằng `Width`, nếu không WPF ép về 20 px.
+- `TableFit.KeepAuto` (gắn sẵn cho mọi `DataGrid` trong `App.xaml`) giữ cột `Auto` đủ rộng khi bảng có cột `*`; cột cố định phải đặt `MinWidth` bằng `Width`, nếu không WPF ép về 20 px. Cột có nội dung giãn theo cột (thanh tỉ lệ) phải đặt `Width` cố định, không dùng `Auto`.
 - Chữ có thể chứa công thức (`$…$`) gắn `common:MathBlock.Text` thay cho `Text`.
 - Ô tích trong bảng dùng `TableCheck` (chỉ xem) và `TableCheckEdit` (bấm được). Ô mặc định của `DataGridCheckBoxColumn` trắng ở giao diện tối.
 - Không dùng `ListView` với `GridView`: tiêu đề và nền không theo giao diện tối.

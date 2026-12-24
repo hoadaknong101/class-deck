@@ -9,6 +9,9 @@ namespace QLPM.Console.Common;
 /// </summary>
 public static class TableFit
 {
+    // chặn trên: nội dung lấy bề rộng theo cột (thanh tỉ lệ) sẽ làm cột rộng thêm sau mỗi lượt bố cục, không bao giờ dừng
+    private const double MaxKept = 480;
+
     public static readonly DependencyProperty KeepAutoProperty =
         DependencyProperty.RegisterAttached("KeepAuto", typeof(bool), typeof(TableFit), new PropertyMetadata(false, Changed));
 
@@ -28,7 +31,7 @@ public static class TableFit
         foreach (var column in grid.Columns)
         {
             if (!column.Width.IsAuto || column.Visibility != Visibility.Visible) continue;
-            double wanted = Math.Min(Math.Ceiling(column.Width.DesiredValue), column.MaxWidth);
+            double wanted = Math.Min(Math.Ceiling(column.Width.DesiredValue), Math.Min(column.MaxWidth, MaxKept));
             if (wanted > column.MinWidth) column.MinWidth = wanted; // NaN khi chưa đo: so sánh cho kết quả sai, bỏ qua
         }
     }

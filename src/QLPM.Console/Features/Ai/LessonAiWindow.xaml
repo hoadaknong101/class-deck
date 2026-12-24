@@ -16,7 +16,9 @@
                     <ui:Button Icon="{ui:SymbolIcon Delete24}" Content="Bỏ" Click="Remove_Click" Margin="0,6,0,0" HorizontalAlignment="Stretch"/>
                 </StackPanel>
                 <Grid>
-                    <ListBox x:Name="FileList" AutomationProperties.Name="Tài liệu nguồn" Height="96" BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" DisplayMemberPath="FileName"/>
+                    <!-- khuôn ListBox của WPF-UI không vẽ viền -->
+                    <Border CornerRadius="4" BorderThickness="1" BorderBrush="{DynamicResource TextFillColorTertiaryBrush}" IsHitTestVisible="False"/>
+                    <ListBox x:Name="FileList" AutomationProperties.Name="Tài liệu nguồn" Height="96" DisplayMemberPath="FileName"/>
                     <TextBlock Text="Chưa có tài liệu. Bấm Thêm… để chọn." HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock" BasedOn="{StaticResource HintText}">

@@ -354,7 +354,7 @@
                                                 </DataTemplate>
                                             </DataGridTemplateColumn.CellTemplate>
                                         </DataGridTemplateColumn>
-                                        <DataGridTextColumn Header="Cảnh báo" Binding="{Binding Warning}" Width="2*" MinWidth="100" ElementStyle="{StaticResource WarnCell}"/>
+                                        <DataGridTextColumn Header="Cảnh báo" Binding="{Binding Warning}" Width="2*" MinWidth="130" ElementStyle="{StaticResource WarnCell}"/>
                                         <DataGridTemplateColumn Header="Thao tác" Width="Auto" MinWidth="130">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>
@@ -493,7 +493,8 @@
                                             </DataGridTemplateColumn>
                                             <DataGridTextColumn Header="Dạng" Binding="{Binding Kind}" Width="Auto" MinWidth="100"/>
                                             <DataGridTextColumn Header="Đáp án" Binding="{Binding Key}" Width="Auto" MinWidth="90"/>
-                                            <DataGridTemplateColumn Header="Tỉ lệ đúng" Width="Auto" MinWidth="150" SortMemberPath="Rate">
+                                            <!-- rộng cố định: thanh tỉ lệ giãn theo cột nên không dùng Auto được -->
+                                            <DataGridTemplateColumn Header="Tỉ lệ đúng" Width="150" MinWidth="150" SortMemberPath="Rate">
                                                 <DataGridTemplateColumn.CellTemplate>
                                                     <DataTemplate>
                                                         <Grid VerticalAlignment="Center">
