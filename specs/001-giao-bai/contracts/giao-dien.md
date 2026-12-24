@@ -165,7 +165,7 @@ Lý do lỗi thu chỉ hiện cho HS như hiện nay. Không thêm cửa sổ.
 
 ## 9. Chấm và trả bài (D)
 
-**Khung chấm.** Chi tiết bài có nút `Chấm bài` (mặc định, bấm được khi có dòng). Bấm thì khung rộng 320 px mở bên phải bảng, theo dòng đang chọn. Khung luôn nằm bên phải và cao hết trang. Trong lúc chấm, dải số liệu, các nút thu, nhắc, giao tiếp, đóng, cột Lúc, File và Mã kiểm tra tạm ẩn. Trang hẹp hơn 1560 px thì ẩn cả danh sách bài. Đóng khung thì hiện lại. (Bản đầu đặt khung dưới bảng khi trang hẹp: chụp thử ở 880 px thì bảng bị ép còn một vạch.)
+**Khung chấm.** Chi tiết bài có nút `Chấm bài` (mặc định, bấm được khi có dòng). Bấm thì khung rộng 320 px mở bên phải bảng, theo dòng đang chọn. Khung luôn nằm bên phải và cao hết trang. Trong lúc chấm, dải số liệu, các nút thu, nhắc, giao tiếp, đóng, cột Lúc, File và Mã kiểm tra tạm ẩn, cột Chấm giãn hết phần còn lại. Trang hẹp hơn 1560 px thì ẩn cả danh sách bài. Đóng khung thì hiện lại. (Bản đầu đặt khung dưới bảng khi trang hẹp: chụp thử ở 880 px thì bảng bị ép còn một vạch.)
 
 ```
 ┌ Chấm bài ──────────────────── ✕ ┐
