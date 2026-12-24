@@ -107,7 +107,7 @@ public sealed class ExamPreviewWindow : Wpf.Ui.Controls.FluentWindow
             doc.Blocks.Add(head);
             if (q.Image is { } bytes && Decode(bytes) is { } image)
                 doc.Blocks.Add(new BlockUIContainer(new Image { Source = image, MaxWidth = Math.Min(image.PixelWidth, 520), Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Left }) { Margin = new Thickness(24, 4, 0, 4) });
-            if (q.Kind is ExamQuestionKinds.Order or ExamQuestionKinds.Match or ExamQuestionKinds.Group) AddItems(doc, q, key);
+            if (q.Kind is ExamQuestionKinds.Order or ExamQuestionKinds.Match or ExamQuestionKinds.Group) AddItems(doc, q, n, key);
             for (int i = 0; i < q.Choices.Count && q.Kind is not (ExamQuestionKinds.Order or ExamQuestionKinds.Match or ExamQuestionKinds.Group); i++)
             {
                 bool right = key && q.Correct.Contains(i);
@@ -141,7 +141,7 @@ public sealed class ExamPreviewWindow : Wpf.Ui.Controls.FluentWindow
     }
 
     /// <summary>Sắp xếp (bản HS xáo trộn, bản đáp án đúng thứ tự), nối cột (hai cột), phân loại (các nhóm và các mục).</summary>
-    private static void AddItems(FlowDocument doc, ExamQuestion q, bool key)
+    private static void AddItems(FlowDocument doc, ExamQuestion q, int number, bool key)
     {
         Paragraph Line(string text, Brush brush, bool bold = false)
         {
@@ -158,8 +158,7 @@ public sealed class ExamPreviewWindow : Wpf.Ui.Controls.FluentWindow
                 if (key) for (int i = 0; i < q.Choices.Count; i++) doc.Blocks.Add(Line($"{i + 1}. {q.Choices[i]}", KeyBrush, true));
                 else
                 {
-                    var rng = new Random(q.Text.Length * 31 + q.Choices.Count);
-                    var order = Enumerable.Range(0, q.Choices.Count).OrderBy(_ => rng.Next()).ToList();
+                    var order = ExamPrint.Items(q, number);
                     for (int k = 0; k < order.Count; k++) doc.Blocks.Add(Line($"{(char)('a' + k)}) {q.Choices[order[k]]}", Brushes.Black));
                     doc.Blocks.Add(Line("Thứ tự đúng: ……………………", Brushes.Black));
                 }
@@ -170,12 +169,13 @@ public sealed class ExamPreviewWindow : Wpf.Ui.Controls.FluentWindow
                 table.Columns.Add(new TableColumn());
                 table.Columns.Add(new TableColumn());
                 var group = new TableRowGroup();
+                var right = ExamPrint.Options(q, number);
                 for (int i = 0; i < Math.Max(q.Choices.Count, q.Options.Count); i++)
                 {
                     var row = new TableRow();
-                    string left = i < q.Choices.Count ? $"{i + 1}. {q.Choices[i]}" + (key ? $"  → {(char)('a' + q.Correct.ElementAtOrDefault(i))}" : "") : "";
+                    string left = i < q.Choices.Count ? $"{i + 1}. {q.Choices[i]}" + (key ? $"  → {(char)('a' + right.IndexOf(q.Correct.ElementAtOrDefault(i)))}" : "") : "";
                     row.Cells.Add(new TableCell(Line(left, key && i < q.Choices.Count ? KeyBrush : Brushes.Black)) { Padding = new Thickness(0, 2, 12, 2) });
-                    row.Cells.Add(new TableCell(Line(i < q.Options.Count ? $"{(char)('a' + i)}. {q.Options[i]}" : "", Brushes.Black)) { Padding = new Thickness(0, 2, 0, 2) });
+                    row.Cells.Add(new TableCell(Line(i < q.Options.Count ? $"{(char)('a' + i)}. {q.Options[right[i]]}" : "", Brushes.Black)) { Padding = new Thickness(0, 2, 0, 2) });
                     group.Rows.Add(row);
                 }
                 table.RowGroups.Add(group);

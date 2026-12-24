@@ -142,6 +142,23 @@ public class NewKindsTests
     }
 
     [Fact]
+    public void Printed_Exam_Does_Not_Give_Away_Match_And_Order_Answers()
+    {
+        var match = new ExamQuestion { Kind = ExamQuestionKinds.Match, Text = "Nối", Choices = ["1", "2", "3"], Options = ["một", "hai", "ba"], Correct = [0, 1, 2] };
+        var order = new ExamQuestion { Kind = ExamQuestionKinds.Order, Text = "Sắp xếp", Choices = ["x", "y", "z"] };
+        for (int n = 1; n <= 40; n++)
+        {
+            var right = ExamPrint.Options(match, n);
+            Assert.Equal([0, 1, 2], right.Order());
+            Assert.NotEqual("1a 2b 3c", ExamWord.KeyText(match, n));
+            // bảng đáp án chỉ đúng dòng đã in
+            foreach (var pair in ExamWord.KeyText(match, n).Split(' '))
+                Assert.Equal(match.Correct[pair[0] - '1'], right[pair[1] - 'a']);
+            Assert.NotEqual([0, 1, 2], ExamPrint.Items(order, n));
+        }
+    }
+
+    [Fact]
     public void Random_And_Codes_Handle_New_Kinds()
     {
         var paper = new ExamPaper { Title = "Đề", Subject = "Tin", Questions = Parse() };

@@ -671,7 +671,11 @@ public sealed class TeacherServer : IAsyncDisposable
                     await session.CloseAsync("heartbeat-timeout").ConfigureAwait(false);
                     return;
                 }
-                await session.Connection.SendAsync(new HeartbeatMessage(++seq, _time.GetUtcNow()), session.Token).ConfigureAwait(false);
+                // Máy HS treo trong lúc đang nhận hình thì lượt gửi này chờ mãi: có hạn, để vòng sau còn kiểm được LastSeen mà ngắt máy
+                using var sending = CancellationTokenSource.CreateLinkedTokenSource(session.Token);
+                sending.CancelAfter(dropAfter);
+                try { await session.Connection.SendAsync(new HeartbeatMessage(++seq, _time.GetUtcNow()), sending.Token).ConfigureAwait(false); }
+                catch (OperationCanceledException) when (!session.Token.IsCancellationRequested) { }
             }
         }
         catch (Exception ex) when (ex is OperationCanceledException or IOException or ObjectDisposedException)
