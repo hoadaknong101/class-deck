@@ -92,6 +92,7 @@ public partial class QuizPage : HostedPage
     public QuizPage(QuizBook book, IHost host)
     {
         InitializeComponent();
+        PageFit.Attach(HistoryScroll, HistoryBody, HistoryHint, _ => 480);
         _book = book;
         _host = host;
         _view = CollectionViewSource.GetDefaultView(_rows);
@@ -706,6 +707,7 @@ public partial class QuizPage : HostedPage
     {
         double page = e.NewSize.Width;
         SetupColumn.Width = new GridLength(page < 1250 ? 320 : 380);
+        HistoryColumn.Width = new GridLength(page < 1000 ? 260 : 380);
         double right = page - SetupColumn.Width.Value - 14;
         bool compact = right < 1060;
         // nút xếp gọn trong một hàng: hẹp nữa thì bỏ nhãn nhóm
@@ -1112,7 +1114,7 @@ public partial class QuizPage : HostedPage
         ProgressInfo.Text = m.Columns.Count == 0 ? "Lớp chưa có kỳ thi nào được lưu vào hồ sơ tiến bộ."
             : $"{m.Columns.Count} kỳ thi · {m.Rows.Count} HS · ▲ {up} tiến bộ · ▼ {down} sa sút";
         ProgressGrid.Columns.Add(new DataGridTextColumn { Header = "STT", Binding = new Binding("Index"), Width = DataGridLength.Auto, MinWidth = 50 });
-        ProgressGrid.Columns.Add(new DataGridTextColumn { Header = "Họ và tên", Binding = new Binding("Name"), Width = 200 });
+        ProgressGrid.Columns.Add(new DataGridTextColumn { Header = "Họ và tên", Binding = new Binding("Name"), Width = DataGridLength.Auto, MinWidth = 200 });
         for (int i = 0; i < m.Columns.Count; i++)
             ProgressGrid.Columns.Add(new DataGridTextColumn
             {

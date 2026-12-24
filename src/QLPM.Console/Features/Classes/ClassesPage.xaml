@@ -200,7 +200,7 @@
                             <DataGridTextColumn Header="Mã HS" Binding="{Binding Code}" Width="104" MinWidth="104"/>
                             <DataGridTextColumn Header="Họ và tên" Binding="{Binding FullName}" Width="*" MinWidth="170">
                                 <DataGridTextColumn.ElementStyle>
-                                    <Style TargetType="TextBlock"><Setter Property="FontWeight" Value="SemiBold"/></Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource TrimCell}"><Setter Property="FontWeight" Value="SemiBold"/></Style>
                                 </DataGridTextColumn.ElementStyle>
                             </DataGridTextColumn>
                             <DataGridTextColumn Header="Ngày sinh" Binding="{Binding BirthDate}" Width="104" MinWidth="104"/>

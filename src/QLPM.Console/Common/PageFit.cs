@@ -9,17 +9,19 @@ namespace QLPM.Console.Common;
 /// </summary>
 public static class PageFit
 {
+    private const double ExtraHeight = 100;
+
     /// <param name="scroll">Vùng cuộn bọc cả trang.</param>
     /// <param name="content">Nội dung trang; chiều cao do hàm này đặt.</param>
-    /// <param name="extra">Khối phụ (thẻ thống kê): ẩn khi trang thấp hơn <paramref name="hideExtraBelow"/>.</param>
+    /// <param name="extra">Khối phụ (thẻ thống kê): ẩn khi trang không đủ chỗ cho cả nó (chừa <see cref="ExtraHeight"/>).</param>
     /// <param name="needed">Chiều cao cần để dùng được trang khi đã ẩn khối phụ, theo chiều rộng của trang.</param>
-    public static void Attach(ScrollViewer scroll, FrameworkElement content, UIElement extra, double hideExtraBelow, Func<double, double> needed)
+    public static void Attach(ScrollViewer scroll, FrameworkElement content, UIElement extra, Func<double, double> needed)
     {
         scroll.SizeChanged += (_, e) =>
         {
             var (width, height) = (e.NewSize.Width, e.NewSize.Height);
-            extra.Visibility = height < hideExtraBelow ? Visibility.Collapsed : Visibility.Visible;
             double min = needed(width);
+            extra.Visibility = height < min + ExtraHeight ? Visibility.Collapsed : Visibility.Visible;
             bool scrolls = height < min;
             content.Height = scrolls ? min : height;
             // chừa chỗ cho thanh cuộn (thanh cuộn WPF-UI nổi đè lên nội dung)

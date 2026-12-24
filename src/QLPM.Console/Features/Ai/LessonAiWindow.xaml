@@ -15,7 +15,20 @@
                     <ui:Button Style="{StaticResource SuccessButton}" Icon="{ui:SymbolIcon Add24}" Content="Thêm…" Click="Add_Click" HorizontalAlignment="Stretch"/>
                     <ui:Button Icon="{ui:SymbolIcon Delete24}" Content="Bỏ" Click="Remove_Click" Margin="0,6,0,0" HorizontalAlignment="Stretch"/>
                 </StackPanel>
-                <ListBox x:Name="FileList" AutomationProperties.Name="Tài liệu nguồn" Height="96" BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" DisplayMemberPath="FileName"/>
+                <Grid>
+                    <ListBox x:Name="FileList" AutomationProperties.Name="Tài liệu nguồn" Height="96" BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" DisplayMemberPath="FileName"/>
+                    <TextBlock Text="Chưa có tài liệu. Bấm Thêm… để chọn." HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource HintText}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasItems, ElementName=FileList}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
             </DockPanel>
 
             <DockPanel Margin="0,10,0,0">

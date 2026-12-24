@@ -53,12 +53,18 @@ public sealed class AdmitWindow : Wpf.Ui.Controls.FluentWindow
             SelectionUnit = DataGridSelectionUnit.FullRow, Margin = new Thickness(0, 10, 0, 0),
         };
         System.Windows.Automation.AutomationProperties.SetName(_grid, "Máy học sinh");
-        _grid.Columns.Add(new DataGridCheckBoxColumn
+        // ô tích nằm thẳng trong ô bảng: bấm một lần là tích (cột DataGridCheckBoxColumn cần bấm chọn dòng trước)
+        var tick = new FrameworkElementFactory(typeof(CheckBox));
+        tick.SetResourceReference(StyleProperty, "TableCheckEdit");
+        tick.SetValue(System.Windows.Automation.AutomationProperties.NameProperty, "Chọn máy");
+        tick.SetValue(ToolTipService.ShowOnDisabledProperty, true);
+        tick.SetBinding(IsEnabledProperty, new Binding(nameof(AdmitRow.CanEdit)));
+        tick.SetBinding(ToolTipProperty, new Binding(nameof(AdmitRow.LockedTip)));
+        tick.SetBinding(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty,
+            new Binding(nameof(AdmitRow.Selected)) { UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged, Mode = BindingMode.TwoWay });
+        _grid.Columns.Add(new DataGridTemplateColumn
         {
-            Header = "Chọn", Width = DataGridLength.Auto, MinWidth = 60,
-            ElementStyle = (Style)System.Windows.Application.Current.FindResource("TableCheck"),
-            EditingElementStyle = (Style)System.Windows.Application.Current.FindResource("TableCheckEdit"),
-            Binding = new Binding(nameof(AdmitRow.Selected)) { UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged },
+            Header = "Chọn", Width = DataGridLength.Auto, MinWidth = 60, CellTemplate = new DataTemplate { VisualTree = tick },
         });
         _grid.Columns.Add(new DataGridTextColumn { Header = "Máy học sinh", Binding = new Binding(nameof(AdmitRow.Machine)), IsReadOnly = true, Width = 140 });
         _grid.Columns.Add(new DataGridTextColumn { Header = "Trạng thái hiện tại", Binding = new Binding(nameof(AdmitRow.Status)), IsReadOnly = true, Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
@@ -185,6 +191,7 @@ public sealed class AdmitWindow : Wpf.Ui.Controls.FluentWindow
         public required string Machine { get; init; }
         public required string Status { get; init; }
         public bool CanEdit { get; init; }
+        public string? LockedTip => CanEdit ? null : "Máy đã nộp bài hoặc không trực tuyến, chưa đưa vào thi được.";
         public bool Selected { get => _selected; set { if (_selected != value) { _selected = value; On(); } } }
         public string AssignName
         {

@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        xmlns:common="clr-namespace:QLPM.Console.Common"
         xmlns:local="clr-namespace:QLPM.Console.Shell">
     <!-- Thư viện đề thi: thống kê, bộ lọc (môn, khối, chuyên đề, mức độ, dạng câu), danh sách đề + xem nhanh, nhập/soạn/xuất/xóa, đưa sang trang Thi -->
     <!-- Cửa sổ thấp thì ẩn thẻ thống kê rồi cuộn dọc cả trang (PageFit), bảng và các nút không bị ép mất -->
@@ -155,7 +156,7 @@
                                   SelectionMode="Extended" AllowDrop="True" Drop="Grid_Drop" DragOver="Grid_DragOver" MouseDoubleClick="Grid_DoubleClick"
                                   SelectionChanged="Grid_SelectionChanged" AutomationProperties.Name="Danh sách đề">
                             <DataGrid.Columns>
-                                <DataGridTemplateColumn Width="44" CanUserResize="False">
+                                <DataGridTemplateColumn Width="44" MinWidth="44" CanUserResize="False">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <CheckBox Style="{StaticResource TableCheckEdit}" IsChecked="{Binding IsChecked, UpdateSourceTrigger=PropertyChanged}" Click="RowCheck_Click" AutomationProperties.Name="Chọn đề"/>
@@ -213,10 +214,7 @@
                                 <DataTemplate>
                                     <StackPanel>
                                         <TextBlock Text="{Binding Part}" Visibility="{Binding PartVisibility}" FontSize="12" FontWeight="SemiBold" Opacity="0.75" Margin="0,0,0,4"/>
-                                        <TextBlock TextWrapping="Wrap" MaxHeight="64" TextTrimming="CharacterEllipsis">
-                                            <Run Text="{Binding Head, Mode=OneWay}" FontWeight="SemiBold"/>
-                                            <Run Text="{Binding Text, Mode=OneWay}"/>
-                                        </TextBlock>
+                                        <TextBlock common:MathBlock.Lead="{Binding Head}" common:MathBlock.Text="{Binding Text}" TextWrapping="Wrap" MaxHeight="64" TextTrimming="CharacterEllipsis"/>
                                         <Image Source="{Binding Thumb}" Visibility="{Binding ThumbVisibility}" MaxHeight="70" HorizontalAlignment="Left" Margin="0,4,0,0"/>
                                         <TextBlock Text="{Binding Answer}" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,0">
                                             <TextBlock.Style>
