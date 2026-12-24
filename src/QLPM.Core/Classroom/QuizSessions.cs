@@ -115,9 +115,9 @@ public static class RetakePolicies
     public static bool IsValid(string? p) => p is Best or Last or First;
 }
 
-/// <summary>Một câu trong bài chữa gửi HS. Trường đáp án / lời giải chỉ có khi chế độ xem lại cho phép.</summary>
+/// <summary>Một câu trong bài chữa gửi HS (Kind, Image: thêm 24/12/2026, máy HS bản cũ bỏ qua). Trường đáp án / lời giải chỉ có khi chế độ xem lại cho phép.</summary>
 public sealed record QuizReviewItem(int Number, string Text, string? Part, List<string> Choices, string Given, bool? Correct, double Got, double Points,
-    string? Answer = null, string? Explanation = null);
+    string? Answer = null, string? Explanation = null, string? Kind = null, string? Image = null);
 
 /// <summary>Console → Agent: điểm (công bố điểm) và/hoặc bài chữa của chính HS đó.</summary>
 public sealed record QuizReviewMessage(string QuizId, string Title, string Mode, double? Score, double? MaxScore, List<QuizReviewItem> Items) : Message;
@@ -224,6 +224,7 @@ public sealed partial class QuizBook
                 Roster = roster.Select(QuizNames.Clean).Where(n => n.Length > 0).ToList(), AllowOther = allowOther,
                 LobbyMachines = machines.Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
                 VariantMode = VariantModes.IsValid(options.VariantMode) ? options.VariantMode : VariantModes.PerStudent,
+                SeedPerStudent = true,
                 CodeCount = Math.Clamp(options.CodeCount, 1, VariantModes.MaxCodes),
                 ReviewMode = ReviewModes.IsValid(options.ReviewMode) ? options.ReviewMode : ReviewModes.None,
                 ReviewTime = options.ReviewTime == ReviewTimes.OnSubmit ? ReviewTimes.OnSubmit : ReviewTimes.OnPublish,
@@ -519,14 +520,9 @@ public sealed partial class QuizBook
         var a = record.Args;
         string? code = record.Codes.GetValueOrDefault(machine);
         var draft = late && record.Results.TryGetValue(machine, out var saved) && !saved.Final ? saved : null;
-        int? seed = record.VariantMode switch
-        {
-            VariantModes.Codes when code is not null => VariantModes.SeedFor(record.RunId ?? a.Id, code),
-            _ => null,
-        };
         return a with
         {
-            Seed = seed,
+            Seed = SeedOf(record, machine),
             Code = record.VariantMode == VariantModes.Codes ? code : null,
             ShuffleQuestions = record.VariantMode != VariantModes.None && a.ShuffleQuestions,
             ShuffleChoices = record.VariantMode != VariantModes.None && a.ShuffleChoices,
@@ -539,6 +535,17 @@ public sealed partial class QuizBook
             Texts = draft?.Texts,
         };
     }
+
+    /// <summary>
+    /// Hạt giống trộn đề của một máy. Theo tên HS nên máy nối lại hoặc HS đổi máy vẫn thấy đúng thứ tự cũ. Null: không trộn, hoặc máy HS tự trộn.
+    /// </summary>
+    private static int? SeedOf(QuizRecord record, string machine) => record.VariantMode switch
+    {
+        VariantModes.Codes when record.Codes.GetValueOrDefault(machine) is { } code => VariantModes.SeedFor(record.RunId ?? record.Args.Id, code),
+        VariantModes.PerStudent when record.SeedPerStudent =>
+            VariantModes.SeedFor(record.Args.Id, QuizNames.Key(record.Joined.GetValueOrDefault(machine) ?? machine)),
+        _ => null,
+    };
 
     /// <summary>Cộng thêm giờ (tổng tối đa 120 phút). Trả tổng phút cộng thêm hoặc null nếu không được.</summary>
     public int? Extend(string quizId, int minutes)
@@ -670,7 +677,7 @@ public sealed partial class QuizBook
 
     /// <summary>
     /// Bài chữa của một máy theo <paramref name="mode"/>: Score = chỉ điểm; Marks = câu đúng/sai; Answers = thêm đáp án; Full = thêm lời giải.
-    /// Null nếu máy chưa nộp.
+    /// Số câu và chữ A, B, C theo đúng đề máy đó đã hiện. Null nếu máy chưa nộp.
     /// </summary>
     public static QuizReviewMessage? BuildReview(QuizRecord record, string machine, string mode)
     {
@@ -679,17 +686,34 @@ public sealed partial class QuizBook
         if (mode is ReviewModes.Marks or ReviewModes.Answers or ReviewModes.Full)
         {
             int n = 0;
-            foreach (var k in record.Key)
+            int? seed = SeedOf(record, machine);
+            var keys = record.Key.ToDictionary(k => k.Question.Id);
+            foreach (var (q, order) in QuizOrder.Build(record.Key.Select(k => k.Question).ToList(), seed,
+                         seed is not null && record.Args.ShuffleQuestions, seed is not null && record.Args.ShuffleChoices))
             {
                 n++;
+                var k = keys[q.Id];
                 var (got, full) = QuizScoring.ScoreOne(k, r.Answers, r.Texts);
                 bool reveal = mode is ReviewModes.Answers or ReviewModes.Full;
-                items.Add(new QuizReviewItem(n, k.Question.Text.Replace(QuizKinds.BlankToken, "____"), k.Question.Part, k.Question.Choices,
-                    QuizScoring.AnswerText(k.Question, r.Answers, r.Texts), full, got, k.Question.Points,
-                    reveal ? KeyText(k) : null, mode == ReviewModes.Full ? k.Explanation : null));
+                items.Add(new QuizReviewItem(n, k.Question.Text.Replace(QuizKinds.BlankToken, "____"), k.Question.Part, order.Select(i => q.Choices[i]).ToList(),
+                    ReviewText(q, order, r.Answers.GetValueOrDefault(q.Id)) ?? QuizScoring.AnswerText(q, r.Answers, r.Texts), full, got, q.Points,
+                    reveal ? ReviewText(q, order, k.Correct) ?? KeyText(k) : null, mode == ReviewModes.Full ? k.Explanation : null, q.Kind, q.Image));
             }
         }
         return new QuizReviewMessage(record.Args.Id, record.Args.Title, mode, r.Score, r.Max, items);
+    }
+
+    /// <summary>
+    /// Câu chọn phương án: chữ cái theo thứ tự HS đã thấy. Nối cột / phân loại: mỗi dòng một cặp có đủ chữ, vì bài chữa không vẽ lại cột phải.
+    /// Null: dạng khác, hoặc chưa trả lời.
+    /// </summary>
+    private static string? ReviewText(QuizQuestion q, List<int> order, List<int>? picked)
+    {
+        if (picked is null) return null;
+        if (q.IsMapping)
+            return string.Join("\n", order.Select((row, at) => $"{at + 1}. {q.Choices[row]} → " +
+                (row < picked.Count && picked[row] >= 0 && picked[row] < (q.Options?.Count ?? 0) ? q.Options![picked[row]] : "(bỏ trống)")));
+        return q.Kind is null or QuizKinds.Choice ? string.Concat(picked.Select(i => order.IndexOf(i)).Where(i => i >= 0).Order().Select(i => (char)('A' + i))) : null;
     }
 
     /// <summary>Đáp án đúng dạng chữ: "B", "AC", "ĐSĐS", câu trả lời chấp nhận, thứ tự đúng…</summary>

@@ -89,16 +89,11 @@ internal partial class QuizWindow : Wpf.Ui.Controls.FluentWindow
         }
 
         // mã đề: cùng hạt giống thì cùng thứ tự câu / phương án
-        var rng = args.Seed is { } seed ? new Random(seed) : new Random();
         if (args.Code is { Length: > 0 } code) QuizTitle.Text += $"  ·  Mã đề {code}";
-        // xáo câu trong từng phần (giữ thứ tự các phần: PHẦN I trước PHẦN II…)
-        var questions = args.ShuffleQuestions && !IsPoll
-            ? args.Questions.Select((q, i) => (q, i)).GroupBy(x => x.q.Part ?? "").OrderBy(g => g.Min(x => x.i))
-                .SelectMany(g => g.OrderBy(_ => rng.Next()).Select(x => x.q)).ToList()
-            : args.Questions;
+        var questions = QuizOrder.Build(args.Questions, args.Seed, args.ShuffleQuestions && !IsPoll, args.ShuffleChoices && !IsPoll);
         int number = 0;
         string? part = null;
-        foreach (var q in questions)
+        foreach (var (q, order) in questions)
         {
             number++;
             if (!IsPoll && q.Part is { Length: > 0 } p && p != part)
@@ -138,14 +133,14 @@ internal partial class QuizWindow : Wpf.Ui.Controls.FluentWindow
             else if (q.IsOrder)
             {
                 var list = new WStackPanel();
-                var order = session.Answers.TryGetValue(q.Id, out var savedOrder) && savedOrder.Count == q.Choices.Count ? savedOrder : Enumerable.Range(0, q.Choices.Count).ToList();
-                _orders[q.Id] = (order, savedOrder is not null);
+                List<int> sorted = session.Answers.TryGetValue(q.Id, out var savedOrder) && savedOrder.Count == q.Choices.Count ? [.. savedOrder] : [.. order];
+                _orders[q.Id] = (sorted, savedOrder is not null);
                 BuildOrder(list, q);
                 box.Children.Add(list);
             }
             else if (q.IsMapping)
             {
-                box.Children.Add(MappingRows(q, rng, args.ShuffleChoices));
+                box.Children.Add(MappingRows(q, order));
             }
             else if (q.IsShort)
             {
@@ -192,8 +187,6 @@ internal partial class QuizWindow : Wpf.Ui.Controls.FluentWindow
             }
             else
             {
-                var order = Enumerable.Range(0, q.Choices.Count).ToList();
-                if (args.ShuffleChoices && !IsPoll) order = order.OrderBy(_ => rng.Next()).ToList();
                 var list = new List<(WToggle, int)>();
                 for (int i = 0; i < order.Count; i++)
                 {
@@ -324,7 +317,7 @@ internal partial class QuizWindow : Wpf.Ui.Controls.FluentWindow
     }
 
     /// <summary>Nối cột / phân loại: cột phải (hoặc các nhóm) đánh chữ a, b, c…; mỗi dòng trái chọn một mục.</summary>
-    private System.Windows.UIElement MappingRows(QuizQuestion q, Random rng, bool shuffle)
+    private System.Windows.UIElement MappingRows(QuizQuestion q, List<int> order)
     {
         var options = q.Options ?? [];
         bool match = q.Kind == QuizKinds.Match;
@@ -341,8 +334,6 @@ internal partial class QuizWindow : Wpf.Ui.Controls.FluentWindow
             }
             panel.Children.Add(right);
         }
-        var order = Enumerable.Range(0, q.Choices.Count).ToList();
-        if (shuffle && !match) order = order.OrderBy(_ => rng.Next()).ToList();
         var boxes = new System.Windows.Controls.ComboBox[q.Choices.Count];
         var saved = _session.Answers.GetValueOrDefault(q.Id);
         for (int k = 0; k < order.Count; k++)
@@ -402,7 +393,7 @@ internal partial class QuizWindow : Wpf.Ui.Controls.FluentWindow
     private int AnsweredCount() => QuizScoring.Answered(Collect(), CollectTexts());
 
     /// <summary>Ảnh của câu hỏi (base64 từ GV). Ảnh hỏng thì bỏ qua.</summary>
-    private static System.Windows.Controls.Image? QuizImage(string? base64)
+    internal static System.Windows.Controls.Image? QuizImage(string? base64)
     {
         if (base64 is null) return null;
         try

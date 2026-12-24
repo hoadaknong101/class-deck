@@ -94,14 +94,23 @@ internal sealed class QuizReviewWindow : Wpf.Ui.Controls.FluentWindow
         var stem = new TextBlock { FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 6) };
         QLPM.Maths.MathText.Fill(stem, item.Text);
         box.Children.Add(stem);
+        if (QuizWindow.QuizImage(item.Image) is { } image) box.Children.Add(image);
+        // chữ đầu dòng giống lúc làm bài: ý đúng/sai a) b), dòng nối cột và phân loại 1. 2., mục sắp xếp chỉ gạch đầu dòng
+        Func<int, string> label = item.Kind switch
+        {
+            QuizKinds.TrueFalse => i => $"{(char)('a' + i)}) ",
+            QuizKinds.Match or QuizKinds.Group => i => $"{i + 1}. ",
+            QuizKinds.Order => _ => "- ",
+            _ => i => $"{(char)('A' + i)}. ",
+        };
         for (int i = 0; i < item.Choices.Count; i++)
         {
             var c = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(8, 0, 0, 2) };
-            QLPM.Maths.MathText.Fill(c, $"{(char)('A' + i)}. {item.Choices[i]}");
+            QLPM.Maths.MathText.Fill(c, label(i) + item.Choices[i]);
             box.Children.Add(c);
         }
-        box.Children.Add(Line("Em trả lời: ", item.Given.Length > 0 ? item.Given : "(bỏ trống)", brush));
-        if (item.Answer is { Length: > 0 } a) box.Children.Add(Line("Đáp án đúng: ", a, Green));
+        box.Children.Add(Line("Em trả lời: ", Block(item.Given.Length > 0 ? item.Given : "(bỏ trống)"), brush));
+        if (item.Answer is { Length: > 0 } a) box.Children.Add(Line("Đáp án đúng: ", Block(a), Green));
         if (item.Explanation is { Length: > 0 } e)
         {
             var ex = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0), Foreground = Brushes.DimGray };
@@ -115,11 +124,16 @@ internal sealed class QuizReviewWindow : Wpf.Ui.Controls.FluentWindow
         };
     }
 
+    /// <summary>Câu trả lời nhiều dòng thì bắt đầu ở dòng dưới nhãn.</summary>
+    private static string Block(string s) => s.Contains('\n') ? "\n" + s : s;
+
     private static TextBlock Line(string label, string value, WBrush color)
     {
         var t = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
         t.Inlines.Add(new System.Windows.Documents.Run(label) { FontWeight = FontWeights.SemiBold });
-        t.Inlines.Add(new System.Windows.Documents.Run(value) { Foreground = color });
+        var text = new System.Windows.Documents.Span { Foreground = color };
+        QLPM.Maths.MathText.AddInlines(text.Inlines, value, 15, color);
+        t.Inlines.Add(text);
         return t;
     }
 

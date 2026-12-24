@@ -497,6 +497,8 @@ public sealed class QuizRecord
     public DateTimeOffset? PausedAt { get; set; }
     /// <summary>Cách trộn đề: <see cref="VariantModes"/>.</summary>
     public string VariantMode { get; init; } = VariantModes.PerStudent;
+    /// <summary>Mỗi HS một đề trộn: hạt giống tính được từ tên HS. False ở ca của bản cũ, khi máy HS tự trộn nên máy GV không biết thứ tự.</summary>
+    public bool SeedPerStudent { get; init; }
     /// <summary>Số mã đề khi trộn theo mã đề.</summary>
     public int CodeCount { get; init; }
     /// <summary>Máy → mã đề đã phát.</summary>

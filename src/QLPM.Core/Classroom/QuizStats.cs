@@ -30,7 +30,9 @@ public sealed record QuizStatsResult(
     /// </summary>
     public static QuizStatsResult Compute(IReadOnlyList<RankInput> inputs, double praiseFrom = 8)
     {
-        var done = inputs.Where(i => i.Score10 is not null).ToList();
+        // Bảng hiện tới giây: phần lẻ của giây không được làm hai em cùng "20′00″" khác hạng
+        var done = inputs.Where(i => i.Score10 is not null)
+            .Select(i => i with { Time = i.Time is { } t ? TimeSpan.FromSeconds(Math.Floor(t.TotalSeconds)) : null }).ToList();
         var scores = done.Select(i => i.Score10!.Value).OrderBy(x => x).ToList();
         double? median = scores.Count == 0 ? null
             : scores.Count % 2 == 1 ? scores[scores.Count / 2] : Math.Round((scores[scores.Count / 2 - 1] + scores[scores.Count / 2]) / 2, 2);
