@@ -611,6 +611,25 @@
                 <Setter Property="BorderThickness" Value="1"/>
                 <Setter Property="GridLinesVisibility" Value="Horizontal"/>
                 <Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource TableLineBrush}"/>
+                <Setter Property="VerticalGridLinesBrush" Value="{DynamicResource TableLineBrush}"/>
+            </Style>
+            <!-- Chữ dài trong ô bảng: rút gọn bằng dấu ba chấm, rê chuột xem đủ -->
+            <Style x:Key="TrimCell" TargetType="TextBlock">
+                <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                <Setter Property="VerticalAlignment" Value="Center"/>
+                <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+            </Style>
+            <!-- Ô tích trong bảng: cột DataGridCheckBoxColumn mặc định vẽ ô kiểu cũ, nền trắng ở giao diện tối.
+                 TableCheck cho ô chỉ xem (bấm vào thì ô chuyển sang sửa), TableCheckEdit cho ô đang sửa. -->
+            <Style x:Key="TableCheckEdit" TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+                <Setter Property="MinWidth" Value="0"/>
+                <Setter Property="Padding" Value="0"/>
+                <Setter Property="HorizontalAlignment" Value="Center"/>
+                <Setter Property="VerticalAlignment" Value="Center"/>
+            </Style>
+            <Style x:Key="TableCheck" TargetType="CheckBox" BasedOn="{StaticResource TableCheckEdit}">
+                <Setter Property="IsHitTestVisible" Value="False"/>
+                <Setter Property="Focusable" Value="False"/>
             </Style>
             <!-- Nhãn trạng thái: dữ liệu có thuộc tính Tone (StatusTone), chữ luôn đủ nghĩa khi bỏ màu -->
             <Style x:Key="StatusTag" TargetType="Border">

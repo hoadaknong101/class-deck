@@ -43,14 +43,14 @@ public partial class ChatPage : QLPM.Console.Shell.HostedPage
         {
             ModelText.Text = "Chưa bật Trợ lý AI";
             PrivacyText.Text = "Chọn Ollama (chạy trên máy này) hoặc Amazon Bedrock trong Cài đặt, rồi chọn mô hình.";
-            SettingsButton.Appearance = Wpf.Ui.Controls.ControlAppearance.Primary;
+            SettingsButton.SetResourceReference(StyleProperty, "PrimaryButton");
             return;
         }
         ModelText.Text = _ai.Describe();
         PrivacyText.Text = settings.Provider == AiProviders.Bedrock
             ? "Nội dung và file đính kèm được gửi lên máy chủ AI bên ngoài (AWS). Không nhập thông tin cá nhân của học sinh."
             : "AI chạy trên máy này: nội dung không rời máy.";
-        SettingsButton.Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary;
+        SettingsButton.ClearValue(StyleProperty);
     }
 
     private void Settings_Click(object sender, RoutedEventArgs e) => _openSettings();

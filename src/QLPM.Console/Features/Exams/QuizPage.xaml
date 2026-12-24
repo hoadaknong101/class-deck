@@ -49,6 +49,16 @@
         <!-- Thanh tỉ lệ đúng có chữ nằm trên: dùng nền nhãn để chữ đọc được ở cả hai giao diện -->
         <Style x:Key="RateBar" TargetType="ProgressBar" BasedOn="{StaticResource {x:Type ProgressBar}}">
             <Setter Property="Foreground" Value="{DynamicResource TagNeutralBrush}"/>
+            <!-- khuôn của WPF-UI vẽ một vạch xám giữa thanh, đè lên con số -->
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ProgressBar">
+                        <Border x:Name="PART_Track" CornerRadius="4" BorderThickness="1" BorderBrush="{DynamicResource TableLineBrush}" Background="Transparent">
+                            <Border x:Name="PART_Indicator" CornerRadius="4" HorizontalAlignment="Left" Background="{TemplateBinding Foreground}"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding Tone}" Value="Good"><Setter Property="Foreground" Value="{DynamicResource TagSubjectBrush}"/></DataTrigger>
                 <DataTrigger Binding="{Binding Tone}" Value="Warn"><Setter Property="Foreground" Value="{DynamicResource TagWarnBrush}"/></DataTrigger>
@@ -58,11 +68,6 @@
         <DataTemplate x:Key="TrimItem">
             <TextBlock Text="{Binding Mode=OneWay}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Mode=OneWay}"/>
         </DataTemplate>
-        <Style x:Key="TrimCell" TargetType="TextBlock">
-            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}"/>
-        </Style>
         <!-- Cột Cảnh báo: đặt màu ở ô chữ (không ở cột) để đổi theo giao diện sáng/tối -->
         <Style x:Key="WarnCell" TargetType="TextBlock" BasedOn="{StaticResource TrimCell}">
             <Setter Property="Foreground" Value="{DynamicResource TagErrorTextBrush}"/>
@@ -97,7 +102,7 @@
                             </StackPanel>
                         </Border>
                         <ScrollViewer VerticalScrollBarVisibility="Auto">
-                            <StackPanel x:Name="SetupPanel" Margin="18,0,18,16">
+                            <StackPanel x:Name="SetupPanel" ToolTipService.ShowOnDisabled="True" Margin="18,0,18,16">
                                 <!-- 1. Đề & lớp -->
                                 <Border Style="{StaticResource SectionBar}" Background="{DynamicResource TagClassBrush}" BorderBrush="{DynamicResource TagClassTextBrush}">
                                     <TextBlock Text="1. Chọn đề kiểm tra &amp; danh sách lớp" Style="{StaticResource SectionText}" Foreground="{DynamicResource TagClassTextBrush}"/>
@@ -236,7 +241,7 @@
                     <!-- Trạng thái ca + đồng hồ -->
                     <Border Grid.Row="0" Style="{StaticResource SettingsCard}" Margin="0" Padding="16,12">
                         <DockPanel>
-                            <Border x:Name="ClockBox" DockPanel.Dock="Right" CornerRadius="8" BorderThickness="2" BorderBrush="{DynamicResource AccentTextFillColorPrimaryBrush}" Padding="16,6" MinWidth="150">
+                            <Border x:Name="ClockBox" DockPanel.Dock="Right" VerticalAlignment="Center" CornerRadius="8" BorderThickness="2" BorderBrush="{DynamicResource AccentTextFillColorPrimaryBrush}" Padding="16,6" MinWidth="150">
                                 <StackPanel>
                                     <TextBlock x:Name="ClockLabel" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" HorizontalAlignment="Center" Text="THỜI GIAN CÒN LẠI"/>
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
@@ -320,18 +325,18 @@
                                           RowHeight="34"
                                           MouseDoubleClick="Grid_DoubleClick" SelectionMode="Single" HorizontalScrollBarVisibility="Auto" FrozenColumnCount="2">
                                     <DataGrid.Columns>
-                                        <DataGridTextColumn Header="STT" Binding="{Binding Index}" Width="46" MinWidth="46"/>
+                                        <DataGridTextColumn Header="STT" Binding="{Binding Index}" Width="Auto" MinWidth="46"/>
                                         <DataGridTextColumn Header="Họ và tên thí sinh" Binding="{Binding Name}" Width="3*" MinWidth="140" ElementStyle="{StaticResource TrimCell}"/>
-                                        <DataGridTextColumn x:Name="CodeColumn" Header="Mã đề" Binding="{Binding Code}" Width="64" MinWidth="64"/>
-                                        <DataGridTextColumn x:Name="ClassColumn" Header="Lớp" Binding="{Binding ClassName}" Width="60" MinWidth="60"/>
-                                        <DataGridTextColumn x:Name="SessionColumn" Header="Ca" Binding="{Binding Session}" Width="44" MinWidth="44"/>
+                                        <DataGridTextColumn x:Name="CodeColumn" Header="Mã đề" Binding="{Binding Code}" Width="Auto" MinWidth="64"/>
+                                        <DataGridTextColumn x:Name="ClassColumn" Header="Lớp" Binding="{Binding ClassName}" Width="Auto" MinWidth="60"/>
+                                        <DataGridTextColumn x:Name="SessionColumn" Header="Ca" Binding="{Binding Session}" Width="Auto" MinWidth="44"/>
                                         <DataGridTextColumn Header="Máy tính" Binding="{Binding Machine}" Width="2*" MinWidth="126" MaxWidth="180" ElementStyle="{StaticResource TrimCell}"/>
-                                        <DataGridTextColumn Header="TG làm" Binding="{Binding Duration}" Width="68" MinWidth="68"/>
-                                        <DataGridTextColumn x:Name="SubmittedColumn" Header="Nộp lúc" Binding="{Binding SubmittedAt}" Width="72" MinWidth="72"/>
-                                        <DataGridTextColumn x:Name="ChoiceColumn" Header="TN" Binding="{Binding Choice}" Width="56" MinWidth="56"/>
-                                        <DataGridTextColumn x:Name="TrueFalseColumn" Header="Đ/S" Binding="{Binding TrueFalse}" Width="56" MinWidth="56"/>
-                                        <DataGridTextColumn x:Name="ShortColumn" Header="TL ngắn" Binding="{Binding Short}" Width="70" MinWidth="70"/>
-                                        <DataGridTextColumn Header="Tổng điểm" Binding="{Binding Total}" Width="86" MinWidth="86" FontWeight="Bold">
+                                        <DataGridTextColumn Header="TG làm" Binding="{Binding Duration}" Width="Auto" MinWidth="68"/>
+                                        <DataGridTextColumn x:Name="SubmittedColumn" Header="Nộp lúc" Binding="{Binding SubmittedAt}" Width="Auto" MinWidth="72"/>
+                                        <DataGridTextColumn x:Name="ChoiceColumn" Header="TN" Binding="{Binding Choice}" Width="Auto" MinWidth="56"/>
+                                        <DataGridTextColumn x:Name="TrueFalseColumn" Header="Đ/S" Binding="{Binding TrueFalse}" Width="Auto" MinWidth="56"/>
+                                        <DataGridTextColumn x:Name="ShortColumn" Header="TL ngắn" Binding="{Binding Short}" Width="Auto" MinWidth="70"/>
+                                        <DataGridTextColumn Header="Tổng điểm" Binding="{Binding Total}" Width="Auto" MinWidth="86" FontWeight="Bold">
                                             <DataGridTextColumn.ElementStyle>
                                                 <Style TargetType="TextBlock">
                                                     <Setter Property="VerticalAlignment" Value="Center"/>
@@ -339,7 +344,7 @@
                                                 </Style>
                                             </DataGridTextColumn.ElementStyle>
                                         </DataGridTextColumn>
-                                        <DataGridTemplateColumn Header="Trạng thái" Width="124" MinWidth="124">
+                                        <DataGridTemplateColumn Header="Trạng thái" Width="Auto" MinWidth="124">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>
                                                     <Border Style="{StaticResource StatusTag}">
@@ -349,7 +354,7 @@
                                             </DataGridTemplateColumn.CellTemplate>
                                         </DataGridTemplateColumn>
                                         <DataGridTextColumn Header="Cảnh báo" Binding="{Binding Warning}" Width="2*" MinWidth="100" ElementStyle="{StaticResource WarnCell}"/>
-                                        <DataGridTemplateColumn Header="Thao tác" Width="130" MinWidth="130">
+                                        <DataGridTemplateColumn Header="Thao tác" Width="Auto" MinWidth="130">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>
                                                     <StackPanel Orientation="Horizontal">
@@ -444,17 +449,17 @@
                         <DataGrid x:Name="HistoryGrid" AutomationProperties.Name="Kết quả kỳ thi" Margin="0,8,0,0" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False"
                                   RowHeight="32">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="STT" Binding="{Binding Index}" Width="52"/>
+                                <DataGridTextColumn Header="STT" Binding="{Binding Index}" Width="Auto" MinWidth="52"/>
                                 <DataGridTextColumn Header="Họ và tên" Binding="{Binding Name}" Width="*" MinWidth="170"/>
-                                <DataGridTextColumn Header="Ca" Binding="{Binding Session}" Width="50"/>
-                                <DataGridTextColumn Header="Máy tính" Binding="{Binding Machine}" Width="100"/>
-                                <DataGridTextColumn Header="TG làm" Binding="{Binding Duration}" Width="72"/>
-                                <DataGridTextColumn Header="Nộp lúc" Binding="{Binding SubmittedAt}" Width="90"/>
-                                <DataGridTextColumn Header="TN" Binding="{Binding Choice}" Width="56"/>
-                                <DataGridTextColumn Header="Đ/S" Binding="{Binding TrueFalse}" Width="56"/>
-                                <DataGridTextColumn Header="TL ngắn" Binding="{Binding Short}" Width="70"/>
-                                <DataGridTextColumn Header="Tổng điểm" Binding="{Binding Total}" Width="86" FontWeight="Bold"/>
-                                <DataGridTemplateColumn Header="Trạng thái" Width="130">
+                                <DataGridTextColumn Header="Ca" Binding="{Binding Session}" Width="Auto" MinWidth="50"/>
+                                <DataGridTextColumn Header="Máy tính" Binding="{Binding Machine}" Width="Auto" MinWidth="100"/>
+                                <DataGridTextColumn Header="TG làm" Binding="{Binding Duration}" Width="Auto" MinWidth="72"/>
+                                <DataGridTextColumn Header="Nộp lúc" Binding="{Binding SubmittedAt}" Width="Auto" MinWidth="90"/>
+                                <DataGridTextColumn Header="TN" Binding="{Binding Choice}" Width="Auto" MinWidth="56"/>
+                                <DataGridTextColumn Header="Đ/S" Binding="{Binding TrueFalse}" Width="Auto" MinWidth="56"/>
+                                <DataGridTextColumn Header="TL ngắn" Binding="{Binding Short}" Width="Auto" MinWidth="70"/>
+                                <DataGridTextColumn Header="Tổng điểm" Binding="{Binding Total}" Width="Auto" MinWidth="86" FontWeight="Bold"/>
+                                <DataGridTemplateColumn Header="Trạng thái" Width="Auto" MinWidth="130">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <Border Style="{StaticResource StatusTag}">
@@ -463,7 +468,7 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTextColumn Header="Cảnh báo" Binding="{Binding Warning}" Width="110" ElementStyle="{StaticResource WarnCell}"/>
+                                <DataGridTextColumn Header="Cảnh báo" Binding="{Binding Warning}" Width="Auto" MinWidth="110" MaxWidth="260" ElementStyle="{StaticResource WarnCell}"/>
                             </DataGrid.Columns>
                         </DataGrid>
                             </TabItem>
@@ -474,11 +479,11 @@
                                     <DataGrid x:Name="QuestionGrid" AutomationProperties.Name="Thống kê từng câu" Margin="0,8,0,0" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False"
                                               RowHeight="32">
                                         <DataGrid.Columns>
-                                            <DataGridTextColumn Header="Câu" Binding="{Binding Number}" Width="52"/>
-                                            <DataGridTextColumn Header="Nội dung" Binding="{Binding Text}" Width="*" MinWidth="220"/>
-                                            <DataGridTextColumn Header="Dạng" Binding="{Binding Kind}" Width="100"/>
-                                            <DataGridTextColumn Header="Đáp án" Binding="{Binding Key}" Width="90"/>
-                                            <DataGridTemplateColumn Header="Tỉ lệ đúng" Width="150" SortMemberPath="Rate">
+                                            <DataGridTextColumn Header="Câu" Binding="{Binding Number}" Width="Auto" MinWidth="52"/>
+                                            <DataGridTextColumn Header="Nội dung" Binding="{Binding Text}" Width="*" MinWidth="220" ElementStyle="{StaticResource TrimCell}"/>
+                                            <DataGridTextColumn Header="Dạng" Binding="{Binding Kind}" Width="Auto" MinWidth="100"/>
+                                            <DataGridTextColumn Header="Đáp án" Binding="{Binding Key}" Width="Auto" MinWidth="90"/>
+                                            <DataGridTemplateColumn Header="Tỉ lệ đúng" Width="Auto" MinWidth="150" SortMemberPath="Rate">
                                                 <DataGridTemplateColumn.CellTemplate>
                                                     <DataTemplate>
                                                         <Grid VerticalAlignment="Center">
@@ -488,8 +493,8 @@
                                                     </DataTemplate>
                                                 </DataGridTemplateColumn.CellTemplate>
                                             </DataGridTemplateColumn>
-                                            <DataGridTextColumn Header="Điểm TB" Binding="{Binding Average}" Width="80"/>
-                                            <DataGridTextColumn Header="Sai nhiều nhất" Binding="{Binding CommonWrong}" Width="170"/>
+                                            <DataGridTextColumn Header="Điểm TB" Binding="{Binding Average}" Width="Auto" MinWidth="80"/>
+                                            <DataGridTextColumn Header="Sai nhiều nhất" Binding="{Binding CommonWrong}" Width="Auto" MinWidth="170" MaxWidth="340" ElementStyle="{StaticResource TrimCell}"/>
                                         </DataGrid.Columns>
                                     </DataGrid>
                                 </DockPanel>

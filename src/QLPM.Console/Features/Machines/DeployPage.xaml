@@ -29,7 +29,7 @@
         <RadioButton x:Name="InteractiveMode" Margin="0,4,0,0" Checked="Mode_Changed">
             <TextBlock TextWrapping="Wrap" Text="Hiện bộ cài trên màn hình máy học sinh, GV mở Điều khiển để bấm Next (cho bộ cài không có chế độ im lặng)"/>
         </RadioButton>
-        <CheckBox x:Name="LockLocalCheck" IsChecked="True" Margin="20,4,0,0" IsEnabled="False">
+        <CheckBox x:Name="LockLocalCheck" IsChecked="True" Margin="20,4,0,0">
             <TextBlock TextWrapping="Wrap" Text="Khóa chuột/bàn phím học sinh trong lúc cài (khuyên dùng: cửa sổ bộ cài chạy quyền SYSTEM, học sinh có thể lợi dụng hộp thoại Browse/Open để mở chương trình quyền SYSTEM)"/>
         </CheckBox>
 

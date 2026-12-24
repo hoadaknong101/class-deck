@@ -23,7 +23,7 @@ public sealed class AdmitWindow : Wpf.Ui.Controls.FluentWindow
     private readonly TextBlock _error = new() { Style = (Style)System.Windows.Application.Current.FindResource("ErrorText"), Margin = new Thickness(0, 8, 0, 0) };
     private readonly Wpf.Ui.Controls.Button _go = new()
     {
-        Content = "Đưa vào thi", Style = (Style)System.Windows.Application.Current.FindResource("PrimaryButton"), Margin = new Thickness(8, 0, 0, 0),
+        Content = "Đưa vào thi", Style = (Style)System.Windows.Application.Current.FindResource("PrimaryButton"),
         Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.ArrowEnterLeft24),
     };
     private readonly CheckBox _all = new() { Content = "Chọn tất cả máy cần đưa vào thi", VerticalAlignment = VerticalAlignment.Center };
@@ -55,7 +55,9 @@ public sealed class AdmitWindow : Wpf.Ui.Controls.FluentWindow
         System.Windows.Automation.AutomationProperties.SetName(_grid, "Máy học sinh");
         _grid.Columns.Add(new DataGridCheckBoxColumn
         {
-            Header = "Chọn", Width = 60,
+            Header = "Chọn", Width = DataGridLength.Auto, MinWidth = 60,
+            ElementStyle = (Style)System.Windows.Application.Current.FindResource("TableCheck"),
+            EditingElementStyle = (Style)System.Windows.Application.Current.FindResource("TableCheckEdit"),
             Binding = new Binding(nameof(AdmitRow.Selected)) { UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged },
         });
         _grid.Columns.Add(new DataGridTextColumn { Header = "Máy học sinh", Binding = new Binding(nameof(AdmitRow.Machine)), IsReadOnly = true, Width = 140 });
@@ -77,7 +79,7 @@ public sealed class AdmitWindow : Wpf.Ui.Controls.FluentWindow
             foreach (var r in _rows.Where(r => r.CanEdit)) r.Selected = _all.IsChecked == true;
         };
         _go.Click += Go_Click;
-        var close = new Wpf.Ui.Controls.Button { Content = "Đóng" };
+        var close = new Button { Content = "Đóng", IsCancel = true, Style = (Style)System.Windows.Application.Current.FindResource("DialogButton") };
         close.Click += (_, _) => Close();
 
         var hint = new TextBlock
@@ -97,8 +99,8 @@ public sealed class AdmitWindow : Wpf.Ui.Controls.FluentWindow
         top.Children.Add(refresh);
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
-        buttons.Children.Add(close);
         buttons.Children.Add(_go);
+        buttons.Children.Add(close);
 
         var body = new DockPanel { Margin = new Thickness(20, 4, 20, 18) };
         var head = new StackPanel();

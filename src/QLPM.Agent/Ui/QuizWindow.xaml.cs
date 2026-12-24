@@ -268,6 +268,7 @@ internal partial class QuizWindow : Wpf.Ui.Controls.FluentWindow
                 MinWidth = 150, MaxWidth = 320, MaxLength = QuizKinds.MaxShortAnswer, PlaceholderText = $"({i + 1})", FontWeight = System.Windows.FontWeights.Normal,
                 Margin = new Thickness(4, 2, 4, 2), Text = i < saved.Length ? saved[i] : "",
             };
+            WTextBlock.SetLineHeight(input, double.NaN); // không thừa kế dòng cao 40 của nội dung câu, ô sẽ cao gấp đôi
             System.Windows.Automation.AutomationProperties.SetName(input, $"Câu {number}, chỗ trống {i + 1}");
             input.TextChanged += (_, _) => Changed();
             stem.Inlines.Add(new System.Windows.Documents.InlineUIContainer(input) { BaselineAlignment = System.Windows.BaselineAlignment.Center });

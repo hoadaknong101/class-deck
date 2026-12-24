@@ -4,9 +4,11 @@
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         xmlns:local="clr-namespace:QLPM.Console.Shell">
     <!-- Quản lý lớp học: thống kê, bộ lọc (môn, năm học, khối, lớp, giới tính), danh sách lớp bên trái, học sinh của lớp bên phải -->
-    <DockPanel>
+    <!-- Cửa sổ thấp thì ẩn thẻ thống kê rồi cuộn dọc cả trang (PageFit), bảng và các nút không bị ép mất -->
+    <ScrollViewer x:Name="PageScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <DockPanel x:Name="PageBody">
         <!-- ═════ Thống kê ═════ -->
-        <UniformGrid DockPanel.Dock="Top" Columns="5" Margin="0,0,0,10">
+        <UniformGrid x:Name="StatsRow" DockPanel.Dock="Top" Columns="5" Margin="0,0,0,10">
             <Border Style="{StaticResource SettingsCard}" Margin="0,0,10,0">
                 <DockPanel>
                     <Border Style="{StaticResource ToolIconTile}" Background="#380284C7" Width="44" Height="44" Margin="0,0,14,0">
@@ -238,4 +240,5 @@
             </Border>
         </Grid>
     </DockPanel>
+    </ScrollViewer>
 </local:HostedPage>

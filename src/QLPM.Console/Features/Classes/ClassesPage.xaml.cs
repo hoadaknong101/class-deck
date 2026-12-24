@@ -36,6 +36,7 @@ public partial class ClassesPage : HostedPage
     public ClassesPage(ClassBook book)
     {
         InitializeComponent();
+        PageFit.Attach(PageScroll, PageBody, StatsRow, hideExtraBelow: 640, width => width < 900 ? 700 : 580);
         _book = book;
         GenderFilter.Items.Add(All);
         GenderFilter.Items.Add(Genders.Male);

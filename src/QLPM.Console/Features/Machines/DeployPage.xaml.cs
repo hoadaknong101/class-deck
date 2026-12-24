@@ -26,6 +26,7 @@ public partial class DeployPage : HostedPage
     public DeployPage(IReadOnlyList<string> machines)
     {
         InitializeComponent();
+        UpdateLockCheck();
         _machines = machines;
         TargetText.Text = machines.Count == 1 ? $"Máy {machines[0]}"
             : $"{machines.Count} máy: {string.Join(", ", machines.Take(6))}{(machines.Count > 6 ? "…" : "")}";
@@ -166,10 +167,12 @@ public partial class DeployPage : HostedPage
 
     private bool Interactive => InteractiveMode.IsChecked == true;
 
+    private void UpdateLockCheck() => LockLocalCheck.Allow(Interactive, "Chỉ dùng khi hiện bộ cài trên màn hình máy học sinh.");
+
     private void Mode_Changed(object sender, RoutedEventArgs e)
     {
         if (!IsLoaded) return;
-        LockLocalCheck.IsEnabled = Interactive;
+        UpdateLockCheck();
         if (Interactive && ArgsInput.Text == _guessedArgs) ArgsInput.Text = ""; // có giao diện: bỏ tham số im lặng đã điền sẵn
         else if (!Interactive && ArgsInput.Text == "" && _guessedArgs is not null) ArgsInput.Text = _guessedArgs;
         UpdateTimeoutDefault();

@@ -4,9 +4,11 @@
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         xmlns:local="clr-namespace:QLPM.Console.Shell">
     <!-- Thư viện đề thi: thống kê, bộ lọc (môn, khối, chuyên đề, mức độ, dạng câu), danh sách đề + xem nhanh, nhập/soạn/xuất/xóa, đưa sang trang Thi -->
-    <DockPanel>
+    <!-- Cửa sổ thấp thì ẩn thẻ thống kê rồi cuộn dọc cả trang (PageFit), bảng và các nút không bị ép mất -->
+    <ScrollViewer x:Name="PageScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <DockPanel x:Name="PageBody">
         <!-- ═════ Thống kê ═════ -->
-        <UniformGrid DockPanel.Dock="Top" Columns="4" Margin="0,0,0,10">
+        <UniformGrid x:Name="StatsRow" DockPanel.Dock="Top" Columns="4" Margin="0,0,0,10">
             <Border Style="{StaticResource SettingsCard}" Margin="0,0,10,0">
                 <DockPanel>
                     <Border Style="{StaticResource ToolIconTile}" Background="#380284C7" Width="44" Height="44" Margin="0,0,14,0">
@@ -87,7 +89,7 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition/>
                 <ColumnDefinition Width="10"/>
-                <ColumnDefinition Width="430"/>
+                <ColumnDefinition x:Name="QuickColumn" Width="430"/>
             </Grid.ColumnDefinitions>
 
             <!-- ═════ Danh sách đề ═════ -->
@@ -149,15 +151,14 @@
                     </WrapPanel>
 
                     <Grid>
-                        <DataGrid x:Name="Grid" AutoGenerateColumns="False" HeadersVisibility="Column" CanUserAddRows="False" CanUserDeleteRows="False"
+                        <DataGrid x:Name="Grid" FrozenColumnCount="2" HorizontalScrollBarVisibility="Auto" AutoGenerateColumns="False" HeadersVisibility="Column" CanUserAddRows="False" CanUserDeleteRows="False"
                                   SelectionMode="Extended" AllowDrop="True" Drop="Grid_Drop" DragOver="Grid_DragOver" MouseDoubleClick="Grid_DoubleClick"
                                   SelectionChanged="Grid_SelectionChanged" AutomationProperties.Name="Danh sách đề">
                             <DataGrid.Columns>
                                 <DataGridTemplateColumn Width="44" CanUserResize="False">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
-                                            <CheckBox IsChecked="{Binding IsChecked, UpdateSourceTrigger=PropertyChanged}" MinWidth="0" Padding="0"
-                                                      HorizontalAlignment="Center" Click="RowCheck_Click" AutomationProperties.Name="Chọn đề"/>
+                                            <CheckBox Style="{StaticResource TableCheckEdit}" IsChecked="{Binding IsChecked, UpdateSourceTrigger=PropertyChanged}" Click="RowCheck_Click" AutomationProperties.Name="Chọn đề"/>
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
@@ -169,12 +170,12 @@
                                         </Style>
                                     </DataGridTextColumn.ElementStyle>
                                 </DataGridTextColumn>
-                                <DataGridTextColumn Header="Môn" Binding="{Binding Subject}" Width="105" IsReadOnly="True"/>
-                                <DataGridTextColumn Header="Khối" Binding="{Binding Grade}" Width="65" IsReadOnly="True"/>
-                                <DataGridTextColumn Header="Số câu" Binding="{Binding Count}" Width="190" IsReadOnly="True"/>
-                                <DataGridTextColumn Header="NB · TH · VD · VDC" Binding="{Binding Levels}" Width="150" IsReadOnly="True"/>
-                                <DataGridTextColumn Header="Thời gian" Binding="{Binding Duration}" Width="100" IsReadOnly="True"/>
-                                <DataGridTextColumn Header="Cập nhật" Binding="{Binding Updated}" Width="145" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Môn" Binding="{Binding Subject}" Width="Auto" MinWidth="105" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Khối" Binding="{Binding Grade}" Width="Auto" MinWidth="65" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Số câu" Binding="{Binding Count}" Width="Auto" MinWidth="190" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="NB · TH · VD · VDC" Binding="{Binding Levels}" Width="Auto" MinWidth="150" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Thời gian" Binding="{Binding Duration}" Width="Auto" MinWidth="100" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Cập nhật" Binding="{Binding Updated}" Width="Auto" MinWidth="145" IsReadOnly="True"/>
                             </DataGrid.Columns>
                         </DataGrid>
                         <TextBlock x:Name="EmptyText" Style="{StaticResource HintText}" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"
@@ -225,6 +226,10 @@
                                                         <DataTrigger Binding="{Binding HasAnswer}" Value="False">
                                                             <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}"/>
                                                         </DataTrigger>
+                                                        <!-- câu đang chọn có nền màu nhấn: chữ theo màu chữ của dòng cho dễ đọc -->
+                                                        <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                                            <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
+                                                        </DataTrigger>
                                                     </Style.Triggers>
                                                 </Style>
                                             </TextBlock.Style>
@@ -239,4 +244,5 @@
             </Border>
         </Grid>
     </DockPanel>
+    </ScrollViewer>
 </local:HostedPage>

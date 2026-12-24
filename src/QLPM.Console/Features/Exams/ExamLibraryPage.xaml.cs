@@ -64,6 +64,8 @@ public partial class ExamLibraryPage : HostedPage
         QLPM.Console.Features.Ai.AiService? ai = null, Action? openAiSettings = null)
     {
         InitializeComponent();
+        PageFit.Attach(PageScroll, PageBody, StatsRow, hideExtraBelow: 640, width => width < 900 ? 740 : 600);
+        SizeChanged += (_, e) => QuickColumn.Width = new GridLength(e.NewSize.Width < 1000 ? 300 : 430);
         _ai = ai;
         _openAiSettings = openAiSettings;
         _library = library;

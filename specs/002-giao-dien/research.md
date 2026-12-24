@@ -78,6 +78,7 @@ Trang Giao bài và Bài nộp hiện lệch nhiều (nút thường, emoji). Ha
 | FR-063: tên trợ năng | thiếu ở 34/61 ô nhập, 11/13 bảng | T011: đủ tên, test FR-063 chặn chỗ mới trong XAML |
 | Không đặt lại `ColumnHeaderStyle` | bốn bảng ở Thi trắc nghiệm đặt lại đúng giá trị chung, thừa nhưng không sai màu | T007: bỏ |
 | Thang khoảng cách | khoảng 5% giá trị lệch: 5, 1, 9, 3, 7 | T011: về thang, trừ chi tiết 1 đến 7 px bên trong ô máy trên sơ đồ phòng, mẫu nút trong `App.xaml` và thanh tiến độ |
+| FR-031: dùng được ở 1100 × 660 | Thư viện đề và Quản lý lớp học bị ép mất bảng và hàng nút; nhiều cột bảng cắt chữ (thấy khi mở trên Windows, 2026-12-24) | `PageFit` ẩn thẻ thống kê rồi cuộn trang; cột ngắn đổi sang `Width="Auto"` |
 
 ## 5. Va chạm giữa các luật có sẵn
 

@@ -264,7 +264,7 @@
                                ToolTip="Chuyển các máy đang chọn sang phòng khác (máy tự khởi động lại phần mềm HS)">
                         <StackPanel>
                             <Border Style="{StaticResource ToolIconTile}" Background="#380EA5E9">
-                                <ui:SymbolIcon Symbol="BuildingSwap24" Filled="True" FontSize="28" Foreground="#0284C7"/>
+                                <ui:SymbolIcon Symbol="DesktopArrowRight24" Filled="True" FontSize="28" Foreground="#0284C7"/>
                             </Border>
                             <TextBlock Text="Chuyển phòng" Style="{StaticResource ToolLabel}"/>
                         </StackPanel>
@@ -448,13 +448,13 @@
                                     </StackPanel>
                                 </RadioButton>
                             </StackPanel>
-                            <StackPanel Orientation="Horizontal">
+                            <WrapPanel>
                                 <TextBlock x:Name="RoomTitle" Text="Phòng máy" Style="{StaticResource PageTitle}"/>
                                 <TextBlock x:Name="SelectionText" Margin="16,0,0,10" VerticalAlignment="Bottom" FontSize="14"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                                 <TextBlock x:Name="PresentStatsText" Margin="16,0,0,10" VerticalAlignment="Bottom" FontSize="14"
                                            Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" AutomationProperties.Name="Số liệu buổi chiếu"/>
-                            </StackPanel>
+                            </WrapPanel>
                         </DockPanel>
 
                         <!-- Thanh lọc: tất cả / đang kết nối / chờ duyệt / giơ tay; chọn nhanh -->
@@ -467,7 +467,7 @@
                                 <ui:Button Icon="{ui:SymbolIcon CheckboxChecked24}" Content="Chọn tất cả" Click="SelectAll_Click"
                                            ToolTip="Chọn mọi máy đang hiện. Bấm vào chỗ trống (hoặc Esc) để bỏ chọn"/>
                             </StackPanel>
-                            <StackPanel Orientation="Horizontal">
+                            <WrapPanel>
                                 <RadioButton GroupName="Filter" Style="{StaticResource ThemeChoice}" Padding="14,6" Tag="all" IsChecked="True"
                                              Checked="Filter_Checked"><TextBlock x:Name="FilterAllText" Text="Tất cả (0)"/></RadioButton>
                                 <RadioButton GroupName="Filter" Style="{StaticResource ThemeChoice}" Padding="14,6" Tag="online"
@@ -476,34 +476,42 @@
                                              Checked="Filter_Checked"><TextBlock x:Name="FilterPendingText" Text="Chờ duyệt (0)"/></RadioButton>
                                 <RadioButton GroupName="Filter" Style="{StaticResource ThemeChoice}" Padding="14,6" Tag="hand"
                                              Checked="Filter_Checked"><TextBlock x:Name="FilterHandText" Text="Đang giơ tay (0)"/></RadioButton>
-                            </StackPanel>
+                            </WrapPanel>
                         </DockPanel>
 
                         <!-- Thanh xem: bật/tắt ảnh, cỡ ô, chất lượng ảnh, lớp, mã bài -->
-                        <DockPanel DockPanel.Dock="Top" Margin="0,8,0,6">
-                            <ui:ToggleSwitch DockPanel.Dock="Left" x:Name="WatchCheck" AutomationProperties.Name="Xem màn hình" Content="Xem màn hình" IsChecked="True"
-                                             Checked="WatchCheck_Changed" Unchecked="WatchCheck_Changed" Margin="0,0,20,0"/>
-                            <ui:SymbolIcon x:Name="TileZoomOutIcon" DockPanel.Dock="Left" Symbol="ZoomOut24" Margin="0,0,6,0"
-                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                            <Slider DockPanel.Dock="Left" x:Name="TileSize" AutomationProperties.Name="Cỡ ô màn hình" Minimum="160" Maximum="560" Value="260" Width="140"
-                                    VerticalAlignment="Center" ToolTip="Cỡ ô màn hình"/>
-                            <ui:SymbolIcon x:Name="TileZoomInIcon" DockPanel.Dock="Left" Symbol="ZoomIn24" Margin="6,0,20,0"
-                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                            <TextBlock DockPanel.Dock="Left" Text="Chất lượng ảnh" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                            <ComboBox DockPanel.Dock="Left" x:Name="QualityBox" AutomationProperties.Name="Chất lượng ảnh" Width="230" SelectionChanged="Quality_Changed" Margin="0,0,20,0">
-                                <ComboBoxItem Tag="auto" Content="Tự động (theo số máy)"/>
-                                <ComboBoxItem Tag="high" Content="Cao (nét, tốn mạng)"/>
-                                <ComboBoxItem Tag="medium" Content="Vừa"/>
-                                <ComboBoxItem Tag="low" Content="Thấp (mạng yếu)"/>
-                            </ComboBox>
-                            <TextBlock DockPanel.Dock="Left" Text="Lớp" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                            <TextBox DockPanel.Dock="Left" x:Name="ClassBox" AutomationProperties.Name="Lớp đang dạy" Width="90" MaxLength="30" LostFocus="ClassInfo_LostFocus" Margin="0,0,16,0"
-                                     ToolTip="Lớp đang dạy: bài nộp được xếp vào thư mục của lớp"/>
-                            <TextBlock DockPanel.Dock="Left" Text="Mã bài" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                            <TextBox DockPanel.Dock="Left" x:Name="CodeBox" AutomationProperties.Name="Mã bài" Width="120" MaxLength="100" LostFocus="ClassInfo_LostFocus" Margin="0,0,16,0"
-                                     ToolTip="Tên bài điền sẵn khi Giao bài"/>
-                            <Border/>
-                        </DockPanel>
+                        <!-- mỗi nhãn đi cùng ô của nó: cửa sổ hẹp thì cả cụm xuống dòng -->
+                        <WrapPanel DockPanel.Dock="Top" Margin="0,8,0,2">
+                            <ui:ToggleSwitch x:Name="WatchCheck" AutomationProperties.Name="Xem màn hình" Content="Xem màn hình" IsChecked="True"
+                                             Checked="WatchCheck_Changed" Unchecked="WatchCheck_Changed" Margin="0,0,20,4"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                <ui:SymbolIcon x:Name="TileZoomOutIcon" Symbol="ZoomOut24" Margin="0,0,6,0"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                <Slider x:Name="TileSize" AutomationProperties.Name="Cỡ ô màn hình" Minimum="160" Maximum="560" Value="260" Width="140"
+                                        VerticalAlignment="Center" ToolTip="Cỡ ô màn hình"/>
+                                <ui:SymbolIcon x:Name="TileZoomInIcon" Symbol="ZoomIn24" Margin="6,0,20,0"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                <TextBlock Text="Chất lượng ảnh" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <ComboBox x:Name="QualityBox" AutomationProperties.Name="Chất lượng ảnh" Width="230" SelectionChanged="Quality_Changed" Margin="0,0,20,0">
+                                    <ComboBoxItem Tag="auto" Content="Tự động (theo số máy)"/>
+                                    <ComboBoxItem Tag="high" Content="Cao (nét, tốn mạng)"/>
+                                    <ComboBoxItem Tag="medium" Content="Vừa"/>
+                                    <ComboBoxItem Tag="low" Content="Thấp (mạng yếu)"/>
+                                </ComboBox>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                <TextBlock Text="Lớp" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <TextBox x:Name="ClassBox" AutomationProperties.Name="Lớp đang dạy" Width="90" MaxLength="30" LostFocus="ClassInfo_LostFocus" Margin="0,0,16,0"
+                                         ToolTip="Lớp đang dạy: bài nộp được xếp vào thư mục của lớp"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                <TextBlock Text="Mã bài" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <TextBox x:Name="CodeBox" AutomationProperties.Name="Mã bài" Width="120" MaxLength="100" LostFocus="ClassInfo_LostFocus" Margin="0,0,16,0"
+                                         ToolTip="Tên bài điền sẵn khi Giao bài"/>
+                            </StackPanel>
+                        </WrapPanel>
 
                         <Grid>
                             <!-- Lưới màn hình -->
@@ -563,7 +571,7 @@
                                         </Border>
                                         <DataTemplate.Triggers>
                                             <DataTrigger Binding="{Binding Online}" Value="False">
-                                                <Setter TargetName="Card" Property="Opacity" Value="0.6"/>
+                                                <Setter TargetName="Card" Property="Opacity" Value="0.85"/>
                                                 <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource SystemFillColorNeutralBrush}"/>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding Pending}" Value="True">
@@ -591,25 +599,25 @@
                             </map:RoomMapView>
 
                             <!-- Danh sách chi tiết -->
-                            <DataGrid x:Name="StudentGrid" AutomationProperties.Name="Danh sách máy học sinh" AutoGenerateColumns="False" IsReadOnly="True" Visibility="Collapsed"
+                            <DataGrid x:Name="StudentGrid" AutomationProperties.Name="Danh sách máy học sinh" FrozenColumnCount="1" HorizontalScrollBarVisibility="Auto" AutoGenerateColumns="False" IsReadOnly="True" Visibility="Collapsed"
                                       SelectionMode="Extended" CanUserAddRows="False" HeadersVisibility="Column"
                                       SelectionChanged="Selection_Changed" ContextMenuOpening="Machines_ContextMenuOpening"
                                       PreviewMouseLeftButtonDown="Machines_PreviewMouseDown" PreviewKeyDown="Machines_PreviewKeyDown">
                                 <DataGrid.ContextMenu><ContextMenu/></DataGrid.ContextMenu>
                                 <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Tên máy" Binding="{Binding MachineName}" Width="130"/>
-                                    <DataGridTextColumn Header="Học sinh" Binding="{Binding StudentName}" Width="170"/>
-                                    <DataGridTextColumn Header="Người dùng" Binding="{Binding UserName}" Width="150"/>
-                                    <DataGridTextColumn Header="Địa chỉ" Binding="{Binding RemoteAddress}" Width="110"/>
-                                    <DataGridTextColumn Header="Trạng thái" Binding="{Binding Status}" Width="130"/>
-                                    <DataGridCheckBoxColumn Header="Giơ tay" Binding="{Binding HandRaised, Mode=OneWay}" Width="75"/>
-                                    <DataGridCheckBoxColumn Header="Khóa" Binding="{Binding Blanked, Mode=OneWay}" Width="50"/>
-                                    <DataGridTextColumn Header="Heartbeat cuối" Binding="{Binding LastSeenText}" Width="150"/>
-                                    <DataGridTextColumn Header="Helper" Binding="{Binding HelperText}" Width="120"/>
-                                    <DataGridTextColumn Header="MAC" Binding="{Binding MacText}" Width="130"/>
-                                    <DataGridTextColumn Header="Agent" Binding="{Binding AgentVersion}" Width="60"/>
-                                    <DataGridTextColumn Header="Sửa chữa" Binding="{Binding RepairNote}" Width="160"/>
-                                    <DataGridTextColumn Header="Kết quả lệnh gần nhất" Binding="{Binding LastResult}" Width="*"/>
+                                    <DataGridTextColumn Header="Tên máy" Binding="{Binding MachineName}" Width="Auto" MinWidth="130"/>
+                                    <DataGridTextColumn Header="Học sinh" Binding="{Binding StudentName}" Width="Auto" MinWidth="170"/>
+                                    <DataGridTextColumn Header="Người dùng" Binding="{Binding UserName}" Width="Auto" MinWidth="150"/>
+                                    <DataGridTextColumn Header="Địa chỉ" Binding="{Binding RemoteAddress}" Width="Auto" MinWidth="110"/>
+                                    <DataGridTextColumn Header="Trạng thái" Binding="{Binding Status}" Width="Auto" MinWidth="130"/>
+                                    <DataGridCheckBoxColumn Header="Giơ tay" Binding="{Binding HandRaised, Mode=OneWay}" ElementStyle="{StaticResource TableCheck}" Width="Auto" MinWidth="75"/>
+                                    <DataGridCheckBoxColumn Header="Khóa" Binding="{Binding Blanked, Mode=OneWay}" ElementStyle="{StaticResource TableCheck}" Width="Auto" MinWidth="50"/>
+                                    <DataGridTextColumn Header="Heartbeat cuối" Binding="{Binding LastSeenText}" Width="Auto" MinWidth="150"/>
+                                    <DataGridTextColumn Header="Helper" Binding="{Binding HelperText}" Width="Auto" MinWidth="120"/>
+                                    <DataGridTextColumn Header="MAC" Binding="{Binding MacText}" Width="Auto" MinWidth="130"/>
+                                    <DataGridTextColumn Header="Agent" Binding="{Binding AgentVersion}" Width="Auto" MinWidth="60"/>
+                                    <DataGridTextColumn Header="Sửa chữa" Binding="{Binding RepairNote}" Width="Auto" MinWidth="160" MaxWidth="300" ElementStyle="{StaticResource TrimCell}"/>
+                                    <DataGridTextColumn Header="Kết quả lệnh gần nhất" Binding="{Binding LastResult}" Width="*" MinWidth="220" ElementStyle="{StaticResource TrimCell}"/>
                                 </DataGrid.Columns>
                             </DataGrid>
                         </Grid>

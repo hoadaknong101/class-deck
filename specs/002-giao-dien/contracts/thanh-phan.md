@@ -164,6 +164,10 @@ Cần cửa sổ riêng thì theo khung này:
 - `RowHeight` để mặc định. Bảng nhiều dòng phải nhìn hết cả lớp (giám sát thi, bảng điểm) được đặt 30 đến 34.
 - Trạng thái đơn giản có thể dùng chấm tròn 8 px cạnh chữ như bảng Nhật ký. Trạng thái cần nổi bật thì dùng nhãn.
 - Mỗi cột có `Width` và `MinWidth`. Đúng một cột chính dùng `Width="*"`. Tổng `MinWidth` lớn hơn chỗ trống thì cho cuộn ngang và đặt `FrozenColumnCount` cho các cột nhận diện.
+- Cột ngắn (số, giờ, trạng thái, tên dạng) dùng `Width="Auto"` kèm `MinWidth`, để cỡ chữ hoặc tiêu đề dài hơn không bị cắt. Cột chữ dài dùng `ElementStyle="{StaticResource TrimCell}"` (ba chấm, rê chuột xem đủ).
+- Ô tích trong bảng dùng `TableCheck` (chỉ xem) và `TableCheckEdit` (bấm được). Ô mặc định của `DataGridCheckBoxColumn` trắng ở giao diện tối.
+- Không dùng `ListView` với `GridView`: tiêu đề và nền không theo giao diện tối.
+- Trang có bảng chiếm phần còn lại: bọc `ScrollViewer` và gọi `PageFit.Attach` (`Common/PageFit.cs`), để cửa sổ 1100 × 660 vẫn thấy bảng và hàng nút dưới bảng.
 - Cột tên người `SemiBold`. Số, ngày, giờ để trái như chữ.
 - Tiêu đề cột ngắn, không viết tắt trừ từ trong `cau-chu.md`.
 - Nhãn trong ô:

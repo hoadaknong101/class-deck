@@ -573,9 +573,9 @@
                             <ComboBoxItem Content="Từng hàng, trái sang phải"/>
                             <ComboBoxItem Content="Zíc-zắc (hàng sau đi ngược lại)"/>
                         </ComboBox>
-                        <ui:Button x:Name="ArrangeSelectedButton" Content="Xếp các máy đang chọn" Icon="{ui:SymbolIcon LayoutCellFour24}"
+                        <ui:Button x:Name="ArrangeSelectedButton" Content="Xếp các máy đang chọn" Icon="{ui:SymbolIcon Grid24}"
                                    HorizontalAlignment="Stretch" Click="ArrangeSelected_Click" Margin="0,0,0,6"/>
-                        <ui:Button Content="Xếp lại tất cả máy" Icon="{ui:SymbolIcon LayoutCellFour24}" HorizontalAlignment="Stretch" Click="ArrangeAll_Click"/>
+                        <ui:Button Content="Xếp lại tất cả máy" Icon="{ui:SymbolIcon Grid24}" HorizontalAlignment="Stretch" Click="ArrangeAll_Click"/>
                     </StackPanel>
                 </Border>
 

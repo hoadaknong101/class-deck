@@ -109,7 +109,11 @@ public sealed class ExamCodesWindow : ExamToolWindow
     private readonly CheckBox _choices = new() { Content = "Đảo thứ tự phương án A B C D (câu đã tắt \"Đảo phương án\" giữ nguyên)", IsChecked = true };
     private readonly CheckBox _withKey = new() { Content = "Xuất thêm bản có đáp án (tô đỏ) cho từng mã", IsChecked = false };
     private readonly TextBox _folder = new() { IsReadOnly = true };
-    private readonly ListView _preview = new() { MaxHeight = 260, Margin = new Thickness(0, 6, 0, 0) };
+    private readonly DataGrid _preview = new()
+    {
+        AutoGenerateColumns = false, IsReadOnly = true, CanUserAddRows = false, HeadersVisibility = DataGridHeadersVisibility.Column,
+        MaxHeight = 260, Margin = new Thickness(0, 6, 0, 0),
+    };
 
     public ExamCodesWindow(ExamPaper paper) : base("Trộn đề thành nhiều mã đề", 860, 760)
     {
@@ -160,10 +164,12 @@ public sealed class ExamCodesWindow : ExamToolWindow
         folderPanel.Children.Add(folderRow);
         body.Children.Add(Card(folderPanel));
 
-        var grid = new GridView();
-        grid.Columns.Add(new GridViewColumn { Header = "Mã đề", Width = 90, DisplayMemberBinding = new System.Windows.Data.Binding("Code") });
-        grid.Columns.Add(new GridViewColumn { Header = "Đáp án (theo thứ tự câu)", Width = 620, DisplayMemberBinding = new System.Windows.Data.Binding("Keys") });
-        _preview.View = grid;
+        _preview.Columns.Add(new DataGridTextColumn { Header = "Mã đề", Binding = new System.Windows.Data.Binding("Code"), Width = DataGridLength.Auto, MinWidth = 80 });
+        _preview.Columns.Add(new DataGridTextColumn
+        {
+            Header = "Đáp án (theo thứ tự câu)", Binding = new System.Windows.Data.Binding("Keys"), Width = new DataGridLength(1, DataGridLengthUnitType.Star),
+            ElementStyle = (Style)System.Windows.Application.Current.FindResource("TrimCell"),
+        });
         var previewPanel = new StackPanel();
         previewPanel.Children.Add(Label("Xem trước đáp án các mã", 0));
         previewPanel.Children.Add(_preview);

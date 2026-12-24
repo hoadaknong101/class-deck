@@ -44,8 +44,8 @@
             <DockPanel Grid.Row="0" Margin="0,0,0,10">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                     <TextBlock Text="Cách soạn" Style="{StaticResource InlineLabel}"/>
-                    <RadioButton x:Name="FormMode" Content="Biểu mẫu" Style="{StaticResource ThemeChoice}" IsChecked="True" Checked="Mode_Checked" GroupName="mode"/>
-                    <RadioButton x:Name="TextMode" Content="Văn bản" Style="{StaticResource ThemeChoice}" Checked="Mode_Checked" GroupName="mode"
+                    <RadioButton x:Name="FormMode" Content="Biểu mẫu" Style="{StaticResource ThemeChoice}" Padding="14,6" IsChecked="True" Checked="Mode_Checked" GroupName="mode"/>
+                    <RadioButton x:Name="TextMode" Content="Văn bản" Style="{StaticResource ThemeChoice}" Padding="14,6" Checked="Mode_Checked" GroupName="mode"
                                  ToolTip="Gõ cả đề dạng chữ (Câu 1. … A. B. C. D., * trước đáp án đúng)"/>
                 </StackPanel>
                 <WrapPanel>
@@ -70,7 +70,7 @@
                     <ColumnDefinition Width="14"/>
                     <ColumnDefinition Width="120"/>
                     <ColumnDefinition Width="14"/>
-                    <ColumnDefinition Width="300"/>
+                    <ColumnDefinition Width="360"/>
                 </Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0">
                     <TextBlock Text="Tên đề" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"/>
@@ -118,10 +118,10 @@
                             <TextBlock Text="Danh sách câu hỏi" Style="{StaticResource CardTitle}" Margin="0"/>
                         </DockPanel>
                         <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
-                            <UniformGrid Columns="4" Margin="0,0,0,6">
-                                <ui:Button Style="{StaticResource ListButton}" Icon="{ui:SymbolIcon Add24}" Content="Trắc nghiệm" Tag="choice" Click="Add_Click"
+                            <UniformGrid Columns="2" Margin="0,0,0,6">
+                                <ui:Button Style="{StaticResource ListButton}" Icon="{ui:SymbolIcon Add24}" Content="Trắc nghiệm" Tag="choice" Click="Add_Click" Margin="2,0,2,4"
                                            ToolTip="Thêm câu nhiều lựa chọn (một đáp án đúng)"/>
-                                <ui:Button Style="{StaticResource ListButton}" Icon="{ui:SymbolIcon Add24}" Content="Đúng / Sai" Tag="truefalse" Click="Add_Click"/>
+                                <ui:Button Style="{StaticResource ListButton}" Icon="{ui:SymbolIcon Add24}" Content="Đúng / Sai" Tag="truefalse" Click="Add_Click" Margin="2,0,2,4"/>
                                 <ui:Button Style="{StaticResource ListButton}" Icon="{ui:SymbolIcon Add24}" Content="Trả lời ngắn" Tag="short" Click="Add_Click"/>
                                 <ui:Button x:Name="AddOtherButton" Style="{StaticResource ListButton}" Icon="{ui:SymbolIcon ChevronDown24}" Content="Dạng khác" Click="AddOther_Click"
                                            ToolTip="Nhiều đáp án đúng, điền khuyết, sắp xếp, nối cột, phân loại">
@@ -179,7 +179,8 @@
                         <TextBlock x:Name="NoQuestionText" Style="{StaticResource HintText}" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"
                                    Text="Chưa có câu hỏi.&#x0a;Bấm một nút &quot;+&quot; bên trái để thêm câu, hoặc Nhập từ Word / Excel."/>
                         <ScrollViewer x:Name="QuestionForm" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                            <StackPanel Margin="0,0,6,0">
+                            <!-- chừa 14 px cho thanh cuộn (nổi đè lên nội dung) -->
+                            <StackPanel Margin="0,0,14,0">
                                 <!-- thuộc tính câu -->
                                 <WrapPanel>
                                     <TextBlock x:Name="QuestionHead" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,18,8"/>

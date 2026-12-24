@@ -663,7 +663,7 @@ public partial class QuizPage : HostedPage
         bool running = record is { InLobby: false, StoppedAt: null };
         int late = record is null ? 0 : record.Joined.Keys.Count(m => !record.Machines.Contains(m, StringComparer.OrdinalIgnoreCase));
         string noExam = record is null ? "Chưa có ca thi nào." : record.StoppedAt is not null ? "Ca thi đã kết thúc." : "Ca thi chưa bắt đầu tính giờ.";
-        SetupPanel.IsEnabled = !active;
+        SetupPanel.Allow(!active, "Đang có ca thi. Kết thúc ca này rồi mới đổi được cài đặt.");
         OpenSessionButton.Allow(!active && Paper is not null, active ? "Đang có ca thi. Kết thúc ca này rồi mới mở ca khác." : "Chọn đề thi trước.");
         OpenSessionButton.Content = active ? $"Đang có ca {record!.Session}" : RunId is null ? "Mở ca thi" : $"Mở ca tiếp theo (ca {NextSession})";
         BeginButton.Allow(lobby && record!.Joined.Count > 0, lobby ? "Chưa có học sinh nào chọn tên." : running ? "Ca thi đang tính giờ." : "Mở ca thi trước.");
@@ -712,6 +712,8 @@ public partial class QuizPage : HostedPage
         SessionGroupLabel.Visibility = ResultGroupLabel.Visibility = right < 760 ? Visibility.Collapsed : Visibility.Visible;
         foreach (var tile in _statTiles) tile.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
         // thấp hơn mức này thì cả cột phải cuộn dọc thay vì che mất bảng và nhật ký
+        // hẹp: 6 ô số liệu xếp hai hàng để số không bị cắt
+        StatsPanel.Columns = right < 700 ? 3 : 6;
         bool scrolls = e.NewSize.Height < 640;
         MonitorPanel.Height = scrolls ? 780 : e.NewSize.Height;
         MonitorPanel.Margin = new Thickness(0, 0, scrolls ? 14 : 0, 0);
@@ -1109,15 +1111,15 @@ public partial class QuizPage : HostedPage
         int up = m.Rows.Count(r => r.Trend >= 0.5), down = m.Rows.Count(r => r.Trend <= -0.5);
         ProgressInfo.Text = m.Columns.Count == 0 ? "Lớp chưa có kỳ thi nào được lưu vào hồ sơ tiến bộ."
             : $"{m.Columns.Count} kỳ thi · {m.Rows.Count} HS · ▲ {up} tiến bộ · ▼ {down} sa sút";
-        ProgressGrid.Columns.Add(new DataGridTextColumn { Header = "STT", Binding = new Binding("Index"), Width = 50 });
+        ProgressGrid.Columns.Add(new DataGridTextColumn { Header = "STT", Binding = new Binding("Index"), Width = DataGridLength.Auto, MinWidth = 50 });
         ProgressGrid.Columns.Add(new DataGridTextColumn { Header = "Họ và tên", Binding = new Binding("Name"), Width = 200 });
         for (int i = 0; i < m.Columns.Count; i++)
             ProgressGrid.Columns.Add(new DataGridTextColumn
             {
-                Header = $"{m.Columns[i].Title}\n{m.Columns[i].At.ToLocalTime():dd/MM}", Binding = new Binding($"Scores[{i}]"), Width = 96,
+                Header = ProgressHeader(m.Columns[i].Title, m.Columns[i].At), Binding = new Binding($"Scores[{i}]"), Width = 140,
             });
-        ProgressGrid.Columns.Add(new DataGridTextColumn { Header = "Điểm TB", Binding = new Binding("Average"), Width = 80, FontWeight = FontWeights.Bold });
-        ProgressGrid.Columns.Add(new DataGridTextColumn { Header = "Xu hướng", Binding = new Binding("Trend"), Width = 100 });
+        ProgressGrid.Columns.Add(new DataGridTextColumn { Header = "Điểm TB", Binding = new Binding("Average"), Width = DataGridLength.Auto, MinWidth = 80, FontWeight = FontWeights.Bold });
+        ProgressGrid.Columns.Add(new DataGridTextColumn { Header = "Xu hướng", Binding = new Binding("Trend"), Width = DataGridLength.Auto, MinWidth = 100 });
         ProgressGrid.ItemsSource = m.Rows.Select((r, i) => new
         {
             Index = i + 1,
@@ -1126,6 +1128,15 @@ public partial class QuizPage : HostedPage
             Average = r.Average is { } a ? a.ToString("0.##") : "",
             Trend = r.Trend switch { null => "", >= 0.5 => $"▲ +{r.Trend:0.##}", <= -0.5 => $"▼ {r.Trend:0.##}", _ => $"= {r.Trend:+0.##;-0.##;0}" },
         }).ToList();
+    }
+
+    /// <summary>Tiêu đề cột của bảng tiến bộ: tên kỳ thi tối đa hai dòng, rê chuột xem đủ, rồi tới ngày thi.</summary>
+    private static StackPanel ProgressHeader(string title, DateTimeOffset at)
+    {
+        var name = new TextBlock { Text = title, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxHeight = 40 };
+        var date = new TextBlock { Text = at.ToLocalTime().ToString("dd/MM") };
+        foreach (var t in new[] { name, date }) t.SetResourceReference(TextBlock.ForegroundProperty, "TableHeaderTextBrush");
+        return new StackPanel { ToolTip = title, Children = { name, date } };
     }
 
     private void ProgressExport_Click(object sender, RoutedEventArgs e)
