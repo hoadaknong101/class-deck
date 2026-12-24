@@ -85,9 +85,6 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
     /// <summary>Một dòng ở danh sách câu (bọc câu đang soạn).</summary>
     public sealed class QuestionItem(ExamQuestion q) : INotifyPropertyChanged
     {
-        private static readonly Brush Ok = Frozen(0x15, 0x80, 0x3D), Missing = Frozen(0xB4, 0x53, 0x09), Bad = Frozen(0xDC, 0x26, 0x26);
-        private static Brush Frozen(byte r, byte g, byte b) { var br = new SolidColorBrush(Color.FromRgb(r, g, b)); br.Freeze(); return br; }
-
         public ExamQuestion Q { get; } = q;
         public int Number { get; set; }
         public bool ShowPart { get; set; }
@@ -112,7 +109,7 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
             ExamQuestionKinds.Choice or ExamQuestionKinds.Multi => string.Concat(Q.Correct.Select(i => (char)('A' + i))),
             _ => ExamQuestionKinds.Short(Q.Kind) + " ✓",
         }) : MissingAnswer ? "Thiếu đáp án" : "Cần sửa";
-        public Brush BadgeBrush => Error is null ? Ok : MissingAnswer ? Missing : Bad;
+        public StatusTone Tone => Error is null ? StatusTone.Good : MissingAnswer ? StatusTone.Warn : StatusTone.Error;
 
         private static string Shorten(string s)
         {
@@ -136,7 +133,7 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
         }
         ListCount.Text = $"{_items.Count} câu";
         int sel = QuestionList.SelectedItems.Count;
-        UpButton.IsEnabled = DownButton.IsEnabled = CopyButton.IsEnabled = RemoveButton.IsEnabled = sel > 0;
+        foreach (var b in new[] { UpButton, DownButton, CopyButton, RemoveButton }) b.Allow(sel > 0, "Chọn câu hỏi trong danh sách trước.");
     }
 
     /// <summary>Gợi ý phần / chuyên đề theo những gì đề đang có.</summary>
@@ -306,7 +303,7 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
         var src = ExamImages.ToSource(q?.Image);
         ImageView.Source = src;
         ImageFrame.Visibility = src is null ? Visibility.Collapsed : Visibility.Visible;
-        RemoveImageButton.IsEnabled = q?.Image is not null;
+        RemoveImageButton.Allow(q?.Image is not null, "Câu này chưa có ảnh.");
         ImageInfo.Text = src is null ? "" : $"{src.PixelWidth} × {src.PixelHeight} px · {ExamImages.SizeText(q!.Image!.Length)}";
     }
 
@@ -348,7 +345,7 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
                 OptionsHint.Text = "Đánh dấu TẤT CẢ các đáp án đúng (học sinh phải chọn đủ và đúng mới được điểm)";
                 OptionTools.Visibility = Visibility.Visible;
                 AddOptionButton.Content = "Thêm phương án";
-                AddOptionButton.IsEnabled = q.Choices.Count < ExamPaper.MaxChoices;
+                AddOptionButton.Allow(q.Choices.Count < ExamPaper.MaxChoices, $"Mỗi câu tối đa {ExamPaper.MaxChoices} mục.");
                 MultiBox.Visibility = Visibility.Collapsed;
                 for (int i = 0; i < q.Choices.Count; i++) OptionsPanel.Children.Add(ChoiceRow(q, i, true));
                 break;
@@ -357,7 +354,7 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
                 OptionsHint.Text = "Ghi từng ý a), b), c)… và chọn Đúng hoặc Sai cho mỗi ý";
                 OptionTools.Visibility = Visibility.Visible;
                 AddOptionButton.Content = "Thêm ý";
-                AddOptionButton.IsEnabled = q.Choices.Count < ExamPaper.MaxChoices;
+                AddOptionButton.Allow(q.Choices.Count < ExamPaper.MaxChoices, $"Mỗi câu tối đa {ExamPaper.MaxChoices} mục.");
                 MultiBox.Visibility = Visibility.Collapsed;
                 for (int i = 0; i < q.Choices.Count; i++) OptionsPanel.Children.Add(StatementRow(q, i));
                 break;
@@ -368,7 +365,7 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
                 OptionsHint.Text = multi ? "Đánh dấu các đáp án đúng và nhập nội dung từng phương án" : "Chọn một đáp án đúng (bấm nút tròn) và nhập nội dung từng phương án";
                 OptionTools.Visibility = Visibility.Visible;
                 AddOptionButton.Content = "Thêm phương án";
-                AddOptionButton.IsEnabled = q.Choices.Count < ExamPaper.MaxChoices;
+                AddOptionButton.Allow(q.Choices.Count < ExamPaper.MaxChoices, $"Mỗi câu tối đa {ExamPaper.MaxChoices} mục.");
                 MultiBox.Visibility = Visibility.Visible;
                 MultiBox.IsChecked = multi;
                 for (int i = 0; i < q.Choices.Count; i++) OptionsPanel.Children.Add(ChoiceRow(q, i, multi));
@@ -560,7 +557,7 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
     private Grid OptionGrid(out ColumnDefinition first)
     {
         var grid = new Grid { Margin = new Thickness(0, 0, 0, 8) };
-        first = new ColumnDefinition { Width = new GridLength(130) };
+        first = new ColumnDefinition { Width = new GridLength(150) };
         grid.ColumnDefinitions.Add(first);
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -812,11 +809,11 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
         byte[]? bytes = null;
         try
         {
-            if (new FileInfo(dialog.FileName).Length > 40 * 1024 * 1024) { Warn("Tệp ảnh lớn quá 40 MB."); return; }
+            if (new FileInfo(dialog.FileName).Length > 40 * 1024 * 1024) { Warn("File ảnh lớn quá 40 MB."); return; }
             bytes = ExamImages.Normalize(File.ReadAllBytes(dialog.FileName));
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Warn("Không đọc được tệp ảnh: " + ex.Message); return; }
-        SetImage(bytes, "Tệp không phải ảnh PNG/JPEG/GIF/BMP đọc được, hoặc vẫn lớn hơn 2 MB sau khi thu nhỏ.");
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Warn("Không đọc được file ảnh: " + ex.Message); return; }
+        SetImage(bytes, "File không phải ảnh PNG/JPEG/GIF/BMP đọc được, hoặc vẫn lớn hơn 2 MB sau khi thu nhỏ.");
     }
 
     private void SetImage(byte[]? bytes, string error)
@@ -912,7 +909,7 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
         var dialog = new SaveFileDialog { Filter = $"Gói đề QLPM (*{ExamPaper.FileExtension})|*{ExamPaper.FileExtension}", FileName = ExamLibrary.SafeFileName(p.Title) + ExamPaper.FileExtension };
         if (dialog.ShowDialog(this) != true) return;
         try { File.WriteAllText(dialog.FileName, p.ToJson()); StatusText.Text = "Đã xuất gói đề: " + dialog.FileName; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Warn("Không ghi được tệp: " + ex.Message); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Warn("Không ghi được file: " + ex.Message); }
     }
 
     private ExamPaper BuildPaper()
@@ -1021,7 +1018,7 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
         var p = BuildPaper();
         string? error;
         try { error = _library.Save(p); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { error = "Không ghi được tệp đề: " + ex.Message; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { error = "Không ghi được file đề: " + ex.Message; }
         if (error is not null) { Warn(error); return; }
         Saved = p;
         DialogResult = true;

@@ -20,7 +20,7 @@ internal sealed class AgentTray : ApplicationContext
     private readonly BlankScreen _blank = new();
     private readonly BlankScreen _presentation = new();
     private int _framePending; // 1 = đã có khung đang chờ vẽ: bỏ khung mới để không dồn ứ
-    private readonly MonitoringBanner _controlBanner = new("🖱  Giáo viên đang điều khiển máy của bạn", Color.FromArgb(200, 110, 0), topCenter: true);
+    private readonly MonitoringBanner _controlBanner = new("🖱  Giáo viên đang điều khiển máy của em", Color.FromArgb(200, 110, 0), topCenter: true);
     private readonly Control _ui = new();
     private readonly StudentHomeWindow _home;
     /// <summary>Phòng chờ ca thi đang mở, theo mã bài.</summary>
@@ -82,13 +82,13 @@ internal sealed class AgentTray : ApplicationContext
         client.ControlChanged += args => OnUi(() =>
         {
             if (args is null) { _controlBanner.Hide(); return; }
-            string text = args.Projected ? "📽  Màn hình của bạn đang được chiếu cho cả lớp"
-                : args.ViewOnly ? "🔍  Giáo viên đang xem chi tiết màn hình của bạn"
-                : "🖱  Giáo viên đang điều khiển máy của bạn";
+            string text = args.Projected ? "📽  Màn hình của em đang được chiếu cho cả lớp"
+                : args.ViewOnly ? "🔍  Giáo viên đang xem chi tiết màn hình của em"
+                : "🖱  Giáo viên đang điều khiển máy của em";
             if (args.Projected && !args.ViewOnly) text += " · GV đang điều khiển";
             _controlBanner.ShowBanner(text);
-            _icon.ShowBalloonTip(5000, "QLPM", args.Projected ? "Màn hình của bạn đang được chiếu cho cả lớp xem."
-                : args.ViewOnly ? "Giáo viên đang xem chi tiết màn hình của bạn." : "Giáo viên đang điều khiển chuột và bàn phím máy của bạn.", ToolTipIcon.Info);
+            _icon.ShowBalloonTip(5000, "QLPM", args.Projected ? "Màn hình của em đang được chiếu cho cả lớp xem."
+                : args.ViewOnly ? "Giáo viên đang xem chi tiết màn hình của em." : "Giáo viên đang điều khiển chuột và bàn phím máy của em.", ToolTipIcon.Info);
         });
         client.AssignmentReceived += a => OnUi(() =>
         {
@@ -332,7 +332,7 @@ internal sealed class AgentTray : ApplicationContext
         if (on)
         {
             _banner.ShowBanner();
-            _icon.ShowBalloonTip(5000, "QLPM", "Giáo viên có thể quan sát màn hình của bạn.", ToolTipIcon.Info);
+            _icon.ShowBalloonTip(5000, "QLPM", "Giáo viên có thể quan sát màn hình của em.", ToolTipIcon.Info);
         }
         else
         {

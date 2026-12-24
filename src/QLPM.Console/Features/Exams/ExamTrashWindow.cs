@@ -2,6 +2,7 @@ using QLPM.Ui;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using QLPM.Console.Common;
 using QLPM.Core.Classroom;
 
 namespace QLPM.Console.Features.Exams;
@@ -10,7 +11,11 @@ namespace QLPM.Console.Features.Exams;
 public sealed class ExamTrashWindow : Wpf.Ui.Controls.FluentWindow
 {
     private readonly ExamLibrary _library;
-    private readonly ListView _list = new() { SelectionMode = SelectionMode.Extended };
+    private readonly DataGrid _list = new()
+    {
+        AutoGenerateColumns = false, IsReadOnly = true, CanUserAddRows = false, HeadersVisibility = DataGridHeadersVisibility.Column,
+        SelectionMode = DataGridSelectionMode.Extended,
+    };
     private readonly TextBlock _empty = new() { Text = "Thùng rác trống.", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     private readonly Wpf.Ui.Controls.Button _restore, _purge, _purgeAll;
 
@@ -36,7 +41,7 @@ public sealed class ExamTrashWindow : Wpf.Ui.Controls.FluentWindow
 
         var hint = new TextBlock
         {
-            Text = "Đề bị xóa trong thư viện nằm ở đây cho tới khi bạn xóa hẳn. Chọn một hoặc nhiều đề rồi bấm Lấy lại.",
+            Text = "Đề bị xóa trong thư viện nằm ở đây cho tới khi xóa hẳn. Chọn một hoặc nhiều đề rồi bấm Lấy lại.",
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(20, 4, 20, 10),
         };
         hint.SetResourceReference(StyleProperty, "HintText");
@@ -65,11 +70,11 @@ public sealed class ExamTrashWindow : Wpf.Ui.Controls.FluentWindow
         footer.Children.Add(buttons);
         footer.Children.Add(new Border { Child = _purgeAll, HorizontalAlignment = HorizontalAlignment.Left });
 
-        var grid = new GridView();
-        grid.Columns.Add(new GridViewColumn { Header = "Tên đề", Width = 330, DisplayMemberBinding = new System.Windows.Data.Binding(nameof(TrashRow.Title)) });
-        grid.Columns.Add(new GridViewColumn { Header = "Môn · khối · số câu", Width = 230, DisplayMemberBinding = new System.Windows.Data.Binding(nameof(TrashRow.Info)) });
-        grid.Columns.Add(new GridViewColumn { Header = "Xóa lúc", Width = 150, DisplayMemberBinding = new System.Windows.Data.Binding(nameof(TrashRow.DeletedAt)) });
-        _list.View = grid;
+        var trim = (Style)System.Windows.Application.Current.FindResource("TrimCell");
+        _list.Columns.Add(new DataGridTextColumn { Header = "Tên đề", Binding = new System.Windows.Data.Binding(nameof(TrashRow.Title)), Width = new DataGridLength(1, DataGridLengthUnitType.Star), MinWidth = 220, ElementStyle = trim });
+        _list.Columns.Add(new DataGridTextColumn { Header = "Môn · khối · số câu", Binding = new System.Windows.Data.Binding(nameof(TrashRow.Info)), Width = DataGridLength.Auto, MinWidth = 160 });
+        _list.Columns.Add(new DataGridTextColumn { Header = "Xóa lúc", Binding = new System.Windows.Data.Binding(nameof(TrashRow.DeletedAt)), Width = DataGridLength.Auto, MinWidth = 140 });
+        System.Windows.Automation.AutomationProperties.SetName(_list, "Đề đã xóa");
         _list.SelectionChanged += (_, _) => UpdateButtons();
         _list.MouseDoubleClick += (_, _) => Restore();
         _empty.SetResourceReference(StyleProperty, "HintText");
@@ -100,8 +105,9 @@ public sealed class ExamTrashWindow : Wpf.Ui.Controls.FluentWindow
     {
         int n = _list.Items.Count;
         _empty.Visibility = n == 0 ? Visibility.Visible : Visibility.Collapsed;
-        _restore.IsEnabled = _purge.IsEnabled = _list.SelectedItems.Count > 0;
-        _purgeAll.IsEnabled = n > 0;
+        _restore.Allow(_list.SelectedItems.Count > 0, "Chọn đề trong danh sách trước.");
+        _purge.Allow(_list.SelectedItems.Count > 0, "Chọn đề trong danh sách trước.");
+        _purgeAll.Allow(n > 0, "Thùng rác đang trống.");
     }
 
     private void Restore()

@@ -67,6 +67,9 @@ public sealed class RankingWindow : Wpf.Ui.Controls.FluentWindow
         foreach (var c in new[] { new Choice("all", "Tất cả"), new Choice("top10", "Top 10"), new Choice("praise", "Được tuyên dương"), new Choice("weak", "Cần cố gắng (< 5)") })
             _show.Items.Add(c);
         _show.SelectedIndex = 0;
+        System.Windows.Automation.AutomationProperties.SetName(_scope, "Lớp");
+        System.Windows.Automation.AutomationProperties.SetName(_show, "Hiện học sinh");
+        System.Windows.Automation.AutomationProperties.SetName(_praise, "Mức điểm tuyên dương");
         foreach (var v in new[] { 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0 })
             _praise.Items.Add(new Choice(v.ToString(System.Globalization.CultureInfo.InvariantCulture), $"≥ {v:0.#} điểm"));
         _praise.SelectedIndex = 2;
@@ -146,7 +149,7 @@ public sealed class RankingWindow : Wpf.Ui.Controls.FluentWindow
             if (list.Count == 0) continue;
             sessions.AddRange(list);
             var cls = classes.FirstOrDefault(c => c.Id == list[0].ClassId);
-            foreach (var e in _book.RunResults(run, cls?.Students.Select(s => s.FullName).ToList()))
+            foreach (var e in _book.RunResults(run, cls is null ? null : QuizNames.Roster(cls.Students.Select(s => s.FullName))))
             {
                 double? s10 = null;
                 TimeSpan? time = null;
@@ -208,7 +211,7 @@ public sealed class RankingWindow : Wpf.Ui.Controls.FluentWindow
         var tiles = new UniformGrid { Columns = 8, Margin = new Thickness(0, 16, 0, 0) };
         string F(double? v) => v is { } x ? x.ToString("0.##") : "—";
         tiles.Children.Add(Tile("Đã nộp", $"{stats.Submitted}/{stats.Total}", "#2563EB"));
-        tiles.Children.Add(Tile("Trung bình", F(stats.Average), "#059669"));
+        tiles.Children.Add(Tile("Trung bình", F(stats.Average), "#16A34A"));
         tiles.Children.Add(Tile("Trung vị", F(stats.Median), "#0D9488"));
         tiles.Children.Add(Tile("TG trung bình", stats.AverageTime is { } t ? $"{(int)t.TotalMinutes}′{t.Seconds:00}″" : "—", "#4F46E5"));
         tiles.Children.Add(Tile("Cao nhất", hide ? "•••" : F(stats.Highest), "#7C3AED"));
@@ -285,7 +288,7 @@ public sealed class RankingWindow : Wpf.Ui.Controls.FluentWindow
         var grid = new Grid { Height = 230, HorizontalAlignment = HorizontalAlignment.Center, Width = 660 };
         for (int i = 0; i < 3; i++) grid.ColumnDefinitions.Add(new ColumnDefinition());
         // thứ tự đặt: hạng 2 – hạng 1 – hạng 3; HS cùng hạng xếp theo thứ tự trong bảng
-        var places = new[] { (1, 0, 90.0, "#94A3B8", "🥈"), (0, 1, 130.0, "#F59E0B", "🏆"), (2, 2, 60.0, "#B45309", "🥉") };
+        var places = new[] { (1, 0, 90.0, "#94A3B8", "🥈"), (0, 1, 130.0, "#D97706", "🏆"), (2, 2, 60.0, "#B45309", "🥉") };
         foreach (var (index, column, height, color, medal) in places)
         {
             var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(8, 0, 8, 0) };
@@ -346,7 +349,7 @@ public sealed class RankingWindow : Wpf.Ui.Controls.FluentWindow
     private FrameworkElement Grades(QuizStatsResult stats)
     {
         var panel = new StackPanel();
-        string[] colors = ["#7C3AED", "#059669", "#2563EB", "#D97706", "#DC2626"];
+        string[] colors = ["#7C3AED", "#16A34A", "#2563EB", "#D97706", "#DC2626"];
         int total = Math.Max(1, stats.Submitted);
         for (int i = 0; i < ScoreGrades.All.Length; i++)
         {
@@ -387,6 +390,7 @@ public sealed class RankingWindow : Wpf.Ui.Controls.FluentWindow
             AutoGenerateColumns = false, IsReadOnly = true, HeadersVisibility = DataGridHeadersVisibility.Column, CanUserAddRows = false,
             EnableRowVirtualization = false, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, FontSize = 14,
         };
+        System.Windows.Automation.AutomationProperties.SetName(grid, "Bảng xếp hạng");
         void Col(string header, string path, double width) =>
             grid.Columns.Add(new DataGridTextColumn { Header = header, Binding = new Binding(path), Width = width > 0 ? width : new DataGridLength(1, DataGridLengthUnitType.Star) });
         Col("Hạng", "Rank", 60);
@@ -423,8 +427,9 @@ public sealed class RankingWindow : Wpf.Ui.Controls.FluentWindow
         var sessions = ScopeRuns().SelectMany(_book.SessionsOf).Where(s => s.Results.Values.Any(r => r.Final)).ToList();
         int submitted = sessions.Sum(s => s.Results.Values.Count(r => r.Final));
         if (submitted == 0) { FluentMessageBox.Show(this, "Chưa có bài nộp.", Title, MessageBoxButton.OK, MessageBoxImage.Information); return; }
-        if (FluentMessageBox.Show(this, $"Gửi điểm tới máy của {submitted} HS đã nộp ({sessions.Count} ca)? Máy đã tắt hoặc HS đã rời ca trước sẽ không nhận được.",
-                "Công bố điểm", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        if (!FluentMessageBox.Confirm(this, "Công bố điểm",
+                $"Gửi điểm tới máy của {submitted} HS đã nộp ({sessions.Count} ca)? Máy đã tắt hoặc HS đã rời ca trước sẽ không nhận được.",
+                "Gửi điểm", enterConfirms: false)) return;
         int ok = 0;
         foreach (var s in sessions) ok += await _host.PublishQuizAsync(s, ReviewModes.Score);
         FluentMessageBox.Show(this, $"Đã gửi điểm tới {ok}/{submitted} máy.", "Công bố điểm", MessageBoxButton.OK, MessageBoxImage.Information);

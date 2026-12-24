@@ -84,7 +84,7 @@ public partial class ExamImportWindow : Wpf.Ui.Controls.FluentWindow
             return;
         }
         if (_items.Count > 0 && _items.Any(i => i.Touched) &&
-            FluentMessageBox.Show(this, "Nạp lại file sẽ bỏ các chỉnh sửa đã làm ở danh sách bên dưới. Tiếp tục?", Title, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            !FluentMessageBox.Confirm(this, Title, "Nạp lại file sẽ bỏ các chỉnh sửa đã làm ở danh sách bên dưới. Tiếp tục?", "Nạp lại", FluentMessageBox.Kind.Danger))
             return;
         var cursor = System.Windows.Input.Mouse.OverrideCursor;
         System.Windows.Input.Mouse.OverrideCursor = System.Windows.Input.Cursors.Wait;
@@ -97,7 +97,7 @@ public partial class ExamImportWindow : Wpf.Ui.Controls.FluentWindow
         _path = path;
         FileText.Text = Path.GetFileName(path);
         FileText.ToolTip = path;
-        RecognizeButton.IsEnabled = true;
+        RecognizeButton.Allow(true, "Chọn file đề trước.");
         if (error is not null || paper is null)
         {
             Warn(error ?? "Không đọc được file đề.");
@@ -190,7 +190,6 @@ public partial class ExamImportWindow : Wpf.Ui.Controls.FluentWindow
         _items.Clear();
         FileText.Text = "Chưa chọn file.";
         FileText.ToolTip = null;
-        RecognizeButton.IsEnabled = false;
         TitleBox.Text = "";
         GradeBox.Text = "";
         DurationBox.Text = "45";
@@ -275,9 +274,12 @@ public partial class ExamImportWindow : Wpf.Ui.Controls.FluentWindow
         StatMissing.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, ok == n ? "TextFillColorSecondaryBrush" : "SystemFillColorCriticalBrush");
         StatHint.Text = _path is null ? "Chờ nạp file đề" : $"Tổng {ExamText.FormatPoints(Math.Round(_items.Sum(i => i.Question.Points), 2))} điểm";
         EmptyPanel.Visibility = n == 0 ? Visibility.Visible : Visibility.Collapsed;
-        PreviewButton.IsEnabled = EditorButton.IsEnabled = n > 0;
+        RecognizeButton.Allow(_path is not null, "Chọn file đề trước.");
+        PreviewButton.Allow(n > 0, "Chưa nạp câu hỏi nào.");
+        EditorButton.Allow(n > 0, "Chưa nạp câu hỏi nào.");
         SaveButton.Content = AddToEditor ? $"Thêm {n} câu vào đề đang soạn" : $"Lưu thành đề mới ({n} câu)";
-        SaveButton.IsEnabled = n > 0 && (AddToEditor || ok == n && TitleBox.Text.Trim().Length > 0);
+        SaveButton.Allow(n > 0 && (AddToEditor || ok == n && TitleBox.Text.Trim().Length > 0),
+            n == 0 ? "Chưa nạp câu hỏi nào." : ok < n ? $"Còn {n - ok} câu cần sửa (đánh dấu đỏ)." : "Nhập tên đề trước.");
         EditorButton.Visibility = AddToEditor ? Visibility.Collapsed : Visibility.Visible;
         StatusText.Text = n == 0 ? "" : ok < n ? $"Còn {n - ok} câu chưa có đáp án hoặc chưa hợp lệ (đánh dấu đỏ)." :
             TitleBox.Text.Trim().Length == 0 ? "Nhập tên đề để lưu." : "Đã kiểm tra xong, có thể lưu.";
@@ -371,9 +373,9 @@ public partial class ExamImportWindow : Wpf.Ui.Controls.FluentWindow
         "• Hoặc đặt \"BẢNG ĐÁP ÁN\" cuối đề: hàng Câu | 1 | 2 …, hàng Đáp án | B | ĐSĐS | 2048 … (bảng được ưu tiên).\n\n" +
         "EXCEL (.xlsx/.xls), trang CauHoi\n" +
         "• Dòng 1: Tên đề; dòng 2: Môn học, Thời gian (phút).\n" +
-        "• Cột: STT | Loại câu (TN/DS/TLN) | Nội dung câu hỏi | Phương án A–D / Ý a–d | Đáp án đúng | Chuyên đề | Mức độ | Điểm riêng | Giải thích | Tệp ảnh.\n" +
+        "• Cột: STT | Loại câu (TN/DS/TLN) | Nội dung câu hỏi | Phương án A–D / Ý a–d | Đáp án đúng | Chuyên đề | Mức độ | Điểm riêng | Giải thích | File ảnh.\n" +
         "• Đáp án: TN ghi A/B/C/D; DS ghi ĐSĐS; TLN ghi đáp án (nhiều đáp án cách bằng ;).\n" +
-        "• Tệp ảnh: đặt file ảnh cạnh file Excel và ghi tên file vào cột.\n\n" +
+        "• File ảnh: đặt file ảnh cạnh file Excel và ghi tên file vào cột.\n\n" +
         "Bấm \"File mẫu\" để lấy file mẫu đúng định dạng.",
         "Cách soạn đề để nhận dạng đúng", MessageBoxButton.OK, MessageBoxImage.Information);
 

@@ -84,7 +84,16 @@ internal static class Program
             string.IsNullOrWhiteSpace(config.TeacherHost) ? "(dò theo tên phòng)" : config.TeacherHost,
             Fingerprint.Pretty(config.TeacherFingerprint));
 
+        // Lỗi ở một cửa sổ không được làm tắt Agent: máy đang thi sẽ mất bài và mất kết nối. Khay chạy vòng lặp WinForms nhưng cửa sổ là WPF,
+        // nên phải bắt ở cả hai nơi.
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+        Application.ThreadException += (_, e) => log.LogError(e.Exception, "Lỗi không mong đợi ở giao diện.");
         WpfHost.Init(); // tài nguyên giao diện WPF-UI cho các cửa sổ học sinh (cùng kiểu với Console)
+        System.Windows.Threading.Dispatcher.CurrentDispatcher.UnhandledException += (_, e) =>
+        {
+            e.Handled = true;
+            log.LogError(e.Exception, "Lỗi không mong đợi ở cửa sổ học sinh.");
+        };
         host.Start();
         var lifetime = host.Services.GetRequiredService<IHostApplicationLifetime>();
         using var tray = new AgentTray(host.Services.GetRequiredService<AgentClient>(), config.RoomId, host.Services.GetRequiredService<ILogger<AgentTray>>());

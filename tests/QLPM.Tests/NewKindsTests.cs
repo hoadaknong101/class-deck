@@ -142,6 +142,53 @@ public class NewKindsTests
     }
 
     [Fact]
+    public void Printed_Exam_Does_Not_Give_Away_Match_And_Order_Answers()
+    {
+        var match = new ExamQuestion { Kind = ExamQuestionKinds.Match, Text = "Nối", Choices = ["1", "2", "3"], Options = ["một", "hai", "ba"], Correct = [0, 1, 2] };
+        var order = new ExamQuestion { Kind = ExamQuestionKinds.Order, Text = "Sắp xếp", Choices = ["x", "y", "z"] };
+        for (int n = 1; n <= 40; n++)
+        {
+            var right = ExamPrint.Options(match, n);
+            Assert.Equal([0, 1, 2], right.Order());
+            Assert.NotEqual("1a 2b 3c", ExamWord.KeyText(match, n));
+            // bảng đáp án chỉ đúng dòng đã in
+            foreach (var pair in ExamWord.KeyText(match, n).Split(' '))
+                Assert.Equal(match.Correct[pair[0] - '1'], right[pair[1] - 'a']);
+            Assert.NotEqual([0, 1, 2], ExamPrint.Items(order, n));
+        }
+    }
+
+    [Fact]
+    public void Printed_Match_And_Group_Draw_Formulas()
+    {
+        const string formula = "\\frac{41}{43}"; // chỉ đề này dùng, để không ảnh hưởng test xuất Word chạy song song
+        byte[] png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
+        var old = ExamWord.MathRenderer;
+        ExamWord.MathRenderer = latex => latex == formula ? png : old?.Invoke(latex);
+        try
+        {
+            using var dir = new TempDir();
+            string f = "$" + formula + "$";
+            var paper = new ExamPaper
+            {
+                Title = "Công thức",
+                Questions =
+                [
+                    new() { Kind = ExamQuestionKinds.Match, Text = "Nối", Choices = [f, "2"], Options = ["một", f], Correct = [0, 1] },
+                    new() { Kind = ExamQuestionKinds.Group, Text = "Xếp", Choices = ["x", "y"], Options = [f, "khác"], Correct = [0, 1] },
+                ],
+            };
+            string path = dir.File("de.docx");
+            ExamWord.Export(path, paper, markAnswers: false);
+            using var d = WordprocessingDocument.Open(path, false);
+            var body = d.MainDocumentPart!.Document!.Body!;
+            Assert.DoesNotContain("frac", body.InnerText);
+            Assert.Equal(3, body.Descendants<DocumentFormat.OpenXml.Wordprocessing.Drawing>().Count());
+        }
+        finally { ExamWord.MathRenderer = old; }
+    }
+
+    [Fact]
     public void Random_And_Codes_Handle_New_Kinds()
     {
         var paper = new ExamPaper { Title = "Đề", Subject = "Tin", Questions = Parse() };

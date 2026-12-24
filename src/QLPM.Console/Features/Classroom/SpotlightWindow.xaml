@@ -9,9 +9,9 @@
     <DockPanel>
         <ui:TitleBar DockPanel.Dock="Top" Title="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}" ShowMaximize="False" ShowMinimize="False"/>
         <StackPanel Margin="20,8,20,20">
-            <Border CornerRadius="12" Padding="20,24" Background="#1FF59E0B" BorderBrush="#66F59E0B" BorderThickness="1">
+            <Border CornerRadius="12" Padding="20,24" Background="#1FD97706" BorderBrush="#66D97706" BorderThickness="1">
                 <StackPanel HorizontalAlignment="Center">
-                    <ui:SymbolIcon x:Name="StarIcon" Symbol="Star24" Filled="True" FontSize="40" Foreground="#F59E0B" HorizontalAlignment="Center"/>
+                    <ui:SymbolIcon x:Name="StarIcon" Symbol="Star24" Filled="True" FontSize="40" Foreground="#D97706" HorizontalAlignment="Center"/>
                     <TextBlock x:Name="NameText" Text="Bấm Quay để chọn" FontSize="40" FontWeight="Bold" HorizontalAlignment="Center"
                                Margin="0,8,0,0" TextAlignment="Center" TextWrapping="Wrap" AutomationProperties.Name="Máy được gọi"/>
                     <TextBlock x:Name="SubText" Style="{StaticResource HintText}" HorizontalAlignment="Center" Margin="0,4,0,0" FontSize="15"/>
@@ -19,7 +19,7 @@
             </Border>
             <TextBlock x:Name="RoundText" Style="{StaticResource HintText}" Margin="0,8,0,0"/>
             <CheckBox x:Name="NotifyCheck" Content="Báo trên màn hình học sinh được gọi" IsChecked="True" Margin="0,12,0,0"/>
-            <ui:TextBox x:Name="NoteInput" Margin="28,4,0,0" MaxLength="200"
+            <ui:TextBox x:Name="NoteInput" AutomationProperties.Name="Câu hỏi hoặc lời nhắn cho học sinh" Margin="28,4,0,0" MaxLength="200"
                      PlaceholderText="Câu hỏi / lời nhắn hiện trên máy HS (không bắt buộc)"/>
             <TextBlock x:Name="ErrorText" Style="{StaticResource ErrorText}" Margin="0,8,0,0" TextWrapping="Wrap"/>
             <WrapPanel HorizontalAlignment="Right" Margin="0,10,0,0">

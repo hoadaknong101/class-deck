@@ -124,7 +124,7 @@ public sealed class MapNode : INotifyPropertyChanged
 
     public string Tooltip => IsMachine
         ? MachineName + (_row?.StudentName is { Length: > 0 } st ? " · " + st : "") + $"\nMàn hình quay {DirectionName(Rotation)}"
-          + (_row is null ? "\nChưa kết nối lần nào" : "\n" + _row.Status) + (_row?.RepairNote is { } rn ? "\n🔧 " + rn : "")
+          + (_row is null ? "\nChưa kết nối lần nào" : "\n" + _row.Status) + (_row?.RepairNote is { } rn ? "\nSửa chữa: " + rn : "")
         : LayoutDefaults.Name(Kind) + (string.IsNullOrEmpty(Item.Text) ? "" : ": " + Item.Text);
 
     public static string DirectionName(int rotation) => rotation switch

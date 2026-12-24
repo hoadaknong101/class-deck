@@ -6,15 +6,6 @@
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" AllowDrop="True" Drop="Window_Drop" DragOver="Window_DragOver"
         FontSize="15" ExtendsContentIntoTitleBar="True" WindowBackdropType="Mica" WindowCornerPreference="Round">
     <ui:FluentWindow.Resources>
-        <Style x:Key="FieldLabel" TargetType="TextBlock">
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Margin" Value="0,0,0,6"/>
-        </Style>
-        <Style x:Key="StatValue" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="30"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="HorizontalAlignment" Value="Center"/>
-        </Style>
         <!-- Một phương án / ý: bấm để đánh dấu đúng -->
         <Style x:Key="OptionButton" TargetType="Button">
             <Setter Property="Cursor" Value="Hand"/>
@@ -25,7 +16,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Box" CornerRadius="6" Padding="10,5" BorderThickness="1" BorderBrush="Transparent" Background="Transparent">
+                        <Border x:Name="Box" CornerRadius="6" Padding="10,6" BorderThickness="1" BorderBrush="Transparent" Background="Transparent">
                             <ContentPresenter/>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -50,9 +41,9 @@
         <Border DockPanel.Dock="Bottom" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Padding="20,12">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Button Content="Hủy" IsCancel="True" Style="{StaticResource DialogButton}" Margin="0,0,8,0"/>
                     <ui:Button x:Name="EditorButton" Icon="{ui:SymbolIcon Edit24}" Content="Mở tiếp trong Trình soạn đề" Click="OpenEditor_Click" Margin="0,0,8,0" IsEnabled="False"/>
                     <ui:Button Style="{StaticResource PrimaryButton}" x:Name="SaveButton" Icon="{ui:SymbolIcon Save24}" Content="Lưu thành đề mới" MinWidth="170" Click="Save_Click" IsEnabled="False"/>
+                    <Button Content="Hủy" IsCancel="True" Style="{StaticResource DialogButton}"/>
                 </StackPanel>
                 <ui:Button Icon="{ui:SymbolIcon ArrowReset24}" Content="Làm mới" Click="Reset_Click" ToolTip="Bỏ file và các câu đã nạp"/>
                 <TextBlock x:Name="StatusText" Style="{StaticResource HintText}" VerticalAlignment="Center" Margin="12,0" TextTrimming="CharacterEllipsis"/>
@@ -93,7 +84,7 @@
                 <!-- Thông tin đề -->
                 <Border Grid.Column="1" Style="{StaticResource SettingsCard}" Margin="0,0,12,0" Padding="16,14">
                     <StackPanel>
-                        <TextBlock Text="Tên đề (tự lấy từ tiêu đề trong file)" Style="{StaticResource FieldLabel}"/>
+                        <TextBlock Text="Tên đề (tự lấy từ tiêu đề trong file)" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"/>
                         <ui:TextBox x:Name="TitleBox" MaxLength="150" AutomationProperties.Name="Tên đề" TextChanged="Meta_Changed"/>
                         <Grid Margin="0,10,0,0">
                             <Grid.ColumnDefinitions>
@@ -104,15 +95,15 @@
                                 <ColumnDefinition Width="110"/>
                             </Grid.ColumnDefinitions>
                             <StackPanel>
-                                <TextBlock Text="Môn" Style="{StaticResource FieldLabel}"/>
+                                <TextBlock Text="Môn" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"/>
                                 <ComboBox x:Name="SubjectBox" IsEditable="True" AutomationProperties.Name="Môn học"/>
                             </StackPanel>
                             <StackPanel Grid.Column="2">
-                                <TextBlock Text="Khối / Lớp" Style="{StaticResource FieldLabel}"/>
+                                <TextBlock Text="Khối / Lớp" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"/>
                                 <ComboBox x:Name="GradeBox" IsEditable="True" AutomationProperties.Name="Khối hoặc lớp"/>
                             </StackPanel>
                             <StackPanel Grid.Column="4">
-                                <TextBlock Text="Phút" Style="{StaticResource FieldLabel}"/>
+                                <TextBlock Text="Phút" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"/>
                                 <ui:TextBox x:Name="DurationBox" MaxLength="3" Text="45" AutomationProperties.Name="Thời lượng (phút)"/>
                             </StackPanel>
                         </Grid>
@@ -135,7 +126,7 @@
                                     </ContextMenu>
                                 </ui:Button.ContextMenu>
                             </ui:Button>
-                            <ui:Button Grid.Column="3" Content="?" Click="Help_Click" Margin="8,0,0,0" MinWidth="40" ToolTip="Cách soạn đề để nhận dạng đúng"/>
+                            <ui:Button Grid.Column="3" Icon="{ui:SymbolIcon QuestionCircle24}" AutomationProperties.Name="Cách soạn đề" Click="Help_Click" Margin="8,0,0,0" MinWidth="40" ToolTip="Cách soạn đề để nhận dạng đúng"/>
                         </Grid>
                     </StackPanel>
                 </Border>
@@ -149,14 +140,14 @@
                             <Border CornerRadius="8" Background="#140EA5E9" BorderBrush="#330EA5E9" BorderThickness="1" Margin="0,0,6,0" Padding="6,10">
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock Text="Câu hỏi" HorizontalAlignment="Center" FontWeight="SemiBold"/>
-                                    <TextBlock x:Name="StatQuestions" Text="–" Style="{StaticResource StatValue}"/>
+                                    <TextBlock x:Name="StatQuestions" Text="–" Style="{StaticResource StatValue}" HorizontalAlignment="Center"/>
                                     <TextBlock x:Name="StatKinds" Style="{StaticResource HintText}" HorizontalAlignment="Center" FontSize="12"/>
                                 </StackPanel>
                             </Border>
                             <Border CornerRadius="8" Background="#1416A34A" BorderBrush="#3316A34A" BorderThickness="1" Margin="6,0,0,0" Padding="6,10">
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock Text="Có đáp án" HorizontalAlignment="Center" FontWeight="SemiBold"/>
-                                    <TextBlock x:Name="StatAnswered" Text="–" Style="{StaticResource StatValue}"/>
+                                    <TextBlock x:Name="StatAnswered" Text="–" Style="{StaticResource StatValue}" HorizontalAlignment="Center"/>
                                     <TextBlock x:Name="StatMissing" Style="{StaticResource HintText}" HorizontalAlignment="Center" FontSize="12"/>
                                 </StackPanel>
                             </Border>
@@ -195,11 +186,11 @@
                                                     <ui:Button Style="{StaticResource DangerButton}" Icon="{ui:SymbolIcon Delete24}" Content="Xóa" Click="DeleteQuestion_Click" Tag="{Binding}" Padding="10,4"/>
                                                 </StackPanel>
                                                 <TextBlock Text="{Binding Head}" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                                <Border CornerRadius="9" Padding="8,1" Margin="10,0,0,0" Background="{DynamicResource TagGradeBrush}" VerticalAlignment="Center">
+                                                <Border CornerRadius="9" Padding="8,2" Margin="10,0,0,0" Background="{DynamicResource TagGradeBrush}" VerticalAlignment="Center">
                                                     <TextBlock Text="{Binding KindLabel}" FontSize="12" Foreground="{DynamicResource TagGradeTextBrush}"/>
                                                 </Border>
                                                 <TextBlock Text="{Binding PointsText}" Style="{StaticResource HintText}" VerticalAlignment="Center" Margin="10,0,0,0"/>
-                                                <Border CornerRadius="9" Padding="8,1" Margin="10,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Left">
+                                                <Border CornerRadius="9" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Left">
                                                     <Border.Style>
                                                         <Style TargetType="Border">
                                                             <Setter Property="Background" Value="{DynamicResource TagSubjectBrush}"/>
@@ -230,7 +221,7 @@
                                                     <DataTemplate>
                                                         <Button Style="{StaticResource OptionButton}" Click="Option_Click" Tag="{Binding}">
                                                             <DockPanel>
-                                                                <Border DockPanel.Dock="Right" CornerRadius="9" Padding="10,1" Visibility="{Binding BadgeVisibility}">
+                                                                <Border DockPanel.Dock="Right" CornerRadius="9" Padding="10,2" Visibility="{Binding BadgeVisibility}">
                                                                     <Border.Style>
                                                                         <Style TargetType="Border">
                                                                             <Setter Property="Background" Value="{DynamicResource TagNeutralBrush}"/>
@@ -269,7 +260,7 @@
                         </ItemsControl>
                     </ScrollViewer>
                     <StackPanel x:Name="EmptyPanel" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
-                        <ui:SymbolIcon Symbol="DocumentText24" FontSize="48" HorizontalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                        <ui:SymbolIcon Symbol="DocumentText24" FontSize="28" HorizontalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                         <TextBlock Text="Chưa có câu hỏi nào được nạp" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,4"/>
                         <TextBlock Style="{StaticResource HintText}" HorizontalAlignment="Center" TextAlignment="Center"
                                    Text="Kéo-thả hoặc chọn file Word / Excel ở trên, phần mềm tự nhận dạng câu hỏi, hình ảnh và đáp án."/>

@@ -182,12 +182,12 @@ public partial class ControlWindow : Wpf.Ui.Controls.FluentWindow
     private async void Elevate_Click(object sender, RoutedEventArgs e)
     {
         bool on = ElevateToggle.IsChecked == true;
-        if (on && FluentMessageBox.Show(this,
+        if (on && !FluentMessageBox.Confirm(this, "Quyền SYSTEM",
                 "Bật quyền SYSTEM cho phiên điều khiển?\n\n" +
                 "• Gửi được chuột/phím vào cửa sổ chạy quyền admin/SYSTEM (bộ cài, hộp UAC).\n" +
                 "• Trong lúc bật, chuột và bàn phím của học sinh trên máy này bị khóa.\n" +
                 "• Tự tắt khi đóng cửa sổ này, hoặc sau 60 giây nếu Console mất liên lạc với máy.",
-                "Quyền SYSTEM", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+                "Bật quyền SYSTEM", image: MessageBoxImage.Warning, enterConfirms: false))
         {
             ElevateToggle.IsChecked = false;
             return;
@@ -209,7 +209,7 @@ public partial class ControlWindow : Wpf.Ui.Controls.FluentWindow
                 if (!renew.Ok) _logger.LogWarning("{Machine}: gia hạn quyền SYSTEM lỗi: {Error}", _machine, renew.Error);
             }, Dispatcher);
             _elevateRenew.Start();
-            SetNotice("🛡 Quyền SYSTEM đang bật: chuột/phím học sinh bị khóa");
+            SetNotice("Quyền SYSTEM đang bật: chuột/phím học sinh bị khóa");
             _logger.LogWarning("{Machine}: bật quyền SYSTEM khi điều khiển.", _machine);
         }
         else

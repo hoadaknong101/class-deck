@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | **Mã** | 002-giao-dien |
-| **Trạng thái** | Đang làm: xong đợt A và B (Andy cho triển khai ngày 2026-12-23). Đợt C và D chưa làm |
+| **Trạng thái** | Đang làm: cả bốn đợt đã code (Andy cho triển khai ngày 2026-12-23), còn chờ Andy xem |
 | **Ngày** | 2026-12-23 |
 | **Dựa trên code** | `main` tại `39af7c7` (bản 0.2.0), WPF-UI 4.3.0 |
 | **Yêu cầu gốc** | "Hãy tạo thêm spec về theme giao diện, tất cả quy tắc về của giao diện để triển khai code không bị sai style của giao diện." (Andy, 2026-12-23) |
@@ -78,7 +78,7 @@ Code mới PHẢI theo cả ba loại sau khi đặc tả được duyệt. Code
 - **FR-043** [Andy] Bảng PHẢI là `DataGrid` với kiểu chung, tiêu đề xanh đậm chữ trắng, dòng xen kẽ.
 - **FR-044** [Andy] Hộp thoại PHẢI dùng `FluentMessageBox`. KHÔNG dùng `MessageBox` của Windows. Hộp chọn file của Windows được dùng.
 - **FR-045** [Mới] Hộp hỏi PHẢI dùng `Confirm` với nút mang tên hành động ("Thu bài", "Xóa"), không dùng cặp Có, Không.
-- **FR-046** [Mới] Thao tác bị khóa mà người dùng không tự thấy lý do PHẢI ghi lý do trong `ToolTip`, kèm `ToolTipService.ShowOnDisabled="True"`.
+- **FR-046** [Mới] Thao tác bị khóa mà người dùng không tự thấy lý do PHẢI ghi lý do trong `ToolTip`. Đặt bằng `ButtonGate.Allow(điều kiện, lý do)`: nút bị khóa vẫn hiện tooltip, bấm được thì lý do tự mất.
 - **FR-047** [Mới] Danh sách, bảng khi trống PHẢI có một câu nói vì sao trống và bấm gì tiếp. Việc chạy lâu hơn 1 giây PHẢI có chữ báo đang làm gì.
 - **FR-048** [Mới] Icon PHẢI là `SymbolIcon`. KHÔNG dùng emoji hay ký tự hình (📂, ✕, ⏹) thay icon trên nút, tiêu đề. Ký tự `✔`, `✗`, `⚠` được đứng đầu một câu trạng thái có chữ ("✔ đã nộp"), như code đang làm.
 
@@ -86,7 +86,7 @@ Code mới PHẢI theo cả ba loại sau khi đặc tả được duyệt. Code
 
 - **FR-050** [Andy] Chữ trên màn hình viết tiếng Việt có dấu.
 - **FR-051** [Code] Dùng đúng từ trong [contracts/cau-chu.md](contracts/cau-chu.md). Một khái niệm một từ.
-- **FR-052** [Code] Viết hoa chữ đầu câu, không viết hoa từng từ. Chỉ nhãn nhóm ở menu (`SectionHeader`), nhãn trạng thái và nhãn đồng hồ của ca thi viết hoa hết. Tiêu đề bảng giám sát ở Thi trắc nghiệm đang viết hoa hết là chỗ lệch.
+- **FR-052** [Code] Viết hoa chữ đầu câu, không viết hoa từng từ. Chỉ nhãn nhóm ở menu (`SectionHeader`), nhãn trạng thái và nhãn đồng hồ của ca thi viết hoa hết.
 - **FR-053** [Code] Nút mở thêm hộp hoặc chọn file có dấu `…` ở cuối. Dùng ký tự `…`, không dùng ba dấu chấm.
 - **FR-054** [Mới] Báo lỗi PHẢI nói điều gì hỏng và làm gì tiếp. Không chỉ in thông báo lỗi của .NET.
 
@@ -95,7 +95,7 @@ Code mới PHẢI theo cả ba loại sau khi đặc tả được duyệt. Code
 - **FR-060** [Code] Nút chỉ có icon PHẢI có `AutomationProperties.Name` và `ToolTip`. Ô chọn PHẢI có `AutomationProperties.Name`.
 - **FR-061** [Code] Hộp thoại nhập PHẢI đặt con trỏ vào ô đầu tiên khi mở, Esc là hủy.
 - **FR-062** [Mới] Mọi thao tác bằng chuột PHẢI làm được bằng bàn phím. KHÔNG xóa khung focus, trừ vùng nhận phím trực tiếp là sơ đồ phòng và màn hình điều khiển từ xa.
-- **FR-063** [Mới] Ô nhập, ô mật khẩu, bảng PHẢI có `AutomationProperties.Name`. Hiện mới 27/61 ô nhập và 2/13 bảng có.
+- **FR-063** [Mới] Ô nhập, ô mật khẩu, bảng PHẢI có `AutomationProperties.Name`. Test `UiStyleTests` chặn chỗ thiếu trong XAML; điều khiển tạo bằng code thì tự đặt `AutomationProperties.SetName`.
 
 ## 5. Làm rõ
 

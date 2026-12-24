@@ -62,6 +62,17 @@ public sealed class VideoStreamer
 
     public async Task RunAsync(CancellationToken ct)
     {
+        try { await RunCoreAsync(ct).ConfigureAwait(false); }
+        finally
+        {
+            // Dừng chiếu là hủy qua ct: không giải phóng ở đây thì mỗi buổi chiếu giữ lại một phiên nén của card màn hình
+            _encoder?.Dispose();
+            _encoder = null;
+        }
+    }
+
+    private async Task RunCoreAsync(CancellationToken ct)
+    {
         var interval = TimeSpan.FromSeconds(1.0 / _settings.Fps);
         ulong lastHash = 0;
         var lastSent = DateTime.MinValue;
@@ -115,8 +126,6 @@ public sealed class VideoStreamer
             var wait = interval - (DateTime.UtcNow - started);
             if (wait > TimeSpan.Zero) await Task.Delay(wait, ct).ConfigureAwait(false);
         }
-        _encoder?.Dispose();
-        _encoder = null;
     }
 
     private void TrackFps(DateTime now)

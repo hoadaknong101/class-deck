@@ -26,15 +26,15 @@ Làm theo thứ tự. Xong thì đổi `[ ]` thành `[x]` trong cùng commit.
 
 ## Đợt C. Gom kiểu
 
-- [ ] **T007** Xóa `FieldLabel`, `StatValue`, `FilterLabel`, `FilterBox` ở trang, dùng bản chung. Gom các kiểu nút nhỏ, nút công cụ. (FR-001 đến FR-003, FR-020, FR-022)
+- [x] **T007** Xóa `FieldLabel`, `StatValue`, `FilterLabel`, `FilterBox` ở trang, dùng bản chung. Gom các kiểu nút nhỏ, nút công cụ. (FR-001 đến FR-003, FR-020, FR-022)
   - Xong khi: chụp trước và sau từng trang, không nút nào bị cắt ở 1100 × 660.
-- [ ] **T008** Đổi nhãn trạng thái thi sang nhóm `Tag*`, bỏ `Brush` khỏi lớp dữ liệu. Ô icon thống kê, dải tiêu đề nhóm dùng nền trong suốt theo màu icon. (FR-013 đến FR-015)
-- [ ] **T009** Đổi 22 chỗ hỏi Có / Không sang `Confirm` với tên hành động. Chỗ cần ba lựa chọn đợi hàm `Choose` của 001 T017. (FR-042, FR-045)
+- [x] **T008** Đổi nhãn trạng thái thi sang nhóm `Tag*`, bỏ `Brush` khỏi lớp dữ liệu. Ô icon thống kê, dải tiêu đề nhóm dùng nền trong suốt theo màu icon. (FR-013 đến FR-015)
+- [x] **T009** Đổi 22 chỗ hỏi Có / Không sang `Confirm` với tên hành động. Chỗ cần ba lựa chọn đợi hàm `Choose` của 001 T017. (FR-042, FR-045)
   - Xong khi: không còn `MessageBoxButton.YesNo` trong `src/QLPM.Console`, trừ chỗ có ghi lý do.
-- [ ] **T010** Thay emoji trên nút bằng `SymbolIcon`, sửa thứ tự nút ở Nhập đề, Sơ đồ phòng, Chọn máy chiếu, chỉ giữ một nút xanh dương mỗi hàng. (FR-041, FR-048)
-- [ ] **T011** Sửa các chỗ ghi T011 trong bảng "Luật cố ý khác giao diện hiện tại" ở `research.md` và màu icon ngoài bảng. Rà mọi trang bằng `quickstart.md` mục 2, sửa chỗ lệch nhỏ, chỗ lớn ghi thành việc mới. (FR-021 đến FR-023, FR-030 đến FR-033, FR-040, FR-042, FR-043, FR-046, FR-047, FR-052, FR-060 đến FR-063)
+- [x] **T010** Thay emoji trên nút bằng `SymbolIcon`, sửa thứ tự nút ở Nhập đề, Sơ đồ phòng, Chọn máy chiếu, chỉ giữ một nút xanh dương mỗi hàng. (FR-041, FR-048)
+- [x] **T011** Sửa các chỗ ghi T011 trong bảng "Luật cố ý khác giao diện hiện tại" ở `research.md` và màu icon ngoài bảng. Rà mọi trang bằng `quickstart.md` mục 2, sửa chỗ lệch nhỏ, chỗ lớn ghi thành việc mới. (FR-021 đến FR-023, FR-030 đến FR-033, FR-040, FR-042, FR-043, FR-046, FR-047, FR-052, FR-060 đến FR-063)
 
 ## Đợt D. Câu chữ
 
-- [ ] **T012** Thống nhất từ theo `cau-chu.md`. Không đổi tên thư mục, tên file, khóa JSON đã lưu trên máy (ví dụ `C:\QLPM\Tệp từ giáo viên`). (FR-050 đến FR-054)
+- [x] **T012** Thống nhất từ theo `cau-chu.md`. Không đổi tên thư mục, tên file, khóa JSON đã lưu trên máy (ví dụ `C:\QLPM\Tệp từ giáo viên`). (FR-050 đến FR-054)
   - Xong khi: test hiện có vẫn xanh. Test nào so chuỗi hiển thị thì sửa theo và ghi trong PR.

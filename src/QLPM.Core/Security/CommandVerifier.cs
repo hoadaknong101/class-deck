@@ -21,7 +21,11 @@ public sealed class CommandVerifier
 {
     public static readonly TimeSpan MaxClockSkew = TimeSpan.FromMinutes(5);
     public static readonly TimeSpan MaxLifetime = TimeSpan.FromMinutes(10);
-    private const int MaxBodyBytes = 256 * 1024;
+    /// <summary>
+    /// Thân lệnh lớn nhất: quiz.start kèm ảnh (<see cref="Classroom.QuizKinds.MaxTotalImageChars"/>) và phần chữ. Mã base64 rồi vẫn lọt một gói
+    /// (<see cref="FrameIO.MaxFrameBytes"/>).
+    /// </summary>
+    private const int MaxBodyBytes = 2_900_000;
 
     private readonly string[] _pinned;
     private readonly string _roomId;

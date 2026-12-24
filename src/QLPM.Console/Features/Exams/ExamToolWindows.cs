@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using Microsoft.Win32;
+using QLPM.Console.Common;
 using QLPM.Console.Features.Ai;
 using QLPM.Core.Ai;
 using QLPM.Core.Classroom;
@@ -108,7 +109,11 @@ public sealed class ExamCodesWindow : ExamToolWindow
     private readonly CheckBox _choices = new() { Content = "Đảo thứ tự phương án A B C D (câu đã tắt \"Đảo phương án\" giữ nguyên)", IsChecked = true };
     private readonly CheckBox _withKey = new() { Content = "Xuất thêm bản có đáp án (tô đỏ) cho từng mã", IsChecked = false };
     private readonly TextBox _folder = new() { IsReadOnly = true };
-    private readonly ListView _preview = new() { MaxHeight = 260, Margin = new Thickness(0, 6, 0, 0) };
+    private readonly DataGrid _preview = new()
+    {
+        AutoGenerateColumns = false, IsReadOnly = true, CanUserAddRows = false, HeadersVisibility = DataGridHeadersVisibility.Column,
+        MaxHeight = 260, Margin = new Thickness(0, 6, 0, 0),
+    };
 
     public ExamCodesWindow(ExamPaper paper) : base("Trộn đề thành nhiều mã đề", 860, 760)
     {
@@ -126,9 +131,11 @@ public sealed class ExamCodesWindow : ExamToolWindow
         var c1 = new StackPanel();
         c1.Children.Add(Label($"Số mã đề (1–{ExamVariants.MaxCodes})", 0));
         c1.Children.Add(_count);
+        System.Windows.Automation.AutomationProperties.SetName(_count, "Số mã đề");
         var c2 = new StackPanel();
         c2.Children.Add(Label("Mã đề đầu tiên", 0));
         c2.Children.Add(_first);
+        System.Windows.Automation.AutomationProperties.SetName(_first, "Mã đề đầu tiên");
         Grid.SetColumn(c2, 2);
         numbers.Children.Add(c1);
         numbers.Children.Add(c2);
@@ -151,18 +158,22 @@ public sealed class ExamCodesWindow : ExamToolWindow
         DockPanel.SetDock(pick, Dock.Right);
         folderRow.Children.Add(pick);
         folderRow.Children.Add(_folder);
+        System.Windows.Automation.AutomationProperties.SetName(_folder, "Thư mục lưu");
         var folderPanel = new StackPanel();
         folderPanel.Children.Add(Label("Lưu vào thư mục", 0));
         folderPanel.Children.Add(folderRow);
         body.Children.Add(Card(folderPanel));
 
-        var grid = new GridView();
-        grid.Columns.Add(new GridViewColumn { Header = "Mã đề", Width = 90, DisplayMemberBinding = new System.Windows.Data.Binding("Code") });
-        grid.Columns.Add(new GridViewColumn { Header = "Đáp án (theo thứ tự câu)", Width = 620, DisplayMemberBinding = new System.Windows.Data.Binding("Keys") });
-        _preview.View = grid;
+        _preview.Columns.Add(new DataGridTextColumn { Header = "Mã đề", Binding = new System.Windows.Data.Binding("Code"), Width = DataGridLength.Auto, MinWidth = 80 });
+        _preview.Columns.Add(new DataGridTextColumn
+        {
+            Header = "Đáp án (theo thứ tự câu)", Binding = new System.Windows.Data.Binding("Keys"), Width = new DataGridLength(1, DataGridLengthUnitType.Star),
+            ElementStyle = (Style)System.Windows.Application.Current.FindResource("TrimCell"),
+        });
         var previewPanel = new StackPanel();
         previewPanel.Children.Add(Label("Xem trước đáp án các mã", 0));
         previewPanel.Children.Add(_preview);
+        System.Windows.Automation.AutomationProperties.SetName(_preview, "Xem trước đáp án các mã");
         body.Children.Add(Card(previewPanel));
 
         _count.TextChanged += (_, _) => UpdatePreview();
@@ -185,7 +196,7 @@ public sealed class ExamCodesWindow : ExamToolWindow
     private void UpdatePreview()
     {
         var variants = Variants();
-        _preview.ItemsSource = variants?.Select(v => new { v.Code, Keys = string.Join(" ", v.Paper.Questions.Select((q, i) => $"{i + 1}.{ExamVariants.Key(q)}")) }).ToList();
+        _preview.ItemsSource = variants?.Select(v => new { v.Code, Keys = string.Join(" ", v.Paper.Questions.Select((q, i) => $"{i + 1}.{ExamWord.KeyText(q, i + 1)}")) }).ToList();
         Status.Text = variants is null ? $"Số mã đề phải từ 1 đến {ExamVariants.MaxCodes}, mã đề là số." : "";
     }
 
@@ -209,7 +220,7 @@ public sealed class ExamCodesWindow : ExamToolWindow
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception)
         {
-            Warn("Không ghi được tệp (tệp có đang mở trong Word không?): " + ex.Message);
+            Warn("Không ghi được file (file có đang mở trong Word không?): " + ex.Message);
         }
     }
 }
@@ -262,6 +273,7 @@ public sealed class RandomExamWindow : ExamToolWindow
             var p = new StackPanel { Margin = new Thickness(col == 0 ? 0 : 16, 0, 0, 0) };
             p.Children.Add(Label(label, 0));
             p.Children.Add(box);
+            System.Windows.Automation.AutomationProperties.SetName(box, label);
             Grid.SetColumn(p, col);
             info.Children.Add(p);
         }
@@ -273,6 +285,7 @@ public sealed class RandomExamWindow : ExamToolWindow
         top.Children.Add(info);
         top.Children.Add(Label("Chuyên đề (bấm để chọn, chọn được nhiều; không chọn = tất cả)"));
         top.Children.Add(_topics);
+        System.Windows.Automation.AutomationProperties.SetName(_topics, "Chuyên đề");
         body.Children.Add(Card(top));
 
         var matrix = new Grid { Margin = new Thickness(0, 4, 0, 0) };
@@ -294,6 +307,7 @@ public sealed class RandomExamWindow : ExamToolWindow
             for (int c = 0; c < 5; c++)
             {
                 var box = new TextBox { Text = "0", Width = 64, HorizontalContentAlignment = HorizontalAlignment.Center };
+                System.Windows.Automation.AutomationProperties.SetName(box, $"Số câu {ExamQuestionKinds.Label(Kinds[r])}, {heads[c]}");
                 box.TextChanged += (_, _) => UpdateTotal();
                 box.GotKeyboardFocus += (_, _) => box.SelectAll();
                 var have = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0), Opacity = 0.7 };
@@ -397,8 +411,9 @@ public sealed class RandomExamWindow : ExamToolWindow
         var result = ExamVariants.Random(_pool, slots, template, Environment.TickCount);
         if (result.Paper.Questions.Count == 0) { Warn("Thư viện không có câu nào khớp yêu cầu."); return; }
         if (result.Shortages.Count > 0 &&
-            FluentMessageBox.Show(this, "Thư viện không đủ câu:\n\n" + string.Join("\n", result.Shortages) + $"\n\nVẫn tạo đề với {result.Paper.Questions.Count} câu?",
-                Title, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            !FluentMessageBox.Confirm(this, Title,
+                "Thư viện không đủ câu:\n\n" + string.Join("\n", result.Shortages) + $"\n\nVẫn tạo đề với {result.Paper.Questions.Count} câu?",
+                $"Tạo đề {result.Paper.Questions.Count} câu")) return;
         Warnings.AddRange(result.Shortages.Select(s => "Thiếu câu – " + s));
         Result = result.Paper;
         DialogResult = true;
@@ -480,7 +495,7 @@ public sealed class AiExamWindow : ExamToolWindow
         var infoPanel = new StackPanel();
         infoPanel.Children.Add(info);
         infoPanel.Children.Add(new Border { Height = 10 });
-        infoPanel.Children.Add(Hint("AI có thể đọc sai chữ, công thức hoặc đáp án. Đề tạo ra mở trong trình soạn để bạn kiểm tra từng câu trước khi lưu. " +
+        infoPanel.Children.Add(Hint("AI có thể đọc sai chữ, công thức hoặc đáp án. Đề tạo ra mở trong trình soạn để anh/chị kiểm tra từng câu trước khi lưu. " +
                                     "Chỉ gửi ảnh đề thi, không gửi ảnh có thông tin cá nhân của học sinh."));
         body.Children.Add(Card(infoPanel));
 
@@ -501,7 +516,7 @@ public sealed class AiExamWindow : ExamToolWindow
     public static string Disclosure(string provider, string describe) => provider switch
     {
         AiProviders.Bedrock => $"Ảnh đề sẽ được GỬI RA NGOÀI tới máy chủ AI của Amazon Bedrock (AWS) theo cấu hình trong Cài đặt ({describe}) để nhận dạng chữ. " +
-                               "Bấm \"Gửi ảnh cho AI nhận dạng\" nghĩa là bạn đồng ý gửi các ảnh dưới đây.",
+                               "Bấm \"Gửi ảnh cho AI nhận dạng\" nghĩa là anh/chị đồng ý gửi các ảnh dưới đây.",
         AiProviders.Ollama => $"Ảnh đề được xử lý bởi Ollama chạy trên chính máy này ({describe}): ảnh không rời máy. Mô hình cần đọc được ảnh (vd. qwen2.5vl, llava).",
         _ => "Chưa bật AI. Vào Cài đặt → AI, chọn Ollama hoặc Amazon Bedrock và mô hình đọc được ảnh, rồi quay lại đây.",
     };
@@ -511,7 +526,7 @@ public sealed class AiExamWindow : ExamToolWindow
         var provider = _ai.Enabled ? _ai.Current.Provider : AiProviders.None;
         _privacy.Text = Disclosure(provider, _ai.Describe());
         _privacy.FontWeight = provider == AiProviders.Bedrock ? FontWeights.SemiBold : FontWeights.Normal;
-        _send.IsEnabled = _ai.Enabled && _images.Count > 0 && _cts is null;
+        _send.Allow(_ai.Enabled && _images.Count > 0 && _cts is null, !_ai.Enabled ? "Bật Trợ lý AI trong Cài đặt trước." : _cts is not null ? "Đang nhận dạng." : "Thêm ảnh đề trước.");
         _thumbs.Children.Clear();
         for (int i = 0; i < _images.Count; i++)
         {
@@ -553,7 +568,7 @@ public sealed class AiExamWindow : ExamToolWindow
         {
             try
             {
-                if (new FileInfo(f).Length > 40 * 1024 * 1024) { Warn($"{Path.GetFileName(f)}: tệp quá lớn."); continue; }
+                if (new FileInfo(f).Length > 40 * 1024 * 1024) { Warn($"{Path.GetFileName(f)}: file quá lớn."); continue; }
                 AddImage(File.ReadAllBytes(f));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Warn(ex.Message); }
@@ -574,7 +589,7 @@ public sealed class AiExamWindow : ExamToolWindow
     {
         if (!_ai.Enabled || _images.Count == 0) return;
         if (_ai.Current.Provider == AiProviders.Bedrock &&
-            FluentMessageBox.Show(this, $"Gửi {_images.Count} ảnh đề tới Amazon Bedrock (AWS) để nhận dạng?", Title, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            !FluentMessageBox.Confirm(this, Title, $"Gửi {_images.Count} ảnh đề tới Amazon Bedrock (AWS) để nhận dạng?", "Gửi ảnh", enterConfirms: false))
             return;
         _cts = new CancellationTokenSource();
         _ring.Visibility = Visibility.Visible;

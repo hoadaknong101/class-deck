@@ -6,6 +6,7 @@ using System.Windows;
 using Microsoft.Win32;
 using QLPM.Core.Admin;
 using QLPM.Core.Protocol;
+using QLPM.Console.Common;
 using QLPM.Console.Shell;
 
 namespace QLPM.Console.Features.Machines;
@@ -25,6 +26,7 @@ public partial class DeployPage : HostedPage
     public DeployPage(IReadOnlyList<string> machines)
     {
         InitializeComponent();
+        UpdateLockCheck();
         _machines = machines;
         TargetText.Text = machines.Count == 1 ? $"Máy {machines[0]}"
             : $"{machines.Count} máy: {string.Join(", ", machines.Take(6))}{(machines.Count > 6 ? "…" : "")}";
@@ -40,6 +42,7 @@ public partial class DeployPage : HostedPage
         CanaryCheck.IsChecked = machines.Count > 1;
         RolloutPanel.IsEnabled = machines.Count > 1;
         UpdateRolloutPreview();
+        InstallButton.Allow(false, "Chọn gói cài đặt trước.");
     }
 
     private RolloutOptions Rollout => new(
@@ -68,7 +71,7 @@ public partial class DeployPage : HostedPage
         _path = _hash = _signer = null;
         _update = null;
         ShowUpdateMode();
-        InstallButton.IsEnabled = false;
+        InstallButton.Allow(false, "Chọn gói cài đặt trước.");
         PathInput.Text = path;
         ErrorText.Text = "";
         InfoText.Text = "Đang tính SHA-256…";
@@ -88,7 +91,7 @@ public partial class DeployPage : HostedPage
             {
                 if (signer is not null && Authenticode.Inspect(path).SignerFingerprint is { } fp)
                     UpdateText.Text += $"\nVân tay khóa người ký (để điền updatePublishers nếu đổi chứng chỉ): {QLPM.Core.Security.Fingerprint.Pretty(fp)}";
-                InstallButton.IsEnabled = signer is not null;
+                InstallButton.Allow(signer is not null, "Bộ cài QLPM chưa ký.");
                 if (signer is null) ErrorText.Text = "Bộ cài QLPM chưa ký: máy học sinh sẽ từ chối. Build bằng installer\\build-installers.ps1 -CertThumbprint ….";
                 return;
             }
@@ -103,7 +106,7 @@ public partial class DeployPage : HostedPage
                         : $"\nBộ cài {guess.Name}: đã điền sẵn tham số cài im lặng.";
             }
             UpdateTimeoutDefault();
-            InstallButton.IsEnabled = true;
+            InstallButton.Allow(true, "Chọn gói cài đặt trước.");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -164,10 +167,12 @@ public partial class DeployPage : HostedPage
 
     private bool Interactive => InteractiveMode.IsChecked == true;
 
+    private void UpdateLockCheck() => LockLocalCheck.Allow(Interactive, "Chỉ dùng khi hiện bộ cài trên màn hình máy học sinh.");
+
     private void Mode_Changed(object sender, RoutedEventArgs e)
     {
         if (!IsLoaded) return;
-        LockLocalCheck.IsEnabled = Interactive;
+        UpdateLockCheck();
         if (Interactive && ArgsInput.Text == _guessedArgs) ArgsInput.Text = ""; // có giao diện: bỏ tham số im lặng đã điền sẵn
         else if (!Interactive && ArgsInput.Text == "" && _guessedArgs is not null) ArgsInput.Text = _guessedArgs;
         UpdateTimeoutDefault();
@@ -210,16 +215,18 @@ public partial class DeployPage : HostedPage
         }
         if (_signer is null && !args.AllowUnsigned)
         {
-            ErrorText.Text = "Gói không có chữ ký số: máy học sinh sẽ từ chối. Đánh dấu ô cho phép nếu bạn tin nguồn của gói.";
+            ErrorText.Text = "Gói không có chữ ký số: máy học sinh sẽ từ chối. Đánh dấu ô cho phép nếu anh/chị tin nguồn của gói.";
             return;
         }
         if (Interactive && LockLocalCheck.IsChecked != true &&
-            FluentMessageBox.Show(OwnerWindow!, "Không khóa chuột/bàn phím học sinh: học sinh tự bấm được cửa sổ bộ cài, và có thể dùng hộp thoại của nó để mở chương trình quyền SYSTEM. Vẫn tiếp tục?",
-                "Cài phần mềm", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            !FluentMessageBox.Confirm(OwnerWindow!, "Cài phần mềm",
+                "Không khóa chuột/bàn phím học sinh: học sinh tự bấm được cửa sổ bộ cài, và có thể dùng hộp thoại của nó để mở chương trình quyền SYSTEM. Vẫn tiếp tục?",
+                "Vẫn cài", image: MessageBoxImage.Warning, enterConfirms: false))
             return;
         if (!Interactive && kind == PackageKinds.Exe && arguments is null &&
-            FluentMessageBox.Show(OwnerWindow!, "Chưa có tham số cài im lặng cho .exe.\n\nBộ cài chạy ngầm, không ai thấy để bấm Next. Nếu đây là bộ cài nhiều bước, nó sẽ treo tới khi hết giờ rồi bị dừng. Vẫn tiếp tục?",
-                "Cài phần mềm", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            !FluentMessageBox.Confirm(OwnerWindow!, "Cài phần mềm",
+                "Chưa có tham số cài im lặng cho .exe.\n\nBộ cài chạy ngầm, không ai thấy để bấm Next. Nếu đây là bộ cài nhiều bước, nó sẽ treo tới khi hết giờ rồi bị dừng. Vẫn tiếp tục?",
+                "Vẫn cài", image: MessageBoxImage.Warning, enterConfirms: false))
             return;
         Result = new DeployRequest(_path, args, Rollout, _signer);
         Finish(true);

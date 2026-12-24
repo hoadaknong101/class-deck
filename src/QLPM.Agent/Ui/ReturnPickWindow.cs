@@ -97,7 +97,7 @@ internal sealed class ReturnPickWindow : Wpf.Ui.Controls.FluentWindow
     private void Send()
     {
         ShowError(null);
-        if (!_pick(Chosen)) { ShowError("Máy chưa kết nối với thầy cô. Em chờ một chút rồi bấm lại."); return; }
+        if (!_pick(Chosen)) { ShowError("Máy chưa kết nối với giáo viên. Em chờ một chút rồi bấm lại."); return; }
         _waiting = true;
         UpdateRows();
     }
@@ -116,7 +116,7 @@ internal sealed class ReturnPickWindow : Wpf.Ui.Controls.FluentWindow
     {
         if (!_waiting) return;
         _waiting = false;
-        ShowError("Mất kết nối với thầy cô. Em chờ kết nối lại rồi bấm lại.");
+        ShowError("Mất kết nối với giáo viên. Em chờ kết nối lại rồi bấm lại.");
         UpdateRows();
     }
 
@@ -129,11 +129,11 @@ internal sealed class ReturnPickWindow : Wpf.Ui.Controls.FluentWindow
             _waiting = false;
             ShowError(state.Error switch
             {
-                "taken" => "Tên này đang được xem ở máy khác. Nếu không phải bạn em, hãy báo thầy cô.",
-                "closed" => "Thầy cô đã dừng nhận bài theo tên.",
+                "taken" => "Tên này đang được xem ở máy khác. Nếu không phải bạn em, hãy báo giáo viên.",
+                "closed" => "Giáo viên đã dừng nhận bài theo tên.",
                 "too-many" => "Em chọn tối đa hai tên.",
                 "not-in-roster" => "Tên này chưa có kết quả.",
-                _ => "Chưa lấy được kết quả. Em bấm lại, vẫn không được thì báo thầy cô.",
+                _ => "Chưa lấy được kết quả. Em bấm lại, vẫn không được thì báo giáo viên.",
             });
         }
         UpdateRows();

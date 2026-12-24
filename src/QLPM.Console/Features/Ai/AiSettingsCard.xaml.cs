@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using QLPM.Console.Common;
 using QLPM.Core.Ai;
 
 namespace QLPM.Console.Features.Ai;
@@ -54,12 +55,12 @@ public partial class AiSettingsCard : UserControl
         OllamaPanel.Visibility = p == AiProviders.Ollama ? Visibility.Visible : Visibility.Collapsed;
         BedrockPanel.Visibility = p == AiProviders.Bedrock ? Visibility.Visible : Visibility.Collapsed;
         ModelPanel.Visibility = p == AiProviders.None ? Visibility.Collapsed : Visibility.Visible;
-        TestButton.IsEnabled = p != AiProviders.None;
+        TestButton.Allow(p != AiProviders.None, "Chọn nhà cung cấp AI trước.");
         bool hasKey = _ai?.HasBedrockKey == true && !_clearKey;
         KeyHint.Text = hasKey
             ? "Đã lưu một key (mã hóa theo tài khoản Windows này). Để trống nếu không đổi."
             : "Tạo key trong AWS Console > Amazon Bedrock > API keys. Key ngắn hạn hết hạn sau tối đa 12 giờ; dùng lâu dài thì tạo key dài hạn có ngày hết hạn.";
-        ClearKeyButton.IsEnabled = hasKey;
+        ClearKeyButton.Allow(hasKey, "Chưa lưu key nào.");
     }
 
     private AiSettings Draft()

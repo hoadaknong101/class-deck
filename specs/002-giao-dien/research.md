@@ -66,18 +66,19 @@ Trang Giao bài và Bài nộp hiện lệch nhiều (nút thường, emoji). Ha
 
 ### Luật cố ý khác giao diện hiện tại
 
-Đối chiếu lại từng luật với code (lần soát thứ hai, cùng ngày). Đây là chỗ luật đúng ý muốn nhưng màn hình cũ chưa theo. Người đọc đừng lấy màn hình cũ làm mẫu ở các điểm này.
+Đối chiếu lại từng luật với code (lần soát thứ hai, cùng ngày). Đây là chỗ luật đúng ý muốn nhưng màn hình cũ chưa theo vào ngày 2026-12-23. Đợt C và D (2026-12-24) đã sửa, cột cuối ghi cách sửa.
 
-| Luật | Hiện tại | Sửa ở |
+| Luật | Lúc soát | Đã sửa |
 | --- | --- | --- |
-| FR-040: thu, mở là xanh dương | Ở ca thi, `Kết thúc & thu bài`, `Đưa HS vào thi` là nút mặc định | T011 |
-| FR-041: một nút xanh mỗi hàng | Thư viện đề, Phòng máy, Thi, Trình soạn đề có nhiều nút xanh trên một màn hình | T010 |
-| `IsDefault` không đặt cho việc gửi tới máy HS | Gửi tin, Gửi file, Giao bài, Cài phần mềm, Cấu hình mạng, Chặn web đều đang nhận Enter | T011 |
-| FR-046: nút khóa có lý do | 34 chỗ khóa sẵn trong XAML, một chỗ bật `ShowOnDisabled` | T011 |
-| FR-052: không viết hoa hết | "BẢNG GIÁM SÁT & THỐNG KÊ THÍ SINH…" | T011 |
-| FR-063: tên trợ năng | thiếu ở 34/61 ô nhập, 11/13 bảng | T011 |
-| Không đặt lại `ColumnHeaderStyle` | bốn bảng ở Thi trắc nghiệm đặt lại đúng giá trị chung, thừa nhưng không sai màu | T007 |
-| Thang khoảng cách | khoảng 5% giá trị lệch: 5, 1, 9, 3, 7 | T011 |
+| FR-040: thu, mở là xanh dương | Ở ca thi, `Kết thúc & thu bài`, `Đưa HS vào thi` là nút mặc định | T011: `Kết thúc & thu bài` xanh dương. `Đưa HS vào thi` để mặc định, vì cùng hàng thì chỉ tô một nút (FR-041) |
+| FR-041: một nút xanh mỗi hàng | Thư viện đề, Phòng máy, Thi, Trình soạn đề có nhiều nút xanh trên một màn hình | T010: mỗi hàng tối đa một nút xanh dương |
+| `IsDefault` không đặt cho việc gửi tới máy HS | Gửi tin, Gửi file, Giao bài, Cài phần mềm, Cấu hình mạng, Chặn web đều đang nhận Enter | T011: bỏ `IsDefault` |
+| FR-046: nút khóa có lý do | 34 chỗ khóa sẵn trong XAML, một chỗ bật `ShowOnDisabled` | T011: bật chung cho mọi nút, lý do đặt bằng `ButtonGate.Allow` |
+| FR-052: không viết hoa hết | "BẢNG GIÁM SÁT & THỐNG KÊ THÍ SINH…" | T011: "Giám sát thí sinh trong ca thi" |
+| FR-063: tên trợ năng | thiếu ở 34/61 ô nhập, 11/13 bảng | T011: đủ tên, test FR-063 chặn chỗ mới trong XAML |
+| Không đặt lại `ColumnHeaderStyle` | bốn bảng ở Thi trắc nghiệm đặt lại đúng giá trị chung, thừa nhưng không sai màu | T007: bỏ |
+| Thang khoảng cách | khoảng 5% giá trị lệch: 5, 1, 9, 3, 7 | T011: về thang, trừ chi tiết 1 đến 7 px bên trong ô máy trên sơ đồ phòng, mẫu nút trong `App.xaml` và thanh tiến độ |
+| FR-031: dùng được ở 1100 × 660 | Thư viện đề và Quản lý lớp học bị ép mất bảng và hàng nút; nhiều cột bảng cắt chữ (thấy khi mở trên Windows, 2026-12-24) | `PageFit` ẩn thẻ thống kê rồi cuộn trang; cột ngắn đổi sang `Width="Auto"` |
 
 ## 5. Va chạm giữa các luật có sẵn
 

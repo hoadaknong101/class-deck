@@ -43,14 +43,14 @@ public partial class ChatPage : QLPM.Console.Shell.HostedPage
         {
             ModelText.Text = "Chưa bật Trợ lý AI";
             PrivacyText.Text = "Chọn Ollama (chạy trên máy này) hoặc Amazon Bedrock trong Cài đặt, rồi chọn mô hình.";
-            SettingsButton.Appearance = Wpf.Ui.Controls.ControlAppearance.Primary;
+            SettingsButton.SetResourceReference(StyleProperty, "PrimaryButton");
             return;
         }
         ModelText.Text = _ai.Describe();
         PrivacyText.Text = settings.Provider == AiProviders.Bedrock
-            ? "Nội dung và tệp đính kèm được gửi lên máy chủ AI bên ngoài (AWS). Không nhập thông tin cá nhân của học sinh."
+            ? "Nội dung và file đính kèm được gửi lên máy chủ AI bên ngoài (AWS). Không nhập thông tin cá nhân của học sinh."
             : "AI chạy trên máy này: nội dung không rời máy.";
-        SettingsButton.Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary;
+        SettingsButton.ClearValue(StyleProperty);
     }
 
     private void Settings_Click(object sender, RoutedEventArgs e) => _openSettings();
@@ -125,7 +125,7 @@ public partial class ChatPage : QLPM.Console.Shell.HostedPage
         var picked = AttachmentPicker.Pick(OwnerWindow, out var errors);
         foreach (var a in picked)
         {
-            if (_attachments.Count >= ChatSession.MaxAttachmentsPerTurn) { errors.Add($"Mỗi lượt tối đa {ChatSession.MaxAttachmentsPerTurn} tệp."); break; }
+            if (_attachments.Count >= ChatSession.MaxAttachmentsPerTurn) { errors.Add($"Mỗi lượt tối đa {ChatSession.MaxAttachmentsPerTurn} file."); break; }
             _attachments.Add(a);
         }
         if (errors.Count > 0) AddNote(string.Join("\n", errors.Distinct()), error: true);
@@ -142,7 +142,7 @@ public partial class ChatPage : QLPM.Console.Shell.HostedPage
         bool user = role == ChatRole.User;
         var body = new TextBox
         {
-            Text = files.Count == 0 ? text : (text.Length > 0 ? text + "\n" : "") + "📎 " + string.Join(", ", files),
+            Text = files.Count == 0 ? text : (text.Length > 0 ? text + "\n" : "") + "Đính kèm: " + string.Join(", ", files),
             IsReadOnly = true, TextWrapping = TextWrapping.Wrap, BorderThickness = new Thickness(0), Background = Brushes.Transparent,
             Padding = new Thickness(0), FontSize = 15,
             // Kiểu trống: bỏ khung/nền của TextBox Fluent, chỉ giữ chữ chọn được để sao chép từng đoạn.

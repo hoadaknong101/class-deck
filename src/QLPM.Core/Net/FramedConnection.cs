@@ -20,9 +20,16 @@ public sealed class FramedConnection
     public async Task SendSerializedAsync(byte[] bytes, CancellationToken ct)
     {
         await _writeLock.WaitAsync(ct).ConfigureAwait(false);
+        // Hủy giữa lúc ghi làm gói TLS dở dang và hỏng cả kết nối (GV dừng chiếu là máy đang nhận chậm bị ngắt): gói đã bắt đầu ghi thì
+        // ghi cho xong, người gọi chỉ thôi chờ. Đầu kia treo thì đóng kết nối sẽ kết thúc lượt ghi.
+        await WriteAndReleaseAsync(bytes).WaitAsync(ct).ConfigureAwait(false);
+    }
+
+    private async Task WriteAndReleaseAsync(byte[] bytes)
+    {
         try
         {
-            await FrameIO.WriteAsync(_stream, bytes, ct).ConfigureAwait(false);
+            await FrameIO.WriteAsync(_stream, bytes, CancellationToken.None).ConfigureAwait(false);
         }
         finally
         {

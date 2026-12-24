@@ -92,9 +92,12 @@ public sealed class ClassBook
         _path = path;
         _time = time ?? TimeProvider.System;
         _data = RoomFiles.Load<Data>(path) ?? new Data();
-        _data.Grades = _data.Grades.Select(NormalizeGrade).Where(g => g.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        _data.Grades = (_data.Grades ?? []).Select(NormalizeGrade).Where(g => g.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        _data.Classes ??= [];
         foreach (var c in _data.Classes) c.Grade = NormalizeGrade(c.Grade);
+        int before = _data.Classes.Count;
         _data.Classes = _data.Classes.Where(c => c.Validate() is null).ToList();
+        if (_data.Classes.Count < before) RoomFiles.KeepCopy(path); // lớp bị loại sẽ mất ở lần lưu sau
     }
 
     public static string DefaultPath => Path.Combine(QlpmPaths.UserDataDir, "classes", "classes.json");
@@ -153,6 +156,30 @@ public sealed class ClassBook
             c.UpdatedAt = _time.GetUtcNow();
             if (index < 0) _data.Classes.Add(c); else _data.Classes[index] = c;
             Save();
+        }
+        Changed?.Invoke();
+        return null;
+    }
+
+    /// <summary>Thêm nhiều lớp mới một lần (lên lớp đầu năm): một lớp lỗi thì không thêm lớp nào. Trả lỗi hoặc null.</summary>
+    public string? AddClasses(IReadOnlyList<SchoolClass> classes)
+    {
+        var added = classes.Select(Clean).ToList();
+        lock (_lock)
+        {
+            if (_data.Classes.Count + added.Count > MaxClasses) return $"Tối đa {MaxClasses} lớp.";
+            for (int i = 0; i < added.Count; i++)
+            {
+                var c = added[i];
+                if (c.Validate() is { } error) return $"Lớp \"{c.Name}\": {error}";
+                if (_data.Classes.Any(o => o.Id == c.Id || SameClass(o, c))) return $"Đã có lớp {c.Name} năm học {c.SchoolYear}.";
+                if (added.Take(i).Any(o => o.Id == c.Id || SameClass(o, c))) return $"Có hai lớp mới cùng tên {c.Name}.";
+                c.UpdatedAt = _time.GetUtcNow();
+            }
+            int before = _data.Classes.Count;
+            _data.Classes.AddRange(added);
+            try { Save(); }
+            catch { _data.Classes.RemoveRange(before, added.Count); throw; }
         }
         Changed?.Invoke();
         return null;

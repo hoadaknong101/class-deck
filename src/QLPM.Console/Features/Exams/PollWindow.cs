@@ -17,10 +17,10 @@ public sealed class PollWindow : Wpf.Ui.Controls.FluentWindow
     {
         AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Height = 170,
         FontFamily = new System.Windows.Media.FontFamily("Consolas"), FontSize = 13,
-        Text = "Bạn hiểu bài hôm nay đến mức nào?\nA. Hiểu hết\nB. Hiểu phần lớn\nC. Còn nhiều chỗ chưa hiểu\n",
+        Text = "Em hiểu bài hôm nay đến mức nào?\nA. Hiểu hết\nB. Hiểu phần lớn\nC. Còn nhiều chỗ chưa hiểu\n",
     };
     private readonly TextBlock _error = new() { Style = (Style)System.Windows.Application.Current.FindResource("ErrorText"), Margin = new Thickness(0, 8, 0, 0) };
-    private readonly Wpf.Ui.Controls.Button _start = new() { Content = "Bắt đầu bình chọn", Style = (Style)System.Windows.Application.Current.FindResource("PrimaryButton"), Margin = new Thickness(8, 0, 0, 0) };
+    private readonly Wpf.Ui.Controls.Button _start = new() { Content = "Bắt đầu bình chọn", Style = (Style)System.Windows.Application.Current.FindResource("PrimaryButton") };
 
     /// <summary>Mã bình chọn đã mở (để trang mở cửa sổ theo dõi).</summary>
     public string? StartedId { get; private set; }
@@ -35,15 +35,17 @@ public sealed class PollWindow : Wpf.Ui.Controls.FluentWindow
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ExtendsContentIntoTitleBar = true;
         WindowBackdropType = Wpf.Ui.Controls.WindowBackdropType.Mica;
-        var cancel = new Wpf.Ui.Controls.Button { Content = "Hủy" };
+        var cancel = new Button { Content = "Hủy", IsCancel = true, Style = (Style)System.Windows.Application.Current.FindResource("DialogButton") };
         cancel.Click += (_, _) => { DialogResult = false; };
         _start.Click += Start_Click;
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0) };
-        buttons.Children.Add(cancel);
         buttons.Children.Add(_start);
+        buttons.Children.Add(cancel);
         var body = new StackPanel { Margin = new Thickness(22, 4, 22, 20) };
         body.Children.Add(new TextBlock { Text = "Tên bình chọn", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 6) });
         body.Children.Add(_title);
+        System.Windows.Automation.AutomationProperties.SetName(_title, "Tên bình chọn");
+        System.Windows.Automation.AutomationProperties.SetName(_question, "Câu hỏi và các lựa chọn");
         body.Children.Add(new TextBlock { Text = "Câu hỏi và các lựa chọn (A. B. C. …)", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 6) });
         body.Children.Add(_question);
         var hint = new TextBlock

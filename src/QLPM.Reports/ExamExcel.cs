@@ -7,7 +7,7 @@ namespace QLPM.Reports;
 
 /// <summary>
 /// Soạn đề bằng Excel. Trang "CauHoi": dòng "Tên đề", dòng "Môn học … Thời gian (phút)", rồi bảng
-/// STT | Loại câu (TN/DS/TLN) | Nội dung câu hỏi | Phương án A / Ý a … D / Ý d | Đáp án đúng | Chuyên đề | Mức độ | Điểm riêng | Giải thích | Tệp ảnh.
+/// STT | Loại câu (TN/DS/TLN) | Nội dung câu hỏi | Phương án A / Ý a … D / Ý d | Đáp án đúng | Chuyên đề | Mức độ | Điểm riêng | Giải thích | File ảnh.
 /// Cột nhận theo tên, không theo vị trí. Trang "HuongDan" chỉ để đọc.
 /// </summary>
 public static partial class ExamExcel
@@ -209,7 +209,7 @@ public static partial class ExamExcel
     public static readonly string[] Headers =
     [
         "STT", "Loại câu (TN / DS / TLN / NDA / DK / SX / NC / PL)", "Nội dung câu hỏi", "Phương án A / Ý a", "Phương án B / Ý b", "Phương án C / Ý c", "Phương án D / Ý d",
-        "Đáp án đúng", "Chuyên đề", "Mức độ (NB/TH/VD/VDC)", "Điểm riêng", "Giải thích", "Tệp ảnh",
+        "Đáp án đúng", "Chuyên đề", "Mức độ (NB/TH/VD/VDC)", "Điểm riêng", "Giải thích", "File ảnh",
     ];
 
     /// <summary>Mẫu soạn đề: vài câu ví dụ đủ ba loại.</summary>
@@ -291,7 +291,7 @@ public static partial class ExamExcel
                 "• Điểm riêng: để trống thì TN 0,25 – DS 1 – TLN 0,25 điểm.",
                 "  Điền khuyết, sắp xếp, nối cột, phân loại mặc định 0,5 điểm.",
                 "• Mức độ: NB (nhận biết), TH (thông hiểu), VD (vận dụng), VDC (vận dụng cao). Chuyên đề, Giải thích: tùy chọn.",
-                "• Tệp ảnh: tên file ảnh (PNG/JPG, tối đa 2 MB) đặt cùng thư mục với file Excel này.",
+                "• File ảnh: tên file ảnh (PNG/JPG, tối đa 2 MB) đặt cùng thư mục với file Excel này.",
                 "• Lưu file rồi bấm \"Nhập từ Excel\" trong Thư viện đề thi, hoặc kéo-thả file vào bảng đề.",
             ];
             for (int i = 0; i < lines.Length; i++) help.Cell(i + 1, 1).Value = lines[i];

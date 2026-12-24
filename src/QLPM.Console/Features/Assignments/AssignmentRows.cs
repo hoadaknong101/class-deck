@@ -1,10 +1,8 @@
 using System.ComponentModel;
 using QLPM.Core.Classroom;
+using QLPM.Console.Common;
 
 namespace QLPM.Console.Features.Assignments;
-
-/// <summary>Màu của nhãn trạng thái. XAML đổi thành bút theo giao diện sáng, tối.</summary>
-public enum StatusTone { Neutral, Good, Busy, Warn, Error }
 
 /// <summary>Đối tượng hiển thị đổi tại chỗ, để danh sách giữ dòng đang chọn và vị trí cuộn khi có bài nộp mới.</summary>
 public abstract class LiveItem : INotifyPropertyChanged

@@ -36,6 +36,7 @@ public partial class ClassesPage : HostedPage
     public ClassesPage(ClassBook book)
     {
         InitializeComponent();
+        PageFit.Attach(PageScroll, PageBody, StatsRow, width => width < 900 ? 700 : 440);
         _book = book;
         GenderFilter.Items.Add(All);
         GenderFilter.Items.Add(Genders.Male);
@@ -92,7 +93,7 @@ public partial class ClassesPage : HostedPage
 
             ClassFilter.Items.Clear();
             ClassFilter.Items.Add(new ClassFilterItem(null, "Tất cả các lớp"));
-            foreach (var c in visible) ClassFilter.Items.Add(new ClassFilterItem(c.Id, $"Lớp {c.Name} ({c.Students.Count} HS)" + (Subject is null && c.Subject.Length > 0 ? " – " + c.Subject : "")));
+            foreach (var c in visible) ClassFilter.Items.Add(new ClassFilterItem(c.Id, $"Lớp {c.Name}{ClassPromotion.YearSuffix(c, visible)} ({c.Students.Count} HS)" + (Subject is null && c.Subject.Length > 0 ? " – " + c.Subject : "")));
             ClassFilter.SelectedItem = ClassFilter.Items.Cast<ClassFilterItem>().FirstOrDefault(i => i.Id == SelectedClassId) ?? ClassFilter.Items[0];
 
             var students = visible.SelectMany(c => c.Students).ToList();
@@ -144,17 +145,19 @@ public partial class ClassesPage : HostedPage
         var one = SelectedClassId is { } id ? _book.Get(id) : null;
         GridTitle.Text = one is not null ? $"{one.Describe()}: {rows.Count} học sinh" : $"Tất cả các lớp: {rows.Count} học sinh";
         bool hasClass = one is not null;
-        EditClassButton.IsEnabled = DeleteClassButton.IsEnabled = hasClass;
-        AddStudentButton.IsEnabled = QuickAddButton.IsEnabled = _book.Classes.Count > 0;
-        ExportButton.IsEnabled = hasClass;
+        EditClassButton.Allow(hasClass, "Chọn một lớp trong danh sách.");
+        DeleteClassButton.Allow(hasClass, "Chọn một lớp trong danh sách.");
+        AddStudentButton.Allow(_book.Classes.Count > 0, "Chưa có lớp nào. Thêm lớp trước.");
+        QuickAddButton.Allow(_book.Classes.Count > 0, "Chưa có lớp nào. Thêm lớp trước.");
+        ExportButton.Allow(hasClass, "Chọn một lớp trong danh sách.");
         UpdateRowButtons();
     }
 
     private void UpdateRowButtons()
     {
         int n = Grid.SelectedItems.Count;
-        EditStudentButton.IsEnabled = n == 1;
-        DeleteStudentButton.IsEnabled = n > 0;
+        EditStudentButton.Allow(n == 1, "Chọn đúng một học sinh trong bảng.");
+        DeleteStudentButton.Allow(n > 0, "Chọn học sinh cần xóa.");
     }
 
     private void Filter_Changed(object sender, SelectionChangedEventArgs e)
@@ -275,6 +278,18 @@ public partial class ClassesPage : HostedPage
 
     private static string NextYear(string year) => int.TryParse(year[..4], out int y) ? $"{y + 1}-{y + 2}" : year;
 
+    private void Promote_Click(object sender, RoutedEventArgs e)
+    {
+        if (_book.Classes.Count == 0) { Warn("Chưa có lớp nào để lên lớp. Bấm Thêm lớp hoặc Nhập từ Excel / vnEdu trước."); return; }
+        var window = new PromoteWindow(_book, Year) { Owner = OwnerWindow };
+        if (window.ShowDialog() != true) return;
+        _grade = null;
+        Reload(null);
+        YearFilter.SelectedItem = window.NewYear; // xem ngay các lớp vừa tạo
+        FluentMessageBox.Show(OwnerWindow, $"Đã tạo {window.Created} lớp năm học {window.NewYear}.\n\nLớp cũ, điểm và bài của năm trước còn nguyên. Em nào lưu ban hoặc chuyển đi thì xóa khỏi lớp mới.",
+            "Lên lớp", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
     private void DeleteClass_Click(object sender, RoutedEventArgs e)
     {
         if (CurrentClass is not { } c) return;
@@ -337,12 +352,11 @@ public partial class ClassesPage : HostedPage
                 bool replace = true;
                 if (existing is not null && existing.Students.Count > 0)
                 {
-                    var answer = FluentMessageBox.Show(f,
-                        $"Đã có {existing.Describe()} với {existing.Students.Count} học sinh.\n\n" +
-                        "Có = THAY bằng danh sách mới.\nKhông = GỘP: cập nhật HS trùng mã (hoặc trùng họ tên + ngày sinh), thêm HS mới.",
-                        "Lớp đã có", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
-                    if (answer == MessageBoxResult.Cancel) return "Đã hủy.";
-                    replace = answer == MessageBoxResult.Yes;
+                    if (FluentMessageBox.Choose(f, "Lớp đã có",
+                            $"Đã có {existing.Describe()} với {existing.Students.Count} học sinh. Làm gì với danh sách mới?\n\n" +
+                            "Thay danh sách: bỏ danh sách cũ, dùng danh sách mới.\nGộp danh sách: cập nhật học sinh trùng mã (hoặc trùng họ tên và ngày sinh), thêm học sinh mới.",
+                            "Thay danh sách", "Gộp danh sách") is not { } answer) return "Đã hủy.";
+                    replace = answer;
                 }
                 ClassBook.Merge(cls, imported.Students, replace);
                 saved = cls;
@@ -437,15 +451,13 @@ public partial class ClassesPage : HostedPage
             if (classBox.SelectedItem is not ClassFilterItem target || _book.Get(target.Id!) is not { } dest) return "Chưa chọn lớp.";
             if (dest.Students.Any(s => s.Id != student.Id && ClassBook.SameStudent(s, student) && !string.IsNullOrEmpty(s.Code) && s.Code == student.Code))
                 return $"Lớp {dest.Name} đã có học sinh mã {student.Code}.";
-            // chuyển lớp: bỏ khỏi lớp cũ
-            if (cls is not null && row is not null && cls.Id != dest.Id)
-            {
-                cls.Students.RemoveAll(s => s.Id == student.Id);
-                if (_book.SaveClass(cls) is { } e1) return e1;
-            }
             int index = dest.Students.FindIndex(s => s.Id == student.Id);
             if (index >= 0) dest.Students[index] = student; else dest.Students.Add(student);
-            return _book.SaveClass(dest);
+            if (_book.SaveClass(dest) is { } destError) return destError;
+            // chuyển lớp: vào lớp mới xong mới bỏ khỏi lớp cũ, để lớp mới từ chối (vd. đã đủ sĩ số tối đa) thì không mất học sinh
+            if (cls is null || row is null || cls.Id == dest.Id) return null;
+            cls.Students.RemoveAll(s => s.Id == student.Id);
+            return _book.SaveClass(cls);
         };
         f.ShowDialog();
     }
@@ -483,10 +495,11 @@ public partial class ClassesPage : HostedPage
         var found = classes.Select(c => (Class: c, Groups: ClassBook.FindDuplicates(c))).Where(x => x.Groups.Count > 0).ToList();
         if (found.Count == 0) { FluentMessageBox.Show(OwnerWindow!, "Không có hồ sơ trùng.", "Gộp hồ sơ trùng", MessageBoxButton.OK, MessageBoxImage.Information); return; }
         var lines = found.SelectMany(x => x.Groups.Select(g => $"Lớp {x.Class.Name}: " + string.Join(" = ", g.Select(s => s.FullName + (s.Code is { } code ? $" ({code})" : "")))));
-        if (FluentMessageBox.Show(OwnerWindow!, "Các nhóm hồ sơ trùng (cùng mã, hoặc cùng họ tên + ngày sinh):\n\n" + string.Join("\n", lines.Take(15)) +
+        if (!FluentMessageBox.Confirm(OwnerWindow!, "Gộp hồ sơ trùng",
+                "Các nhóm hồ sơ trùng (cùng mã, hoặc cùng họ tên + ngày sinh):\n\n" + string.Join("\n", lines.Take(15)) +
                 (lines.Count() > 15 ? $"\n… và {lines.Count() - 15} nhóm khác" : "") +
                 "\n\nGộp mỗi nhóm thành một hồ sơ (giữ hồ sơ đầu, điền thông tin còn thiếu từ hồ sơ sau)?",
-                "Gộp hồ sơ trùng", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+                "Gộp hồ sơ", enterConfirms: false)) return;
         int removed = 0;
         foreach (var (c, _) in found)
         {

@@ -43,7 +43,7 @@ public sealed partial class AgentClient
             File.Move(temp, path);
             saved.Add(path);
         }
-        _log.LogInformation("GV gửi {Count} tệp ra {Folder}.", saved.Count, folder);
+        _log.LogInformation("GV gửi {Count} file ra {Folder}.", saved.Count, folder);
         FilesReceived?.Invoke(new PushedFiles(args, folder, saved));
         return Ok(body, new { folder, files = saved.Select(Path.GetFileName) });
     }

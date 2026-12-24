@@ -46,6 +46,7 @@ public sealed class FormulaWindow : Wpf.Ui.Controls.FluentWindow
     /// <param name="initial">Công thức đang chọn để sửa (có hoặc không có dấu $).</param>
     public FormulaWindow(string? initial = null)
     {
+        System.Windows.Automation.AutomationProperties.SetName(_latex, "Công thức LaTeX");
         Title = "Chèn công thức";
         Width = 980;
         Height = 760;

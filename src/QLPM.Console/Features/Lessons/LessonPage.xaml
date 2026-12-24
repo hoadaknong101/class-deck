@@ -12,13 +12,13 @@
                 <ui:Button DockPanel.Dock="Right" Icon="{ui:SymbolIcon Sparkle24}" Content="Tạo bằng AI…" Click="GenerateAi_Click" Margin="6,0,0,0"
                            ToolTip="Tải tài liệu (PDF, Word, PowerPoint…) lên, AI soạn thành bài giảng HTML" />
                 <Button DockPanel.Dock="Right" Content="Chọn file…" Click="Browse_Click" Margin="6,0,0,0"/>
-                <TextBox x:Name="PathInput" IsReadOnly="True"/>
+                <TextBox x:Name="PathInput" AutomationProperties.Name="Gói bài giảng" IsReadOnly="True"/>
             </DockPanel>
             <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
                 <TextBlock Text="Tên" VerticalAlignment="Center"/>
-                <TextBox x:Name="TitleInput" Width="260" Margin="6,0,12,0" MaxLength="100"/>
+                <TextBox x:Name="TitleInput" AutomationProperties.Name="Tên bài giảng" Width="260" Margin="6,0,12,0" MaxLength="100"/>
                 <TextBlock Text="Trang mở đầu" VerticalAlignment="Center"/>
-                <TextBox x:Name="EntryInput" Width="140" Text="index.html" Margin="6,0,12,0"/>
+                <TextBox x:Name="EntryInput" AutomationProperties.Name="Trang mở đầu" Width="140" Text="index.html" Margin="6,0,12,0"/>
                 <CheckBox x:Name="FullscreenCheck" Content="Toàn màn hình" VerticalAlignment="Center" Margin="0,0,12,0"/>
                 <ui:Button Style="{StaticResource PrimaryButton}" x:Name="OpenButton" Icon="{ui:SymbolIcon Play24}" Content="Mở trên máy HS" Click="Open_Click" IsEnabled="False"/>
             </StackPanel>
@@ -27,11 +27,11 @@
             <TextBlock x:Name="ErrorText" Style="{StaticResource ErrorText}" Margin="0,4,0,0" TextWrapping="Wrap"/>
             <DockPanel Margin="0,8,0,6">
                 <TextBlock Text="Đang mở:" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                <Button DockPanel.Dock="Right" x:Name="CloseButton" Content="⏹ Đóng trên máy HS" Click="Close_Click" Margin="6,0,0,0"/>
-                <ComboBox x:Name="LessonBox" SelectionChanged="Lesson_Changed"/>
+                <ui:Button DockPanel.Dock="Right" x:Name="CloseButton" Icon="{ui:SymbolIcon Stop24}" Content="Đóng trên máy HS" Click="Close_Click" Margin="6,0,0,0"/>
+                <ComboBox x:Name="LessonBox" AutomationProperties.Name="Bài giảng đang mở" SelectionChanged="Lesson_Changed"/>
             </DockPanel>
         </StackPanel>
-        <DataGrid x:Name="Grid" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False">
+        <DataGrid x:Name="Grid" AutomationProperties.Name="Kết quả học sinh gửi về" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False">
             <DataGrid.Columns>
                 <DataGridTextColumn Header="Máy" Binding="{Binding Machine}" Width="110"/>
                 <DataGridTextColumn Header="Học sinh" Binding="{Binding Student}" Width="160"/>

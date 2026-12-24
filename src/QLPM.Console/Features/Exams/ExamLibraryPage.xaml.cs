@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Microsoft.Win32;
+using QLPM.Console.Common;
 using QLPM.Console.Shell;
 using QLPM.Core.Classroom;
 using QLPM.Reports;
@@ -63,6 +64,8 @@ public partial class ExamLibraryPage : HostedPage
         QLPM.Console.Features.Ai.AiService? ai = null, Action? openAiSettings = null)
     {
         InitializeComponent();
+        PageFit.Attach(PageScroll, PageBody, StatsRow, width => width < 900 ? 740 : 440);
+        SizeChanged += (_, e) => QuickColumn.Width = new GridLength(e.NewSize.Width < 1000 ? 300 : 430);
         _ai = ai;
         _openAiSettings = openAiSettings;
         _library = library;
@@ -183,9 +186,9 @@ public partial class ExamLibraryPage : HostedPage
     private void UpdateButtons()
     {
         var sel = Selected;
-        PreviewButton.IsEnabled = EditButton.IsEnabled = DuplicateButton.IsEnabled = ExportButton.IsEnabled = CodesButton.IsEnabled = sel.Count == 1;
-        UseButton.IsEnabled = sel.Count == 1 && _useForExam is not null;
-        DeleteButton.IsEnabled = sel.Count > 0;
+        foreach (var b in new[] { PreviewButton, EditButton, DuplicateButton, ExportButton, CodesButton }) b.Allow(sel.Count == 1, "Chọn đúng một đề trong bảng.");
+        UseButton.Allow(sel.Count == 1 && _useForExam is not null, "Chọn đúng một đề trong bảng.");
+        DeleteButton.Allow(sel.Count > 0, "Chọn đề cần xóa.");
         var visible = Visible.ToList();
         CheckAll.IsChecked = visible.Count > 0 && visible.All(r => r.IsChecked) ? true : visible.Any(r => r.IsChecked) ? null : false;
         ShowQuick(sel.Count == 1 ? sel[0].Paper : Grid.SelectedItem is ExamRow r ? r.Paper : null);
@@ -396,7 +399,7 @@ public partial class ExamLibraryPage : HostedPage
                 string? error;
                 if (ExamImportWindow.CanImport(path)) (paper, _, error) = ExamImportWindow.ReadFile(path);
                 else if (path.EndsWith(ExamPaper.FileExtension, StringComparison.OrdinalIgnoreCase)) (paper, error) = ExamLibrary.ReadPackage(path);
-                else { report.Add($"✗ {name}: không nhận loại tệp này."); continue; }
+                else { report.Add($"✗ {name}: không nhận loại file này."); continue; }
                 if (paper is null) { report.Add($"✗ {name}: {error ?? "không đọc được."}"); continue; }
                 int bad = paper.Questions.Count(q => ExamText.CheckQuestion(q) is not null);
                 if (paper.Questions.Count == 0) { report.Add($"✗ {name}: không nhận ra câu hỏi nào."); continue; }
@@ -416,11 +419,11 @@ public partial class ExamLibraryPage : HostedPage
         }
         finally { System.Windows.Input.Mouse.OverrideCursor = cursor; }
         Reload(lastId);
-        string text = $"Kết quả nhập {files.Count} tệp:\n\n" + string.Join("\n", report);
+        string text = $"Kết quả nhập {files.Count} file:\n\n" + string.Join("\n", report);
         if (needCheck.Count > 0)
         {
-            if (FluentMessageBox.Show(OwnerWindow!, text + $"\n\nMở lần lượt {needCheck.Count} file cần sửa để kiểm tra và chọn đáp án?", "Nhập đề",
-                    MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
+            if (FluentMessageBox.Confirm(OwnerWindow!, "Nhập đề", text + $"\n\nMở lần lượt {needCheck.Count} file cần sửa để kiểm tra và chọn đáp án?",
+                    $"Mở {needCheck.Count} file", image: MessageBoxImage.Information, cancelText: "Để sau"))
                 foreach (var f in needCheck) OpenImport(f);
         }
         else FluentMessageBox.Show(OwnerWindow!, text, "Nhập đề", MessageBoxButton.OK, MessageBoxImage.Information);
@@ -504,7 +507,7 @@ public partial class ExamLibraryPage : HostedPage
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception)
         {
-            Warn("Không ghi/mở được tệp (tệp có đang mở trong Word/Excel không?): " + ex.Message);
+            Warn("Không ghi/mở được file (file có đang mở trong Word/Excel không?): " + ex.Message);
         }
     }
 
@@ -521,7 +524,7 @@ public partial class ExamLibraryPage : HostedPage
     private static string? Try(Func<string?> action)
     {
         try { return action(); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return "Không ghi được tệp đề: " + ex.Message; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return "Không ghi được file đề: " + ex.Message; }
     }
 
     private void Warn(string text) => FluentMessageBox.Show(OwnerWindow!, text, "Thư viện đề thi", MessageBoxButton.OK, MessageBoxImage.Warning);

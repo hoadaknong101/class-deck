@@ -53,13 +53,16 @@ public class UiStyleTests
     [InlineData("FR-011", "a.cs", """x.Foreground = (Brush)FindResource("TextFillColorPrimaryBrush");""")]
     [InlineData("FR-011", "a.xaml", """<TextBlock Foreground="{StaticResource TagWarnTextBrush}"/>""")]
     [InlineData("FR-044", "a.cs", """MessageBox.Show("x");""")]
+    [InlineData("FR-045", "a.cs", """FluentMessageBox.Show(this, "Xóa?", "QLPM", MessageBoxButton.YesNo);""")]
     [InlineData("FR-048", "a.xaml", """<Button Content="📂 Mở"/>""")]
+    [InlineData("FR-063", "a.xaml", """<ui:TextBox x:Name="NameBox"/>""")]
     public void Rule_Catches_Violation(string rule, string file, string line) => Assert.Equal(1, Check(file, line, []).GetValueOrDefault(rule));
 
     [Theory]
     [InlineData("a.xaml", """<ui:SymbolIcon Symbol="Add24" Filled="True" Foreground="#16A34A"/>""")]
     [InlineData("a.xaml", """<Border Style="{StaticResource ToolIconTile}" Background="#3816A34A">""")]
     [InlineData("a.xaml", """<!-- Foreground="#FF0000" -->""")]
+    [InlineData("a.xaml", """<ComboBox x:Name="ClassBox" AutomationProperties.Name="Lớp"/>""")]
     [InlineData("a.xaml", """<TextBlock Text="✔ đã nộp" Foreground="{DynamicResource TagWarnTextBrush}"/>""")]
     [InlineData("a.cs", """FluentMessageBox.Show(this, "x"); x.Background = Brushes.Transparent; // Brushes.Red""")]
     public void Rule_Allows_Correct_Code(string file, string line) => Assert.Empty(Check(file, line, []));
@@ -119,7 +122,7 @@ public class UiStyleTests
 
     private static Dictionary<string, int> Check(string file, string text, HashSet<string> sharedKeys)
     {
-        bool xaml = file.EndsWith(".xaml");
+        bool xaml = file.EndsWith(".xaml"), home = file is "src/QLPM.Console/App.xaml" or "src/QLPM.Agent/Ui/Theme.xaml";
         text = xaml ? Regex.Replace(text, "<!--.*?-->", "", RegexOptions.Singleline) : Regex.Replace(text, @"(?<!:)//.*", "");
         var found = new Dictionary<string, int>();
         void Add(string rule, int n) { if (n > 0) found[rule] = found.GetValueOrDefault(rule) + n; }
@@ -140,6 +143,10 @@ public class UiStyleTests
         Add("FR-011", xaml ? Regex.Count(text, @"\{StaticResource \w*Brush\}") : Regex.Count(text, "(?<!Try)FindResource\\([^)]*Brush\""));
         if (xaml) Add("FR-002", Regex.Matches(text, "x:Key=\"(\\w+)\"").Count(m => sharedKeys.Contains(m.Groups[1].Value)));
         else Add("FR-044", Regex.Count(text, @"(?<!Fluent)\bMessageBox\.Show\("));
+        // hộp hỏi: nút mang tên việc sẽ làm, không dùng cặp Có / Không
+        if (!xaml && file != "src/Shared/FluentMessageBox.cs") Add("FR-045", Regex.Count(text, @"MessageBoxButton\.(?:YesNo|OKCancel)"));
+        // ô nhập, bảng: trình đọc màn hình cần tên
+        if (xaml && !home) Add("FR-063", Regex.Matches(text, @"<(?:ui:)?(?:TextBox|PasswordBox|ComboBox|DataGrid|DatePicker|ListBox)\s[^>]*>").Count(m => !m.Value.Contains("AutomationProperties.Name")));
         Add("FR-048", Regex.Count(text, $"(?:Content|Text|Header)\\s*=\\s*\\$?\"[^\"]*(?:{Glyphs})"));
         return found;
     }

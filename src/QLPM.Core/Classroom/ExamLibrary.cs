@@ -353,9 +353,9 @@ public sealed class ExamLibrary
     {
         string json;
         try { json = File.ReadAllText(path); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return (null, "Không đọc được tệp: " + ex.Message); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return (null, "Không đọc được file: " + ex.Message); }
         var p = ExamPaper.FromJson(json);
-        if (p is null) return (null, "Tệp không phải gói đề QLPM, hoặc do bản QLPM mới hơn tạo.");
+        if (p is null) return (null, "File không phải gói đề QLPM, hoặc do bản QLPM mới hơn tạo.");
         p.Id = ClassBook.NewId();
         p.FilePath = null;
         return (p, null);
@@ -482,6 +482,28 @@ public sealed class ExamLibrary
         do perm = perm.OrderBy(_ => rng.Next()).ToList();
         while (perm.Select((v, i) => v == i).All(x => x));
         return perm;
+    }
+}
+
+/// <summary>
+/// Thứ tự in trên đề giấy của câu sắp xếp và nối cột. GV soạn đúng thứ tự / đúng cặp, in nguyên thì đề lộ luôn đáp án (1a 2b 3c). Cố định theo
+/// số câu để đề in, bản xem trước và bảng đáp án khớp nhau.
+/// </summary>
+public static class ExamPrint
+{
+    /// <summary>Câu sắp xếp: vị trí in → chỉ số mục.</summary>
+    public static List<int> Items(ExamQuestion q, int number) => Order(q.Choices.Count, number, order => order.Select((v, i) => v == i).All(same => same));
+
+    /// <summary>Câu nối cột: vị trí in ở cột phải → chỉ số dòng cột phải.</summary>
+    public static List<int> Options(ExamQuestion q, int number) =>
+        Order(q.Options.Count, number, order => q.Correct.Select((c, i) => order.IndexOf(c) == i).All(same => same));
+
+    private static List<int> Order(int count, int number, Func<List<int>, bool> leaks)
+    {
+        var rng = new Random(number * 7919 + count);
+        var order = Enumerable.Range(0, count).OrderBy(_ => rng.Next()).ToList();
+        if (leaks(order)) order.Reverse();
+        return order;
     }
 }
 

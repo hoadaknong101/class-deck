@@ -23,7 +23,7 @@ public sealed class AdmitWindow : Wpf.Ui.Controls.FluentWindow
     private readonly TextBlock _error = new() { Style = (Style)System.Windows.Application.Current.FindResource("ErrorText"), Margin = new Thickness(0, 8, 0, 0) };
     private readonly Wpf.Ui.Controls.Button _go = new()
     {
-        Content = "Đưa vào thi", Style = (Style)System.Windows.Application.Current.FindResource("PrimaryButton"), Margin = new Thickness(8, 0, 0, 0),
+        Content = "Đưa vào thi", Style = (Style)System.Windows.Application.Current.FindResource("PrimaryButton"),
         Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.ArrowEnterLeft24),
     };
     private readonly CheckBox _all = new() { Content = "Chọn tất cả máy cần đưa vào thi", VerticalAlignment = VerticalAlignment.Center };
@@ -52,16 +52,26 @@ public sealed class AdmitWindow : Wpf.Ui.Controls.FluentWindow
             ItemsSource = _rows, AutoGenerateColumns = false, CanUserAddRows = false, CanUserDeleteRows = false, HeadersVisibility = DataGridHeadersVisibility.Column,
             SelectionUnit = DataGridSelectionUnit.FullRow, Margin = new Thickness(0, 10, 0, 0),
         };
-        _grid.Columns.Add(new DataGridCheckBoxColumn
+        System.Windows.Automation.AutomationProperties.SetName(_grid, "Máy học sinh");
+        // ô tích nằm thẳng trong ô bảng: bấm một lần là tích (cột DataGridCheckBoxColumn cần bấm chọn dòng trước)
+        var tick = new FrameworkElementFactory(typeof(CheckBox));
+        tick.SetResourceReference(StyleProperty, "TableCheckEdit");
+        tick.SetValue(System.Windows.Automation.AutomationProperties.NameProperty, "Chọn máy");
+        tick.SetValue(ToolTipService.ShowOnDisabledProperty, true);
+        tick.SetBinding(IsEnabledProperty, new Binding(nameof(AdmitRow.CanEdit)));
+        tick.SetBinding(ToolTipProperty, new Binding(nameof(AdmitRow.LockedTip)));
+        tick.SetBinding(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty,
+            new Binding(nameof(AdmitRow.Selected)) { UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged, Mode = BindingMode.TwoWay });
+        _grid.Columns.Add(new DataGridTemplateColumn
         {
-            Header = "Chọn", Width = 60,
-            Binding = new Binding(nameof(AdmitRow.Selected)) { UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged },
+            Header = "Chọn", Width = DataGridLength.Auto, MinWidth = 60, CellTemplate = new DataTemplate { VisualTree = tick },
         });
         _grid.Columns.Add(new DataGridTextColumn { Header = "Máy học sinh", Binding = new Binding(nameof(AdmitRow.Machine)), IsReadOnly = true, Width = 140 });
         _grid.Columns.Add(new DataGridTextColumn { Header = "Trạng thái hiện tại", Binding = new Binding(nameof(AdmitRow.Status)), IsReadOnly = true, Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
         // ô tên: gõ hoặc chọn trong danh sách lớp (HS chưa thi kỳ này)
         var nameCell = new FrameworkElementFactory(typeof(ComboBox));
         nameCell.SetValue(ComboBox.IsEditableProperty, true);
+        nameCell.SetValue(System.Windows.Automation.AutomationProperties.NameProperty, "Tên học sinh");
         nameCell.SetValue(ComboBox.ItemsSourceProperty, names);
         nameCell.SetValue(ComboBox.IsEnabledProperty, new Binding(nameof(AdmitRow.CanEdit)));
         nameCell.SetBinding(ComboBox.TextProperty, new Binding(nameof(AdmitRow.AssignName)) { UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged, Mode = BindingMode.TwoWay });
@@ -75,14 +85,14 @@ public sealed class AdmitWindow : Wpf.Ui.Controls.FluentWindow
             foreach (var r in _rows.Where(r => r.CanEdit)) r.Selected = _all.IsChecked == true;
         };
         _go.Click += Go_Click;
-        var close = new Wpf.Ui.Controls.Button { Content = "Đóng" };
+        var close = new Button { Content = "Đóng", IsCancel = true, Style = (Style)System.Windows.Application.Current.FindResource("DialogButton") };
         close.Click += (_, _) => Close();
 
         var hint = new TextBlock
         {
             TextWrapping = TextWrapping.Wrap, FontSize = 12.5,
-            Text = $"Dùng cho HS vào trễ (quá {record.LateLimitMinutes} phút sau khi bắt đầu thì không tự vào được), máy khởi động lại mất bài, hoặc HS đổi sang máy khác. " +
-                   "GV đưa vào thì không giới hạn thời gian; HS vào trễ vẫn hết giờ cùng cả ca.\n" +
+            Text = $"Dùng cho HS vào muộn (quá {record.LateLimitMinutes} phút sau khi bắt đầu thì không tự vào được), máy khởi động lại mất bài, hoặc HS đổi sang máy khác. " +
+                   "GV đưa vào thì không giới hạn thời gian; HS vào muộn vẫn hết giờ cùng cả ca.\n" +
                    "• Gán tên: máy vào thi ngay với tên đó, HS không phải chọn. Tên đang làm bài ở máy khác → chuyển sang máy này, bài ở máy cũ không nhận nữa.\n" +
                    "• Để trống: máy hiện danh sách tên để HS tự chọn" + (record.InLobby ? "." : ", chọn xong vào thi ngay."),
         };
@@ -95,8 +105,8 @@ public sealed class AdmitWindow : Wpf.Ui.Controls.FluentWindow
         top.Children.Add(refresh);
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
-        buttons.Children.Add(close);
         buttons.Children.Add(_go);
+        buttons.Children.Add(close);
 
         var body = new DockPanel { Margin = new Thickness(20, 4, 20, 18) };
         var head = new StackPanel();
@@ -181,6 +191,7 @@ public sealed class AdmitWindow : Wpf.Ui.Controls.FluentWindow
         public required string Machine { get; init; }
         public required string Status { get; init; }
         public bool CanEdit { get; init; }
+        public string? LockedTip => CanEdit ? null : "Máy đã nộp bài hoặc không trực tuyến, chưa đưa vào thi được.";
         public bool Selected { get => _selected; set { if (_selected != value) { _selected = value; On(); } } }
         public string AssignName
         {

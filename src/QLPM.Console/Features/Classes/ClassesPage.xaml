@@ -4,28 +4,14 @@
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         xmlns:local="clr-namespace:QLPM.Console.Shell">
     <!-- Quản lý lớp học: thống kê, bộ lọc (môn, năm học, khối, lớp, giới tính), danh sách lớp bên trái, học sinh của lớp bên phải -->
-    <local:HostedPage.Resources>
-        <Style x:Key="StatValue" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="22"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-        </Style>
-        <Style x:Key="FilterLabel" TargetType="TextBlock">
-            <Setter Property="VerticalAlignment" Value="Center"/>
-            <!-- cùng lề dưới với ô chọn (FilterBox) để chữ nằm giữa ô chọn, không lệch xuống -->
-            <Setter Property="Margin" Value="0,0,8,8"/>
-        </Style>
-        <Style x:Key="FilterBox" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
-            <Setter Property="Width" Value="170"/>
-            <Setter Property="Margin" Value="0,0,20,8"/>
-        </Style>
-    </local:HostedPage.Resources>
-
-    <DockPanel>
+    <!-- Cửa sổ thấp thì ẩn thẻ thống kê rồi cuộn dọc cả trang (PageFit), bảng và các nút không bị ép mất -->
+    <ScrollViewer x:Name="PageScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <DockPanel x:Name="PageBody">
         <!-- ═════ Thống kê ═════ -->
-        <UniformGrid DockPanel.Dock="Top" Columns="5" Margin="0,0,0,10">
+        <UniformGrid x:Name="StatsRow" DockPanel.Dock="Top" Columns="5" Margin="0,0,0,10">
             <Border Style="{StaticResource SettingsCard}" Margin="0,0,10,0">
                 <DockPanel>
-                    <Border Style="{StaticResource ToolIconTile}" Background="#E0F2FE" Width="44" Height="44" Margin="0,0,14,0">
+                    <Border Style="{StaticResource ToolIconTile}" Background="#380284C7" Width="44" Height="44" Margin="0,0,14,0">
                         <ui:SymbolIcon Symbol="Building24" Filled="True" FontSize="24" Foreground="#0284C7"/>
                     </Border>
                     <StackPanel VerticalAlignment="Center">
@@ -36,7 +22,7 @@
             </Border>
             <Border Style="{StaticResource SettingsCard}" Margin="0,0,10,0">
                 <DockPanel>
-                    <Border Style="{StaticResource ToolIconTile}" Background="#EDE9FE" Width="44" Height="44" Margin="0,0,14,0">
+                    <Border Style="{StaticResource ToolIconTile}" Background="#387C3AED" Width="44" Height="44" Margin="0,0,14,0">
                         <ui:SymbolIcon Symbol="Layer24" Filled="True" FontSize="24" Foreground="#7C3AED"/>
                     </Border>
                     <StackPanel VerticalAlignment="Center">
@@ -47,7 +33,7 @@
             </Border>
             <Border Style="{StaticResource SettingsCard}" Margin="0,0,10,0">
                 <DockPanel>
-                    <Border Style="{StaticResource ToolIconTile}" Background="#DCFCE7" Width="44" Height="44" Margin="0,0,14,0">
+                    <Border Style="{StaticResource ToolIconTile}" Background="#3816A34A" Width="44" Height="44" Margin="0,0,14,0">
                         <ui:SymbolIcon Symbol="People24" Filled="True" FontSize="24" Foreground="#16A34A"/>
                     </Border>
                     <StackPanel VerticalAlignment="Center">
@@ -58,7 +44,7 @@
             </Border>
             <Border Style="{StaticResource SettingsCard}" Margin="0,0,10,0">
                 <DockPanel>
-                    <Border Style="{StaticResource ToolIconTile}" Background="#DBEAFE" Width="44" Height="44" Margin="0,0,14,0">
+                    <Border Style="{StaticResource ToolIconTile}" Background="#382563EB" Width="44" Height="44" Margin="0,0,14,0">
                         <ui:SymbolIcon Symbol="Person24" Filled="True" FontSize="24" Foreground="#2563EB"/>
                     </Border>
                     <StackPanel VerticalAlignment="Center">
@@ -72,7 +58,7 @@
             </Border>
             <Border Style="{StaticResource SettingsCard}" Margin="0">
                 <DockPanel>
-                    <Border Style="{StaticResource ToolIconTile}" Background="#FCE7F3" Width="44" Height="44" Margin="0,0,14,0">
+                    <Border Style="{StaticResource ToolIconTile}" Background="#38DB2777" Width="44" Height="44" Margin="0,0,14,0">
                         <ui:SymbolIcon Symbol="Person24" Filled="True" FontSize="24" Foreground="#DB2777"/>
                     </Border>
                     <StackPanel VerticalAlignment="Center">
@@ -140,8 +126,13 @@
                     <ui:Button Style="{StaticResource PrimaryButton}" DockPanel.Dock="Top" HorizontalAlignment="Stretch" Icon="{ui:SymbolIcon ArrowImport24}"
                                Content="Nhập từ Excel / vnEdu…" Click="Import_Click" Margin="0,0,0,6"
                                ToolTip="Đọc file danh sách lớp xuất từ vnEdu (.xls) hoặc file Excel (.xlsx) có cột Họ và tên, Mã học sinh, Ngày sinh, Giới tính"/>
-                    <ui:Button DockPanel.Dock="Top" HorizontalAlignment="Stretch" Icon="{ui:SymbolIcon ArrowDownload24}"
-                               Content="Tải file mẫu (vnEdu)…" Click="Template_Click" Margin="0,0,0,10"/>
+                    <Grid DockPanel.Dock="Top" Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                        <ui:Button HorizontalAlignment="Stretch" Icon="{ui:SymbolIcon ArrowDownload24}" Content="File mẫu…" Click="Template_Click" Margin="0,0,3,0"
+                                   ToolTip="Tải file Excel mẫu theo dạng vnEdu"/>
+                        <ui:Button Grid.Column="1" HorizontalAlignment="Stretch" Icon="{ui:SymbolIcon ArrowCircleUp24}" Content="Lên lớp…" Click="Promote_Click" Margin="3,0,0,0"
+                               ToolTip="Tạo lớp của năm học mới từ lớp cũ, vd. 6A1 thành 7A1. Lớp cũ và điểm cũ giữ nguyên"/>
+                    </Grid>
                     <Grid DockPanel.Dock="Bottom" Margin="0,10,0,0">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="1.4*"/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
                         <ui:Button Style="{StaticResource SuccessButton}" Icon="{ui:SymbolIcon Add24}" Content="Thêm lớp" Click="AddClass_Click" HorizontalAlignment="Stretch" Margin="0,0,4,0"/>
@@ -171,11 +162,11 @@
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <DockPanel>
-                                    <Border DockPanel.Dock="Right" CornerRadius="9" Padding="8,1" VerticalAlignment="Top"
+                                    <Border DockPanel.Dock="Right" CornerRadius="9" Padding="8,2" VerticalAlignment="Top"
                                             Background="{DynamicResource SubtleFillColorSecondaryBrush}">
                                         <TextBlock Text="{Binding CountText}" FontSize="12" FontWeight="SemiBold"/>
                                     </Border>
-                                    <ui:SymbolIcon DockPanel.Dock="Left" Symbol="Grid24" FontSize="18" Margin="0,1,8,0" VerticalAlignment="Top"
+                                    <ui:SymbolIcon DockPanel.Dock="Left" Symbol="Grid24" FontSize="18" Margin="0,2,8,0" VerticalAlignment="Top"
                                                    Visibility="{Binding IsAll, Converter={StaticResource BoolToVis}}"/>
                                     <StackPanel>
                                         <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
@@ -214,7 +205,7 @@
                             <DataGridTextColumn Header="Mã HS" Binding="{Binding Code}" Width="104" MinWidth="104"/>
                             <DataGridTextColumn Header="Họ và tên" Binding="{Binding FullName}" Width="*" MinWidth="170">
                                 <DataGridTextColumn.ElementStyle>
-                                    <Style TargetType="TextBlock"><Setter Property="FontWeight" Value="SemiBold"/></Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource TrimCell}"><Setter Property="FontWeight" Value="SemiBold"/></Style>
                                 </DataGridTextColumn.ElementStyle>
                             </DataGridTextColumn>
                             <DataGridTextColumn Header="Ngày sinh" Binding="{Binding BirthDate}" Width="104" MinWidth="104"/>
@@ -223,8 +214,8 @@
                             <DataGridTemplateColumn Header="Khối" Width="84" MinWidth="84" SortMemberPath="GradeText">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <Border CornerRadius="10" Padding="9,2" Background="{DynamicResource TagGradeBrush}" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding GradeText}" Foreground="{DynamicResource TagGradeTextBrush}" FontWeight="SemiBold" FontSize="12.5"/>
+                                        <Border CornerRadius="10" Padding="8,2" Background="{DynamicResource TagGradeBrush}" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding GradeText}" Foreground="{DynamicResource TagGradeTextBrush}" FontWeight="SemiBold" FontSize="12"/>
                                         </Border>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
@@ -232,8 +223,8 @@
                             <DataGridTemplateColumn Header="Lớp" Width="68" MinWidth="68" SortMemberPath="ClassName">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <Border CornerRadius="10" Padding="9,2" Background="{DynamicResource TagClassBrush}" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding ClassName}" Foreground="{DynamicResource TagClassTextBrush}" FontWeight="SemiBold" FontSize="12.5"/>
+                                        <Border CornerRadius="10" Padding="8,2" Background="{DynamicResource TagClassBrush}" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding ClassName}" Foreground="{DynamicResource TagClassTextBrush}" FontWeight="SemiBold" FontSize="12"/>
                                         </Border>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
@@ -241,8 +232,8 @@
                             <DataGridTemplateColumn Header="Môn" Width="100" MinWidth="100" SortMemberPath="Subject">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <Border CornerRadius="10" Padding="9,2" Background="{DynamicResource TagSubjectBrush}" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding Subject}" Foreground="{DynamicResource TagSubjectTextBrush}" FontWeight="SemiBold" FontSize="12.5"/>
+                                        <Border CornerRadius="10" Padding="8,2" Background="{DynamicResource TagSubjectBrush}" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Subject}" Foreground="{DynamicResource TagSubjectTextBrush}" FontWeight="SemiBold" FontSize="12"/>
                                         </Border>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
@@ -254,4 +245,5 @@
             </Border>
         </Grid>
     </DockPanel>
+    </ScrollViewer>
 </local:HostedPage>

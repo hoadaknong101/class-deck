@@ -11,6 +11,7 @@ namespace QLPM.Console.Common;
 public static class AccentTheme
 {
     private const string PrimaryBrushKey = "SystemAccentColorPrimaryBrush";
+    private const string SelectedItemTextKey = "ListBoxItemSelectedForegroundThemeBrush";
     private static readonly Color Blue = Rgb(0x1D4ED8);
 
     // Sáng: nền nhấn dùng sắc đầu, chữ nhấn dùng sắc giữa. Tối: cả hai dùng sắc giữa (chữ trên nền nhấn màu đen).
@@ -22,6 +23,7 @@ public static class AccentTheme
         if (theme == ApplicationTheme.HighContrast)
         {
             Application.Current.Resources.Remove(PrimaryBrushKey);
+            Application.Current.Resources.Remove(SelectedItemTextKey);
             ApplicationAccentColorManager.ApplySystemAccent();
         }
         else
@@ -32,6 +34,8 @@ public static class AccentTheme
             var brush = new SolidColorBrush(primary);
             brush.Freeze();
             Application.Current.Resources[PrimaryBrushKey] = brush;
+            // dòng đang chọn trong danh sách: WPF-UI để chữ trắng ở cả hai giao diện, khó đọc trên nền nhấn sáng của giao diện tối
+            Application.Current.Resources[SelectedItemTextKey] = theme == ApplicationTheme.Dark ? Brushes.Black : Brushes.White;
         }
         ReloadThemeDictionary();
     }

@@ -74,13 +74,13 @@ internal partial class NoticeWindow : Wpf.Ui.Controls.FluentWindow
     /// <summary>Tin nhắn từ GV. Link KHÔNG tự mở: học sinh bấm nút mới mở trong trình duyệt.</summary>
     public static NoticeWindow ForMessage(MessageArgs message)
     {
-        var w = new NoticeWindow("Tin nhắn từ giáo viên", SymbolRegular.Chat24, MediaColor.FromRgb(0x08, 0x91, 0xB2), "Giáo viên nhắn cho bạn");
+        var w = new NoticeWindow("Tin nhắn từ giáo viên", SymbolRegular.Chat24, MediaColor.FromRgb(0x08, 0x91, 0xB2), "Giáo viên nhắn cho em");
         w.SetBody($"Lúc {DateTime.Now:HH:mm} · tin nhắn cũng được lưu ở mục Tin nhắn trên cửa sổ QLPM Học sinh.");
         w.Body.Style = (System.Windows.Style)w.FindResource("HintText");
         w.SetQuote(message.Text);
         if (MessageArgs.IsSafeUrl(message.Url))
         {
-            w.AddDetail("🔗 " + message.Url!);
+            w.AddDetail("Liên kết: " + message.Url!);
             w.AddButton("Mở liên kết", SymbolRegular.Open24, primary: true, () =>
             {
                 Process.Start(new ProcessStartInfo(message.Url!) { UseShellExecute = true });
@@ -118,11 +118,11 @@ internal partial class NoticeWindow : Wpf.Ui.Controls.FluentWindow
     /// <summary>GV vừa gửi tệp: danh sách tệp, nút mở thư mục.</summary>
     public static NoticeWindow ForFiles(PushedFiles pushed)
     {
-        var w = new NoticeWindow("Tệp từ giáo viên", SymbolRegular.DocumentArrowRight24, MediaColor.FromRgb(0x16, 0xA3, 0x4A),
-            $"Giáo viên đã gửi {pushed.Paths.Count} tệp cho bạn");
+        var w = new NoticeWindow("File từ giáo viên", SymbolRegular.DocumentArrowRight24, MediaColor.FromRgb(0x16, 0xA3, 0x4A),
+            $"Giáo viên đã gửi {pushed.Paths.Count} file cho em");
         w.SetBody(pushed.Args.Note);
         foreach (var path in pushed.Paths.Take(8)) w.AddDetail("• " + Path.GetFileName(path));
-        if (pushed.Paths.Count > 8) w.AddDetail($"… và {pushed.Paths.Count - 8} tệp khác");
+        if (pushed.Paths.Count > 8) w.AddDetail($"… và {pushed.Paths.Count - 8} file khác");
         w.AddDetail("Lưu tại: " + pushed.Folder);
         w.AddButton("Mở thư mục", SymbolRegular.FolderOpen24, primary: true, () => { FolderOpener.Open(pushed.Folder); w.Close(); });
         w.AddCloseButton();
@@ -133,8 +133,8 @@ internal partial class NoticeWindow : Wpf.Ui.Controls.FluentWindow
     /// <summary>GV gọi ngẫu nhiên trúng máy này: hộp nổi bật, tự đóng sau 30 giây.</summary>
     public static NoticeWindow ForSpotlight(QLPM.Core.Classroom.SpotlightArgs args)
     {
-        var w = new NoticeWindow("Giáo viên gọi bạn", SymbolRegular.Star24, MediaColor.FromRgb(0xF5, 0x9E, 0x0B), "Giáo viên gọi bạn!");
-        w.SetBody(string.IsNullOrWhiteSpace(args.Text) ? "Bạn được chọn ngẫu nhiên. Hãy chuẩn bị trả lời câu hỏi của giáo viên." : args.Text);
+        var w = new NoticeWindow("Giáo viên gọi em", SymbolRegular.Star24, MediaColor.FromRgb(0xD9, 0x77, 0x06), "Giáo viên gọi em!");
+        w.SetBody(string.IsNullOrWhiteSpace(args.Text) ? "Em được chọn ngẫu nhiên. Hãy chuẩn bị trả lời câu hỏi của giáo viên." : args.Text);
         w.Heading.FontSize = 26;
         w.AddButton("Em sẵn sàng", SymbolRegular.HandWave24, primary: true, w.Close).IsCancel = true;
         var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };

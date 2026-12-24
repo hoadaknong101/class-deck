@@ -6,6 +6,7 @@ using Microsoft.Win32;
 using QLPM.Core.Admin;
 using QLPM.Core.Classroom;
 using QLPM.Core.Protocol;
+using QLPM.Console.Common;
 using QLPM.Console.Features.Ai;
 using QLPM.Console.Shell;
 using QLPM.Core.Ai;
@@ -37,6 +38,7 @@ public partial class LessonPage : HostedPage
         _board = board;
         _host = host;
         _ai = ai;
+        OpenButton.Allow(false, "Chọn gói bài giảng trước.");
         Reload(null);
         _board.ReportReceived += OnReport;
         _refresh.Tick += (_, _) => { if (_dirty) Refresh(); };
@@ -80,7 +82,7 @@ public partial class LessonPage : HostedPage
             _hash = await Task.Run(() => DeployArgs.HashFile(path));
             _path = path;
             if (string.IsNullOrWhiteSpace(TitleInput.Text)) TitleInput.Text = Path.GetFileNameWithoutExtension(path);
-            OpenButton.IsEnabled = true;
+            OpenButton.Allow(true, "Chọn gói bài giảng trước.");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { ErrorText.Text = ex.Message; }
     }
@@ -123,7 +125,7 @@ public partial class LessonPage : HostedPage
         foreach (var (args, opened) in _board.All) LessonBox.Items.Add(new Item(args, $"{args.Title} — {opened.ToLocalTime():HH:mm}"));
         int index = select is null ? 0 : _board.All.ToList().FindIndex(l => l.Args.Id == select);
         if (LessonBox.Items.Count > 0) LessonBox.SelectedIndex = Math.Max(0, index);
-        CloseButton.IsEnabled = LessonBox.Items.Count > 0;
+        CloseButton.Allow(LessonBox.Items.Count > 0, "Chưa mở bài giảng nào.");
     }
 
     private void Lesson_Changed(object sender, System.Windows.Controls.SelectionChangedEventArgs e) => Refresh();

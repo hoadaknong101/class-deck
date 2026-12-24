@@ -13,6 +13,8 @@ Giáo viên làm việc trên một cửa sổ Console:
 - Quản lý học sinh theo lớp, thiết bị, sổ sửa chữa, nhiệt độ máy và gợi ý bảo trì. Nhập, xuất Excel và báo cáo.
 - Quản lý lớp học: lớp, khối, môn, năm học; học sinh (mã, họ tên, ngày sinh, giới tính); nhập danh sách xuất từ vnEdu (.xls) hoặc Excel, thêm nhanh nhiều học sinh, gộp hồ sơ trùng, chép một lớp sang phòng máy để xếp chỗ.
 - Thư viện đề thi: nhập đề từ Word (đáp án tô đỏ hoặc gạch chân, hoặc bảng đáp án cuối đề) và Excel (trang `CauHoi`), soạn đề 3 dạng câu (nhiều lựa chọn, đúng/sai, trả lời ngắn), xem trước và in, nhân bản, xuất Word/Excel/gói `.qlpmexam`, đưa đề sang trang Thi. File mẫu Word và Excel xuất ngay trong trang.
+- Lên lớp đầu năm: tạo lớp của năm học mới từ lớp cũ (6A1 thành 7A1), lớp và điểm năm trước giữ nguyên.
+- Sao lưu toàn bộ dữ liệu giáo viên ra một file `.qlpmbackup` và khôi phục trên máy này hoặc máy mới, ở trang Cài đặt. Dữ liệu cũ được tự lưu trước mỗi lần khôi phục. Khóa giáo viên phải xuất riêng.
 - Trợ lý AI chạy bằng Ollama trên máy hoặc Amazon Bedrock: trò chuyện ngay trong cửa sổ chính, soạn bài giảng HTML từ tài liệu tải lên.
 
 Phần bảo mật:
@@ -105,4 +107,5 @@ Không cần admin và không mở cổng ra mạng. Mỗi lệnh chạy trong m
 | Danh sách bài đã giao, điểm, bản chép file kèm và file đã chữa (máy GV) | `%LocalAppData%\QLPM\assignments\`, bài đã xóa ở `assignments\deleted\`, bản nháp ở `assignments\drafts\` |
 | Kho bài mẫu (máy GV) | `C:\QLPM\Bài mẫu`, bài đã xóa ở `C:\QLPM\Bài mẫu\Đã xóa`. Chép cả thư mục một bài sang máy khác thì dùng được ở đó |
 | Bài tập (mỗi bài một thư mục), tệp GV gửi (máy HS) | `C:\QLPM\Bài tập`, `C:\QLPM\Tệp từ giáo viên` |
+| Bản tự lưu trước khi khôi phục (máy GV) | `%LocalAppData%\QLPM\backups\` |
 | Nhật ký cài đặt | `C:\Program Files\QLPM\uninstall\<giao-vien hoặc hoc-sinh>\cai-dat.log` |

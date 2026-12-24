@@ -11,9 +11,9 @@
             <ui:Button x:Name="CheckSelectedButton" Icon="{ui:SymbolIcon Desktop24}" Content="Kiểm tra máy đang chọn" Click="CheckSelected_Click" Margin="0,0,8,0"
                        ToolTip="Các máy đang chọn trong danh sách bên dưới"/>
             <ui:Button x:Name="RepairButton" Icon="{ui:SymbolIcon Wrench24}" Content="Ghi sổ sửa chữa…" Click="Repair_Click" Margin="0,0,8,0" IsEnabled="False"/>
-            <ui:Button Style="{StaticResource PrimaryButton}" Icon="{ui:SymbolIcon DocumentTable24}" Content="Xuất Excel…" Click="Export_Click" Margin="0,0,16,0"/>
+            <ui:Button Icon="{ui:SymbolIcon DocumentTable24}" Content="Xuất Excel…" Click="Export_Click" Margin="0,0,16,0"/>
             <CheckBox x:Name="WarnOnly" Content="Chỉ máy có cảnh báo" Checked="Filter_Changed" Unchecked="Filter_Changed" Margin="0,0,12,0"/>
-            <ui:TextBox x:Name="SearchBox" Width="220" PlaceholderText="Tìm máy, CPU, IP…" Icon="{ui:SymbolIcon Search24}" TextChanged="Filter_Changed"/>
+            <ui:TextBox x:Name="SearchBox" AutomationProperties.Name="Tìm máy" Width="220" PlaceholderText="Tìm máy, CPU, IP…" Icon="{ui:SymbolIcon Search24}" TextChanged="Filter_Changed"/>
         </WrapPanel>
         <TextBlock x:Name="SummaryText" DockPanel.Dock="Top" Style="{StaticResource HintText}" Margin="0,0,0,8" TextWrapping="Wrap"/>
         <Expander x:Name="AdviceExpander" DockPanel.Dock="Top" Margin="0,0,0,8" Header="Gợi ý xử lý">
@@ -29,7 +29,7 @@
                                Click="AskModel_Click" Margin="0,0,8,0"/>
                     <TextBlock x:Name="ModelHint" Style="{StaticResource HintText}" VerticalAlignment="Center" TextWrapping="Wrap"/>
                 </WrapPanel>
-                <TextBox x:Name="ModelText" Visibility="Collapsed" IsReadOnly="True" TextWrapping="Wrap" Margin="0,8,0,0" MaxHeight="220"
+                <TextBox x:Name="ModelText" AutomationProperties.Name="Kế hoạch do AI viết" Visibility="Collapsed" IsReadOnly="True" TextWrapping="Wrap" Margin="0,8,0,0" MaxHeight="220"
                          VerticalScrollBarVisibility="Auto"/>
             </StackPanel>
         </Expander>
@@ -39,7 +39,7 @@
                            Text="Chọn một máy để xem chi tiết ổ đĩa, card mạng."/>
             </ScrollViewer>
         </Border>
-        <DataGrid x:Name="Grid" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False"
+        <DataGrid x:Name="Grid" AutomationProperties.Name="Kết quả kiểm tra máy" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False"
                   SelectionMode="Extended" SelectionChanged="Grid_SelectionChanged">
             <DataGrid.Columns>
                 <DataGridTextColumn Header="Máy" Binding="{Binding Machine}" Width="100"/>

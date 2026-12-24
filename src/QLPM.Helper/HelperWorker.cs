@@ -327,9 +327,23 @@ public sealed class HelperWorker(HelperOptions options, WebPolicyManager web, Wi
                 if (args is null || args.Validate() is not null) return Task.FromResult(PipeResponse.Fail("bad-args"));
                 if (args.Lockdown is not { LockSecureOptions: true }) return Task.FromResult(PipeResponse.Fail("not-strict"));
                 // Hạn: thời gian làm bài + 10 phút (máy chậm, GV thu muộn); GV thu bài thì trả lại ngay.
-                var lease = TimeSpan.FromMinutes(Math.Max(1, args.DurationMinutes) + 10);
-                string? error = examPolicy.Apply(args.Id, lease);
+                // Vào trễ / vào lại: phần còn lại của ca, cộng phút GV đã thêm và thời gian đã dừng.
+                var lease = TimeSpan.FromMinutes(Math.Max(1, args.DurationMinutes) + args.ExtraMinutes + 10);
+                string? error = examPolicy.Apply(args.Id, lease, args.ExtraMinutes);
                 return Task.FromResult(error is null ? PipeResponse.Success(new { locked = true }) : PipeResponse.Fail(error));
+            }
+            case CommandTypes.QuizExtend:
+            {
+                // GV cộng giờ: giữ màn hình Ctrl+Alt+Del ở chế độ thi tới hết giờ mới
+                var args = CommandArgs.Read<QLPM.Core.Classroom.QuizExtendArgs>(command.Args);
+                if (args is null || args.Validate() is not null) return Task.FromResult(PipeResponse.Fail("bad-args"));
+                return Task.FromResult(examPolicy.Extend(args.Id, args.ExtraMinutes) ? PipeResponse.Success(new { extended = args.ExtraMinutes }) : PipeResponse.Fail("not-strict"));
+            }
+            case CommandTypes.QuizPause:
+            {
+                var args = CommandArgs.Read<QLPM.Core.Classroom.QuizPauseArgs>(command.Args);
+                if (args is null || args.Validate() is not null) return Task.FromResult(PipeResponse.Fail("bad-args"));
+                return Task.FromResult(examPolicy.SetPaused(args.Id, args.Paused) ? PipeResponse.Success(new { paused = args.Paused }) : PipeResponse.Fail("not-strict"));
             }
             case CommandTypes.QuizStop:
             {

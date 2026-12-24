@@ -268,7 +268,7 @@ public sealed class TeacherServer : IAsyncDisposable
 
         var body = _identity.Signer.CreateBody(type, _settings.RoomId, session.MachineName, args);
         // Ghi nhật ký TRƯỚC khi ký, rồi gắn mốc (seq, hash) của chính dòng đó vào lệnh: máy HS giữ mốc làm nhân chứng.
-        var issued = _audit.Append("command.issued", new { id = body.Id, type, target = session.MachineName, args });
+        var issued = _audit.Append("command.issued", new { id = body.Id, type, target = session.MachineName, args = AuditArgs(args) });
         body = body with { AuditSeq = issued.Seq, AuditHash = issued.Hash };
         var signed = _identity.Signer.Sign(body);
         var tcs = new TaskCompletionSource<CommandResultMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -295,6 +295,22 @@ public sealed class TeacherServer : IAsyncDisposable
         {
             session.Pending.TryRemove(body.Id, out _);
         }
+    }
+
+    private const int MaxAuditArgsChars = 32_000;
+
+    /// <summary>
+    /// Tham số ghi vào nhật ký. Đề thi có ảnh dài tới vài MB: ghi nguyên cho từng máy thì mỗi ca thi làm nhật ký phình cả trăm MB, nên chỉ ghi
+    /// độ dài và SHA-256 (đủ để đối chiếu với đề đã lưu).
+    /// </summary>
+    private static JsonElement? AuditArgs(JsonElement? args)
+    {
+        if (args is not { } a || a.GetRawText() is not { Length: > MaxAuditArgsChars } text) return args;
+        return JsonSerializer.SerializeToElement(new
+        {
+            id = a.ValueKind == JsonValueKind.Object && a.TryGetProperty("id", out var id) ? id.ToString() : null,
+            length = text.Length, sha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text))),
+        }, QlpmJson.Options);
     }
 
     /// <summary>Gửi cùng một lệnh (ký riêng cho từng máy) tới các máy chỉ định, hoặc mọi máy đang kết nối nếu null.</summary>
@@ -400,6 +416,17 @@ public sealed class TeacherServer : IAsyncDisposable
             session = new Session(hello, remote, connection, client, _time.GetUtcNow(), ct) { AuthStatus = authStatus, MachineKey = machineKey };
             if (_sessions.TryGetValue(hello.MachineName, out var old))
             {
+                // Máy chưa được tin (sai khóa, không chứng minh được khóa) từ địa chỉ khác không được đá máy thật đang kết nối ra:
+                // nếu không, HS chỉ cần báo trùng tên là làm bạn mất kết nối giữa giờ thi.
+                if (old.Online && remote != old.Remote && IsAuthorized(old) && !IsAuthorized(session))
+                {
+                    _log.LogWarning("{Remote}: tự xưng là {Machine} nhưng chưa xác thực được, trong khi máy đó đang kết nối từ {Old}. Đã từ chối.",
+                        remote, hello.MachineName, old.Remote);
+                    _audit.Append("student.reject", new { machine = hello.MachineName, remote, reason = "name-in-use", auth = authStatus });
+                    session = null;
+                    await connection.SendAsync(new ByeMessage("name-in-use"), handshake.Token).ConfigureAwait(false);
+                    return;
+                }
                 _log.LogInformation("{Machine} kết nối lại, đóng phiên cũ.", hello.MachineName);
                 await old.CloseAsync("replaced").ConfigureAwait(false);
             }
@@ -644,7 +671,11 @@ public sealed class TeacherServer : IAsyncDisposable
                     await session.CloseAsync("heartbeat-timeout").ConfigureAwait(false);
                     return;
                 }
-                await session.Connection.SendAsync(new HeartbeatMessage(++seq, _time.GetUtcNow()), session.Token).ConfigureAwait(false);
+                // Máy HS treo trong lúc đang nhận hình thì lượt gửi này chờ mãi: có hạn, để vòng sau còn kiểm được LastSeen mà ngắt máy
+                using var sending = CancellationTokenSource.CreateLinkedTokenSource(session.Token);
+                sending.CancelAfter(dropAfter);
+                try { await session.Connection.SendAsync(new HeartbeatMessage(++seq, _time.GetUtcNow()), sending.Token).ConfigureAwait(false); }
+                catch (OperationCanceledException) when (!session.Token.IsCancellationRequested) { }
             }
         }
         catch (Exception ex) when (ex is OperationCanceledException or IOException or ObjectDisposedException)

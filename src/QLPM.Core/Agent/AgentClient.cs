@@ -170,6 +170,11 @@ public sealed partial class AgentClient
             {
                 _log.LogInformation("Kết nối GV lỗi: {Message}", ex.Message);
             }
+            catch (Exception ex)
+            {
+                // Lỗi lạ khi xử lý một gói tin: nối lại thay vì để cả Agent dừng (máy biến mất khỏi phòng tới lần đăng nhập sau)
+                _log.LogError(ex, "Phiên kết nối GV gặp lỗi không mong đợi, sẽ kết nối lại.");
+            }
 
             if (established) backoff = TimeSpan.FromSeconds(1);
             var wait = backoff + TimeSpan.FromMilliseconds(_jitter.Next(0, 500));
@@ -532,8 +537,8 @@ public sealed partial class AgentClient
                     CommandTypes.QuizStart => StartQuiz(body, message.Command),
                     CommandTypes.QuizStop => StopQuiz(body, message.Command),
                     CommandTypes.QuizLobby => OpenQuizLobby(body),
-                    CommandTypes.QuizExtend => ExtendQuiz(body),
-                    CommandTypes.QuizPause => PauseQuiz(body),
+                    CommandTypes.QuizExtend => ExtendQuiz(body, message.Command),
+                    CommandTypes.QuizPause => PauseQuiz(body, message.Command),
                     CommandTypes.LessonOpen => OpenLesson(body),
                     CommandTypes.LessonClose => CloseLesson(body),
                     CommandTypes.FilesPush => PushFiles(body),

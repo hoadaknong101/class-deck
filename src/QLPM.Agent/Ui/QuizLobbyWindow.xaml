@@ -17,14 +17,14 @@
         </StackPanel>
 
         <!-- Đã chọn tên: chờ GV bắt đầu -->
-        <Border x:Name="ReadyPanel" DockPanel.Dock="Top" Visibility="Collapsed" Margin="32,18,32,0" CornerRadius="10" Padding="22,18"
+        <Border x:Name="ReadyPanel" DockPanel.Dock="Top" Visibility="Collapsed" Margin="32,18,32,0" CornerRadius="10" Padding="20,18"
                 Background="#E8F5EC" BorderBrush="#16A34A" BorderThickness="1">
             <DockPanel>
                 <ui:Button DockPanel.Dock="Right" Content="Không phải tên em? Chọn lại" Click="Change_Click" VerticalAlignment="Center"/>
                 <ui:SymbolIcon Symbol="CheckmarkCircle24" Filled="True" FontSize="40" Foreground="#16A34A" Margin="0,0,16,0" VerticalAlignment="Center"/>
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock Foreground="#14532D" FontSize="15">Em là</TextBlock>
-                    <TextBlock x:Name="ReadyName" Foreground="#14532D" FontSize="26" FontWeight="Bold" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="ReadyName" Foreground="#14532D" FontSize="22" FontWeight="Bold" TextWrapping="Wrap"/>
                     <TextBlock Foreground="#166534" FontSize="15" Margin="0,4,0,0" TextWrapping="Wrap"
                                Text="Sẵn sàng. Ngồi yên chờ giáo viên bấm Bắt đầu, đề thi sẽ tự hiện ra và lúc đó mới tính giờ."/>
                 </StackPanel>
