@@ -35,7 +35,7 @@
                     BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
                 <StackPanel Orientation="Horizontal">
                     <ui:SymbolIcon Symbol="Eye24" Filled="True" FontSize="20" Foreground="#B45309" Margin="0,0,10,0"/>
-                    <TextBlock Text="Giáo viên có thể quan sát màn hình của bạn" VerticalAlignment="Center"/>
+                    <TextBlock Text="Giáo viên có thể quan sát màn hình của em" VerticalAlignment="Center"/>
                 </StackPanel>
             </Border>
 
@@ -51,7 +51,7 @@
                         <TextBlock x:Name="HandHint" Text="Gọi giáo viên" Style="{StaticResource HintText}" HorizontalAlignment="Center" Margin="0,2,0,0"/>
                     </StackPanel>
                 </Button>
-                <Button Style="{StaticResource ActionCard}" Margin="3,0,3,0" Click="Submit_Click" AutomationProperties.Name="Nộp bài">
+                <Button Style="{StaticResource ActionCard}" Margin="4,0,4,0" Click="Submit_Click" AutomationProperties.Name="Nộp bài">
                     <StackPanel>
                         <Border Style="{StaticResource IconTile}" Background="#382563EB">
                             <ui:SymbolIcon Symbol="ArrowUpload24" Filled="True" FontSize="28" Foreground="#2563EB"/>
@@ -96,7 +96,7 @@
             <Border Grid.Row="4" Style="{StaticResource Card}" Margin="0,12,0,0">
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-                        <Border x:Name="UnreadBadge" DockPanel.Dock="Right" Visibility="Collapsed" CornerRadius="10" Padding="9,2" VerticalAlignment="Center"
+                        <Border x:Name="UnreadBadge" DockPanel.Dock="Right" Visibility="Collapsed" CornerRadius="10" Padding="8,2" VerticalAlignment="Center"
                                 Background="{DynamicResource AccentFillColorDefaultBrush}">
                             <TextBlock x:Name="UnreadText" Foreground="White" FontSize="12" FontWeight="SemiBold"/>
                         </Border>
@@ -104,7 +104,7 @@
                         <TextBlock Text="Tin nhắn từ giáo viên" Style="{StaticResource CardTitle}"/>
                     </DockPanel>
                     <StackPanel x:Name="NoMessages" DockPanel.Dock="Top" HorizontalAlignment="Center" Margin="0,16,0,0">
-                        <ui:SymbolIcon Symbol="ChatEmpty24" FontSize="36" HorizontalAlignment="Center" Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
+                        <ui:SymbolIcon Symbol="ChatEmpty24" FontSize="28" HorizontalAlignment="Center" Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
                         <TextBlock Text="Chưa có tin nhắn nào" Style="{StaticResource HintText}" HorizontalAlignment="Center" Margin="0,6,0,0"/>
                     </StackPanel>
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -124,10 +124,10 @@
                                                     <TextBlock Text="{Binding Time, StringFormat=' · {0}'}" Style="{StaticResource HintText}" VerticalAlignment="Center"/>
                                                     <Border x:Name="NewTag" Visibility="Collapsed" CornerRadius="6" Padding="6,0" Margin="8,0,0,0" VerticalAlignment="Center"
                                                             Background="{DynamicResource AccentFillColorDefaultBrush}">
-                                                        <TextBlock Text="Mới" Foreground="White" FontSize="11" FontWeight="SemiBold"/>
+                                                        <TextBlock Text="Mới" Foreground="White" FontSize="12" FontWeight="SemiBold"/>
                                                     </Border>
                                                 </StackPanel>
-                                                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Margin="0,4,0,0" FontSize="14.5"/>
+                                                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Margin="0,4,0,0" FontSize="14"/>
                                                 <ui:Button x:Name="LinkButton" Content="Mở liên kết" Icon="{ui:SymbolIcon Open24}" Margin="0,8,0,0" Padding="10,4"
                                                            Tag="{Binding Url}" Click="OpenLink_Click" Visibility="Collapsed" ToolTip="{Binding Url}"/>
                                             </StackPanel>

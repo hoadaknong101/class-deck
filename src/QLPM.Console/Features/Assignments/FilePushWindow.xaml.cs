@@ -29,7 +29,7 @@ public partial class FilePushWindow : Wpf.Ui.Controls.FluentWindow
 
     private void AddFiles_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new Microsoft.Win32.OpenFileDialog { Multiselect = true, Title = "Chọn tệp gửi cho học sinh" };
+        var dialog = new Microsoft.Win32.OpenFileDialog { Multiselect = true, Title = "Chọn file gửi cho học sinh" };
         if (dialog.ShowDialog(this) == true) AddPaths(dialog.FileNames);
         Refresh();
     }
@@ -74,7 +74,7 @@ public partial class FilePushWindow : Wpf.Ui.Controls.FluentWindow
             total += size;
             FileList.Items.Add($"{Path.GetFileName(p)}  ({FormatSize(size)})");
         }
-        FilesHeader.Text = _paths.Count == 0 ? "Tệp sẽ gửi" : $"Tệp sẽ gửi: {_paths.Count} tệp, {FormatSize(total)}";
+        FilesHeader.Text = _paths.Count == 0 ? "File sẽ gửi" : $"File sẽ gửi: {_paths.Count} file, {FormatSize(total)}";
         SendButton.IsEnabled = _paths.Count > 0;
         EmptyText.Visibility = _paths.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -93,7 +93,7 @@ public partial class FilePushWindow : Wpf.Ui.Controls.FluentWindow
         string? folder = UseFolder.IsChecked == true && !string.IsNullOrWhiteSpace(FolderInput.Text) ? FolderInput.Text.Trim() : null;
         string? note = string.IsNullOrWhiteSpace(NoteInput.Text) ? null : NoteInput.Text.Trim();
         SendButton.IsEnabled = false;
-        ErrorText.Text = "Đang tính mã kiểm tra tệp…";
+        ErrorText.Text = "Đang tính mã kiểm tra file…";
         try
         {
             var paths = _paths.ToList();
@@ -105,9 +105,9 @@ public partial class FilePushWindow : Wpf.Ui.Controls.FluentWindow
                 ErrorText.Text = error switch
                 {
                     "bad-folder" => "Tên thư mục không hợp lệ (không dùng các ký tự \\ / : * ? \" < > |).",
-                    "bad-file-name" => "Có tên tệp không hợp lệ hoặc bị trùng.",
+                    "bad-file-name" => "Có tên file không hợp lệ hoặc bị trùng.",
                     "too-large" => "Tổng dung lượng vượt 1 GB.",
-                    "too-many-files" => "Quá nhiều tệp trong một lần gửi.",
+                    "too-many-files" => "Quá nhiều file trong một lần gửi.",
                     _ => "Không gửi được: " + error,
                 };
                 return;
@@ -117,7 +117,7 @@ public partial class FilePushWindow : Wpf.Ui.Controls.FluentWindow
         }
         catch (IOException ex)
         {
-            ErrorText.Text = "Không đọc được tệp: " + ex.Message;
+            ErrorText.Text = "Không đọc được file: " + ex.Message;
         }
         finally
         {

@@ -37,7 +37,7 @@ public sealed class ExamTrashWindow : Wpf.Ui.Controls.FluentWindow
 
         var hint = new TextBlock
         {
-            Text = "Đề bị xóa trong thư viện nằm ở đây cho tới khi bạn xóa hẳn. Chọn một hoặc nhiều đề rồi bấm Lấy lại.",
+            Text = "Đề bị xóa trong thư viện nằm ở đây cho tới khi xóa hẳn. Chọn một hoặc nhiều đề rồi bấm Lấy lại.",
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(20, 4, 20, 10),
         };
         hint.SetResourceReference(StyleProperty, "HintText");

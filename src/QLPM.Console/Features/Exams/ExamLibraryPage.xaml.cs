@@ -397,7 +397,7 @@ public partial class ExamLibraryPage : HostedPage
                 string? error;
                 if (ExamImportWindow.CanImport(path)) (paper, _, error) = ExamImportWindow.ReadFile(path);
                 else if (path.EndsWith(ExamPaper.FileExtension, StringComparison.OrdinalIgnoreCase)) (paper, error) = ExamLibrary.ReadPackage(path);
-                else { report.Add($"✗ {name}: không nhận loại tệp này."); continue; }
+                else { report.Add($"✗ {name}: không nhận loại file này."); continue; }
                 if (paper is null) { report.Add($"✗ {name}: {error ?? "không đọc được."}"); continue; }
                 int bad = paper.Questions.Count(q => ExamText.CheckQuestion(q) is not null);
                 if (paper.Questions.Count == 0) { report.Add($"✗ {name}: không nhận ra câu hỏi nào."); continue; }
@@ -417,7 +417,7 @@ public partial class ExamLibraryPage : HostedPage
         }
         finally { System.Windows.Input.Mouse.OverrideCursor = cursor; }
         Reload(lastId);
-        string text = $"Kết quả nhập {files.Count} tệp:\n\n" + string.Join("\n", report);
+        string text = $"Kết quả nhập {files.Count} file:\n\n" + string.Join("\n", report);
         if (needCheck.Count > 0)
         {
             if (FluentMessageBox.Confirm(OwnerWindow!, "Nhập đề", text + $"\n\nMở lần lượt {needCheck.Count} file cần sửa để kiểm tra và chọn đáp án?",
@@ -505,7 +505,7 @@ public partial class ExamLibraryPage : HostedPage
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception)
         {
-            Warn("Không ghi/mở được tệp (tệp có đang mở trong Word/Excel không?): " + ex.Message);
+            Warn("Không ghi/mở được file (file có đang mở trong Word/Excel không?): " + ex.Message);
         }
     }
 
@@ -522,7 +522,7 @@ public partial class ExamLibraryPage : HostedPage
     private static string? Try(Func<string?> action)
     {
         try { return action(); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return "Không ghi được tệp đề: " + ex.Message; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return "Không ghi được file đề: " + ex.Message; }
     }
 
     private void Warn(string text) => FluentMessageBox.Show(OwnerWindow!, text, "Thư viện đề thi", MessageBoxButton.OK, MessageBoxImage.Warning);

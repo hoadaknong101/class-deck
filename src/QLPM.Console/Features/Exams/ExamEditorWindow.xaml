@@ -55,7 +55,7 @@
                                ToolTip="Đặt đáp án cho nhiều câu một lần, ví dụ: 1B 2C 3ĐSĐS 4 2048"/>
                     <ui:Button Icon="{ui:SymbolIcon Eye24}" Content="Xem trước đề" Click="PreviewPaper_Click" Margin="0,0,8,4"/>
                     <ui:Button Icon="{ui:SymbolIcon Archive24}" Content="Xuất gói đề…" Click="ExportPackage_Click" Margin="0,0,8,4"
-                               ToolTip="Lưu đề thành tệp .qlpmexam để chép sang máy khác"/>
+                               ToolTip="Lưu đề thành file .qlpmexam để chép sang máy khác"/>
                 </WrapPanel>
             </DockPanel>
 
@@ -95,7 +95,7 @@
             </Grid>
 
             <!-- Dòng tổng -->
-            <Border Grid.Row="2" Margin="0,12,0,10" Padding="14,9" CornerRadius="6" Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+            <Border Grid.Row="2" Margin="0,12,0,10" Padding="14,8" CornerRadius="6" Background="{DynamicResource SubtleFillColorSecondaryBrush}">
                 <DockPanel>
                     <TextBlock x:Name="WarnText" DockPanel.Dock="Right" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource TagWarnTextBrush}" Margin="12,0,0,0"/>
                     <ui:SymbolIcon Symbol="DataBarVertical24" Filled="True" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Margin="0,0,10,0"/>
@@ -156,7 +156,7 @@
                                 <DataTemplate>
                                     <StackPanel>
                                         <TextBlock Text="{Binding Part}" Visibility="{Binding PartVisibility}" FontSize="12" FontWeight="SemiBold" Opacity="0.85"
-                                                   TextTrimming="CharacterEllipsis" Margin="0,0,0,3"/>
+                                                   TextTrimming="CharacterEllipsis" Margin="0,0,0,4"/>
                                         <DockPanel>
                                             <Border DockPanel.Dock="Right" Style="{StaticResource StatusTag}" Margin="6,0,0,0" VerticalAlignment="Top">
                                                 <TextBlock Text="{Binding Badge}" Style="{StaticResource StatusTagText}"/>

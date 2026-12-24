@@ -19,7 +19,7 @@ Cửa sổ Console đặt `FontSize="15"`, cửa sổ Agent `14`, riêng màn h�
 
 Thang chữ: **12, 13, 14, 15, 16, 20, 22, 30**. Icon: **18** (trong dòng), **20** (menu, đầu thẻ nhỏ), **22** (đầu thẻ), **24** (ô 44), **26** (ô số liệu ở cửa sổ theo dõi thi), **28** (ô 48). Icon trong `ui:Button` để mặc định. Màn hình trình chiếu cho cả lớp nhìn (Xếp hạng, Gọi ngẫu nhiên) được dùng cỡ lớn hơn.
 
-`FieldLabel`, `StatValue`, `FilterLabel`, `FilterBox` có trong `App.xaml`. Vài trang cũ còn khai báo bản riêng trùng tên (T007). Màn hình mới dùng bản chung:
+`FieldLabel`, `StatValue`, `FilterLabel`, `FilterBox` có trong `App.xaml`. Không trang nào được khai báo bản riêng:
 
 ```xml
 <Style x:Key="FieldLabel" TargetType="TextBlock">
@@ -85,7 +85,7 @@ Bo góc: **2, 3** vạch, thanh mảnh; **4** nút, ô chọn; **6** khung danh 
 - Nhãn lọc đi cùng ô lọc trong một `StackPanel` ngang, các cặp nằm trong `WrapPanel`.
 - Mục menu mới: `Button` kiểu `NavItem`, icon kiểu `NavIcon`, `ToolTip` mô tả một câu, `AutomationProperties.Name` trùng chữ hiển thị.
 
-Trang mẫu để đối chiếu: `Features/Classes/ClassesPage.xaml`. Trang này còn ba chỗ lệch: nền ô thống kê ghi màu cứng (giao diện tối thành ô sáng chói), cỡ chữ nhãn 12,5 và kiểu khai báo tại trang.
+Trang mẫu để đối chiếu: `Features/Classes/ClassesPage.xaml`.
 
 ## 4. Cửa sổ và hộp thoại
 
@@ -138,7 +138,7 @@ Cần cửa sổ riêng thì theo khung này:
 | Hủy, đóng | `DialogButton` | không icon |
 | Lệnh trên thanh công cụ | `ToolCommand` + `ToolIconTile` + `ToolLabel` | mục 5 của `mau-sac.md` |
 | Lọc nhanh, đổi kiểu xem | `RadioButton` kiểu `ThemeChoice` | |
-| Bắt đầu tính giờ ca thi | xanh lá (`SuccessToolButton`) | `Play24` |
+| Bắt đầu tính giờ ca thi | xanh lá (`SuccessButton`) | `Play24` |
 | Thống kê & xếp hạng | `AmberButton` | `Trophy24` |
 | Thoát QLPM, trong hộp hỏi | `Kind.Danger` | |
 
@@ -148,6 +148,8 @@ Cần cửa sổ riêng thì theo khung này:
 - Nút có màu hoặc có icon phải là `ui:Button`. `Button` thường không nhận ba kiểu vai trò.
 - Không dùng `Appearance="Primary|Success|Danger"` trong Console: màu khác với kiểu vai trò.
 - FR-041 và FR-040 va nhau khi một hàng có cả xuất và nhập (đều là hành động). Khi đó tô nút dùng thường nhất, nút kia để mặc định.
+- Nút có lúc bị khóa: gọi `nút.Allow(điều kiện, "lý do")` (`Common/ButtonGate.cs`) thay cho `IsEnabled`. Nút bị khóa vẫn hiện tooltip, lý do đứng đầu. Đổi lời giải thích lúc chạy thì dùng `SetTip`, không gán `ToolTip`.
+- Nhãn trạng thái: `Border` kiểu `StatusTag` chứa `TextBlock` kiểu `StatusTagText`, màu lấy từ thuộc tính `Tone` (`StatusTone`) của dòng dữ liệu. Lớp dữ liệu không giữ `Brush`.
 - Nút trong bảng, trong dòng: chỉnh `Padding="10,4"`, vẫn dùng kiểu vai trò. Không tạo kiểu nút nhỏ riêng.
 - Không chỉnh `Height`. Cần bằng chiều cao ô chọn cạnh bên thì gắn `ActualHeight` như `ClassesPage`.
 

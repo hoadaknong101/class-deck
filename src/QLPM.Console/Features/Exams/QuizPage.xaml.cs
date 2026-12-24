@@ -301,7 +301,7 @@ public partial class QuizPage : HostedPage
             ShuffleQ.IsChecked == true, ShuffleC.IsChecked == true && !keepChoices, ShowScore.IsChecked == true,
             keys || closeApps || blockWeb ? new ExamLockdown(BlockKeys: keys, CloseApps: closeApps, BlockWeb: blockWeb) : null,
             NoCapture: NoCaptureCheck.IsChecked == true);
-        if (!int.TryParse(LateLimitInput.Text.Trim(), out int lateLimit) || lateLimit is < 0 or > 300) { ShowError("Giới hạn vào trễ: 0–300 phút."); return; }
+        if (!int.TryParse(LateLimitInput.Text.Trim(), out int lateLimit) || lateLimit is < 0 or > 300) { ShowError("Giới hạn vào muộn: 0–300 phút."); return; }
         var options = Options(lateLimit);
         if (args.Validate() is { } error)
         {

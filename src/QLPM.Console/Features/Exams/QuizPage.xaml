@@ -40,7 +40,7 @@
         </Style>
         <Style x:Key="ToolGroupLabel" TargetType="TextBlock">
             <Setter Property="Width" Value="64"/>
-            <Setter Property="Margin" Value="0,9,4,0"/>
+            <Setter Property="Margin" Value="0,8,4,0"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="VerticalAlignment" Value="Top"/>
@@ -187,7 +187,7 @@
                                 <TextBlock Text="Học sinh vào muộn (chọn tên sau khi đã bắt đầu)" Style="{StaticResource FieldLabel}"/>
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="Tự vào thi trong" VerticalAlignment="Center"/>
-                                    <ui:TextBox x:Name="LateLimitInput" Width="64" Text="10" MaxLength="3" Margin="8,0,8,0" AutomationProperties.Name="Giới hạn vào trễ (phút)"/>
+                                    <ui:TextBox x:Name="LateLimitInput" Width="64" Text="10" MaxLength="3" Margin="8,0,8,0" AutomationProperties.Name="Giới hạn vào muộn (phút)"/>
                                     <TextBlock Text="phút đầu" VerticalAlignment="Center"/>
                                 </StackPanel>
                                 <TextBlock Style="{StaticResource FieldHint}" Text="Quá thời gian này thì GV bấm [Đưa HS vào thi]. HS vào muộn vẫn hết giờ cùng cả ca."/>
@@ -271,7 +271,7 @@
                                 <ui:Button x:Name="ExtendButton" Icon="{ui:SymbolIcon Add24}" Content="+5 phút" Click="Extend_Click"
                                    ToolTip="Cộng thêm 5 phút cho mọi học sinh đang làm bài"/>
                                 <ui:Button x:Name="LateButton" Icon="{ui:SymbolIcon PersonArrowRight24}" Content="Đưa HS vào thi" Click="Late_Click"
-                                   ToolTip="Vào trễ, vào lại, đổi máy: chọn máy, gán tên (hoặc để HS tự chọn), đưa vào ca đang thi"/>
+                                   ToolTip="Vào muộn, vào lại, đổi máy: chọn máy, gán tên (hoặc để HS tự chọn), đưa vào ca đang thi"/>
                                 <ui:Button x:Name="StopButton" Style="{StaticResource PrimaryButton}" Icon="{ui:SymbolIcon Stop24}" Content="Kết thúc &amp; thu bài" Click="Stop_Click"/>
                                 <ui:Button x:Name="CancelButton" Icon="{ui:SymbolIcon Dismiss24}" Content="Đóng phòng chờ" Click="CancelSession_Click"
                                    ToolTip="Hủy ca chưa bắt đầu: đóng danh sách tên trên các máy, ca này không lưu"/>
@@ -353,10 +353,10 @@
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>
                                                     <StackPanel Orientation="Horizontal">
-                                                        <ui:Button Content="Xem máy" Padding="6,1" FontSize="12" Margin="0,0,4,0" Click="RowControl_Click"
+                                                        <ui:Button Content="Xem máy" Padding="6,2" FontSize="12" Margin="0,0,4,0" Click="RowControl_Click"
                                                                    Visibility="{Binding CanControl, Converter={StaticResource BoolToVis}}"
                                                                    ToolTip="Xem / điều khiển máy này"/>
-                                                        <ui:Button Content="Gỡ tên" Padding="6,1" FontSize="12" Click="RowUnjoin_Click"
+                                                        <ui:Button Content="Gỡ tên" Padding="6,2" FontSize="12" Click="RowUnjoin_Click"
                                                                    Visibility="{Binding CanUnjoin, Converter={StaticResource BoolToVis}}"
                                                                    ToolTip="Học sinh chọn nhầm tên: gỡ để em chọn lại"/>
                                                     </StackPanel>

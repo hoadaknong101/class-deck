@@ -13,7 +13,7 @@ internal sealed class MonitoringBanner : Form
     private readonly Label _label;
     private readonly bool _topCenter;
 
-    public MonitoringBanner() : this("👁  Giáo viên đang xem màn hình của bạn", Color.FromArgb(180, 30, 30), topCenter: false) { }
+    public MonitoringBanner() : this("👁  Giáo viên đang xem màn hình của em", Color.FromArgb(180, 30, 30), topCenter: false) { }
 
     /// <param name="topCenter">true: giữa cạnh trên (chỉ báo điều khiển); false: góc phải dưới.</param>
     public MonitoringBanner(string text, Color background, bool topCenter)

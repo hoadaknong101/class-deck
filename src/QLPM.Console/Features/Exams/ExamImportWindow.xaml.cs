@@ -373,9 +373,9 @@ public partial class ExamImportWindow : Wpf.Ui.Controls.FluentWindow
         "• Hoặc đặt \"BẢNG ĐÁP ÁN\" cuối đề: hàng Câu | 1 | 2 …, hàng Đáp án | B | ĐSĐS | 2048 … (bảng được ưu tiên).\n\n" +
         "EXCEL (.xlsx/.xls), trang CauHoi\n" +
         "• Dòng 1: Tên đề; dòng 2: Môn học, Thời gian (phút).\n" +
-        "• Cột: STT | Loại câu (TN/DS/TLN) | Nội dung câu hỏi | Phương án A–D / Ý a–d | Đáp án đúng | Chuyên đề | Mức độ | Điểm riêng | Giải thích | Tệp ảnh.\n" +
+        "• Cột: STT | Loại câu (TN/DS/TLN) | Nội dung câu hỏi | Phương án A–D / Ý a–d | Đáp án đúng | Chuyên đề | Mức độ | Điểm riêng | Giải thích | File ảnh.\n" +
         "• Đáp án: TN ghi A/B/C/D; DS ghi ĐSĐS; TLN ghi đáp án (nhiều đáp án cách bằng ;).\n" +
-        "• Tệp ảnh: đặt file ảnh cạnh file Excel và ghi tên file vào cột.\n\n" +
+        "• File ảnh: đặt file ảnh cạnh file Excel và ghi tên file vào cột.\n\n" +
         "Bấm \"File mẫu\" để lấy file mẫu đúng định dạng.",
         "Cách soạn đề để nhận dạng đúng", MessageBoxButton.OK, MessageBoxImage.Information);
 

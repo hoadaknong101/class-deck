@@ -48,7 +48,7 @@ public partial class ChatPage : QLPM.Console.Shell.HostedPage
         }
         ModelText.Text = _ai.Describe();
         PrivacyText.Text = settings.Provider == AiProviders.Bedrock
-            ? "Nội dung và tệp đính kèm được gửi lên máy chủ AI bên ngoài (AWS). Không nhập thông tin cá nhân của học sinh."
+            ? "Nội dung và file đính kèm được gửi lên máy chủ AI bên ngoài (AWS). Không nhập thông tin cá nhân của học sinh."
             : "AI chạy trên máy này: nội dung không rời máy.";
         SettingsButton.Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary;
     }
@@ -125,7 +125,7 @@ public partial class ChatPage : QLPM.Console.Shell.HostedPage
         var picked = AttachmentPicker.Pick(OwnerWindow, out var errors);
         foreach (var a in picked)
         {
-            if (_attachments.Count >= ChatSession.MaxAttachmentsPerTurn) { errors.Add($"Mỗi lượt tối đa {ChatSession.MaxAttachmentsPerTurn} tệp."); break; }
+            if (_attachments.Count >= ChatSession.MaxAttachmentsPerTurn) { errors.Add($"Mỗi lượt tối đa {ChatSession.MaxAttachmentsPerTurn} file."); break; }
             _attachments.Add(a);
         }
         if (errors.Count > 0) AddNote(string.Join("\n", errors.Distinct()), error: true);

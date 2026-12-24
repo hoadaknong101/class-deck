@@ -1919,7 +1919,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
                 try { return await PushFilesOneAsync(row, args, paths); }
                 finally { gate.Release(); }
             }));
-            _logger.LogInformation("Gửi {Files} tệp tới máy HS: {Ok}/{Total} máy nhận được.", args.Files.Count, results.Count(r => r), results.Length);
+            _logger.LogInformation("Gửi {Files} file tới máy HS: {Ok}/{Total} máy nhận được.", args.Files.Count, results.Count(r => r), results.Length);
         }
         finally
         {
@@ -1936,17 +1936,17 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         for (int i = 0; i < files.Count; i++)
         {
             if (files[i].Size == 0) continue;
-            row.LastResult = $"Gửi tệp: {files[i].Name}…";
+            row.LastResult = $"Gửi file: {files[i].Name}…";
             if (!await server.SendFileAsync(row.MachineName, files[i].TransferId, paths[i]))
             {
-                row.LastResult = "Gửi tệp: LỖI truyền tệp";
+                row.LastResult = "Gửi file: LỖI truyền file";
                 return false;
             }
         }
         var result = await server.SendCommandAsync(row.MachineName, CommandTypes.FilesPush,
             CommandArgs.ToElement(args with { Files = files }), TimeSpan.FromSeconds(60));
-        row.LastResult = result.Ok ? $"Đã gửi {files.Count} tệp {DateTime.Now:HH:mm}" : $"Gửi tệp: LỖI {result.Error}";
-        if (!result.Ok) _logger.LogWarning("{Machine}: gửi tệp lỗi: {Error}", row.MachineName, result.Error);
+        row.LastResult = result.Ok ? $"Đã gửi {files.Count} file {DateTime.Now:HH:mm}" : $"Gửi file: LỖI {result.Error}";
+        if (!result.Ok) _logger.LogWarning("{Machine}: gửi file lỗi: {Error}", row.MachineName, result.Error);
         return result.Ok;
     }
 

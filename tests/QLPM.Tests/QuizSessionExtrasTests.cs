@@ -85,7 +85,7 @@ public class QuizSessionExtrasTests : IDisposable
         Assert.Null(moved);
         Assert.Equal("Trần Thị Bình", r.Joined["PC05"]);
         Assert.Equal(["PC05"], book.Begin(r.Args.Id));
-        Assert.Equal("Vào trễ", r.Notes["PC05"]);
+        Assert.Equal("Vào muộn", r.Notes["PC05"]);
         Assert.Equal(12 * 60, book.ArgsFor(r, "PC05", late: true).ElapsedSeconds);
     }
 

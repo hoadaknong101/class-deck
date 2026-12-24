@@ -353,9 +353,9 @@ public sealed class ExamLibrary
     {
         string json;
         try { json = File.ReadAllText(path); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return (null, "Không đọc được tệp: " + ex.Message); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return (null, "Không đọc được file: " + ex.Message); }
         var p = ExamPaper.FromJson(json);
-        if (p is null) return (null, "Tệp không phải gói đề QLPM, hoặc do bản QLPM mới hơn tạo.");
+        if (p is null) return (null, "File không phải gói đề QLPM, hoặc do bản QLPM mới hơn tạo.");
         p.Id = ClassBook.NewId();
         p.FilePath = null;
         return (p, null);

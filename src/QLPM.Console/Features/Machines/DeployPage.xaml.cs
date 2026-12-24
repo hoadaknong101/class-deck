@@ -212,7 +212,7 @@ public partial class DeployPage : HostedPage
         }
         if (_signer is null && !args.AllowUnsigned)
         {
-            ErrorText.Text = "Gói không có chữ ký số: máy học sinh sẽ từ chối. Đánh dấu ô cho phép nếu bạn tin nguồn của gói.";
+            ErrorText.Text = "Gói không có chữ ký số: máy học sinh sẽ từ chối. Đánh dấu ô cho phép nếu anh/chị tin nguồn của gói.";
             return;
         }
         if (Interactive && LockLocalCheck.IsChecked != true &&

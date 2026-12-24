@@ -327,7 +327,7 @@ public sealed partial class QuizBook
             record.Machines.AddRange(added);
             AssignCodes(record, added);
             if (!first || _time.GetUtcNow() - record.StartedAt > TimeSpan.FromSeconds(30))
-                foreach (var m in added) record.Notes.TryAdd(m, "Vào trễ");
+                foreach (var m in added) record.Notes.TryAdd(m, "Vào muộn");
             Save(record);
         }
         LobbyChanged?.Invoke(record);

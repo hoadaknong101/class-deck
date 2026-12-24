@@ -261,7 +261,7 @@
 
         <!-- Máy chưa có chỗ trên sơ đồ (dải dưới sơ đồ và danh sách khi chỉnh) -->
         <DataTemplate x:Key="TrayChip" DataType="{x:Type map:MapNode}">
-            <Border x:Name="Chip" CornerRadius="6" BorderThickness="1.5" Padding="10,5" Margin="0,0,6,6" Background="Transparent"
+            <Border x:Name="Chip" CornerRadius="6" BorderThickness="1.5" Padding="10,4" Margin="0,0,6,6" Background="Transparent"
                     BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" ToolTip="{Binding Tooltip}">
                 <StackPanel Orientation="Horizontal">
                     <Ellipse x:Name="Dot" Width="7" Height="7" Margin="0,0,6,0" VerticalAlignment="Center" Fill="{DynamicResource SystemFillColorNeutralBrush}"/>
@@ -329,13 +329,13 @@
                     <Button Content="Hủy" Style="{StaticResource DialogButton}" Click="Cancel_Click"/>
                 </StackPanel>
                 <StackPanel x:Name="Legend" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Ellipse Width="8" Height="8" Fill="{DynamicResource SystemFillColorSuccessBrush}" Margin="0,0,5,0"/>
+                    <Ellipse Width="8" Height="8" Fill="{DynamicResource SystemFillColorSuccessBrush}" Margin="0,0,6,0"/>
                     <TextBlock Text="Trực tuyến" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,14,0"/>
-                    <Ellipse Width="8" Height="8" Fill="{DynamicResource SystemFillColorCautionBrush}" Margin="0,0,5,0"/>
+                    <Ellipse Width="8" Height="8" Fill="{DynamicResource SystemFillColorCautionBrush}" Margin="0,0,6,0"/>
                     <TextBlock Text="Chờ duyệt / giơ tay" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,14,0"/>
-                    <Ellipse Width="8" Height="8" Fill="{DynamicResource SystemFillColorNeutralBrush}" Margin="0,0,5,0"/>
+                    <Ellipse Width="8" Height="8" Fill="{DynamicResource SystemFillColorNeutralBrush}" Margin="0,0,6,0"/>
                     <TextBlock Text="Đang tắt" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,14,0"/>
-                    <Border Width="18" Height="8" BorderThickness="0,3,0,0" BorderBrush="#475569" Background="#8894A3B8" CornerRadius="1" Margin="0,0,5,0"/>
+                    <Border Width="18" Height="8" BorderThickness="0,3,0,0" BorderBrush="#475569" Background="#8894A3B8" CornerRadius="1" Margin="0,0,6,0"/>
                     <TextBlock Text="Phía màn hình" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                 </StackPanel>
 
@@ -380,7 +380,7 @@
 
             <!-- Máy chưa có chỗ (chế độ xem) -->
             <DockPanel x:Name="TrayBar" DockPanel.Dock="Bottom" Margin="0,8,0,0" Visibility="Collapsed">
-                <TextBlock x:Name="TrayTitle" DockPanel.Dock="Left" FontSize="12" FontWeight="SemiBold" Margin="0,5,10,0"
+                <TextBlock x:Name="TrayTitle" DockPanel.Dock="Left" FontSize="12" FontWeight="SemiBold" Margin="0,6,10,0"
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                 <ItemsControl x:Name="TrayItems" ItemTemplate="{StaticResource TrayChip}" MaxHeight="76"
                               PreviewMouseLeftButtonDown="Tray_MouseDown">

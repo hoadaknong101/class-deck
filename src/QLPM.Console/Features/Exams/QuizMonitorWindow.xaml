@@ -122,32 +122,32 @@
                         <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8" Width="30" Height="30" CornerRadius="15"
                                 Background="#D97706" ToolTip="Học sinh đang giơ tay"
                                 Visibility="{Binding HandRaised, Converter={StaticResource BoolToVis}}">
-                            <ui:SymbolIcon Symbol="HandRight24" Filled="True" FontSize="17" Foreground="White"/>
+                            <ui:SymbolIcon Symbol="HandRight24" Filled="True" FontSize="16" Foreground="White"/>
                         </Border>
                         <!-- Vi phạm (thi nghiêm ngặt) -->
-                        <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8" CornerRadius="8" Padding="8,3,10,3"
+                        <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8" CornerRadius="8" Padding="8,4,10,4"
                                 Background="#DC2626" ToolTip="{Binding ViolationText}"
                                 Visibility="{Binding HasViolations, Converter={StaticResource BoolToVis}}">
                             <StackPanel Orientation="Horizontal">
-                                <ui:SymbolIcon Symbol="Warning24" Filled="True" FontSize="14" Foreground="White" Margin="0,0,5,0"/>
+                                <ui:SymbolIcon Symbol="Warning24" Filled="True" FontSize="14" Foreground="White" Margin="0,0,6,0"/>
                                 <TextBlock Text="{Binding ViolationBadge}" FontSize="12" FontWeight="SemiBold" Foreground="White"/>
                             </StackPanel>
                         </Border>
                         <!-- Điểm khi đã nộp -->
-                        <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="8" CornerRadius="8" Padding="10,3"
+                        <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="8" CornerRadius="8" Padding="10,4"
                                 Background="#E6000000" Visibility="{Binding HasScore, Converter={StaticResource BoolToVis}}">
                             <TextBlock Text="{Binding ScoreText}" FontSize="16" FontWeight="Bold" Foreground="White"/>
                         </Border>
                     </Grid>
                     <!-- Tên máy, học sinh, tiến độ -->
-                    <StackPanel Margin="12,9,12,12">
+                    <StackPanel Margin="12,8,12,12">
                         <DockPanel>
-                            <ui:Button DockPanel.Dock="Right" Appearance="Transparent" Padding="5" Margin="0,-4,-6,-4"
+                            <ui:Button DockPanel.Dock="Right" Appearance="Transparent" Padding="6" Margin="0,-4,-6,-4"
                                        Icon="{ui:SymbolIcon DesktopCursor24}" ToolTip="Xem / điều khiển máy này"
                                        AutomationProperties.Name="Điều khiển máy" Click="Control_Click"/>
                             <TextBlock Text="{Binding Machine}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                         </DockPanel>
-                        <TextBlock Text="{Binding Student}" Style="{StaticResource HintText}" FontSize="13" TextTrimming="CharacterEllipsis" Margin="0,1,0,8"/>
+                        <TextBlock Text="{Binding Student}" Style="{StaticResource HintText}" FontSize="13" TextTrimming="CharacterEllipsis" Margin="0,2,0,8"/>
                         <DockPanel>
                             <TextBlock DockPanel.Dock="Right" Text="{Binding AnsweredText}" FontSize="12" Style="{StaticResource HintText}" Margin="8,0,0,0"/>
                             <ProgressBar Maximum="1" Value="{Binding Progress}" Height="6" VerticalAlignment="Center" Style="{StaticResource ToneProgress}"/>
@@ -182,7 +182,7 @@
                         <Border DockPanel.Dock="Right" Style="{StaticResource StatusTag}" VerticalAlignment="Top">
                             <TextBlock Text="{Binding RateText}" Style="{StaticResource StatusTagText}"/>
                         </Border>
-                        <Border DockPanel.Dock="Left" CornerRadius="6" Padding="7,1" Margin="0,0,8,0" VerticalAlignment="Top"
+                        <Border DockPanel.Dock="Left" CornerRadius="6" Padding="8,2" Margin="0,0,8,0" VerticalAlignment="Top"
                                 Background="{DynamicResource AccentFillColorDefaultBrush}">
                             <TextBlock Text="{Binding Label}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}"/>
                         </Border>
@@ -212,7 +212,7 @@
                                             </Grid.ColumnDefinitions>
                                             <Border Padding="0" CornerRadius="4" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Style="{StaticResource StatusTag}"/>
                                         </Grid>
-                                        <TextBlock Text="{Binding Text}" FontSize="13" Margin="9,0,6,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding Text}" FontSize="13" Margin="8,0,6,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                                     </Grid>
                                     <TextBlock Grid.Column="2" Text="{Binding CountText}" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Right"
                                                VerticalAlignment="Center"/>
@@ -247,15 +247,15 @@
                 </Grid.ColumnDefinitions>
                 <Border Width="64" Height="64" CornerRadius="16" Background="#2EFFFFFF" BorderBrush="#40FFFFFF" BorderThickness="1"
                         VerticalAlignment="Center" Margin="0,0,18,0">
-                    <ui:SymbolIcon x:Name="ModeIcon" Symbol="ShieldCheckmark24" Filled="True" FontSize="36" Foreground="White"/>
+                    <ui:SymbolIcon x:Name="ModeIcon" Symbol="ShieldCheckmark24" Filled="True" FontSize="28" Foreground="White"/>
                 </Border>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal">
                         <!-- Đèn trực tiếp: chấm đỏ nhấp nháy khi đang thi -->
-                        <Border x:Name="LivePill" CornerRadius="11" Padding="9,3,11,3" Background="#40EF4444" BorderBrush="#80F87171"
+                        <Border x:Name="LivePill" CornerRadius="11" Padding="8,4,10,4" Background="#40EF4444" BorderBrush="#80F87171"
                                 BorderThickness="1" VerticalAlignment="Center" Margin="0,0,10,0">
                             <StackPanel Orientation="Horizontal">
-                                <Ellipse x:Name="LiveDot" Width="9" Height="9" Fill="#F87171" Margin="0,0,7,0" VerticalAlignment="Center">
+                                <Ellipse x:Name="LiveDot" Width="9" Height="9" Fill="#F87171" Margin="0,0,8,0" VerticalAlignment="Center">
                                     <Ellipse.Triggers>
                                         <EventTrigger RoutedEvent="Loaded">
                                             <BeginStoryboard>
@@ -270,7 +270,7 @@
                                 <TextBlock x:Name="LiveText" Text="ĐANG THI" FontSize="12" FontWeight="Bold" Foreground="White"/>
                             </StackPanel>
                         </Border>
-                        <TextBlock x:Name="TitleText" FontSize="26" FontWeight="Bold" Foreground="{StaticResource OnBand}"
+                        <TextBlock x:Name="TitleText" FontSize="22" FontWeight="Bold" Foreground="{StaticResource OnBand}"
                                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                     </StackPanel>
                     <TextBlock x:Name="SubtitleText" Foreground="{StaticResource OnBandMuted}" Margin="0,6,0,0" TextTrimming="CharacterEllipsis"/>
@@ -280,10 +280,10 @@
                 <Border Grid.Column="2" CornerRadius="12" Background="#26000000" BorderBrush="#33FFFFFF" BorderThickness="1"
                         Padding="18,8,18,10" Margin="16,0,8,0" VerticalAlignment="Center" MinWidth="200">
                     <StackPanel>
-                        <TextBlock x:Name="ClockLabel" Text="CÒN LẠI" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource OnBandMuted}"/>
+                        <TextBlock x:Name="ClockLabel" Text="CÒN LẠI" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource OnBandMuted}"/>
                         <StackPanel Orientation="Horizontal">
                             <ui:SymbolIcon x:Name="ClockIcon" Symbol="Timer24" FontSize="26" Foreground="White" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="ClockText" Text="--:--" FontSize="36" FontWeight="SemiBold" Foreground="White"
+                            <TextBlock x:Name="ClockText" Text="--:--" FontSize="30" FontWeight="SemiBold" Foreground="White"
                                        FontFamily="Segoe UI Variable Display, Segoe UI" AutomationProperties.Name="Thời gian còn lại"/>
                         </StackPanel>
                         <Grid Height="4" Margin="0,4,0,0">
@@ -422,17 +422,17 @@
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,12,12">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                            <RadioButton GroupName="MonitorFilter" Style="{StaticResource ThemeChoice}" Padding="12,5" Tag="all" IsChecked="True"
+                            <RadioButton GroupName="MonitorFilter" Style="{StaticResource ThemeChoice}" Padding="12,6" Tag="all" IsChecked="True"
                                          Checked="Filter_Checked"><TextBlock x:Name="FilterAll" Text="Tất cả"/></RadioButton>
-                            <RadioButton GroupName="MonitorFilter" Style="{StaticResource ThemeChoice}" Padding="12,5" Tag="working"
+                            <RadioButton GroupName="MonitorFilter" Style="{StaticResource ThemeChoice}" Padding="12,6" Tag="working"
                                          Checked="Filter_Checked"><TextBlock x:Name="FilterWorking" Text="Đang làm"/></RadioButton>
-                            <RadioButton GroupName="MonitorFilter" Style="{StaticResource ThemeChoice}" Padding="12,5" Tag="submitted"
+                            <RadioButton GroupName="MonitorFilter" Style="{StaticResource ThemeChoice}" Padding="12,6" Tag="submitted"
                                          Checked="Filter_Checked"><TextBlock x:Name="FilterSubmitted" Text="Đã nộp"/></RadioButton>
-                            <RadioButton GroupName="MonitorFilter" Style="{StaticResource ThemeChoice}" Padding="12,5" Tag="attention"
+                            <RadioButton GroupName="MonitorFilter" Style="{StaticResource ThemeChoice}" Padding="12,6" Tag="attention"
                                          Checked="Filter_Checked"><TextBlock x:Name="FilterAttention" Text="Cần chú ý"/></RadioButton>
                         </StackPanel>
                         <ui:SymbolIcon Symbol="DesktopPulse24" FontSize="22" Foreground="{DynamicResource AccentFillColorDefaultBrush}" Margin="0,0,8,0"/>
-                        <TextBlock Text="Màn hình học sinh" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <TextBlock Text="Màn hình học sinh" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
                     </DockPanel>
                     <Grid>
                         <ScrollViewer VerticalScrollBarVisibility="Auto" PanningMode="VerticalOnly">
@@ -453,7 +453,7 @@
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,12,12">
                         <ui:SymbolIcon Symbol="DataBarVertical24" FontSize="22" Foreground="{DynamicResource AccentFillColorDefaultBrush}" Margin="0,0,8,0"/>
-                        <TextBlock x:Name="StatsHeading" Text="Thống kê từng câu" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="StatsHeading" Text="Thống kê từng câu" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
                     </DockPanel>
                     <TextBlock x:Name="StatsHint" DockPanel.Dock="Top" Style="{StaticResource HintText}" FontSize="13" Margin="0,-6,12,10" TextWrapping="Wrap"
                                Text="Đáp án đúng màu xanh lá, đáp án sai màu cam. Câu có tỉ lệ đúng thấp nên giảng lại."/>

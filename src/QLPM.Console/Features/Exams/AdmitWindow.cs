@@ -83,8 +83,8 @@ public sealed class AdmitWindow : Wpf.Ui.Controls.FluentWindow
         var hint = new TextBlock
         {
             TextWrapping = TextWrapping.Wrap, FontSize = 12.5,
-            Text = $"Dùng cho HS vào trễ (quá {record.LateLimitMinutes} phút sau khi bắt đầu thì không tự vào được), máy khởi động lại mất bài, hoặc HS đổi sang máy khác. " +
-                   "GV đưa vào thì không giới hạn thời gian; HS vào trễ vẫn hết giờ cùng cả ca.\n" +
+            Text = $"Dùng cho HS vào muộn (quá {record.LateLimitMinutes} phút sau khi bắt đầu thì không tự vào được), máy khởi động lại mất bài, hoặc HS đổi sang máy khác. " +
+                   "GV đưa vào thì không giới hạn thời gian; HS vào muộn vẫn hết giờ cùng cả ca.\n" +
                    "• Gán tên: máy vào thi ngay với tên đó, HS không phải chọn. Tên đang làm bài ở máy khác → chuyển sang máy này, bài ở máy cũ không nhận nữa.\n" +
                    "• Để trống: máy hiện danh sách tên để HS tự chọn" + (record.InLobby ? "." : ", chọn xong vào thi ngay."),
         };

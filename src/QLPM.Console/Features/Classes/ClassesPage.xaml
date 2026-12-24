@@ -155,11 +155,11 @@
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <DockPanel>
-                                    <Border DockPanel.Dock="Right" CornerRadius="9" Padding="8,1" VerticalAlignment="Top"
+                                    <Border DockPanel.Dock="Right" CornerRadius="9" Padding="8,2" VerticalAlignment="Top"
                                             Background="{DynamicResource SubtleFillColorSecondaryBrush}">
                                         <TextBlock Text="{Binding CountText}" FontSize="12" FontWeight="SemiBold"/>
                                     </Border>
-                                    <ui:SymbolIcon DockPanel.Dock="Left" Symbol="Grid24" FontSize="18" Margin="0,1,8,0" VerticalAlignment="Top"
+                                    <ui:SymbolIcon DockPanel.Dock="Left" Symbol="Grid24" FontSize="18" Margin="0,2,8,0" VerticalAlignment="Top"
                                                    Visibility="{Binding IsAll, Converter={StaticResource BoolToVis}}"/>
                                     <StackPanel>
                                         <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
@@ -207,8 +207,8 @@
                             <DataGridTemplateColumn Header="Khối" Width="84" MinWidth="84" SortMemberPath="GradeText">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <Border CornerRadius="10" Padding="9,2" Background="{DynamicResource TagGradeBrush}" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding GradeText}" Foreground="{DynamicResource TagGradeTextBrush}" FontWeight="SemiBold" FontSize="12.5"/>
+                                        <Border CornerRadius="10" Padding="8,2" Background="{DynamicResource TagGradeBrush}" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding GradeText}" Foreground="{DynamicResource TagGradeTextBrush}" FontWeight="SemiBold" FontSize="12"/>
                                         </Border>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
@@ -216,8 +216,8 @@
                             <DataGridTemplateColumn Header="Lớp" Width="68" MinWidth="68" SortMemberPath="ClassName">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <Border CornerRadius="10" Padding="9,2" Background="{DynamicResource TagClassBrush}" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding ClassName}" Foreground="{DynamicResource TagClassTextBrush}" FontWeight="SemiBold" FontSize="12.5"/>
+                                        <Border CornerRadius="10" Padding="8,2" Background="{DynamicResource TagClassBrush}" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding ClassName}" Foreground="{DynamicResource TagClassTextBrush}" FontWeight="SemiBold" FontSize="12"/>
                                         </Border>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
@@ -225,8 +225,8 @@
                             <DataGridTemplateColumn Header="Môn" Width="100" MinWidth="100" SortMemberPath="Subject">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <Border CornerRadius="10" Padding="9,2" Background="{DynamicResource TagSubjectBrush}" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding Subject}" Foreground="{DynamicResource TagSubjectTextBrush}" FontWeight="SemiBold" FontSize="12.5"/>
+                                        <Border CornerRadius="10" Padding="8,2" Background="{DynamicResource TagSubjectBrush}" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Subject}" Foreground="{DynamicResource TagSubjectTextBrush}" FontWeight="SemiBold" FontSize="12"/>
                                         </Border>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>

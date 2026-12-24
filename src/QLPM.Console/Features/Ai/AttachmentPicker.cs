@@ -11,7 +11,7 @@ internal static class AttachmentPicker
     public const long MaxFileBytes = 20_000_000;
 
     public const string Filter =
-        "Tài liệu và ảnh|*.pdf;*.docx;*.pptx;*.xlsx;*.doc;*.xls;*.txt;*.md;*.csv;*.html;*.htm;*.json;*.xml;*.png;*.jpg;*.jpeg;*.gif;*.webp|Mọi tệp|*.*";
+        "Tài liệu và ảnh|*.pdf;*.docx;*.pptx;*.xlsx;*.doc;*.xls;*.txt;*.md;*.csv;*.html;*.htm;*.json;*.xml;*.png;*.jpg;*.jpeg;*.gif;*.webp|Mọi file|*.*";
 
     /// <summary>Hộp thoại chọn tệp; tệp lỗi/quá lớn được báo trong <paramref name="errors"/>.</summary>
     public static List<AiAttachment> Pick(Window? owner, out List<string> errors)

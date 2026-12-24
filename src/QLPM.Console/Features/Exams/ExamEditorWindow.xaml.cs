@@ -809,11 +809,11 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
         byte[]? bytes = null;
         try
         {
-            if (new FileInfo(dialog.FileName).Length > 40 * 1024 * 1024) { Warn("Tệp ảnh lớn quá 40 MB."); return; }
+            if (new FileInfo(dialog.FileName).Length > 40 * 1024 * 1024) { Warn("File ảnh lớn quá 40 MB."); return; }
             bytes = ExamImages.Normalize(File.ReadAllBytes(dialog.FileName));
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Warn("Không đọc được tệp ảnh: " + ex.Message); return; }
-        SetImage(bytes, "Tệp không phải ảnh PNG/JPEG/GIF/BMP đọc được, hoặc vẫn lớn hơn 2 MB sau khi thu nhỏ.");
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Warn("Không đọc được file ảnh: " + ex.Message); return; }
+        SetImage(bytes, "File không phải ảnh PNG/JPEG/GIF/BMP đọc được, hoặc vẫn lớn hơn 2 MB sau khi thu nhỏ.");
     }
 
     private void SetImage(byte[]? bytes, string error)
@@ -909,7 +909,7 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
         var dialog = new SaveFileDialog { Filter = $"Gói đề QLPM (*{ExamPaper.FileExtension})|*{ExamPaper.FileExtension}", FileName = ExamLibrary.SafeFileName(p.Title) + ExamPaper.FileExtension };
         if (dialog.ShowDialog(this) != true) return;
         try { File.WriteAllText(dialog.FileName, p.ToJson()); StatusText.Text = "Đã xuất gói đề: " + dialog.FileName; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Warn("Không ghi được tệp: " + ex.Message); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Warn("Không ghi được file: " + ex.Message); }
     }
 
     private ExamPaper BuildPaper()
@@ -1018,7 +1018,7 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
         var p = BuildPaper();
         string? error;
         try { error = _library.Save(p); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { error = "Không ghi được tệp đề: " + ex.Message; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { error = "Không ghi được file đề: " + ex.Message; }
         if (error is not null) { Warn(error); return; }
         Saved = p;
         DialogResult = true;

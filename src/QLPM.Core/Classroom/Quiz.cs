@@ -469,7 +469,7 @@ public sealed class QuizRecord
     public bool SaveProgress { get; init; } = true;
     /// <summary>HS chọn tên sau khi bắt đầu được tự vào thi trong số phút này; quá thì GV phải đưa vào.</summary>
     public int LateLimitMinutes { get; init; } = 10;
-    /// <summary>Máy → nhãn cho GV: "Vào trễ", "Vào lại", "Đổi từ máy …", "GV đưa vào".</summary>
+    /// <summary>Máy → nhãn cho GV: "Vào muộn", "Vào lại", "Đổi từ máy …", "GV đưa vào".</summary>
     public Dictionary<string, string> Notes { get; init; } = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>Máy HS bỏ (hỏng / mất kết nối) → máy HS chuyển sang: bài từ máy cũ không nhận nữa.</summary>
     public Dictionary<string, string> Transferred { get; init; } = new(StringComparer.OrdinalIgnoreCase);

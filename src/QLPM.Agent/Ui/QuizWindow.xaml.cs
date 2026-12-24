@@ -79,7 +79,7 @@ internal partial class QuizWindow : Wpf.Ui.Controls.FluentWindow
                     {
                         TextWrapping = System.Windows.TextWrapping.Wrap,
                         Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x78, 0x35, 0x0F)),
-                        Text = "Chế độ thi nghiêm ngặt. Giáo viên được báo mỗi khi bạn rời cửa sổ này" +
+                        Text = "Chế độ thi nghiêm ngặt. Giáo viên được báo mỗi khi em rời cửa sổ này" +
                                (lockdown.CloseApps ? ", và các ứng dụng như trình duyệt, chat, Task Manager sẽ bị đóng" : "") +
                                (lockdown.BlockWeb ? ". Internet bị chặn trong giờ thi" : "") + ".",
                     },
@@ -471,7 +471,7 @@ internal partial class QuizWindow : Wpf.Ui.Controls.FluentWindow
             string text = outcome.Error == "queued"
                 ? "Đã nộp. Bài sẽ được gửi tới giáo viên khi có kết nối lại."
                 : !outcome.Ok ? "Nộp không thành công: " + outcome.Error
-                : IsPoll ? "Đã gửi bình chọn. Cảm ơn!"
+                : IsPoll ? "Đã gửi bình chọn. Cảm ơn em."
                 : outcome.Score is { } s ? $"Đã nộp bài. Điểm: {s:0.##}/{outcome.MaxScore:0.##}" : "Đã nộp bài.";
             await AskAsync(Title, text, null);
             Close();

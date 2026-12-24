@@ -92,7 +92,7 @@ Icon tô đặc (`Filled="True"`), mỗi chức năng một màu, giống nhau �
 | Chiếu máy HS, ping | `#0D9488` | Bật máy, khóa giáo viên | `#CA8A04` |
 | AI, nhật ký | `#9333EA` | Cài đặt, việc phụ | `#64748B` |
 
-Chức năng mới chọn màu của nhóm gần nghĩa nhất. Không thêm màu. Code đang có vài màu ngoài bảng (`#0F766E`, `#6366F1`, `#6B7280`, `#F59E0B`, `#059669`), sửa ở T011.
+Chức năng mới chọn màu của nhóm gần nghĩa nhất. Không thêm màu.
 
 ## 6. Chỗ được ghi cứng màu
 

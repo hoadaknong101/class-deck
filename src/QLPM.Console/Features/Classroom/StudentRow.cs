@@ -43,7 +43,7 @@ public sealed class StudentRow : INotifyPropertyChanged
     public bool KeyMismatch => Connected && Trust == MachineTrust.KeyMismatch;
     public string Status => Online ? "Trực tuyến" : !Pending ? "Tắt / mất kết nối" : Trust switch
     {
-        MachineTrust.KeyMismatch => "Sai khóa máy!",
+        MachineTrust.KeyMismatch => "Sai khóa máy",
         MachineTrust.Unverified => "Chưa xác thực",
         _ => "Chờ duyệt",
     };

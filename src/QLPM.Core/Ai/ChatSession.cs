@@ -21,7 +21,7 @@ public sealed class ChatSession
     public async Task<AiReply> SendAsync(IAiClient client, string model, string text, IReadOnlyList<AiAttachment>? attachments, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(text) && attachments is not { Count: > 0 }) throw new AiException("Hãy nhập câu hỏi.");
-        if (attachments is { Count: > MaxAttachmentsPerTurn }) throw new AiException($"Mỗi lượt đính kèm tối đa {MaxAttachmentsPerTurn} tệp.");
+        if (attachments is { Count: > MaxAttachmentsPerTurn }) throw new AiException($"Mỗi lượt đính kèm tối đa {MaxAttachmentsPerTurn} file.");
         var question = ChatMessage.User(text.Trim(), attachments);
         var history = Trim([.. _messages, question]);
         var reply = await client.CompleteAsync(new AiRequest(model, SystemPrompt, history, MaxTokens: 4096), ct).ConfigureAwait(false);

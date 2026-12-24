@@ -294,7 +294,7 @@ public sealed class AiTests : IDisposable
         Assert.Contains("Photosynthesis happens in leaves", DocumentText.Extract(new AiAttachment("a.pdf", builder.Build())));
 
         Assert.Contains("không đọc được", Assert.Throws<AiException>(() => DocumentText.Extract(new AiAttachment("hong.docx", [1, 2, 3]))).Message);
-        Assert.Contains("Chưa đọc được tệp .exe", Assert.Throws<AiException>(() => DocumentText.Extract(new AiAttachment("x.exe", [1]))).Message);
+        Assert.Contains("Chưa đọc được file .exe", Assert.Throws<AiException>(() => DocumentText.Extract(new AiAttachment("x.exe", [1]))).Message);
         Assert.Contains("không có chữ", Assert.Throws<AiException>(() => DocumentText.Extract(new AiAttachment("rong.txt", "  \n "u8.ToArray()))).Message);
     }
 

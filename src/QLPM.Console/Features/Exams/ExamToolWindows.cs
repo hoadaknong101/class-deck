@@ -214,7 +214,7 @@ public sealed class ExamCodesWindow : ExamToolWindow
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception)
         {
-            Warn("Không ghi được tệp (tệp có đang mở trong Word không?): " + ex.Message);
+            Warn("Không ghi được file (file có đang mở trong Word không?): " + ex.Message);
         }
     }
 }
@@ -489,7 +489,7 @@ public sealed class AiExamWindow : ExamToolWindow
         var infoPanel = new StackPanel();
         infoPanel.Children.Add(info);
         infoPanel.Children.Add(new Border { Height = 10 });
-        infoPanel.Children.Add(Hint("AI có thể đọc sai chữ, công thức hoặc đáp án. Đề tạo ra mở trong trình soạn để bạn kiểm tra từng câu trước khi lưu. " +
+        infoPanel.Children.Add(Hint("AI có thể đọc sai chữ, công thức hoặc đáp án. Đề tạo ra mở trong trình soạn để anh/chị kiểm tra từng câu trước khi lưu. " +
                                     "Chỉ gửi ảnh đề thi, không gửi ảnh có thông tin cá nhân của học sinh."));
         body.Children.Add(Card(infoPanel));
 
@@ -510,7 +510,7 @@ public sealed class AiExamWindow : ExamToolWindow
     public static string Disclosure(string provider, string describe) => provider switch
     {
         AiProviders.Bedrock => $"Ảnh đề sẽ được GỬI RA NGOÀI tới máy chủ AI của Amazon Bedrock (AWS) theo cấu hình trong Cài đặt ({describe}) để nhận dạng chữ. " +
-                               "Bấm \"Gửi ảnh cho AI nhận dạng\" nghĩa là bạn đồng ý gửi các ảnh dưới đây.",
+                               "Bấm \"Gửi ảnh cho AI nhận dạng\" nghĩa là anh/chị đồng ý gửi các ảnh dưới đây.",
         AiProviders.Ollama => $"Ảnh đề được xử lý bởi Ollama chạy trên chính máy này ({describe}): ảnh không rời máy. Mô hình cần đọc được ảnh (vd. qwen2.5vl, llava).",
         _ => "Chưa bật AI. Vào Cài đặt → AI, chọn Ollama hoặc Amazon Bedrock và mô hình đọc được ảnh, rồi quay lại đây.",
     };
@@ -562,7 +562,7 @@ public sealed class AiExamWindow : ExamToolWindow
         {
             try
             {
-                if (new FileInfo(f).Length > 40 * 1024 * 1024) { Warn($"{Path.GetFileName(f)}: tệp quá lớn."); continue; }
+                if (new FileInfo(f).Length > 40 * 1024 * 1024) { Warn($"{Path.GetFileName(f)}: file quá lớn."); continue; }
                 AddImage(File.ReadAllBytes(f));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Warn(ex.Message); }

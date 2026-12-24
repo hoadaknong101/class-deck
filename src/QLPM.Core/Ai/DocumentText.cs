@@ -35,17 +35,17 @@ public static partial class DocumentText
                 "xlsx" => Xlsx(a.Bytes),
                 "pdf" => Pdf(a.Bytes),
                 var e when TextExtensions.Contains(e) => Decode(a.Bytes),
-                _ => throw new AiException($"Chưa đọc được tệp .{a.Extension}. Hãy lưu thành PDF, Word (.docx), PowerPoint (.pptx) hoặc văn bản."),
+                _ => throw new AiException($"Chưa đọc được file .{a.Extension}. Hãy lưu thành PDF, Word (.docx), PowerPoint (.pptx) hoặc văn bản."),
             };
             text = Normalize(text);
             if (text.Length == 0)
-                throw new AiException($"{a.FileName}: không có chữ nào đọc được (tệp ảnh/scan cần nhà cung cấp đọc được ảnh hoặc PDF trực tiếp).");
+                throw new AiException($"{a.FileName}: không có chữ nào đọc được (file ảnh/scan cần nhà cung cấp đọc được ảnh hoặc PDF trực tiếp).");
             return text.Length > MaxChars ? text[..MaxChars] + "\n[... tài liệu dài, phần sau bị cắt bớt ...]" : text;
         }
         catch (Exception ex) when (ex is InvalidDataException or System.Xml.XmlException or IOException or ArgumentException
                                        or InvalidOperationException or FormatException or NotSupportedException)
         {
-            throw new AiException($"{a.FileName}: không đọc được tệp ({ex.Message}).", ex);
+            throw new AiException($"{a.FileName}: không đọc được file ({ex.Message}).", ex);
         }
     }
 
