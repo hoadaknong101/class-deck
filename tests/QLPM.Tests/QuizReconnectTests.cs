@@ -169,7 +169,13 @@ public class QuizReconnectTests : IAsyncLifetime
         Assert.Equal([1], session.Answers["q1"]);
         Assert.Equal("Nguyễn Văn An", session.FixedName);
         // hết giờ / thu bài mà HS chưa bấm gì thêm: phần đã làm vẫn được tính
-        var outcome = await agent2.SubmitQuizAsync(r.Args.Id, "", null, CancellationToken.None);
+        // máy chạy test đang bận thì phản hồi có thể tới sau hạn 2 giây: bài thành "đang chờ gửi" rồi mới có điểm, nên chờ kết quả cuối
+        var finished = new ConcurrentQueue<QuizOutcome>();
+        agent2.QuizFinished += finished.Enqueue;
+        await agent2.SubmitQuizAsync(r.Args.Id, "", null, CancellationToken.None);
+        await Wait.UntilAsync(() => finished.Any(o => o.Error != "queued"), Soon, "máy GV trả lời bài nộp");
+        var outcome = finished.Last();
+        Assert.True(outcome.Ok, outcome.Error);
         Assert.Equal(1, outcome.Score);
     }
 
@@ -241,6 +247,27 @@ public class QuizReconnectTests : IAsyncLifetime
         Assert.Equal([null, 2.0], outcomes.Select(o => o.Score));
         await Task.Delay(1000);
         Assert.Equal(2, outcomes.Count); // mỗi trạng thái báo một lần
+    }
+
+    [Fact]
+    public async Task Ack_Slower_Than_The_Timeout_Is_Still_Used()
+    {
+        var r = Session(("PC01", "Nguyễn Văn An"));
+        _book.Begin(r.Args.Id);
+        // Console bận: lần nào cũng trả lời chậm hơn hạn chờ 2 giây của máy HS
+        _server.QuizHandler = (machine, answer) =>
+        {
+            if (answer.Final) Thread.Sleep(2500);
+            return _book.Accept(machine, answer);
+        };
+        var started = new ConcurrentQueue<QuizSession>();
+        var outcomes = new ConcurrentQueue<QuizOutcome>();
+        var agent = StartAgent("PC01", started: started, before: a => a.QuizFinished += outcomes.Enqueue);
+        await Wait.UntilAsync(() => started.Count == 1, Soon, "nhận đề");
+        var first = await agent.SubmitQuizAsync(r.Args.Id, "", new() { ["q1"] = [1], ["q2"] = [0] }, CancellationToken.None);
+        Assert.Equal("queued", first.Error);
+        await Wait.UntilAsync(() => outcomes.Count == 2, Soon, "nhận phản hồi tới trễ");
+        Assert.Equal([null, 2.0], outcomes.Select(o => o.Score));
     }
 
     [Fact]
