@@ -24,6 +24,7 @@ internal sealed class ResultWindow : Wpf.Ui.Controls.FluentWindow
         _result = result;
         Title = "Kết quả bài";
         Width = 560;
+        MinHeight = 0; // kiểu mặc định đặt 320, cửa sổ che trước sẽ trống nửa dưới
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
