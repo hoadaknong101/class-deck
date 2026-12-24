@@ -8,7 +8,7 @@
   - Xong khi: dừng ở từng bước đổi tên rồi chạy lại đều ra dữ liệu mới, lỗi thì lùi về dữ liệu cũ, bài nộp không mất.
 - [x] **T004** Thẻ Sao lưu dữ liệu trong Cài đặt. (FR-002, FR-003, FR-007, FR-008, FR-022, FR-029)
 - [x] **T005** Đóng phòng, mở lại, báo kết quả, ghi nhật ký. (FR-027, FR-028)
-- [ ] **T006** Chạy test trên Windows, chụp thẻ theo `specs/002-giao-dien/quickstart.md`.
-- [ ] **T007** Chạy `quickstart.md`.
+- [x] **T006** Chạy test trên Windows, chụp thẻ theo `specs/002-giao-dien/quickstart.md`.
+- [ ] **T007** Chạy `quickstart.md`. Đã đạt K1, K2, K3, K5 (2026-12-24, dữ liệu giả). Còn K4, K6, K7.
 - [x] **T008** Nhật ký hoạt động không báo hỏng nhầm dòng có ngày giờ. (FR-028)
   - Xong khi: dòng `restore.requested` kiểm đúng sau khi mở lại, và dòng do bản 0.3.0 ghi cũng kiểm đúng.
