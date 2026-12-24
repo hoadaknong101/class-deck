@@ -150,27 +150,27 @@ Andy đã chọn theo học sinh ngày 2026-12-23 (mục Làm rõ của `spec.md
 
 Trước khi bắt đầu: hỏi 2 đến 3 GV đã dùng đợt A xem họ chấm bài thực hành thế nào, ghi vào "Làm rõ" của `spec.md`. Khác giả định thì sửa đặc tả trước.
 
-- [ ] **T060** **Test** rồi code kiểu và hàm chấm trong `AssignmentGrades.cs`, `Assignments.cs` theo `data-model.md` mục 8. (FR-100 đến FR-102, FR-104, FR-105)
+- [x] **T060** **Test** rồi code kiểu và hàm chấm trong `AssignmentGrades.cs`, `Assignments.cs` theo `data-model.md` mục 8. (FR-100 đến FR-102, FR-104, FR-105)
   - Ca test: `8,5`, `8.5`, `10`, `10,01`, `-1`, `8,555`, `abc`; nhận xét không điểm; nộp chung ghi cho cả hai; tách riêng thì không; lưu lại giá trị cũ không tăng `Revision`; nộp lại sau khi chấm thì có cờ và điểm còn; chấm em chưa nộp; đọc lại từ đĩa; JSON đợt C không có `Grades` vẫn mở được.
-- [ ] **T061** **Test** rồi code kho file đã chữa. (FR-106)
+- [x] **T061** **Test** rồi code kho file đã chữa. (FR-106)
   - Ca test: file thứ 6, tổng 51 MB, sửa file gốc sau khi thêm, hai em cùng tên file, bỏ file, xóa bài thì `graded\<id>` chuyển sang `deleted\graded\<id>` cùng bản ghi.
-- [ ] **T062** **Test** rồi code `ReturnTargets`. (FR-109, FR-110, FR-118)
+- [x] **T062** **Test** rồi code `ReturnTargets`. (FR-109, FR-110, FR-118)
   - Một ca cho mỗi lý do ở `data-model.md` mục 8, ca đúng 60 phút, ca hai em cùng máy cùng kết quả và khác kết quả.
-- [ ] **T063** **Test** rồi code `ReturnSession`: chọn, tranh chấp, gỡ, đổi tên, hai em một máy. (FR-111, FR-112)
+- [x] **T063** **Test** rồi code `ReturnSession`: chọn, tranh chấp, gỡ, đổi tên, hai em một máy. (FR-111, FR-112)
   - Ca test: hai máy cùng chọn một tên đồng thời, đúng một máy được; ba tên thì từ chối; tên không có kết quả thì từ chối; máy không được mời thì bỏ.
-- [ ] **T064** Thêm `AgentCaps.Assignments3`, hai lệnh, bốn thông điệp theo `contracts/giao-thuc.md` mục 11. (FR-109, FR-111, FR-118)
+- [x] **T064** Thêm `AgentCaps.Assignments3`, hai lệnh, bốn thông điệp theo `contracts/giao-thuc.md` mục 11. (FR-109, FR-111, FR-118)
   - **Test** tuần tự hóa và kiểm giới hạn từng trường. Danh sách `caps` vẫn dưới 16.
-- [ ] **T065** **Test** đầu-cuối rồi code `ReturnDispatcher.cs` và phần nhận ở `TeacherServer`. (FR-107, FR-110 đến FR-112, FR-114)
+- [x] **T065** **Test** đầu-cuối rồi code `ReturnDispatcher.cs` và phần nhận ở `TeacherServer`. (FR-107, FR-110 đến FR-112, FR-114)
   - Ca test: chỉ máy đích nhận gói; ack lỗi và quá 60 giây thành `Lỗi trả`; sửa điểm trong lúc gửi thành `Đã sửa, chưa trả lại`; máy thiếu `assign3` không nhận gói nào và không bị ngắt kết nối; chấm xong mà chưa trả thì không có gói nào chứa điểm.
-- [ ] **T066** Agent: nhận kết quả, kiểm file, dọn thư mục tạm. (FR-113)
+- [x] **T066** Agent: nhận kết quả, kiểm file, dọn thư mục tạm. (FR-113)
   - Ca test: sau khi đóng cửa sổ và sau khi khởi động lại, tìm toàn bộ thư mục dữ liệu Agent không thấy chuỗi nhận xét hay file chữa.
 - [ ] **T067** `ResultWindow`, `ReturnPickWindow` ở Agent, nối trong `AgentTray`. (FR-109 đến FR-113)
 - [ ] **T068** `GradePanel` ở Console, cột Điểm và Chấm, lọc, phím tắt. (FR-100 đến FR-106, SC-009)
   - Xong khi: chấm 5 em liên tiếp không dùng chuột. Tắt Console ngay sau khi rời ô, mở lại vẫn còn điểm.
 - [ ] **T069** Trả bài, Nhận theo tên, gỡ tên, trả lại khi lỗi. (FR-107, FR-108, FR-110 đến FR-112, FR-114, FR-118)
-- [ ] **T070** [P] **Test** rồi code `GradeExcel.cs` và hai cột mới ở `ReportWorkbook.cs`. (FR-115)
+- [x] **T070** [P] **Test** rồi code `GradeExcel.cs` và hai cột mới ở `ReportWorkbook.cs`. (FR-115)
   - Ca test: em chưa nộp có dòng; điểm là số; nhận xét bắt đầu bằng `=` không thành công thức.
-- [ ] **T071** Nhật ký, cảnh báo khi xóa bài có điểm. (FR-116, FR-117)
+- [x] **T071** Nhật ký, cảnh báo khi xóa bài có điểm. (FR-116, FR-117)
   - **Test**: chấm và trả một bài có nhận xét `NHAN-XET-THU`, tìm trong nhật ký không thấy chuỗi đó.
 - [ ] **T072** `docs/protocol.md`, `README.md`, test Windows, `quickstart.md` K14, K15. Mở PR.
 

@@ -1,0 +1,48 @@
+<UserControl x:Class="QLPM.Console.Features.Assignments.GradePanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             PreviewKeyDown="Panel_PreviewKeyDown">
+    <!-- Khung chấm: một em (hoặc một máy) mỗi lần, tự lưu khi rời ô -->
+    <Border BorderThickness="1" CornerRadius="6" Padding="12" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+        <DockPanel>
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                <ui:Button DockPanel.Dock="Right" Icon="{ui:SymbolIcon Dismiss24}" Click="Close_Click" ToolTip="Đóng khung chấm" AutomationProperties.Name="Đóng khung chấm"/>
+                <TextBlock Text="Chấm bài" Style="{StaticResource CardTitle}" Margin="0" VerticalAlignment="Center"/>
+            </DockPanel>
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                <ui:Button x:Name="NextButton" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Icon="{ui:SymbolIcon ChevronRight24}" Content="Em sau" Click="Next_Click"
+                           ToolTip="Lưu và sang em sau (Alt+↓, hoặc Enter ở ô Điểm)"/>
+                <ui:Button x:Name="PreviousButton" Icon="{ui:SymbolIcon ChevronLeft24}" Content="Em trước" HorizontalAlignment="Left" Click="Previous_Click" ToolTip="Lưu và về em trước (Alt+↑)"/>
+            </DockPanel>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="0,0,14,0">
+                    <TextBlock x:Name="NameText" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="PartnerText" Style="{StaticResource HintText}" Margin="0,2,0,0"/>
+                    <CheckBox x:Name="SplitInput" Content="Chấm riêng từng em" Click="Split_Click" ToolTip="Hai em nộp chung nhận cùng kết quả, trừ khi bật ô này"/>
+                    <TextBlock x:Name="WorkText" Style="{StaticResource HintText}" Margin="0,4,0,6"/>
+                    <ui:Button x:Name="OpenButton" Icon="{ui:SymbolIcon FolderOpen24}" Content="Mở bài nộp" Click="Open_Click"/>
+                    <StackPanel x:Name="NewerPanel" Visibility="Collapsed" Margin="0,8,0,0">
+                        <TextBlock x:Name="NewerText" Style="{StaticResource HintText}" Foreground="{DynamicResource TagWarnTextBrush}"/>
+                        <ui:Button Content="Giữ kết quả này" Click="Keep_Click" Margin="0,6,0,0" ToolTip="Đã xem bài mới và không đổi điểm"/>
+                    </StackPanel>
+
+                    <TextBlock Text="Điểm (0 đến 10)" Style="{StaticResource FieldLabel}"/>
+                    <ui:TextBox x:Name="ScoreInput" Width="100" HorizontalAlignment="Left" MaxLength="6" ClearButtonEnabled="False" LostKeyboardFocus="Input_LostFocus" KeyDown="Score_KeyDown"
+                                AutomationProperties.Name="Điểm, từ 0 đến 10"/>
+                    <TextBlock x:Name="ScoreError" Style="{StaticResource ErrorText}" Visibility="Collapsed" Margin="0,4,0,0"/>
+
+                    <TextBlock Text="Nhận xét" Style="{StaticResource FieldLabel}"/>
+                    <TextBox x:Name="CommentInput" Height="84" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" MaxLength="2000" LostKeyboardFocus="Input_LostFocus"
+                             PreviewKeyDown="Comment_KeyDown" AutomationProperties.Name="Nhận xét"/>
+
+                    <TextBlock Text="File đã chữa" Style="{StaticResource FieldLabel}"/>
+                    <StackPanel x:Name="FileRows"/>
+                    <ui:Button x:Name="AddFileButton" Icon="{ui:SymbolIcon Attach24}" Content="Thêm file…" Click="AddFile_Click"/>
+                    <TextBlock x:Name="FileError" Style="{StaticResource ErrorText}" Visibility="Collapsed" Margin="0,4,0,0"/>
+                    <TextBlock x:Name="StateText" Style="{StaticResource HintText}" Margin="0,10,0,0" AutomationProperties.LiveSetting="Polite"/>
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+    </Border>
+</UserControl>

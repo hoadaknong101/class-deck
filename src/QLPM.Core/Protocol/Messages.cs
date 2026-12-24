@@ -20,6 +20,10 @@ namespace QLPM.Core.Protocol;
 [JsonDerivedType(typeof(Classroom.SubmitAckMessage), "submit-ack")]
 [JsonDerivedType(typeof(Classroom.CollectReportMessage), "collect-report")]
 [JsonDerivedType(typeof(Classroom.AssignmentNamesMessage), "assignment-names")]
+[JsonDerivedType(typeof(Classroom.AssignmentResultMessage), "assignment-result")]
+[JsonDerivedType(typeof(Classroom.AssignmentResultAckMessage), "assignment-result-ack")]
+[JsonDerivedType(typeof(Classroom.ReturnPickMessage), "return-pick")]
+[JsonDerivedType(typeof(Classroom.ReturnStateMessage), "return-state")]
 [JsonDerivedType(typeof(Classroom.QuizAnswerMessage), "quiz-answer")]
 [JsonDerivedType(typeof(Classroom.QuizAckMessage), "quiz-ack")]
 [JsonDerivedType(typeof(Classroom.QuizJoinMessage), "quiz-join")]
@@ -59,6 +63,8 @@ public static class AgentCaps
     public const string QuizLobby = "quiz3";
     /// <summary>Giao bài đợt B: hiểu assignment.update, báo lý do thu lỗi (collect-report), mỗi bài một thư mục riêng.</summary>
     public const string Assignments2 = "assign2";
+    /// <summary>Giao bài đợt D: nhận điểm, nhận xét, file đã chữa và chọn tên để xem (assignment.return-open).</summary>
+    public const string Assignments3 = "assign3";
 }
 
 /// <summary>

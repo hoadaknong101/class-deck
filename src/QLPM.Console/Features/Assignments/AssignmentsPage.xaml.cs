@@ -40,11 +40,14 @@ public partial class AssignmentsPage : HostedPage
         event Action? MachinesChanged;
         /// <summary>Các máy trực tuyến trong danh sách chưa có khả năng này (bản Học sinh cũ).</summary>
         IReadOnlyList<string> MachinesWithout(IEnumerable<string> machines, string cap);
+        /// <summary>Máy đang làm bài thi: không hiện gì che đề.</summary>
+        bool IsInExam(string machine);
     }
 
     private const double NarrowWidth = 900;
     private readonly AssignmentBook _book;
     private readonly AssignmentDispatcher _dispatcher;
+    private readonly ReturnDispatcher _returns;
     private readonly IHost _host;
     private readonly ILogger _log;
     private readonly ObservableCollection<AssignmentItem> _items = [];
@@ -60,12 +63,16 @@ public partial class AssignmentsPage : HostedPage
     private AssignmentGroups _group;
     private int _queued;
 
-    public AssignmentsPage(AssignmentBook book, AssignmentDispatcher dispatcher, IHost host, ILogger log)
+    public AssignmentsPage(AssignmentBook book, AssignmentDispatcher dispatcher, ReturnDispatcher returns, IHost host, ILogger log)
     {
         InitializeComponent();
-        (_book, _dispatcher, _host, _log) = (book, dispatcher, host, log);
+        (_book, _dispatcher, _returns, _host, _log) = (book, dispatcher, returns, host, log);
+        _grading = new GradePanel(book, dispatcher);
+        _grading.Navigate += GoToRow;
+        _grading.CloseRequested += () => ShowGrading(false);
+        GradeHost.Content = _grading;
         AssignmentList.ItemsSource = _items;
-        _view = new ListCollectionView(_rows) { Filter = r => _group == AssignmentGroups.None || ((DetailItem)r).Groups.HasFlag(_group) };
+        _view = new ListCollectionView(_rows) { Filter = r => InGroup((DetailItem)r) };
         Grid.ItemsSource = _view;
         _roomId = host.CurrentRoomId;
         RoomFilter.SelectedIndex = _roomId is null ? 1 : 0;
@@ -77,9 +84,13 @@ public partial class AssignmentsPage : HostedPage
         book.Changed += Book_Changed;
         book.SubmissionAdded += Book_SubmissionAdded;
         dispatcher.Changed += Book_Changed;
+        returns.SessionChanged += QueueRefresh;
         host.MachinesChanged += QueueRefresh;
         _timer.Tick += (_, _) => { if (IsVisible) RefreshAll(); };
-        IsVisibleChanged += (_, _) => { if (IsVisible) RefreshAll(); };
+        IsVisibleChanged += (_, _) => { if (IsVisible) RefreshAll(); else _grading.Save(); };
+        RoutedEventHandler? first = null;
+        first = (_, _) => { Loaded -= first; if (OwnerWindow is { } window) window.Closing += (_, _) => _grading.Save(); }; // tắt Console khi đang gõ điểm
+        Loaded += first;
         _timer.Start();
         Closed += (_, _) =>
         {
@@ -87,6 +98,8 @@ public partial class AssignmentsPage : HostedPage
             book.Changed -= Book_Changed;
             book.SubmissionAdded -= Book_SubmissionAdded;
             dispatcher.Changed -= Book_Changed;
+            returns.SessionChanged -= QueueRefresh;
+            _grading.Save();
             host.MachinesChanged -= QueueRefresh;
         };
     }
@@ -185,14 +198,21 @@ public partial class AssignmentsPage : HostedPage
         var students = _byStudent ? AssignmentStatus.StudentRows(record, now) : [];
         SyncRows(_byStudent ? students.Select(r => r.Key).ToList() : rows.Select(r => r.Machine).ToList());
         bool regroup = false;
+        // Bài có danh sách lớp thì chấm theo em, nên cách xem theo máy không có cột chấm
+        bool canGrade = _byStudent || record.Roster.Count == 0;
+        ScoreColumn.Visibility = GradeColumn.Visibility = GradeFilter.Visibility = canGrade ? Visibility.Visible : Visibility.Collapsed;
+        var targets = canGrade || _isGrading ? AssignmentGrading.Targets(record, now) : [];
         for (int i = 0; i < _rows.Count; i++)
         {
             var before = _rows[i].Groups;
             if (_byStudent) _rows[i].Update(i, students[i], off: inRoom && !online.Contains(students[i].Machine), now);
             else _rows[i].Update(i, rows[i], off: inRoom && !online.Contains(rows[i].Machine), now);
-            regroup |= before != _rows[i].Groups;
+            string beforeGrade = _rows[i].GradeState + _rows[i].HasNewerWork;
+            UpdateGrade(record, targets, _rows[i], _byStudent ? AssignmentGrading.KeyOf(record, students[i]) : AssignmentGrading.MachineKey(rows[i].Machine));
+            regroup |= before != _rows[i].Groups || beforeGrade != _rows[i].GradeState + _rows[i].HasNewerWork;
         }
-        if (regroup && _group != AssignmentGroups.None) _view.Refresh();
+        if (regroup && (_group != AssignmentGroups.None || GradeFilter.SelectedIndex > 0)) _view.Refresh();
+        if (_isGrading && _grading.TargetKey is { } key && targets.FirstOrDefault(t => t.Key == key) is { } target) _grading.Show(record, target);
         NoRowsText.Visibility = _view.IsEmpty ? Visibility.Visible : Visibility.Collapsed;
 
         ViewPanel.Visibility = record.Roster.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -241,6 +261,13 @@ public partial class AssignmentsPage : HostedPage
     private void View_Checked(object sender, RoutedEventArgs e)
     {
         if (!_ready || _byStudent == (sender == ByStudentOption)) return;
+        if (sender == ByMachineOption && Current?.Roster.Count > 0)
+        {
+            _ready = false;
+            GradeFilter.SelectedIndex = 0;
+            _ready = true;
+            ShowGrading(false);
+        }
         SetView(sender == ByStudentOption);
         RefreshDetail();
     }
@@ -288,6 +315,8 @@ public partial class AssignmentsPage : HostedPage
         RemindButton.IsEnabled = remind > 0;
         RemindButton.ToolTip = remind > 0 ? $"Gửi tin nhắn tới {remind} máy chưa nộp" : wrongRoom ?? "Không có máy trực tuyến nào chưa nộp.";
 
+        RefreshReturnActions(record, online, wrongRoom);
+
         int resend = AssignmentStatus.ResendTargets(record, online).Count;
         ResendButton.Content = resend > 0 ? $"Giao tiếp cho {resend} máy" : "Giao tiếp";
         ResendButton.IsEnabled = resend > 0 && !closed && !_dispatcher.IsGiving;
@@ -319,6 +348,10 @@ public partial class AssignmentsPage : HostedPage
         bool narrow = ActualWidth < NarrowWidth;
         ListColumn.Width = new GridLength(narrow ? 240 : 300);
         FilterPanel.Columns = narrow ? 1 : 2;
+        DockPanel.SetDock(GradeHost, narrow ? Dock.Bottom : Dock.Right);
+        GradeHost.Width = narrow ? double.NaN : 320;
+        GradeHost.MaxHeight = narrow ? Math.Max(200, ActualHeight / 2) : double.PositiveInfinity;
+        GradeHost.Margin = narrow ? new Thickness(0, 10, 0, 0) : new Thickness(10, 0, 0, 0);
     }
 
     private void Page_PreviewKeyDown(object sender, KeyEventArgs e)
@@ -356,12 +389,15 @@ public partial class AssignmentsPage : HostedPage
     {
         if (id != _currentId)
         {
+            if (!_grading.Save()) { RefreshList(); return; } // điểm sai: ở lại để GV sửa
+            ShowGrading(false);
             _currentId = id;
             _note = "";
             _rows.Clear();
             StatAll.IsChecked = true;
             bool byStudent = id is not null && _book.Get(id)?.Roster.Count > 0;
             _ready = false;
+            GradeFilter.SelectedIndex = 0;
             (byStudent ? ByStudentOption : ByMachineOption).IsChecked = true;
             _ready = true;
             if (byStudent != _byStudent) SetView(byStudent);
@@ -521,6 +557,7 @@ public partial class AssignmentsPage : HostedPage
                 "bad-due" => "Giờ hết hạn phải sau giờ hiện tại.",
                 "giving" => "Đang giao bài này. Chờ giao xong rồi xóa.",
                 "collecting" => "Đang thu bài này. Chờ thu xong rồi xóa.",
+                "nothing-graded" => "Chưa có em nào được chấm.",
                 var code => $"Không làm được ({code}).",
             };
             if (text is not null) FluentMessageBox.Show(OwnerWindow, text, caption, MessageBoxButton.OK, MessageBoxImage.Information);
@@ -590,13 +627,17 @@ public partial class AssignmentsPage : HostedPage
 
     private void Delete_Click(object sender, RoutedEventArgs e)
     {
-        if (Current is not { } record) return;
+        if (!_grading.Save() || Current is not { } record) return;
+        int graded = record.Grades.Count(g => !g.IsEmpty);
         string text = $"Xóa bài \"{record.Args.Title}\" khỏi danh sách?\n\n"
             + (record.Submissions.Count > 0 ? $"{record.Submissions.Count} lần nộp trong thư mục {_book.FolderOf(record)} vẫn được giữ." : "Bài này chưa có lần nộp nào.")
-            + (record.Args.Files.Count > 0 ? $" Bản chép file kèm ({AttachedFile.FormatSize(record.Args.Files.Sum(f => f.Size))}) sẽ bị xóa." : "");
+            + (record.Args.Files.Count > 0 ? $" Bản chép file kèm ({AttachedFile.FormatSize(record.Args.Files.Sum(f => f.Size))}) sẽ bị xóa." : "")
+            + (graded > 0 ? $"\n\nĐã có kết quả chấm của {graded} {(record.Roster.Count > 0 ? "em" : "máy")}. Điểm đi theo bài đã xóa, không còn xem được trong Console." : "");
         if (!FluentMessageBox.Confirm(OwnerWindow, "Xóa bài", text, "Xóa", FluentMessageBox.Kind.Danger)) return;
         Change("Xóa bài", () => _dispatcher.Delete(record.Args.Id));
-        if (_book.Get(record.Args.Id) is null) ShowAssignment(Visible().FirstOrDefault()?.Args.Id);
+        if (_book.Get(record.Args.Id) is not null) return;
+        if (_returns.Session?.AssignmentId == record.Args.Id) _ = _returns.CloseAsync();
+        ShowAssignment(Visible().FirstOrDefault()?.Args.Id);
     }
 
     // ───────────── Thư mục và bảng ─────────────
@@ -626,7 +667,9 @@ public partial class AssignmentsPage : HostedPage
     private void Grid_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         e.Handled = true;
-        if (Current is { } record) RefreshActions(record, Online(record), DateTimeOffset.UtcNow);
+        if (Current is not { } record) return;
+        if (_isGrading && !_moving && Grid.SelectedItem is DetailItem { GradeKey.Length: > 0 } row && row.GradeKey != _grading.TargetKey) ShowTarget(record, row);
+        RefreshActions(record, Online(record), DateTimeOffset.UtcNow);
     }
 
     private static DataGridRow? RowAt(object source)
@@ -667,6 +710,9 @@ public partial class AssignmentsPage : HostedPage
         RowFolderItem.IsEnabled = RowHistoryItem.IsEnabled = single;
         RowAssignItem.Visibility = record.Roster.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         RowAssignItem.IsEnabled = single;
+        string? holder = HolderOf(record, row);
+        RowReleaseItem.Visibility = holder is null ? Visibility.Collapsed : Visibility.Visible;
+        RowReleaseItem.Header = "Gỡ khỏi máy " + holder;
         RowCollectItem.IsEnabled = CollectTargets(record, online).Targets.Count > 0;
         RowRemindItem.IsEnabled = RemindTargets(record, online).Any(m => selected.Contains(m, StringComparer.OrdinalIgnoreCase));
     }

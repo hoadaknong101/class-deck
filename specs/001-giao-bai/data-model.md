@@ -228,7 +228,13 @@ Cờ `có bài mới sau khi chấm` hiện thêm khi lần nộp mới nhất c
 
 `SetReturned` nhận số `revision` lúc gửi. GV sửa điểm trong khi đang gửi thì trạng thái đúng là `changed`.
 
-**Trả thẳng về máy** (`ReturnTargets(record, allRecords, onlineMachines, roomId, now)`, hàm thuần): lần nộp mới nhất của em trong 60 phút, máy trực tuyến có `assign3`, `RoomId` trùng, không đang thi, và không có bài nào khác lớp giao cho máy đó sau lần nộp. Không đạt thì trả lý do: `too-old`, `offline`, `old-version`, `other-room`, `in-exam`, `other-class`, `no-submission`.
+**Trả thẳng về máy** (`ReturnTargets(record, allRecords, onlineMachines, roomId, now)`, hàm thuần): lần nộp mới nhất của em trong 60 phút, máy trực tuyến có `assign3`, `RoomId` trùng, không đang thi, và không có bài nào khác lớp giao cho máy đó sau lần nộp. Không đạt thì trả lý do: `too-old`, `offline`, `old-version`, `other-room`, `in-exam`, `other-class`, `seat-changed`, `no-submission`.
+
+`seat-changed`: từ ba em trở lên nộp lần cuối ở cùng một máy thì chỉ hai em nộp sau cùng được trả thẳng, vì em nộp trước chắc đã đổi chỗ.
+
+**Giữ kết quả cũ khi có bài mới** (`KeepGrade`): GV đã xem bài mới và không đổi điểm thì gắn kết quả với lần nộp mới nhất, không tăng `Revision`. Không có thao tác này thì cờ "có bài mới" hiện mãi, vì lưu lại giá trị cũ không ghi gì.
+
+**Dòng ngoài danh sách** dùng khóa `nop:` của lần nộp đã chấm gần nhất, nên em nộp lại thì điểm còn. Gán bài đó cho HS thì kết quả chuyển sang khóa `hs:` của các em, trừ em đã có kết quả riêng.
 
 **Phiên nhận theo tên** chỉ nằm trong bộ nhớ (`ReturnSession`): id bài, máy nào giữ những số thứ tự nào. Đóng Console thì phiên kết thúc.
 

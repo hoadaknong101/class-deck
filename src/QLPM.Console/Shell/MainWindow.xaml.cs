@@ -63,6 +63,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     private readonly AuditLog _audit;
     private readonly QLPM.Core.Classroom.AssignmentBook _assignments;
     private readonly AssignmentDispatcher _assignmentSender;
+    private readonly ReturnDispatcher _assignmentReturns;
     /// <summary>Báo hết giờ nộp bài, chạy dù đang mở trang nào.</summary>
     private readonly DispatcherTimer _dueTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     private readonly QLPM.Core.Classroom.QuizBook _quizzes;
@@ -146,6 +147,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
             Dispatcher.BeginInvoke(() => _logger.LogWarning("Không đọc được {Count} file bài đã giao, danh sách Giao bài thiếu các bài này: {Files}",
                 _assignments.BrokenFiles.Count, string.Join(", ", _assignments.BrokenFiles)));
         _assignmentSender = new AssignmentDispatcher(_assignments, () => _server, _audit, _logger);
+        _assignmentReturns = new ReturnDispatcher(_assignments, () => _server, _audit, _logger);
         _assignmentSender.MachineReport += (machine, text) => Dispatcher.BeginInvoke(() =>
         {
             if (_rowsByMachine.TryGetValue(machine, out var row)) row.LastResult = text;
@@ -349,6 +351,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         };
         server.CollectReportHandler = _assignmentSender.OnCollectFailed;
         server.AssignmentNamesHandler = _assignmentSender.OnNames;
+        server.ResultAckHandler = _assignmentReturns.OnAck;
+        server.ReturnPickHandler = _assignmentReturns.OnPickAsync;
         try
         {
             server.Start();
@@ -1266,7 +1270,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     private void Give_Click(object sender, RoutedEventArgs e)
     {
         if (SelectPage("give")) return;
-        OpenPage("give", "Giao bài", Wpf.Ui.Controls.SymbolRegular.BookOpen24, new AssignmentsPage(_assignments, _assignmentSender, this, _logger));
+        OpenPage("give", "Giao bài", Wpf.Ui.Controls.SymbolRegular.BookOpen24, new AssignmentsPage(_assignments, _assignmentSender, _assignmentReturns, this, _logger));
     }
 
     public string? CurrentRoomId => _server is null ? null : _settings.RoomId;
@@ -1274,6 +1278,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     public string DefaultClassName => _settings.ClassName;
 
     public string DefaultTitle => string.IsNullOrWhiteSpace(_settings.AssignmentCode) ? $"Bài {DateTime.Now:dd/MM HH'h'mm}" : _settings.AssignmentCode.Trim();
+
+    public bool IsInExam(string machine) => _quizzes.All.Any(q => q.StoppedAt is null && !q.InLobby
+        && q.Machines.Contains(machine, StringComparer.OrdinalIgnoreCase) && !(q.Results.TryGetValue(machine, out var r) && r.Final));
 
     /// <summary>Báo hết giờ cho máy chưa nộp. Bỏ máy đang thi: thông báo sẽ che đề và bị tính là rời màn hình thi.</summary>
     private async void DueTimer_Tick(object? sender, EventArgs e)
@@ -1284,9 +1291,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
             var online = OnlineMachines();
             await _assignmentSender.SyncMachinesAsync(_settings.RoomId, online);
             if (online.Count == 0) return;
-            var exams = _quizzes.All.Where(q => q.StoppedAt is null && !q.InLobby).ToList();
-            await _assignmentSender.NotifyDueAsync(_settings.RoomId, online.Where(m => !exams.Any(q =>
-                q.Machines.Contains(m, StringComparer.OrdinalIgnoreCase) && !(q.Results.TryGetValue(m, out var r) && r.Final))).ToList());
+            var free = online.Where(m => !IsInExam(m)).ToList();
+            await _assignmentSender.NotifyDueAsync(_settings.RoomId, free);
+            await _assignmentReturns.InviteAsync(free);
         }
         catch (Exception ex) { _logger.LogWarning("Không gửi được thông báo hết giờ nộp bài: {Error}", ex.Message); }
     }

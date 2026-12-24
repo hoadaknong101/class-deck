@@ -259,6 +259,8 @@ Mọi lệnh vẫn là lệnh ký (mục 4). File đi theo gói `blob` như M3, 
 |---|---|---|
 | `assignment.give` | `AssignmentArgs { id, title, instructions?, files[{transferId, name, size, sha256}], due?, maxSubmitMB=50, className?, roster?[{no, name}], reportNames=false }` | Kiểm SHA-256, kiểm đủ mọi file rồi mới chép vào `C:\QLPM\Bài tập\<tên bài> (<6 ký tự id>)`, hiện cửa sổ bài mới. Nhận lại cùng `id` thì dùng thư mục cũ: file còn nguyên không chép thêm, file HS đã sửa giữ nguyên và bản gốc thêm dưới tên "(2)". Một file sai thì không file nào vào thư mục. |
 | `assignment.collect` | `CollectArgs { assignmentId, report=false }` | Nén cả thư mục bài thành `.zip` và nộp (`collected: true`). Có `report` mà không gửi được bài thì gửi `collect-report`. |
+| `assignment.return-open` | `ReturnOpenArgs { assignmentId, title, className?, roster[{no, name}] }` | Mời chọn tên để xem kết quả. `roster` chỉ gồm các em đã có kết quả, không kèm điểm. Chỉ gửi tới máy có khả năng `assign3`. |
+| `assignment.return-close` | `ReturnCloseArgs { assignmentId }` | Dừng nhận theo tên. |
 | `assignment.update` | `AssignmentUpdateArgs { id, due?, closed }` | Đổi hạn và trạng thái nhận bài trên máy HS, chỉ để hiển thị. Chỉ gửi tới máy có khả năng `assign2`. |
 | `quiz.start` | `QuizStartArgs { id, title, questions[{id, text, choices, multiple, points}], mode: exam\|poll, durationMinutes, shuffleQuestions, shuffleChoices, showScore }` | Mở cửa sổ làm bài. **Đề không có đáp án**; đáp án chỉ ở máy GV. |
 | `quiz.stop` | `QuizStopArgs { id }` | Nộp ngay phần đã làm và đóng cửa sổ. |
@@ -282,6 +284,9 @@ Mọi lệnh vẫn là lệnh ký (mục 4). File đi theo gói `blob` như M3, 
 - **Bài GV thu** đứng tên các em đã chọn tên trên máy mà chưa nộp; đều nộp rồi thì đứng tên tất cả.
 - **Khả năng `assign2`** trong `hello.caps`: Agent hiểu `assignment.update`. Console gửi lệnh này sau khi đóng, mở lại, đặt hạn, và một lần khi máy vào lại phòng (cho các bài giao trong 24 giờ), để máy vừa mất mạng không giữ trạng thái đóng cũ.
 - **Giao tiếp**: gửi lại `assignment.give` cùng `id` cho máy trực tuyến chưa nhận được hoặc mới vào phòng. Không gửi lại máy đã nhận.
+- **Trả bài đã chấm** (khả năng `assign3`): kết quả đi bằng thông điệp thường, không bằng lệnh ký, vì lệnh ký ghi nguyên nội dung vào nhật ký. Console gửi file đã chữa bằng `blob` rồi `assignment-result { deliveryId, assignmentId, title, className?, items[1..2]{names[1..2], score?, comment?, files[≤5]} }`. Agent kiểm giới hạn, kích thước, SHA-256 rồi trả `assignment-result-ack { deliveryId, ok, error? }`. Quá 60 giây không trả lời là lỗi `timeout`. Máy chưa có `assign3` không nhận gói nào.
+- **Nhận kết quả theo tên**: Agent gửi `return-pick { assignmentId, nos[≤2] }` (rỗng là bỏ chọn), Console trả `return-state { assignmentId, mine, taken, error? }` với mã `closed`, `taken`, `not-in-roster`, `too-many`, `send-failed`. Mỗi tên chỉ ở một máy. `return-pick` và `assignment-result-ack` nằm sau bước kiểm máy đã duyệt. Phiên nằm trong bộ nhớ Console, đóng Console thì hết.
+- **Trên máy HS** điểm và nhận xét chỉ ở trong bộ nhớ. File đã chữa nằm ở thư mục tạm `QLPM-results`, xóa khi đóng cửa sổ, khi có kết quả khác và khi Agent khởi động.
 - **Đóng nhận bài**: Console từ chối bài tự nộp bằng mã `assignment-closed` (máy chưa có `assign2` thì nhận `unknown-assignment`, để hiện đúng câu "giáo viên không còn nhận bài này"), nhưng vẫn nhận bài GV thu nếu đã gửi `assignment.collect` cho máy đó trong 10 phút gần nhất. Bài bật tự đóng thì đóng sau hạn 30 giây, theo giờ máy GV.
 - **Hết giờ**: Console gửi `message.show` tới máy đã nhận mà chưa nộp, mỗi hạn một lần, bỏ máy đang thi. Nộp sau hạn được đánh dấu nộp muộn theo giờ máy GV nhận.
 

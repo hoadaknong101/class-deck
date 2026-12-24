@@ -111,7 +111,7 @@ internal sealed class PickNameWindow : Wpf.Ui.Controls.FluentWindow
     }
 
     /// <summary>Bỏ dấu để em gõ không dấu vẫn tìm được.</summary>
-    private static string Plain(string text)
+    internal static string Plain(string text)
     {
         var sb = new StringBuilder();
         foreach (char c in QuizNames.Key(text).Normalize(NormalizationForm.FormD))

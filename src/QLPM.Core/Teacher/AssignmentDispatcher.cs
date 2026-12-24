@@ -233,6 +233,35 @@ public sealed class AssignmentDispatcher(AssignmentBook book, Func<TeacherServer
         return error;
     }
 
+    // ───────────── Chấm: nhật ký ghi điểm cũ và mới, không ghi nội dung nhận xét ─────────────
+
+    public string? SetGrade(string id, string key, decimal? score, string? comment) => Grade(id, key, () => book.SetGrade(id, key, score, comment));
+
+    public string? SplitGrade(string id, string key, bool split) => Grade(id, key, () => book.SplitGrade(id, key, split));
+
+    public string? AddGradedFiles(string id, string key, IReadOnlyList<(string Path, string Name)> files) => Grade(id, key, () => book.AddGradedFiles(id, key, files));
+
+    public string? RemoveGradedFile(string id, string key, string fileId) => Grade(id, key, () => book.RemoveGradedFile(id, key, fileId));
+
+    private string? Grade(string id, string key, Func<string?> change)
+    {
+        var before = book.Get(id)?.Grades ?? [];
+        if (change() is { } error) return error;
+        foreach (var now in book.Get(id)?.Grades ?? []) // bạn nộp chung cũng được chấm theo
+        {
+            var old = before.FirstOrDefault(g => g.Key == now.Key);
+            if (old?.Revision != now.Revision) Log(now.Key, old, now);
+        }
+        foreach (var gone in before.Where(g => book.Get(id)?.Grade(g.Key) is null)) Log(gone.Key, gone, null);
+        return null;
+
+        void Log(string k, AssignmentGrade? old, AssignmentGrade? now) => audit.Append("assignment.grade", new
+        {
+            id, key = k, old = old?.Score, @new = now?.Score, commentChanged = old?.Comment != now?.Comment,
+            filesChanged = !(old?.Files ?? []).Select(f => f.TransferId).SequenceEqual((now?.Files ?? []).Select(f => f.TransferId)),
+        });
+    }
+
     public string? Delete(string id)
     {
         if (GivingId == id) return "giving";

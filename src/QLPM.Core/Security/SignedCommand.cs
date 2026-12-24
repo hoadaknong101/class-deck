@@ -62,6 +62,10 @@ public static class CommandTypes
     public const string AssignmentCollect = "assignment.collect";
     /// <summary>Báo hạn mới, đóng hoặc mở lại nhận bài. Chỉ gửi tới máy có <see cref="AgentCaps.Assignments2"/>. Args: <see cref="Classroom.AssignmentUpdateArgs"/>.</summary>
     public const string AssignmentUpdate = "assignment.update";
+    /// <summary>Mời chọn tên để xem kết quả bài đã chấm. Chỉ gửi tới máy có <see cref="AgentCaps.Assignments3"/>. Args: <see cref="Classroom.ReturnOpenArgs"/>.</summary>
+    public const string AssignmentReturnOpen = "assignment.return-open";
+    /// <summary>Dừng nhận theo tên. Args: <see cref="Classroom.ReturnCloseArgs"/>.</summary>
+    public const string AssignmentReturnClose = "assignment.return-close";
     /// <summary>Mở bài thi / bình chọn trên máy HS. Args: <see cref="Classroom.QuizStartArgs"/> (không có đáp án).</summary>
     public const string QuizStart = "quiz.start";
     /// <summary>Kết thúc: máy HS nộp ngay câu trả lời hiện có. Args: <see cref="Classroom.QuizStopArgs"/>.</summary>

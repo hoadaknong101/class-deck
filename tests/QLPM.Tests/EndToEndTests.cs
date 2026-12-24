@@ -59,7 +59,7 @@ public class EndToEndTests : IAsyncLifetime
         DiscoveryPort = _server.DiscoveryPort,
     };
 
-    private AgentClient StartAgent(StudentConfig config, string machine = "PC01", CancellationToken? ct = null)
+    private AgentClient StartAgent(StudentConfig config, string machine = "PC01", CancellationToken? ct = null, IReadOnlyList<string>? caps = null)
     {
         var agent = new AgentClient(new AgentOptions
         {
@@ -71,6 +71,8 @@ public class EndToEndTests : IAsyncLifetime
             DiscoveryTargets = [new IPEndPoint(IPAddress.Loopback, _server.DiscoveryPort)],
             DiscoveryBindAddress = IPAddress.Loopback,
             AssignmentRoot = _dir.File("bai-tap-" + machine),
+            ResultRoot = _dir.File("ket-qua-" + machine),
+            Caps = caps,
             LessonRoot = _dir.File("lessons-" + machine),
             TeacherFilesRoot = _dir.File("tep-gv-" + machine),
         }, Log.Null);
@@ -582,6 +584,174 @@ public class EndToEndTests : IAsyncLifetime
         Assert.True(again.SetAssignmentNames(old.Id, [an]));
         await Task.Delay(500);
         Assert.DoesNotContain(names, m => m.AssignmentId == old.Id);
+    }
+
+    // ───────────── Giao bài đợt D: trả bài ─────────────
+
+    private static readonly string[] ReturnClass = ["Lê An", "Trần Bình", "Phạm Chi"];
+
+    private ReturnDispatcher OpenReturns(QLPM.Core.Classroom.AssignmentBook book, TimeSpan? timeout = null)
+    {
+        var returns = new ReturnDispatcher(book, () => _server, _audit, Log.Null) { AckTimeout = timeout ?? TimeSpan.FromSeconds(10) };
+        _server.ResultAckHandler = returns.OnAck;
+        _server.ReturnPickHandler = returns.OnPickAsync;
+        return returns;
+    }
+
+    /// <summary>Bài của lớp ba em, đã giao tới các máy.</summary>
+    private async Task<string> GiveToClass(QLPM.Core.Classroom.AssignmentBook book, AssignmentDispatcher dispatcher, params string[] machines)
+    {
+        string id = StreamIds.New();
+        book.Add(new QLPM.Core.Classroom.AssignmentArgs(id, "Bài chấm", null, []), machines, "10A1", Room,
+            roster: QLPM.Core.Classroom.AssignmentRoster.Snapshot(ReturnClass.Select(n => new QLPM.Core.Classroom.ClassStudent { FullName = n })));
+        await dispatcher.GiveAsync(id, machines, resend: false);
+        return id;
+    }
+
+    private async Task SubmitAs(AgentClient agent, string id, params int[] nos)
+    {
+        string work = _dir.File(StreamIds.New());
+        File.WriteAllText(work, "bài làm " + string.Join(",", nos));
+        var outcome = await agent.SubmitAsync(id, nos.Select(n => new QLPM.Core.Classroom.Submitter(ReturnClass[n - 1], n)).ToList(), [work], CancellationToken.None);
+        Assert.True(outcome.Ok, outcome.Error);
+    }
+
+    private IReadOnlyList<QLPM.Core.Classroom.ReturnPlan> Plan(QLPM.Core.Classroom.AssignmentBook book, string id) => QLPM.Core.Classroom.AssignmentReturns.Plan(book.Get(id)!, book.All,
+        _server.Students.Where(s => s.Online).ToDictionary(s => s.MachineName, s => new QLPM.Core.Classroom.ReturnMachine(s.Supports(AgentCaps.Assignments3))), Room, DateTimeOffset.UtcNow);
+
+    [Fact]
+    public async Task Results_Go_Only_To_The_Machine_That_Submitted()
+    {
+        var (book, dispatcher) = OpenBook();
+        var returns = OpenReturns(book);
+        var first = StartAgent(Config());
+        var second = StartAgent(Config(), "PC02");
+        var old = StartAgent(Config(), "PC03", caps: [AgentCaps.QuizLobby]);
+        ConcurrentQueue<ReceivedResult> atFirst = new(), atSecond = new(), atOld = new();
+        first.ResultReceived += atFirst.Enqueue;
+        second.ResultReceived += atSecond.Enqueue;
+        old.ResultReceived += atOld.Enqueue;
+        await Connected(3);
+        string id = await GiveToClass(book, dispatcher, "PC01", "PC02", "PC03");
+        await SubmitAs(first, id, 1, 2); // An và Bình nộp chung
+        await SubmitAs(old, id, 3);
+
+        string marked = _dir.File("chua.txt");
+        File.WriteAllText(marked, "NOI-DUNG-FILE-CHUA");
+        Assert.Null(dispatcher.SetGrade(id, "hs:1", 8.5m, "NHAN-XET-THU"));
+        Assert.Null(dispatcher.AddGradedFiles(id, "hs:1", [(marked, "bài đã chữa.txt")]));
+        Assert.Null(dispatcher.SetGrade(id, "hs:3", 7, "NHAN-XET-THU"));
+        await Task.Delay(300);
+        Assert.True(atFirst.IsEmpty && atSecond.IsEmpty && atOld.IsEmpty); // chấm xong mà chưa trả thì không máy nào nhận gì
+
+        var plans = Plan(book, id);
+        Assert.Equal("old-version", plans.Single(p => p.Target.No == 3).Reason);
+        Assert.Equal(2, await returns.ReturnAsync(id, plans));
+        var result = Assert.Single(atFirst);
+        var item = Assert.Single(result.Message.Items); // cùng kết quả thì một mục hai tên
+        Assert.Equal(["Lê An", "Trần Bình"], item.Names);
+        Assert.Equal((8.5m, "NHAN-XET-THU"), (item.Score!.Value, item.Comment));
+        Assert.Equal("NOI-DUNG-FILE-CHUA", File.ReadAllText(result.Paths[0][0]));
+        Assert.True(atSecond.IsEmpty && atOld.IsEmpty);
+        Assert.Equal(3, _server.Students.Count(s => s.Online)); // máy bản cũ không bị ngắt
+        foreach (int no in new[] { 1, 2 })
+            Assert.Equal("returned", QLPM.Core.Classroom.AssignmentGrading.StateOf(QLPM.Core.Classroom.AssignmentGrading.Targets(book.Get(id)!, DateTimeOffset.UtcNow).Single(t => t.No == no)));
+
+        // Đóng cửa sổ, hoặc Agent khởi động lại: không còn gì trên đĩa máy HS
+        first.ClearResults();
+        foreach (string dir in new[] { "bai-tap-PC01", "ket-qua-PC01" }.Select(_dir.File).Where(Directory.Exists))
+            foreach (string file in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories))
+            {
+                string text = File.ReadAllText(file);
+                Assert.DoesNotContain("NHAN-XET-THU", text);
+                Assert.DoesNotContain("NOI-DUNG-FILE-CHUA", text);
+            }
+        string audit = SharedFile.ReadAllText(_dir.File("audit.jsonl"));
+        Assert.Contains("assignment.grade", audit);
+        Assert.Contains("assignment.return", audit);
+        Assert.DoesNotContain("NHAN-XET-THU", audit);
+        Assert.DoesNotContain("NHAN-XET-THU", System.Text.RegularExpressions.Regex.Unescape(audit.Replace("\\", "")));
+    }
+
+    [Fact]
+    public async Task Failed_And_Edited_Returns_Are_Marked()
+    {
+        var (book, dispatcher) = OpenBook();
+        var returns = OpenReturns(book, TimeSpan.FromMilliseconds(600));
+        var agent = StartAgent(Config());
+        await Connected();
+        string id = await GiveToClass(book, dispatcher, "PC01");
+        await SubmitAs(agent, id, 1);
+        dispatcher.SetGrade(id, "hs:1", 6, null);
+        string State() => QLPM.Core.Classroom.AssignmentGrading.StateOf(QLPM.Core.Classroom.AssignmentGrading.Targets(book.Get(id)!, DateTimeOffset.UtcNow).Single(t => t.No == 1));
+
+        _server.ResultAckHandler = (_, _) => { }; // máy không trả lời
+        Assert.Equal(0, await returns.ReturnAsync(id, Plan(book, id)));
+        Assert.Equal("timeout", book.Get(id)!.Grade("hs:1")!.ReturnError);
+        _server.ResultAckHandler = (machine, ack) => returns.OnAck(machine, ack with { Ok = false, Error = "hash-mismatch" });
+        await returns.ReturnAsync(id, Plan(book, id));
+        Assert.Equal("hash-mismatch", book.Get(id)!.Grade("hs:1")!.ReturnError);
+        Assert.Equal("return-failed", State());
+
+        // GV sửa điểm đúng lúc đang gửi
+        _server.ResultAckHandler = (machine, ack) => { dispatcher.SetGrade(id, "hs:1", 9, null); returns.OnAck("PC99", ack); returns.OnAck(machine, ack); };
+        Assert.Equal(1, await returns.ReturnAsync(id, Plan(book, id)));
+        Assert.Equal("changed", State());
+        _server.ResultAckHandler = returns.OnAck;
+        Assert.Equal(1, await returns.ReturnAsync(id, Plan(book, id)));
+        Assert.Equal("returned", State());
+        Assert.Empty(Plan(book, id));
+    }
+
+    [Fact]
+    public async Task Pick_By_Name_Gives_Each_Student_One_Machine()
+    {
+        var (book, dispatcher) = OpenBook();
+        var returns = OpenReturns(book);
+        var first = StartAgent(Config());
+        await Connected();
+        string id = await GiveToClass(book, dispatcher, "PC01");
+        dispatcher.SetGrade(id, "hs:1", 8, null);
+        dispatcher.SetGrade(id, "hs:2", 5, null);
+        ConcurrentQueue<ReceivedResult> atFirst = new(), atSecond = new();
+        ConcurrentQueue<QLPM.Core.Classroom.ReturnStateMessage> states = new();
+        QLPM.Core.Classroom.ReturnOpenArgs? offer = null;
+        string? closed = null;
+        first.ResultReceived += atFirst.Enqueue;
+        Assert.Null(await returns.OpenAsync(id, ["PC01"]));
+
+        // Máy vào phòng khi đang mở thì được mời ngay
+        var second = StartAgent(Config(), "PC02");
+        second.ResultReceived += atSecond.Enqueue;
+        second.ReturnOpened += o => offer = o;
+        second.ReturnStateChanged += states.Enqueue;
+        second.ReturnClosed += x => closed = x;
+        await Connected(2);
+        await returns.InviteAsync(["PC01", "PC02"]);
+        Assert.Equal([1, 2], offer!.Roster.Select(r => r.No)); // em chưa chấm không có trong danh sách
+
+        Assert.True(first.PickReturn(id, [1]));
+        await Wait.UntilAsync(() => !atFirst.IsEmpty, TimeSpan.FromSeconds(10), "PC01 nhận kết quả của An");
+        Assert.Equal(["Lê An"], Assert.Single(atFirst).Message.Items.Single().Names);
+        Assert.True(atSecond.IsEmpty);
+        await Wait.UntilAsync(() => states.Any(s => s.Taken.SequenceEqual([1])), TimeSpan.FromSeconds(10), "PC02 biết An đang xem ở máy khác");
+        second.PickReturn(id, [1]);
+        await Wait.UntilAsync(() => states.Any(s => s.Error == "taken"), TimeSpan.FromSeconds(10), "PC02 bị từ chối");
+        second.PickReturn(id, [3]);
+        await Wait.UntilAsync(() => states.Any(s => s.Error == "not-in-roster"), TimeSpan.FromSeconds(10), "tên chưa có kết quả");
+        Assert.True(atSecond.IsEmpty);
+
+        await returns.ReleaseAsync("PC01"); // GV gỡ lượt chọn nhầm
+        second.PickReturn(id, [1, 2]);
+        await Wait.UntilAsync(() => !atSecond.IsEmpty, TimeSpan.FromSeconds(10), "PC02 nhận kết quả hai em");
+        Assert.Equal(2, Assert.Single(atSecond).Message.Items.Count); // khác điểm thì hai mục có tên riêng
+        Assert.Equal("PC02", returns.Session!.Holders[1]);
+
+        await returns.CloseAsync();
+        await Wait.UntilAsync(() => closed == id, TimeSpan.FromSeconds(10), "máy HS đóng danh sách tên");
+        second.PickReturn(id, [2]);
+        await Wait.UntilAsync(() => states.Any(s => s.Error == "closed"), TimeSpan.FromSeconds(10), "đã dừng nhận theo tên");
+        Assert.Single(atSecond);
     }
 
     [Fact]

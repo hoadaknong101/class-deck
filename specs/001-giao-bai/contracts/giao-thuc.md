@@ -198,6 +198,7 @@ sequenceDiagram
 - Console kiểm: phiên đang mở, máy đã duyệt và nằm trong số máy được mời, tối đa hai số, số có trong `Roster` đã gửi. Mã từ chối: `closed`, `taken`, `not-in-roster`, `too-many`.
 - GV gỡ lượt chọn: Console gửi `return-state` với `Mine` rỗng. Agent đóng cửa sổ kết quả và quay về danh sách tên.
 - Máy vào phòng khi phiên đang mở, hoặc mất kết nối rồi vào lại, thì được gửi lại `return-open` và `return-state`.
+- Chọn được tên mà không gửi được kết quả thì Console gửi thêm `return-state` với `error=send-failed`, để em bấm lại.
 - Mất kết nối không tự nhả tên, vì máy có thể vẫn đang hiện kết quả.
 
 **Kiểm ở Agent:** `Items` quá 2, `Names` quá 2, điểm ngoài 0 đến 10, nhận xét quá 2000 ký tự, quá 5 file hoặc 50 MB thì bỏ gói và trả ack `bad-args`. Tên file kiểm như file giao bài.

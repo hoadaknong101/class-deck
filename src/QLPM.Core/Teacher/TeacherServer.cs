@@ -65,6 +65,12 @@ public sealed class TeacherServer : IAsyncDisposable
     /// <summary>HS chọn tên cho một bài.</summary>
     public Action<string, Classroom.AssignmentNamesMessage>? AssignmentNamesHandler { get; set; }
 
+    /// <summary>Máy HS đã nhận (hoặc không nhận được) kết quả chấm.</summary>
+    public Action<string, Classroom.AssignmentResultAckMessage>? ResultAckHandler { get; set; }
+
+    /// <summary>HS chọn tên để xem kết quả.</summary>
+    public Func<string, Classroom.ReturnPickMessage, Task>? ReturnPickHandler { get; set; }
+
     /// <summary>Ghi câu trả lời bài thi/bình chọn; trả ack để gửi lại máy HS (null: không trả lời, vd. lưu tạm).</summary>
     public Func<string, Classroom.QuizAnswerMessage, Classroom.QuizAckMessage?>? QuizHandler { get; set; }
 
@@ -199,6 +205,13 @@ public sealed class TeacherServer : IAsyncDisposable
             return false;
         }
     }
+
+    /// <summary>Máy đang kết nối và được phép nhận dữ liệu của lớp.</summary>
+    public bool IsApproved(string machineName) => _sessions.TryGetValue(machineName, out var session) && IsAuthorized(session);
+
+    /// <summary>Gửi một gói riêng cho một máy đã duyệt. False: không kết nối, chưa duyệt hoặc mất mạng.</summary>
+    public async Task<bool> SendPrivateAsync(string machineName, Message message, CancellationToken ct = default) =>
+        IsApproved(machineName) && await SendToManyAsync([machineName], message, ct).ConfigureAwait(false) == 1;
 
     /// <summary>Gửi cùng một gói tới nhiều máy song song (khung chiếu màn hình). Trả số máy gửi được.</summary>
     public async Task<int> SendToManyAsync(IEnumerable<string> machineNames, Message message, CancellationToken ct = default)
@@ -474,7 +487,7 @@ public sealed class TeacherServer : IAsyncDisposable
             // Máy chưa được duyệt / chưa xác thực: chỉ giữ kết nối, bỏ mọi dữ liệu gửi lên.
             if (message is Classroom.SubmitMessage or Classroom.QuizAnswerMessage or Classroom.LessonReportMessage or BlobChunkMessage
                     or Classroom.ExamEventMessage or Classroom.QuizJoinMessage or Classroom.CollectReportMessage
-                    or Classroom.AssignmentNamesMessage
+                    or Classroom.AssignmentNamesMessage or Classroom.AssignmentResultAckMessage or Classroom.ReturnPickMessage
                 && !IsAuthorized(session))
             {
                 if (message is Classroom.SubmitMessage s)
@@ -524,6 +537,17 @@ public sealed class TeacherServer : IAsyncDisposable
                     break;
                 case Classroom.SubmitMessage submit:
                     _ = Task.Run(() => HandleSubmitAsync(session, submit), CancellationToken.None);
+                    break;
+                case Classroom.AssignmentResultAckMessage resultAck:
+                    ResultAckHandler?.Invoke(session.MachineName, resultAck);
+                    break;
+                case Classroom.ReturnPickMessage pick:
+                    // Trả kết quả phải chờ máy này xác nhận, nên không được chạy trên vòng nhận
+                    _ = Task.Run(async () =>
+                    {
+                        try { if (ReturnPickHandler is { } handler) await handler(session.MachineName, pick).ConfigureAwait(false); }
+                        catch (Exception ex) { _log.LogError("{Machine}: xử lý chọn tên nhận bài lỗi: {Error}", session.MachineName, ex.Message); }
+                    }, CancellationToken.None);
                     break;
                 case Classroom.AssignmentNamesMessage names:
                     AssignmentNamesHandler?.Invoke(session.MachineName, names);

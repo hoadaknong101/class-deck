@@ -57,7 +57,9 @@ public sealed class DetailItem(string key) : LiveItem
 {
     private sealed record Data(int Order, string Machine, bool Off, string Number, string Student, string With, string Code, string Status, AssignmentGroups Groups,
         SubmissionRecord? Last, string Time);
+    private sealed record GradeData(string Key, decimal? Score, string State, string Text);
     private Data _data = new(0, "", false, "", "", "", "", "", AssignmentGroups.None, null, "");
+    private GradeData _grade = new("", null, AssignmentGrading.Ungraded, "");
 
     /// <summary>Tên máy, hoặc khóa của em. Dòng giữ nguyên đối tượng khi bảng làm mới.</summary>
     public string Key { get; } = key;
@@ -74,6 +76,22 @@ public sealed class DetailItem(string key) : LiveItem
     public string Receipt => _data.Last?.Receipt ?? "";
     public AssignmentGroups Groups => _data.Groups;
     public SubmissionRecord? Last => _data.Last;
+
+    /// <summary>Khóa chấm, trống khi dòng này không chấm được (đang xem theo máy).</summary>
+    public string GradeKey => _grade.Key;
+    public decimal? Score => _grade.Score;
+    public string ScoreText => AssignmentGrading.ScoreText(_grade.Score);
+    public string GradeText => _grade.Text;
+    public string GradeState => _grade.State;
+    public bool HasNewerWork { get; private set; }
+
+    /// <param name="holder">Máy đang giữ tên em này khi nhận theo tên.</param>
+    public void UpdateGrade(GradeTarget? target, string? holder, int maxSubmitMB)
+    {
+        HasNewerWork = target?.HasNewerWork == true;
+        Set(ref _grade, target is null ? new GradeData("", null, AssignmentGrading.Ungraded, "") : new GradeData(target.Key, target.Grade?.Score, AssignmentGrading.StateOf(target),
+            AssignmentGrading.StateText(target, maxSubmitMB) + (HasNewerWork ? " · có bài mới" : "") + (holder is null ? "" : $" · đang xem ở {holder}")));
+    }
 
     public StatusTone Tone => _data.Code switch
     {

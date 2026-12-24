@@ -189,6 +189,11 @@ public sealed class AssignmentRecord
     /// <summary>Hạn đã báo hết giờ. Khác <c>Args.Due</c> thì hạn hiện hành chưa báo.</summary>
     public DateTimeOffset? DueNoticeFor { get; set; }
 
+    /// <summary>Kết quả chấm, mỗi đích chấm một bản.</summary>
+    public IReadOnlyList<AssignmentGrade> Grades { get; set; } = [];
+
+    public AssignmentGrade? Grade(string key) => Grades.FirstOrDefault(g => g.Key == key);
+
     public bool IsClosed(DateTimeOffset now) => ClosedAt is not null || (CloseAtDue && Args.Due is { } due && now > due + DueGrace);
 
     public AssignmentRecipient? Recipient(string machine) =>
@@ -197,7 +202,7 @@ public sealed class AssignmentRecord
     /// <summary>Bản sao để đưa ra ngoài sổ: luồng mạng thêm bài nộp vào bản gốc bất cứ lúc nào.</summary>
     internal AssignmentRecord Clone() => new()
     {
-        Args = Args, GivenAt = GivenAt, ClassName = ClassName, ClassId = ClassId, Roster = Roster, RoomId = RoomId, CloseAtDue = CloseAtDue, ClosedAt = ClosedAt, DueNoticeFor = DueNoticeFor,
+        Args = Args, GivenAt = GivenAt, ClassName = ClassName, ClassId = ClassId, Roster = Roster, Grades = Grades, RoomId = RoomId, CloseAtDue = CloseAtDue, ClosedAt = ClosedAt, DueNoticeFor = DueNoticeFor,
         Machines = [.. Machines], Submissions = [.. Submissions], Recipients = Recipients.Select(r => r.Clone()).ToList(),
     };
 }
@@ -404,6 +409,13 @@ public sealed class AssignmentBook
         var people = nos.Distinct().Select(no => record.Roster.FirstOrDefault(s => s.No == no)).OfType<AssignmentStudent>().Select(s => new Submitter(s.FullName, s.No)).ToList();
         if (people.Count != nos.Count || people.Count is 0 or > AssignmentRoster.MaxSubmitters) return "bad-submitters";
         record.Submissions[index] = record.Submissions[index] with { Submitters = people, StudentName = AssignmentRoster.Join(people) };
+        // Đã chấm lúc bài còn ngoài danh sách: điểm theo bài về các em, trừ em đã có điểm riêng
+        if (record.Grade(AssignmentGrading.SubmissionKey(submissionId)) is { } grade)
+        {
+            record.Grades = record.Grades.Where(g => g.Key != grade.Key).ToList();
+            foreach (var p in people)
+                if (record.Grade(AssignmentGrading.StudentKey(p.No!.Value)) is null) Put(record, grade with { Key = AssignmentGrading.StudentKey(p.No!.Value) });
+        }
         return null;
     });
 
@@ -422,6 +434,145 @@ public sealed class AssignmentBook
         // Tên có dấu cộng hay dấu phẩy từ máy bản cũ không tự tách, vì dễ tách sai
         return record.Roster.Count == 0 ? null : AssignmentRoster.Match(record.Roster, [new Submitter(message.StudentName ?? "")]);
     }
+
+    // ───────────── Chấm và trả bài ─────────────
+
+    private string GradedDir(string id) => Path.Combine(_stateDir, "graded", id);
+
+    public string GradedPath(string id, AssignmentFile file) => Path.Combine(GradedDir(id), file.TransferId + "-" + file.Name);
+
+    private static void Put(AssignmentRecord record, AssignmentGrade grade) => record.Grades = [.. record.Grades.Where(g => g.Key != grade.Key), grade];
+
+    /// <summary>
+    /// Đổi kết quả của một đích chấm. Bạn nộp chung nhận cùng kết quả, trừ khi GV chấm riêng. Giá trị không đổi thì không ghi gì.
+    /// </summary>
+    private string? ChangeGrade(string id, string key, Func<AssignmentGrade, AssignmentGrade> change)
+    {
+        bool changed = false;
+        if (Get(id) is not { } snapshot) return "unknown-assignment";
+        if (Apply(snapshot) is { } error) return error;
+        return changed ? Update(id, Apply) : null;
+
+        string? Apply(AssignmentRecord record)
+        {
+            var now = _time.GetUtcNow();
+            var target = AssignmentGrading.Targets(record, now).FirstOrDefault(t => t.Key == key);
+            if (target is null) return "unknown-target";
+            var next = change(target.Grade ?? new AssignmentGrade(key));
+            var keys = new List<string> { key };
+            if (target.Partner is { } partner && !next.Split && record.Grade(partner)?.Split != true) keys.Add(partner);
+            foreach (string k in keys)
+            {
+                var old = record.Grade(k) ?? new AssignmentGrade(k);
+                if (old.SameResult(next) && old.Split == next.Split) continue;
+                changed = true;
+                var updated = old with { Score = next.Score, Comment = next.Comment, Files = next.Files, Split = next.Split };
+                if (!old.SameResult(next))
+                    updated = updated with { Revision = old.Revision + 1, GradedAt = now, SubmissionId = AssignmentGrading.LastOf(record, k, now)?.SubmissionId, ReturnError = null };
+                if (updated is { IsEmpty: true, ReturnedRevision: 0, Split: false }) record.Grades = record.Grades.Where(g => g.Key != k).ToList();
+                else Put(record, updated);
+            }
+            return null;
+        }
+    }
+
+    /// <summary>Điểm và nhận xét. Điểm sai hoặc nhận xét quá dài thì không đổi gì.</summary>
+    public string? SetGrade(string id, string key, decimal? score, string? comment)
+    {
+        if (!AssignmentGrading.IsValidScore(score)) return "bad-score";
+        comment = string.IsNullOrWhiteSpace(comment) ? null : comment.Trim();
+        if (comment?.Length > AssignmentGrading.MaxComment) return "bad-comment";
+        return ChangeGrade(id, key, g => g with { Score = score, Comment = comment });
+    }
+
+    /// <summary>GV xem lại bài nộp mới và giữ điểm cũ: gắn kết quả với lần nộp mới nhất.</summary>
+    public string? KeepGrade(string id, string key) => Update(id, record =>
+    {
+        if (record.Grade(key) is not { } grade) return "unknown-target";
+        Put(record, grade with { SubmissionId = AssignmentGrading.LastOf(record, key, _time.GetUtcNow())?.SubmissionId });
+        return null;
+    });
+
+    /// <summary>Chấm riêng hai em nộp chung, hoặc gộp lại theo kết quả của <paramref name="key"/>.</summary>
+    public string? SplitGrade(string id, string key, bool split)
+    {
+        string? error = Update(id, record =>
+        {
+            var target = AssignmentGrading.Targets(record, _time.GetUtcNow()).FirstOrDefault(t => t.Key == key);
+            if (target?.Partner is not { } partner) return "no-partner";
+            foreach (string k in new[] { key, partner })
+            {
+                var grade = (record.Grade(k) ?? new AssignmentGrade(k)) with { Split = split };
+                if (grade is { IsEmpty: true, ReturnedRevision: 0, Split: false }) record.Grades = record.Grades.Where(g => g.Key != k).ToList();
+                else Put(record, grade);
+            }
+            return null;
+        });
+        if (error is not null || split) return error;
+        // Gộp lại: chép kết quả của em đang chọn sang bạn, không tăng số lần sửa của em đang chọn
+        return ChangeGrade(id, key, g => g);
+    }
+
+    /// <summary>Chép file đã chữa vào kho lúc GV chọn. Sai một file thì không thêm file nào.</summary>
+    public string? AddGradedFiles(string id, string key, IReadOnlyList<(string Path, string Name)> files)
+    {
+        if (Get(id) is not { } record) return "unknown-assignment";
+        var existing = AssignmentGrading.Targets(record, _time.GetUtcNow()).FirstOrDefault(t => t.Key == key)?.Grade?.Files ?? [];
+        if (existing.Count + files.Count > AssignmentGrading.MaxFiles) return "too-many-files";
+        if (existing.Sum(f => f.Size) + files.Sum(f => new FileInfo(f.Path).Length) > AssignmentGrading.MaxFileBytes) return "too-large";
+        var added = new List<AssignmentFile>();
+        string? error = null;
+        try
+        {
+            Directory.CreateDirectory(GradedDir(id));
+            foreach (var (path, name) in files)
+            {
+                var file = new AssignmentFile(StreamIds.New(), name, 0, new string('0', 64));
+                if (AssignmentLimits.ValidateFiles([.. existing, .. added, file], AssignmentGrading.MaxFileBytes, allowEmpty: false) is { } bad) { error = bad; break; }
+                string copy = GradedPath(id, file);
+                added.Add(file);
+                File.Copy(path, copy);
+                File.SetAttributes(copy, FileAttributes.Normal);
+                added[^1] = file with { Size = new FileInfo(copy).Length, Sha256 = Admin.DeployArgs.HashFile(copy) };
+            }
+            error ??= ChangeGrade(id, key, g => g with { Files = [.. g.Files, .. added] });
+        }
+        catch { Discard(); throw; }
+        if (error is not null) Discard();
+        return error;
+
+        void Discard()
+        {
+            foreach (var file in added)
+                try { File.Delete(GradedPath(id, file)); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
+    public string? RemoveGradedFile(string id, string key, string fileId)
+    {
+        var file = Get(id)?.Grade(key)?.Files.FirstOrDefault(f => f.TransferId == fileId);
+        if (file is null) return "unknown-file";
+        if (ChangeGrade(id, key, g => g with { Files = g.Files.Where(f => f.TransferId != fileId).ToList() }) is { } error) return error;
+        // Bạn nộp chung có thể còn dùng cùng bản chép
+        if (Get(id)?.Grades.Any(g => g.Files.Any(f => f.TransferId == fileId)) == false)
+            try { File.Delete(GradedPath(id, file)); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        return null;
+    }
+
+    /// <param name="revision">Bản đã gửi. GV sửa điểm trong lúc gửi thì trạng thái thành "đã sửa, chưa trả lại".</param>
+    public string? SetReturned(string id, string key, int revision, string machine) => Update(id, record =>
+    {
+        if (record.Grade(key) is not { } grade) return "unknown-target";
+        Put(record, grade with { ReturnedRevision = revision, ReturnedAt = _time.GetUtcNow(), ReturnedMachine = machine, ReturnError = null });
+        return null;
+    });
+
+    public string? SetReturnError(string id, string key, string error) => Update(id, record =>
+    {
+        if (record.Grade(key) is not { } grade) return "unknown-target";
+        Put(record, grade with { ReturnError = error });
+        return null;
+    });
 
     // ───────────── Thu bài, đóng, hạn ─────────────
 
@@ -479,7 +630,7 @@ public sealed class AssignmentBook
     public static bool InRoom(AssignmentRecord record, string? roomId) =>
         roomId is not null && (record.RoomId is null || string.Equals(record.RoomId, roomId, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>Chuyển bản ghi sang "deleted" và bỏ bản chép file kèm. Thư mục bài nộp giữ nguyên.</summary>
+    /// <summary>Chuyển bản ghi (cả điểm) và file đã chữa sang "deleted", bỏ bản chép file kèm. Thư mục bài nộp giữ nguyên.</summary>
     public string? Delete(string id)
     {
         lock (_lock)
@@ -490,6 +641,16 @@ public sealed class AssignmentBook
             Directory.CreateDirectory(deleted);
             File.Move(Path.Combine(_stateDir, id + ".json"), Path.Combine(deleted, id + ".json"), overwrite: true);
             _records.Remove(id);
+            try
+            {
+                string target = Path.Combine(deleted, "graded", id);
+                if (Directory.Exists(GradedDir(id)) && !Directory.Exists(target))
+                {
+                    Directory.CreateDirectory(Path.Combine(deleted, "graded"));
+                    Directory.Move(GradedDir(id), target);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // GV đang mở file chữa: để lại chỗ cũ, bài vẫn xóa được
         }
         DiscardFiles(id);
         Changed?.Invoke(id);

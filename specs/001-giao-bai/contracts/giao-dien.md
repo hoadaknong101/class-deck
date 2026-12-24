@@ -189,6 +189,7 @@ Lý do lỗi thu chỉ hiện cho HS như hiện nay. Không thêm cửa sổ.
 | Điểm sai | `Điểm từ 0 đến 10, tối đa hai số lẻ.` Không lưu, không sang em khác khi bấm Enter |
 | Quá cỡ file chữa | `Tối đa 5 file, tổng 50 MB.` |
 | Bài mới sau khi chấm | `Em đã nộp lại lúc HH:mm, sau khi anh/chị chấm.` |
+| Giữ điểm khi có bài mới | nút `Giữ kết quả này` dưới dòng trên |
 | Nút | `Trả bài` hoặc `Trả bài <n> em` (Primary), `Nhận theo tên` / `Dừng nhận theo tên`, trong `Thêm`: `Xuất bảng điểm…` |
 
 `Chấm riêng từng em` tắt đi khi hai em đang khác điểm thì hỏi: `Dùng điểm của <tên đang chọn> cho cả hai em?`
@@ -213,6 +214,8 @@ Nút `Trả bài <n> em`, `Nhận theo tên` (chỉ khi bài có danh sách), `H
 | Chọn tên | `Bài "<tên>" đã chấm xong. Em chọn tên mình để xem.` Danh sách tên, ô tìm, tên có máy khác giữ thì mờ và ghi `đang xem ở máy khác`. Chọn được tối đa hai tên. Nút `Xem kết quả` |
 | Che trước | `Kết quả bài "<tên>" của <tên HS>`, nút `Xem`, nút `Không phải em` (đóng, với nhận theo tên thì nhả tên) |
 | Kết quả | tên HS, `Điểm: 8,5`, nhận xét, danh sách file với nút `Lưu…`, nút `Đóng`. Không có điểm thì bỏ dòng Điểm |
+
+Đóng cửa sổ kết quả khi GV còn cho nhận theo tên thì quay về danh sách tên, để em khác dùng máy. Đóng cả danh sách tên thì mở lại từ icon khay, mục `Xem kết quả bài…`.
 
 Lỗi chọn tên: `taken`: `Tên này đang được xem ở máy khác. Nếu không phải bạn em, hãy báo thầy cô.` `closed`: `Thầy cô đã dừng nhận bài theo tên.`
 

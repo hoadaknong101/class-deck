@@ -139,21 +139,34 @@
                             <RadioButton x:Name="StatLate" Style="{StaticResource StatChoice}" Tag="Late" Checked="Stat_Checked" ToolTip="Học sinh tự nộp sau hạn"/>
                             <RadioButton x:Name="StatMissing" Style="{StaticResource StatChoice}" Tag="NotSubmitted" Checked="Stat_Checked" ToolTip="Chưa có bài nộp nào"/>
                             <RadioButton x:Name="StatError" Style="{StaticResource StatChoice}" Tag="Error" Checked="Stat_Checked" ToolTip="Máy lỗi khi giao hoặc khi thu"/>
+                            <ComboBox x:Name="GradeFilter" SelectedIndex="0" Width="230" Margin="0,0,8,6" SelectionChanged="GradeFilter_Changed" AutomationProperties.Name="Lọc theo trạng thái chấm">
+                                <ComboBoxItem Content="Mọi trạng thái chấm"/>
+                                <ComboBoxItem Content="Chưa chấm"/>
+                                <ComboBoxItem Content="Đã chấm, chưa trả"/>
+                                <ComboBoxItem Content="Đã trả"/>
+                                <ComboBoxItem Content="Có bài mới sau khi chấm"/>
+                            </ComboBox>
                         </WrapPanel>
                         <WrapPanel Margin="0,4,0,0">
                             <ui:Button x:Name="CollectButton" Style="{StaticResource PrimaryButton}" Icon="{ui:SymbolIcon ArrowDownload24}" Content="Thu bài" Click="Collect_Click"
                                        Margin="0,0,8,6" ToolTipService.ShowOnDisabled="True"/>
                             <ui:Button x:Name="RemindButton" Style="{StaticResource ActionButton}" Content="Nhắc nộp bài" Click="Remind_Click"/>
+                            <ui:Button x:Name="GradeButton" Style="{StaticResource ActionButton}" Icon="{ui:SymbolIcon CheckmarkCircle24}" Content="Chấm bài" Click="Grade_Click"
+                                       ToolTip="Mở khung ghi điểm, nhận xét, file đã chữa"/>
+                            <ui:Button x:Name="ReturnButton" Style="{StaticResource PrimaryButton}" Icon="{ui:SymbolIcon Send24}" Content="Trả bài" Click="Return_Click"
+                                       Margin="0,0,8,6" ToolTipService.ShowOnDisabled="True"/>
+                            <ui:Button x:Name="ByNameButton" Style="{StaticResource ActionButton}" Content="Nhận theo tên" Click="ByName_Click"/>
                             <ui:Button x:Name="ResendButton" Style="{StaticResource ActionButton}" Content="Giao tiếp" Click="Resend_Click"/>
                             <ui:Button x:Name="CloseButton" Style="{StaticResource ActionButton}" Content="Đóng nhận bài" Click="CloseReopen_Click"/>
                             <ui:Button Style="{StaticResource ActionButton}" Content="Mở thư mục" Click="OpenFolder_Click"
                                        ToolTip="Thư mục chứa bài nộp của cả bài"/>
                             <ui:Button x:Name="MoreButton" Style="{StaticResource ActionButton}" Icon="{ui:SymbolIcon ChevronDown24}" Content="Thêm" Click="More_Click"
-                                       ToolTip="Đặt lại hạn nộp, nhân bản, xem hướng dẫn, xóa bài">
+                                       ToolTip="Đặt lại hạn nộp, nhân bản, xuất bảng điểm, xem hướng dẫn, xóa bài">
                                 <ui:Button.ContextMenu>
                                     <ContextMenu Opened="More_Opened">
                                         <MenuItem x:Name="DueItem" Header="Đặt lại hạn nộp…" Click="Due_Click" ToolTipService.ShowOnDisabled="True"/>
                                         <MenuItem Header="Nhân bản…" Click="Duplicate_Click"/>
+                                        <MenuItem Header="Xuất bảng điểm…" Click="ExportGrades_Click"/>
                                         <MenuItem Header="Xem hướng dẫn và file kèm" Click="ShowInstructions_Click"/>
                                         <Separator/>
                                         <MenuItem Header="Xóa bài…" Click="Delete_Click"/>
@@ -163,7 +176,15 @@
                         </WrapPanel>
                         <TextBlock x:Name="NoteText" Style="{StaticResource HintText}" Margin="0,2,0,8" AutomationProperties.LiveSetting="Polite"/>
                         <TextBlock x:Name="OldAgentText" Visibility="Collapsed" Style="{StaticResource HintText}" Foreground="{DynamicResource TagWarnTextBrush}" Margin="0,0,0,8"/>
+                        <Border x:Name="ByNameBar" Visibility="Collapsed" CornerRadius="6" Padding="12,6" Margin="0,0,0,8" Background="{DynamicResource TagClassBrush}">
+                            <DockPanel>
+                                <ui:Button DockPanel.Dock="Right" Content="Dừng" Click="ByNameStop_Click" AutomationProperties.Name="Dừng nhận theo tên"/>
+                                <TextBlock x:Name="ByNameText" Foreground="{DynamicResource TagClassTextBrush}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,8,0" AutomationProperties.LiveSetting="Polite"/>
+                            </DockPanel>
+                        </Border>
                     </StackPanel>
+                    <!-- Trang hẹp thì khung chấm nằm dưới bảng -->
+                    <ContentControl x:Name="GradeHost" DockPanel.Dock="Right" Width="320" Margin="10,0,0,0" Visibility="Collapsed" Focusable="False"/>
                     <Grid>
                         <DataGrid x:Name="Grid" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False" SelectionMode="Extended"
                                   SelectionUnit="FullRow" FrozenColumnCount="1" IsSynchronizedWithCurrentItem="False" SelectionChanged="Grid_SelectionChanged" MouseDoubleClick="Grid_MouseDoubleClick"
@@ -177,6 +198,7 @@
                                     <MenuItem x:Name="RowCollectItem" Header="Thu bài" Click="Collect_Click"/>
                                     <MenuItem x:Name="RowRemindItem" Header="Nhắc nộp bài" Click="RowRemind_Click"/>
                                     <MenuItem x:Name="RowAssignItem" Header="Gán cho học sinh…" Click="RowAssign_Click"/>
+                                    <MenuItem x:Name="RowReleaseItem" Header="Gỡ khỏi máy" Click="RowRelease_Click"/>
                                 </ContextMenu>
                             </DataGrid.ContextMenu>
                             <DataGrid.Columns>
@@ -192,6 +214,8 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
+                                <DataGridTextColumn x:Name="ScoreColumn" Header="Điểm" Binding="{Binding ScoreText}" Width="70" MinWidth="60" SortMemberPath="Score"/>
+                                <DataGridTextColumn x:Name="GradeColumn" Header="Chấm" Binding="{Binding GradeText}" Width="150" MinWidth="110" ElementStyle="{StaticResource TrimmedCell}"/>
                                 <DataGridTextColumn Header="Lúc" Binding="{Binding Time}" Width="80" MinWidth="70" SortMemberPath="ReceivedAt"/>
                                 <DataGridTextColumn Header="File" Binding="{Binding Files}" Width="*" MinWidth="120" ElementStyle="{StaticResource TrimmedCell}"/>
                                 <DataGridTextColumn Header="Mã kiểm tra" Binding="{Binding Receipt}" Width="130" MinWidth="110" ElementStyle="{StaticResource TrimmedCell}"/>
