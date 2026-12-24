@@ -22,7 +22,17 @@
 
     <!-- Cửa sổ thấp thì cuộn cả trang, để danh sách lớp và bảng học sinh không bị ép mất -->
     <ScrollViewer x:Name="PageScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-    <DockPanel MinHeight="640" Height="{Binding ViewportHeight, ElementName=PageScroll}">
+    <!-- 600: thấp hơn vùng trang ở cỡ cửa sổ mặc định 1440×880 (632), nên ở đó không có thanh cuộn -->
+    <DockPanel MinHeight="600" Height="{Binding ViewportHeight, ElementName=PageScroll}">
+        <DockPanel.Style>
+            <Style TargetType="DockPanel">
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding ComputedVerticalScrollBarVisibility, ElementName=PageScroll}" Value="Visible">
+                        <Setter Property="Margin" Value="0,0,14,0"/>
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+        </DockPanel.Style>
         <!-- ═════ Thống kê ═════ -->
         <UniformGrid DockPanel.Dock="Top" Columns="5" Margin="0,0,0,10">
             <Border Style="{StaticResource SettingsCard}" Margin="0,0,10,0">
