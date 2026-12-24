@@ -135,6 +135,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         _ai = new QLPM.Console.Features.Ai.AiService(_settings, () => _settings.Save(TeacherSettings.DefaultPath),
             new QLPM.Core.Ai.AiKeyStore(QLPM.Core.Ai.AiKeyStore.DefaultPath));
         AiSettings.Attach(_ai);
+        BackupSettings.Attach(this);
         SyncQualitySettings();
         _audit = new AuditLog(Path.Combine(QlpmPaths.UserDataDir, "audit", "console-audit.jsonl"));
         if (AuditLog.Verify(_audit.FilePath) is { } broken)

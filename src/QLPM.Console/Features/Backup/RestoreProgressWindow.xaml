@@ -1,0 +1,19 @@
+<ui:FluentWindow x:Class="QLPM.Console.Features.Backup.RestoreProgressWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        Title="QLPM — Quản lý phòng máy" Width="480" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen" FontSize="15"
+        ExtendsContentIntoTitleBar="True" WindowBackdropType="Mica" WindowCornerPreference="Round">
+    <!-- Hiện lúc khởi động, trong khi thay dữ liệu. Không đóng được giữa chừng. -->
+    <DockPanel>
+        <ui:TitleBar DockPanel.Dock="Top" ShowMaximize="False" ShowMinimize="False" ShowClose="False"
+                     Title="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}"/>
+        <StackPanel Margin="20,8,20,20">
+            <TextBlock Text="Đang khôi phục dữ liệu" Style="{StaticResource CardTitle}"/>
+            <TextBlock x:Name="StageText" Margin="0,8,0,8" Text="Đang chờ QLPM đóng…" TextWrapping="Wrap"/>
+            <ProgressBar x:Name="Bar" IsIndeterminate="True" AutomationProperties.Name="Tiến độ khôi phục"/>
+            <TextBlock Margin="0,8,0,0" Style="{StaticResource HintText}" Text="Đừng tắt máy. Nếu lỡ mất điện, mở lại QLPM là làm tiếp."/>
+        </StackPanel>
+    </DockPanel>
+</ui:FluentWindow>

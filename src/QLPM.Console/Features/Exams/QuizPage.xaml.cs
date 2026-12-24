@@ -1085,8 +1085,9 @@ public partial class QuizPage : HostedPage
         var used = _book.Runs.Where(g => g[0].SaveProgress && g[0].ClassId is not null).Select(g => g[0].ClassId!).ToHashSet();
         _filling = true;
         ProgressClassBox.Items.Clear();
-        foreach (var c in _host.Classes().OrderBy(c => c.Grade, StringComparer.CurrentCulture).ThenBy(c => c.Name, StringComparer.CurrentCulture))
-            ProgressClassBox.Items.Add(new ClassItem(c, $"Lớp {c.Name}" + (used.Contains(c.Id) ? "" : " (chưa có kỳ thi)")));
+        var classes = _host.Classes();
+        foreach (var c in classes.OrderBy(c => c.Grade, StringComparer.CurrentCulture).ThenBy(c => c.Name, StringComparer.CurrentCulture))
+            ProgressClassBox.Items.Add(new ClassItem(c, $"Lớp {c.Name}" + ClassPromotion.YearSuffix(c, classes) + (used.Contains(c.Id) ? "" : " (chưa có kỳ thi)")));
         _filling = false;
         ProgressClassBox.SelectedItem = ProgressClassBox.Items.OfType<ClassItem>().FirstOrDefault(i => i.Class!.Id == (keep ?? Current?.ClassId ?? Class?.Id))
                                         ?? ProgressClassBox.Items.OfType<ClassItem>().FirstOrDefault(i => used.Contains(i.Class!.Id))

@@ -158,6 +158,30 @@ public sealed class ClassBook
         return null;
     }
 
+    /// <summary>Thêm nhiều lớp mới một lần (lên lớp đầu năm): một lớp lỗi thì không thêm lớp nào. Trả lỗi hoặc null.</summary>
+    public string? AddClasses(IReadOnlyList<SchoolClass> classes)
+    {
+        var added = classes.Select(Clean).ToList();
+        lock (_lock)
+        {
+            if (_data.Classes.Count + added.Count > MaxClasses) return $"Tối đa {MaxClasses} lớp.";
+            for (int i = 0; i < added.Count; i++)
+            {
+                var c = added[i];
+                if (c.Validate() is { } error) return $"Lớp \"{c.Name}\": {error}";
+                if (_data.Classes.Any(o => o.Id == c.Id || SameClass(o, c))) return $"Đã có lớp {c.Name} năm học {c.SchoolYear}.";
+                if (added.Take(i).Any(o => o.Id == c.Id || SameClass(o, c))) return $"Có hai lớp mới cùng tên {c.Name}.";
+                c.UpdatedAt = _time.GetUtcNow();
+            }
+            int before = _data.Classes.Count;
+            _data.Classes.AddRange(added);
+            try { Save(); }
+            catch { _data.Classes.RemoveRange(before, added.Count); throw; }
+        }
+        Changed?.Invoke();
+        return null;
+    }
+
     public bool DeleteClass(string id)
     {
         lock (_lock)

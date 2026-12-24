@@ -92,7 +92,7 @@ public partial class ClassesPage : HostedPage
 
             ClassFilter.Items.Clear();
             ClassFilter.Items.Add(new ClassFilterItem(null, "Tất cả các lớp"));
-            foreach (var c in visible) ClassFilter.Items.Add(new ClassFilterItem(c.Id, $"Lớp {c.Name} ({c.Students.Count} HS)" + (Subject is null && c.Subject.Length > 0 ? " – " + c.Subject : "")));
+            foreach (var c in visible) ClassFilter.Items.Add(new ClassFilterItem(c.Id, $"Lớp {c.Name}{ClassPromotion.YearSuffix(c, visible)} ({c.Students.Count} HS)" + (Subject is null && c.Subject.Length > 0 ? " – " + c.Subject : "")));
             ClassFilter.SelectedItem = ClassFilter.Items.Cast<ClassFilterItem>().FirstOrDefault(i => i.Id == SelectedClassId) ?? ClassFilter.Items[0];
 
             var students = visible.SelectMany(c => c.Students).ToList();
@@ -274,6 +274,18 @@ public partial class ClassesPage : HostedPage
     }
 
     private static string NextYear(string year) => int.TryParse(year[..4], out int y) ? $"{y + 1}-{y + 2}" : year;
+
+    private void Promote_Click(object sender, RoutedEventArgs e)
+    {
+        if (_book.Classes.Count == 0) { Warn("Chưa có lớp nào để lên lớp. Bấm Thêm lớp hoặc Nhập từ Excel / vnEdu trước."); return; }
+        var window = new PromoteWindow(_book, Year) { Owner = OwnerWindow };
+        if (window.ShowDialog() != true) return;
+        _grade = null;
+        Reload(null);
+        YearFilter.SelectedItem = window.NewYear; // xem ngay các lớp vừa tạo
+        FluentMessageBox.Show(OwnerWindow, $"Đã tạo {window.Created} lớp năm học {window.NewYear}.\n\nLớp cũ, điểm và bài của năm trước còn nguyên. Em nào lưu ban hoặc chuyển đi thì xóa khỏi lớp mới.",
+            "Lên lớp", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
 
     private void DeleteClass_Click(object sender, RoutedEventArgs e)
     {
