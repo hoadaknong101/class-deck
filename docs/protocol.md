@@ -132,7 +132,7 @@ Chữ ký phủ đúng các byte của `body`, nên không cần chuẩn hóa JS
 5. Thời điểm hiện tại nằm trong `[issuedAt − 5', expiresAt + 5']` (cho phép lệch giờ ±5 phút), nếu không thì `not-yet-valid` hoặc `expired`.
 6. `id` chưa từng gặp, nếu đã gặp thì `replay`. Id được nhớ tới khi lệnh hết hạn; bộ nhớ đầy thì từ chối (fail-closed).
 
-`body` tối đa 2.900.000 byte (đủ cho đề có ảnh ở mức trần, mã base64 rồi vẫn vừa một frame 4 MB), quá mức là `malformed`. Bản Học sinh từ 0.3.0 về trước chỉ nhận 256 KB nên đề nhiều ảnh cần cài lại máy HS.
+`body` tối đa 2.900.000 byte (đủ cho đề có ảnh ở mức trần, mã base64 rồi vẫn vừa một frame 4 MB), quá mức là `malformed`. Bản Học sinh build trước ngày 24/12/2026 chỉ nhận 256 KB nên đề nhiều ảnh cần cài lại máy HS.
 
 Lệnh M0:
 
