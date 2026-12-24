@@ -18,6 +18,7 @@ public sealed class PasswordWindow : Wpf.Ui.Controls.FluentWindow
         _minLength = minLength;
         Title = title;
         Width = 460;
+        MinHeight = 0;
         SizeToContent = SizeToContent.Height;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ResizeMode = ResizeMode.NoResize;

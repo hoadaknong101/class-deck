@@ -58,7 +58,8 @@ Thang: **0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 24**, thêm **32** cho một ch�
 | Nhãn tới ô nhập của nó | 4 |
 | Ô nhập tới nhãn kế | 12 |
 | Hàng `CheckBox`, `RadioButton` xếp dọc | 4 đến 6 |
-| Trên hàng nút cuối hộp thoại | 12 |
+| Trên hàng nút cuối hộp thoại | 12 (hộp thông báo trên Agent: 24) |
+| Dưới hàng nút cuối hộp thoại | đúng bằng lề nội dung, không thêm: 20 trên Console, 24 trên Agent |
 
 Nhiều hộp cũ đặt lề nhãn `0,12,0,0` và để ô nhập tự chừa 4 px phía trên. Nhìn giống nhau; khi đổi sang `FieldLabel` thì bỏ 4 px ở ô nhập, nếu không sẽ thành 8.
 
@@ -102,7 +103,7 @@ Trang mẫu để đối chiếu: `Features/Classes/ClassesPage.xaml`.
 Cần cửa sổ riêng thì theo khung này:
 
 ```xml
-<ui:FluentWindow … Title="…" Width="520" SizeToContent="Height" ResizeMode="NoResize"
+<ui:FluentWindow … Title="…" Width="520" SizeToContent="Height" MinHeight="0" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" FontSize="15"
         ExtendsContentIntoTitleBar="True" WindowBackdropType="Mica" WindowCornerPreference="Round">
     <DockPanel>
@@ -120,6 +121,7 @@ Cần cửa sổ riêng thì theo khung này:
 ```
 
 - Chiều rộng hộp cố định: 480 (một, hai ô), 520, 560, 640, 760. Cửa sổ kéo được phải có `MinWidth` không quá 1040 và `MinHeight` không quá 660.
+- Luôn viết `MinHeight="0"` cạnh `SizeToContent="Height"`. Thiếu nó, hộp thấp hơn 320 px bị WPF-UI kéo lên 320 và thừa một khúc trống dưới hàng nút.
 - Hàng nút ở dưới, bên phải. Nút chính trước, `Hủy` hoặc `Đóng` sau cùng.
 - Có thay đổi thì là `Hủy`, chỉ xem thì là `Đóng`.
 - `IsDefault` chỉ đặt khi gõ Enter nhầm không gây hại. Gửi tới máy học sinh, xóa, thu bài thì không đặt.

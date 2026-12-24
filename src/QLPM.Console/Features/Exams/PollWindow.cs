@@ -30,6 +30,7 @@ public sealed class PollWindow : Wpf.Ui.Controls.FluentWindow
         _host = host;
         Title = "Bình chọn nhanh";
         Width = 560;
+        MinHeight = 0;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;

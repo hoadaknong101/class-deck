@@ -28,6 +28,7 @@ internal sealed class PickNameWindow : Wpf.Ui.Controls.FluentWindow
         _roster = roster;
         Title = title;
         Width = 460;
+        MinHeight = 0;
         SizeToContent = System.Windows.SizeToContent.Height;
         ResizeMode = System.Windows.ResizeMode.NoResize;
         WindowStartupLocation = System.Windows.WindowStartupLocation.CenterOwner;

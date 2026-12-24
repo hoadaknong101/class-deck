@@ -69,6 +69,7 @@ Code mới PHẢI theo cả ba loại sau khi đặc tả được duyệt. Code
 - **FR-031** [Andy] Cửa sổ chính rộng 1100 × 660 vẫn PHẢI dùng được hết chức năng: không nút nào bị cắt, hàng nút tự xuống dòng, vùng dài có thanh cuộn.
 - **FR-032** [Code] Cửa sổ PHẢI là `FluentWindow` có `TitleBar`, nền Mica, góc bo. Cửa sổ có chủ thì mở giữa cửa sổ chủ.
 - **FR-033** [Code] Nhóm nội dung PHẢI nằm trong thẻ (`SettingsCard`, trên Agent là `Card`). KHÔNG lồng thẻ trong thẻ.
+- **FR-034** [Andy] Cửa sổ KHÔNG ĐƯỢC thừa khoảng trống dưới hàng nút cuối: từ nút tới mép dưới chỉ là lề nội dung (24 trên Agent, 20 trên Console). Cửa sổ cao theo nội dung (`SizeToContent="Height"`) vì vậy PHẢI đặt `MinHeight="0"`, do WPF-UI đặt sẵn 320 cho mọi `FluentWindow`. Test `UiStyleTests` chặn chỗ thiếu.
 
 ### Thành phần
 

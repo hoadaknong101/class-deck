@@ -26,6 +26,7 @@ internal sealed class ReturnPickWindow : Wpf.Ui.Controls.FluentWindow
         (_args, _pick) = (args, pick);
         Title = "Xem kết quả bài";
         Width = 480;
+        MinHeight = 0;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
