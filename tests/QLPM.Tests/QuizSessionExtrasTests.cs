@@ -147,7 +147,8 @@ public class QuizSessionExtrasTests : IDisposable
     public void Review_Hides_Answers_Unless_Allowed()
     {
         var book = new QuizBook(_dir.File("q"), _time);
-        var r = Started(book, null, null, ("PC01", "Nguyễn Văn An"));
+        // không trộn đề, để so thẳng với thứ tự gốc (đề có trộn: Review_Uses_The_Order_The_Student_Saw)
+        var r = Started(book, new QuizSessionOptions(VariantModes.None), null, ("PC01", "Nguyễn Văn An"));
         Assert.Null(QuizBook.BuildReview(r, "PC01", ReviewModes.Marks)); // chưa nộp
         book.Accept("PC01", Final(r.Args.Id, 1, 1));
         var marks = QuizBook.BuildReview(r, "PC01", ReviewModes.Marks)!;
