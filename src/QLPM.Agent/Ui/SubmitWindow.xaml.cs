@@ -157,3 +157,13 @@ internal partial class SubmitWindow : Wpf.Ui.Controls.FluentWindow
         public string Label => $"{Assignment.Args.Title} (giao lúc {Assignment.ReceivedAt.ToLocalTime():HH:mm})";
     }
 }
+
+/// <summary>Tách tên file và thư mục từ đường dẫn, để em thấy tên file trước.</summary>
+internal sealed class PathPart(Func<string, string?> part) : System.Windows.Data.IValueConverter
+{
+    public static readonly PathPart Name = new(System.IO.Path.GetFileName), Folder = new(System.IO.Path.GetDirectoryName);
+
+    public object? Convert(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture) => value is string path ? part(path) : null;
+
+    public object ConvertBack(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture) => throw new NotSupportedException();
+}

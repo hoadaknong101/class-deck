@@ -235,7 +235,7 @@
                                 <DataGridTextColumn x:Name="GradeColumn" Header="Chấm" Binding="{Binding GradeText}" Width="170" MinWidth="150" ElementStyle="{StaticResource TrimmedCell}"/>
                                 <DataGridTextColumn Header="Lúc" Binding="{Binding Time}" Width="80" MinWidth="70" SortMemberPath="ReceivedAt"/>
                                 <DataGridTextColumn x:Name="FilesColumn" Header="File" Binding="{Binding Files}" Width="*" MinWidth="120" ElementStyle="{StaticResource TrimmedCell}"/>
-                                <DataGridTextColumn x:Name="ReceiptColumn" Header="Mã kiểm tra" Binding="{Binding Receipt}" Width="130" MinWidth="110" ElementStyle="{StaticResource TrimmedCell}"/>
+                                <DataGridTextColumn x:Name="ReceiptColumn" Header="Mã kiểm tra" Binding="{Binding Receipt}" Width="150" MinWidth="150" ElementStyle="{StaticResource TrimmedCell}"/>
                             </DataGrid.Columns>
                         </DataGrid>
                         <TextBlock x:Name="NoRowsText" Text="Không có máy nào trong nhóm này." Style="{StaticResource HintText}" HorizontalAlignment="Center" VerticalAlignment="Center"

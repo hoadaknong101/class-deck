@@ -533,7 +533,11 @@ public partial class AssignmentsPage : HostedPage
         string text = $"Thu bài \"{record.Args.Title}\" từ {targets.Count} máy?\n\nMáy học sinh nén cả thư mục bài và gửi về. Học sinh thấy thông báo đã thu bài."
                       + (skipped > 0 ? $"\n\n{skipped} máy không trực tuyến sẽ không thu được." : "");
         if (!FluentMessageBox.Confirm(OwnerWindow, "Thu bài", text, "Thu bài", enterConfirms: false)) return;
-        try { await _dispatcher.CollectAsync(record.Args.Id, targets); }
+        try
+        {
+            await _dispatcher.CollectAsync(record.Args.Id, targets);
+            if (record.Args.Id == _currentId) Note($"Đã yêu cầu thu bài từ {targets.Count} máy lúc {DateTime.Now:HH:mm}. Xem cột Trạng thái để biết máy nào đã gửi về.");
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Fail("Thu bài", ex); }
     }
 

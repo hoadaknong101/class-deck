@@ -25,7 +25,17 @@
                     Background="{DynamicResource ControlFillColorDefaultBrush}">
                 <Grid Height="130">
                     <ListBox x:Name="FileList" SelectionMode="Extended" BorderThickness="0" Background="Transparent"
-                             AutomationProperties.Name="File nộp"/>
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="File nộp">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel ToolTip="{Binding}">
+                                    <TextBlock Text="{Binding Converter={x:Static local:PathPart.Name}}" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="{Binding Converter={x:Static local:PathPart.Folder}}" Style="{StaticResource HintText}"
+                                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
                     <TextBlock x:Name="EmptyFiles" Text="Chưa chọn file nào" Style="{StaticResource HintText}"
                                HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
                 </Grid>

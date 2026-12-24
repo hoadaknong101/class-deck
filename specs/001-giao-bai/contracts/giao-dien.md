@@ -111,7 +111,7 @@ Bài không thuộc phòng đang mở: các nút tới máy bị khóa, có dòn
 
 **Dòng dưới hàng nút:** bài của phòng khác thì ghi lý do ở trên; đang chọn dòng thì `Đang chọn <n> máy. Bấm Esc để bỏ chọn.`; không thì kết quả thao tác gần nhất (`Đã nhắc 12 máy lúc 08:20.`).
 
-**Bảng:** cột `Máy` 110, `Học sinh` 170, `Trạng thái` 200, `Lúc` 80, `File` phần còn lại, `Mã kiểm tra` 130. Cột `Lúc` ghi `HH:mm`, khác ngày thì `dd/MM`. Chọn nhiều dòng được. Máy không trực tuyến thêm chữ `(tắt)` sau tên máy khi bài thuộc phòng đang mở. Chữ trạng thái theo `data-model.md` mục 4, màu chữ phụ trợ lấy từ `TagSubjectTextBrush` (đã nộp) và bút mới `TagWarnTextBrush`, `TagErrorTextBrush` khai báo đủ sáng và tối trong `TableTheme.cs`.
+**Bảng:** cột `Máy` 110, `Học sinh` 170, `Trạng thái` 200, `Lúc` 80, `File` phần còn lại, `Mã kiểm tra` 150 (đủ hiện cả mã để đối chiếu). Thu bài xong, dòng chữ trên bảng ghi `Đã yêu cầu thu bài từ <n> máy lúc HH:mm. Xem cột Trạng thái để biết máy nào đã gửi về.` Cột `Lúc` ghi `HH:mm`, khác ngày thì `dd/MM`. Chọn nhiều dòng được. Máy không trực tuyến thêm chữ `(tắt)` sau tên máy khi bài thuộc phòng đang mở. Chữ trạng thái theo `data-model.md` mục 4, màu chữ phụ trợ lấy từ `TagSubjectTextBrush` (đã nộp) và bút mới `TagWarnTextBrush`, `TagErrorTextBrush` khai báo đủ sáng và tối trong `TableTheme.cs`.
 
 Chữ `Nộp muộn 7 phút` dùng `TagWarnTextBrush`, `Chưa nộp, quá hạn` dùng `TagErrorTextBrush`. Không chỉ dựa vào màu: chữ luôn đủ nghĩa.
 
@@ -144,6 +144,7 @@ Từ đợt B, chữ trạng thái của dòng GV thu có `WorkFiles = 0` thêm 
 | Bảng Bài được giao | cột `Đã nộp`: `✔ <mã>` lấy từ dữ liệu đã lưu. Bài đóng: `đã đóng` nếu chưa nộp | B |
 | Cửa sổ Nộp bài | bài đã đóng: nút `Nộp bài` khóa, dòng `Giáo viên đã đóng nhận bài này.` | B |
 | Cửa sổ Nộp bài | mở từ bài khác thì chuyển sang bài đó, bỏ danh sách file đang chọn. Đang gửi thì không chuyển | B |
+| Cửa sổ Nộp bài | mỗi file hai dòng: tên file, rồi thư mục chữ nhỏ; rê chuột thấy đủ đường dẫn | B |
 | Gia hạn, đóng | bóng thông báo: `Bài "<tên>": hạn nộp mới HH:mm.`, `Bài "<tên>" đã đóng nhận bài.` | B |
 | Cửa sổ bài mới và Nộp bài | `Họ tên của em`: bấm vào ô thì mở hộp chọn tên có ô tìm (gõ có dấu hay không dấu đều được), danh sách `<số>. <tên>` và ô `Tên em không có ở đây` để gõ tay. Bài không có danh sách lớp thì gõ thẳng vào ô. Mở lại sau khi một em đã nộp riêng thì điền sẵn em chưa nộp. Bên dưới có nút `Bạn ngồi cùng máy`, bấm thì hiện ô thứ hai và nút `Bỏ` | C |
 | Cửa sổ Nộp bài | trên nút nộp ghi rõ: `Bài này nộp cho: <tên 1>` hoặc `<tên 1> và <tên 2>` | C |

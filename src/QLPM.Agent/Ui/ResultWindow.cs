@@ -70,7 +70,7 @@ internal sealed class ResultWindow : Wpf.Ui.Controls.FluentWindow
         _body.Children.Clear();
         _host.Content = new ScrollViewer { MaxHeight = 640, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
         ((ScrollViewer)_host.Content).Content = _body;
-        _body.Children.Add(Text($"Bài \"{_result.Message.Title}\"", "PageTitle", 20));
+        _body.Children.Add(Text(_result.Message.Title, "PageTitle", 20));
         for (int i = 0; i < _result.Message.Items.Count; i++)
         {
             var item = _result.Message.Items[i];
