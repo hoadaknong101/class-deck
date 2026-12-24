@@ -115,7 +115,7 @@ public partial class ClassesPage : HostedPage
 
             var items = new List<ClassItem>
             {
-                new(null, $"Tất cả các lớp ({visible.Count} lớp)", "Học sinh của mọi lớp theo bộ lọc hiện tại", visible.Sum(c => c.Students.Count) + " HS"),
+                new(null, $"Tất cả ({visible.Count} lớp)", "Học sinh của mọi lớp theo bộ lọc hiện tại", visible.Sum(c => c.Students.Count) + " HS"),
             };
             items.AddRange(visible.Select(c => new ClassItem(c.Id, "Lớp " + c.Name,
                 string.Join(" • ", new[] { "Khối " + c.Grade, c.Subject, c.SchoolYear, c.Teacher is { } t ? "GV: " + t : null }.Where(s => !string.IsNullOrEmpty(s))),
