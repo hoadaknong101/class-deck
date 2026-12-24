@@ -115,7 +115,7 @@ Bài không thuộc phòng đang mở: các nút tới máy bị khóa, có dòn
 
 Chữ `Nộp muộn 7 phút` dùng `TagWarnTextBrush`, `Chưa nộp, quá hạn` dùng `TagErrorTextBrush`. Không chỉ dựa vào màu: chữ luôn đủ nghĩa.
 
-Từ đợt C, dòng theo máy có hai em ghi `Ng. Văn A, Trần Thị B (muộn)`. Dòng theo học sinh có cột `STT`, `Học sinh`, `Máy`, rồi các cột như trên. Bài nộp chung thêm ` · chung với <tên>` ở cột Máy. Hai nhóm cuối bảng ghi ngay ở cột Học sinh: `<tên> (ngoài danh sách)` và `Chưa rõ học sinh`. Bấm `Đã nhận` hoặc `Có lỗi` thì chuyển sang Theo máy, vì hai số này đếm máy.
+Từ đợt C, dòng theo máy có hai em ghi `Ng. Văn A, Trần Thị B (muộn)`. Dòng theo học sinh có cột `STT`, `Học sinh`, `Máy`, rồi các cột như trên. Bài nộp chung thêm dòng `chung với <tên>` dưới tên máy ở cột Máy, tên dài thì xuống dòng chứ không cắt. Hai nhóm cuối bảng ghi ngay ở cột Học sinh: `<tên> (ngoài danh sách)` và `Chưa rõ học sinh`. Bấm `Đã nhận` hoặc `Có lỗi` thì chuyển sang Theo máy, vì hai số này đếm máy.
 
 Từ đợt B, chữ trạng thái của dòng GV thu có `WorkFiles = 0` thêm ` · chưa có file mới hoặc bị sửa`. `Skipped > 0` thì thêm ` · bỏ <n> file không đọc được`.
 
@@ -165,7 +165,7 @@ Lý do lỗi thu chỉ hiện cho HS như hiện nay. Không thêm cửa sổ.
 
 ## 9. Chấm và trả bài (D)
 
-**Khung chấm.** Chi tiết bài có nút `Chấm bài` (mặc định, bấm được khi có dòng). Bấm thì khung rộng 320 px mở bên phải bảng, theo dòng đang chọn. Khung luôn nằm bên phải và cao hết trang. Trong lúc chấm, dải số liệu, các nút thu, nhắc, giao tiếp, đóng, cột File và Mã kiểm tra tạm ẩn. Trang hẹp hơn 1400 px thì ẩn cả danh sách bài. Đóng khung thì hiện lại. (Bản đầu đặt khung dưới bảng khi trang hẹp: chụp thử ở 880 px thì bảng bị ép còn một vạch.)
+**Khung chấm.** Chi tiết bài có nút `Chấm bài` (mặc định, bấm được khi có dòng). Bấm thì khung rộng 320 px mở bên phải bảng, theo dòng đang chọn. Khung luôn nằm bên phải và cao hết trang. Trong lúc chấm, dải số liệu, các nút thu, nhắc, giao tiếp, đóng, cột Lúc, File và Mã kiểm tra tạm ẩn. Trang hẹp hơn 1560 px thì ẩn cả danh sách bài. Đóng khung thì hiện lại. (Bản đầu đặt khung dưới bảng khi trang hẹp: chụp thử ở 880 px thì bảng bị ép còn một vạch.)
 
 ```
 ┌ Chấm bài ──────────────────── ✕ ┐

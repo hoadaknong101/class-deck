@@ -60,7 +60,7 @@ public partial class AssignmentsPage
         // Nhường chỗ cho bảng và khung chấm: các nút theo dõi, thu bài hiện lại khi đóng khung
         var other = on ? Visibility.Collapsed : Visibility.Visible;
         StatsPanel.Visibility = CollectButton.Visibility = RemindButton.Visibility = ResendButton.Visibility = CloseButton.Visibility = FolderButton.Visibility
-            = MoreButton.Visibility = NoteText.Visibility = FilesColumn.Visibility = ReceiptColumn.Visibility = other;
+            = MoreButton.Visibility = NoteText.Visibility = TimeColumn.Visibility = FilesColumn.Visibility = ReceiptColumn.Visibility = other;
         if (on) StatAll.IsChecked = true; // dải số đã ẩn thì không được lọc ngầm
         UpdateLayoutWidths();
     }

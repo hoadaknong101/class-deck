@@ -36,6 +36,9 @@
             <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
             <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}"/>
         </Style>
+        <Style x:Key="WrappedCell" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
         <Style x:Key="ActionButton" TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
             <Setter Property="Margin" Value="0,0,8,6"/>
             <Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
@@ -220,7 +223,7 @@
                             </DataGrid.ContextMenu>
                             <DataGrid.Columns>
                                 <DataGridTextColumn x:Name="NumberColumn" Header="STT" Binding="{Binding Number}" Width="56" MinWidth="50" SortMemberPath="Order" Visibility="Collapsed"/>
-                                <DataGridTextColumn x:Name="MachineColumn" Header="Máy" Binding="{Binding MachineText}" Width="110" MinWidth="90" ElementStyle="{StaticResource TrimmedCell}"/>
+                                <DataGridTextColumn x:Name="MachineColumn" Header="Máy" Binding="{Binding MachineText}" Width="110" MinWidth="90" ElementStyle="{StaticResource WrappedCell}"/>
                                 <DataGridTextColumn x:Name="StudentColumn" Header="Học sinh" Binding="{Binding Student}" Width="170" MinWidth="165" FontWeight="SemiBold" ElementStyle="{StaticResource TrimmedCell}"/>
                                 <DataGridTemplateColumn Header="Trạng thái" Width="200" MinWidth="180" SortMemberPath="Status">
                                     <DataGridTemplateColumn.CellTemplate>
@@ -233,7 +236,7 @@
                                 </DataGridTemplateColumn>
                                 <DataGridTextColumn x:Name="ScoreColumn" Header="Điểm" Binding="{Binding ScoreText}" Width="70" MinWidth="60" SortMemberPath="Score"/>
                                 <DataGridTextColumn x:Name="GradeColumn" Header="Chấm" Binding="{Binding GradeText}" Width="170" MinWidth="150" ElementStyle="{StaticResource TrimmedCell}"/>
-                                <DataGridTextColumn Header="Lúc" Binding="{Binding Time}" Width="80" MinWidth="70" SortMemberPath="ReceivedAt"/>
+                                <DataGridTextColumn x:Name="TimeColumn" Header="Lúc" Binding="{Binding Time}" Width="80" MinWidth="70" SortMemberPath="ReceivedAt"/>
                                 <DataGridTextColumn x:Name="FilesColumn" Header="File" Binding="{Binding Files}" Width="*" MinWidth="120" ElementStyle="{StaticResource TrimmedCell}"/>
                                 <DataGridTextColumn x:Name="ReceiptColumn" Header="Mã kiểm tra" Binding="{Binding Receipt}" Width="150" MinWidth="150" ElementStyle="{StaticResource TrimmedCell}"/>
                             </DataGrid.Columns>

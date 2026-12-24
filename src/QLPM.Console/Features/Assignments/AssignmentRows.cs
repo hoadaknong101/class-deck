@@ -75,7 +75,7 @@ public sealed class DetailItem(string key) : LiveItem
     public int Order => _data.Order;
     /// <summary>Trống khi em chưa chọn tên và chưa nộp ở máy nào.</summary>
     public string Machine => _data.Machine;
-    public string MachineText => (_data.Off ? Machine + " (tắt)" : Machine) + (_data.With.Length > 0 ? " · chung với " + _data.With : "");
+    public string MachineText => (_data.Off ? Machine + " (tắt)" : Machine) + (_data.With.Length > 0 ? "\nchung với " + _data.With : "");
     public string Number => _data.Number;
     public string Student => _data.Student;
     public string Status => _data.Status;

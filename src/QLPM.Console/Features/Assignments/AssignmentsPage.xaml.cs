@@ -45,7 +45,7 @@ public partial class AssignmentsPage : HostedPage
     }
 
     private const double NarrowWidth = 900;
-    private const double GradingFullWidth = 1400; // đủ chỗ cho cả danh sách bài, bảng và khung chấm
+    private const double GradingFullWidth = 1560; // đủ chỗ cho cả danh sách bài, bảng và khung chấm
     private readonly AssignmentBook _book;
     private readonly AssignmentDispatcher _dispatcher;
     private readonly ReturnDispatcher _returns;
