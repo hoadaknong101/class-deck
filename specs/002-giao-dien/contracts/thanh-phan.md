@@ -59,7 +59,7 @@ Thang: **0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 24**, thêm **32** cho một ch�
 | Ô nhập tới nhãn kế | 12 |
 | Hàng `CheckBox`, `RadioButton` xếp dọc | 4 đến 6 |
 | Trên hàng nút cuối hộp thoại | 12 (hộp thông báo trên Agent: 24) |
-| Dưới hàng nút cuối hộp thoại | đúng bằng lề nội dung, không thêm: 20 trên Console, 24 trên Agent |
+| Dưới hàng nút cuối hộp thoại | đúng bằng lề nội dung, không thêm: 20 trên Console, 24 trên Agent và trang trong `PageWindow` |
 
 Nhiều hộp cũ đặt lề nhãn `0,12,0,0` và để ô nhập tự chừa 4 px phía trên. Nhìn giống nhau; khi đổi sang `FieldLabel` thì bỏ 4 px ở ô nhập, nếu không sẽ thành 8.
 
