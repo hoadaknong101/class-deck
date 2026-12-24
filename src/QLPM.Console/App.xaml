@@ -24,6 +24,24 @@
                 <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
                 <Setter Property="TextWrapping" Value="Wrap"/>
             </Style>
+            <!-- Nhãn ô nhập, số thống kê, nhãn và ô chọn ở hàng lọc -->
+            <Style x:Key="FieldLabel" TargetType="TextBlock">
+                <Setter Property="FontWeight" Value="SemiBold"/>
+                <Setter Property="Margin" Value="0,12,0,4"/>
+                <Setter Property="TextWrapping" Value="Wrap"/>
+            </Style>
+            <Style x:Key="StatValue" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="22"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+            </Style>
+            <Style x:Key="FilterLabel" TargetType="TextBlock">
+                <Setter Property="VerticalAlignment" Value="Center"/>
+                <Setter Property="Margin" Value="0,0,8,8"/>
+            </Style>
+            <Style x:Key="FilterBox" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+                <Setter Property="Width" Value="170"/>
+                <Setter Property="Margin" Value="0,0,16,8"/>
+            </Style>
             <Style x:Key="SectionHeader" TargetType="TextBlock">
                 <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
                 <Setter Property="FontSize" Value="13"/>
@@ -536,6 +554,12 @@
             <SolidColorBrush x:Key="TagClassTextBrush" Color="#1E40AF"/>
             <SolidColorBrush x:Key="TagSubjectBrush" Color="#DCFCE7"/>
             <SolidColorBrush x:Key="TagSubjectTextBrush" Color="#166534"/>
+            <SolidColorBrush x:Key="TagWarnBrush" Color="#FEF3C7"/>
+            <SolidColorBrush x:Key="TagWarnTextBrush" Color="#92400E"/>
+            <SolidColorBrush x:Key="TagErrorBrush" Color="#FEE2E2"/>
+            <SolidColorBrush x:Key="TagErrorTextBrush" Color="#991B1B"/>
+            <SolidColorBrush x:Key="TagNeutralBrush" Color="#E2E8F0"/>
+            <SolidColorBrush x:Key="TagNeutralTextBrush" Color="#334155"/>
 
             <Style x:Key="TableHeader" TargetType="DataGridColumnHeader">
                 <Setter Property="Background" Value="{DynamicResource TableHeaderBrush}"/>

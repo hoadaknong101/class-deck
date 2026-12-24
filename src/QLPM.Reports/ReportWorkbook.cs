@@ -40,8 +40,13 @@ internal static class ExcelTables
             case int i: cell.Value = i; break;
             case long l: cell.Value = l; break;
             case double x: cell.Value = x; break;
+            case decimal m: cell.Value = m; break;
             case bool b: cell.Value = b ? "Có" : "Không"; break;
-            default: cell.Value = value.ToString(); break;
+            default:
+                string text = value.ToString() ?? "";
+                cell.Value = text;
+                if (text.Length > 0 && text[0] is '=' or '+' or '-' or '@') cell.Style.IncludeQuotePrefix = true; // sửa ô trong Excel vẫn là chữ, không thành công thức
+                break;
         }
     }
 }
@@ -142,18 +147,22 @@ public static class ReportWorkbook
             var rows = new List<object?[]>();
             foreach (var a in list)
             {
-                var latest = a.Submissions.GroupBy(s => s.Machine, StringComparer.OrdinalIgnoreCase)
-                    .ToDictionary(g => g.Key, g => g.OrderBy(s => s.ReceivedAt).Last(), StringComparer.OrdinalIgnoreCase);
-                foreach (string m in a.Machines.Concat(latest.Keys).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase))
+                // Bài có danh sách lớp: đủ mọi em, kể cả em chưa nộp
+                if (a.Roster.Count > 0)
                 {
-                    latest.TryGetValue(m, out var s);
-                    string status = s is null ? "Chưa nộp" : s.Collected ? "GV thu" : a.Args.Due is { } due && s.ReceivedAt > due ? "Nộp trễ" : "Đã nộp";
-                    rows.Add([a.Args.Title, a.ClassName, a.GivenAt, a.Args.Due, m, s?.StudentName, status, s?.ReceivedAt,
-                        s is null ? null : string.Join(", ", s.Files), s?.Receipt]);
+                    foreach (var row in AssignmentStatus.StudentRows(a, d.GeneratedAt))
+                        rows.Add([a.Args.Title, a.ClassName, a.GivenAt, a.Args.Due, row.Machine, row.Kind == StudentRowKind.Unknown ? "Chưa rõ học sinh"
+                            : row.Kind == StudentRowKind.Outside ? row.Name + " (ngoài danh sách)" : row.Name, row.Text, row.Last?.ReceivedAt,
+                            row.Last is null ? null : string.Join(", ", row.Last.Files), row.Last?.Receipt, row.No, a.Grade(AssignmentGrading.KeyOf(a, row))?.Score, a.Grade(AssignmentGrading.KeyOf(a, row))?.Comment]);
+                    continue;
                 }
+                foreach (var row in AssignmentStatus.Rows(a, d.GeneratedAt))
+                    rows.Add([a.Args.Title, a.ClassName, a.GivenAt, a.Args.Due, row.Machine, row.Students, row.Text, row.Last?.ReceivedAt,
+                        row.Last is null ? null : string.Join(", ", row.Last.Files), row.Last?.Receipt, null,
+                        a.Grade(AssignmentGrading.MachineKey(row.Machine))?.Score, a.Grade(AssignmentGrading.MachineKey(row.Machine))?.Comment]);
             }
             var ws = wb.AddWorksheet("Bài nộp");
-            ExcelTables.Write(ws, 1, ["Bài", "Lớp", "Giao lúc", "Hạn nộp", "Máy", "Học sinh", "Trạng thái", "Nộp lúc", "File", "Mã kiểm tra"], rows, "BaiNop");
+            ExcelTables.Write(ws, 1, ["Bài", "Lớp", "Giao lúc", "Hạn nộp", "Máy", "Học sinh", "Trạng thái", "Nộp lúc", "File", "Mã kiểm tra", "STT trong lớp", "Điểm", "Nhận xét"], rows, "BaiNop");
         }
 
         if (d.Quizzes is { } quizzes)

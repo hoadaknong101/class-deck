@@ -85,7 +85,7 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
     /// <summary>Một dòng ở danh sách câu (bọc câu đang soạn).</summary>
     public sealed class QuestionItem(ExamQuestion q) : INotifyPropertyChanged
     {
-        private static readonly Brush Ok = Frozen(0x16, 0xA3, 0x4A), Missing = Frozen(0xD9, 0x77, 0x06), Bad = Frozen(0xDC, 0x26, 0x26);
+        private static readonly Brush Ok = Frozen(0x15, 0x80, 0x3D), Missing = Frozen(0xB4, 0x53, 0x09), Bad = Frozen(0xDC, 0x26, 0x26);
         private static Brush Frozen(byte r, byte g, byte b) { var br = new SolidColorBrush(Color.FromRgb(r, g, b)); br.Freeze(); return br; }
 
         public ExamQuestion Q { get; } = q;
@@ -433,11 +433,15 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
             return;
         }
         for (int i = 0; i < blanks.Count; i++)
-            OptionsPanel.Children.Add(new TextBlock
+        {
+            var blank = new TextBlock
             {
                 Text = $"Chỗ trống {i + 1}:  {blanks[i].Replace(";", "  hoặc  ")}", Margin = new Thickness(0, 3, 0, 3),
-                Foreground = (Brush)FindResource("SystemFillColorSuccessBrush"), FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap,
-            });
+                FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap,
+            };
+            blank.SetResourceReference(TextBlock.ForegroundProperty, "SystemFillColorSuccessBrush");
+            OptionsPanel.Children.Add(blank);
+        }
     }
 
     /// <summary>Sắp xếp: nhập các mục theo đúng thứ tự (có nút lên / xuống); máy HS nhận thứ tự xáo trộn.</summary>
@@ -600,7 +604,7 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
         selector.VerticalAlignment = VerticalAlignment.Center;
         selector.FontWeight = FontWeights.SemiBold;
         selector.MinWidth = 0;
-        if (selector.IsChecked == true) selector.Foreground = (Brush)FindResource("SystemFillColorSuccessBrush");
+        if (selector.IsChecked == true) selector.SetResourceReference(ForegroundProperty, "SystemFillColorSuccessBrush");
         selector.Click += (_, _) =>
         {
             if (multi)
@@ -631,7 +635,7 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
                 Content = truth ? "Đúng" : "Sai", GroupName = $"tf{q.GetHashCode()}_{i}", MinWidth = 0, Margin = new Thickness(0, 0, 10, 0),
                 IsChecked = q.Correct.Contains(i) == truth, FontWeight = FontWeights.SemiBold,
             };
-            if (r.IsChecked == true) r.Foreground = (Brush)FindResource(truth ? "SystemFillColorSuccessBrush" : "SystemFillColorCriticalBrush");
+            if (r.IsChecked == true) r.SetResourceReference(ForegroundProperty, truth ? "SystemFillColorSuccessBrush" : "SystemFillColorCriticalBrush");
             r.Click += (_, _) =>
             {
                 q.Correct = truth ? q.Correct.Append(i).Distinct().Order().ToList() : q.Correct.Where(c => c != i).ToList();

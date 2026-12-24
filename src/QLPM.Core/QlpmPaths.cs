@@ -39,6 +39,9 @@ public static class QlpmPaths
     /// <summary>Máy GV: bài HS nộp.</summary>
     public static string SubmissionsDir => Path.Combine(ClassFilesDir, "Bài nộp");
 
+    /// <summary>Máy GV: kho bài mẫu của trang Giao bài.</summary>
+    public static string TemplatesDir => Path.Combine(ClassFilesDir, "Bài mẫu");
+
     /// <summary>Máy GV: bài giảng HTML do trợ lý AI tạo.</summary>
     public static string AiLessonsDir => Path.Combine(ClassFilesDir, "Bài giảng AI");
 

@@ -25,6 +25,7 @@ public sealed record AssignmentUpdateArgs(string Id, DateTimeOffset? Due, bool C
 ```
 
 - Chỉ gửi tới máy có `assign2`, đang trực tuyến, đã nhận bài.
+- Máy vừa vào lại phòng thì được gửi lại một lần cho mỗi bài giao trong 24 giờ mà máy còn giữ. Thiếu bước này, máy mất mạng đúng lúc GV mở lại nhận bài sẽ khóa nút nộp mãi.
 - `Due` là hạn mới đầy đủ, `null` là không hạn. Gửi lại nhiều lần cho kết quả như nhau.
 - Agent: không có bài thì trả `unknown-assignment`. Có thì cập nhật, lưu, bắn sự kiện `AssignmentUpdated`.
 - Đây chỉ để hiển thị. Máy GV luôn là nơi quyết có nhận bài hay không.
@@ -83,6 +84,8 @@ public sealed record AssignmentNamesMessage(string AssignmentId, List<Submitter>
 | `not-approved` | Console | máy chưa được duyệt |
 | `send-failed` | Console | mất kết nối khi gửi |
 | `timeout` | Console | máy không trả lời |
+| `collect-timeout` | Console | quá giờ |
+| `missing-files` | Console | không còn bản chép file kèm trên máy giáo viên |
 | `file-incomplete`, `hash-mismatch` | Agent | file bị lỗi khi gửi |
 | `not-yet-valid`, `expired` | Agent | đồng hồ máy học sinh sai giờ |
 | `unknown-assignment` | Agent | máy không còn giữ bài này |
@@ -195,6 +198,7 @@ sequenceDiagram
 - Console kiểm: phiên đang mở, máy đã duyệt và nằm trong số máy được mời, tối đa hai số, số có trong `Roster` đã gửi. Mã từ chối: `closed`, `taken`, `not-in-roster`, `too-many`.
 - GV gỡ lượt chọn: Console gửi `return-state` với `Mine` rỗng. Agent đóng cửa sổ kết quả và quay về danh sách tên.
 - Máy vào phòng khi phiên đang mở, hoặc mất kết nối rồi vào lại, thì được gửi lại `return-open` và `return-state`.
+- Chọn được tên mà không gửi được kết quả thì Console gửi thêm `return-state` với `error=send-failed`, để em bấm lại.
 - Mất kết nối không tự nhả tên, vì máy có thể vẫn đang hiện kết quả.
 
 **Kiểm ở Agent:** `Items` quá 2, `Names` quá 2, điểm ngoài 0 đến 10, nhận xét quá 2000 ký tự, quá 5 file hoặc 50 MB thì bỏ gói và trả ack `bad-args`. Tên file kiểm như file giao bài.

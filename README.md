@@ -1,6 +1,6 @@
 # QLPM — Quản lý phòng máy
 
-Phần mềm quản lý phòng máy tính cho trường học, chạy trong mạng LAN. Máy giáo viên cài QLPM Console, máy học sinh cài QLPM Agent và dịch vụ QLPM Helper. Phiên bản hiện tại là 0.2.0, viết trên .NET 10 (LTS, hỗ trợ tới 11/2028).
+Phần mềm quản lý phòng máy tính cho trường học, chạy trong mạng LAN. Máy giáo viên cài QLPM Console, máy học sinh cài QLPM Agent và dịch vụ QLPM Helper. Phiên bản hiện tại là 0.3.0, viết trên .NET 10 (LTS, hỗ trợ tới 11/2028).
 
 ## Chức năng
 
@@ -9,7 +9,7 @@ Giáo viên làm việc trên một cửa sổ Console:
 - Xem lưới màn hình cả phòng, xem theo danh sách hoặc theo sơ đồ chỗ ngồi. Học sinh giơ tay, giáo viên nhắn tin và gửi link.
 - Khóa màn hình, điều khiển máy học sinh (có chế độ Quyền SYSTEM để thao tác với hộp UAC và màn hình khóa), chiếu màn hình giáo viên hoặc một máy học sinh cho cả lớp bằng H.264 qua multicast.
 - Bật máy (Wake-on-LAN, kể cả qua VLAN), tắt, khởi động lại, đăng xuất. Lọc Internet, đóng trình duyệt, đổi IP/DNS, cài phần mềm từ xa.
-- Giao bài, thu bài, gửi tệp. Thi trắc nghiệm có chế độ thi nghiêm ngặt, bình chọn, bài giảng và game HTML, gọi học sinh ngẫu nhiên.
+- Giao bài: soạn, giao, xem máy nào đã nhận, đã nộp, nộp muộn, nhắc, thu và đóng nhận bài trên một màn hình. Chấm điểm, nhận xét, trả bài kèm file đã chữa về máy học sinh, xuất bảng điểm Excel. Tự lưu bản nháp khi soạn, cất bài hay dùng vào kho bài mẫu. Gửi tệp. Thi trắc nghiệm có chế độ thi nghiêm ngặt, bình chọn, bài giảng và game HTML, gọi học sinh ngẫu nhiên.
 - Quản lý học sinh theo lớp, thiết bị, sổ sửa chữa, nhiệt độ máy và gợi ý bảo trì. Nhập, xuất Excel và báo cáo.
 - Quản lý lớp học: lớp, khối, môn, năm học; học sinh (mã, họ tên, ngày sinh, giới tính); nhập danh sách xuất từ vnEdu (.xls) hoặc Excel, thêm nhanh nhiều học sinh, gộp hồ sơ trùng, chép một lớp sang phòng máy để xếp chỗ.
 - Thư viện đề thi: nhập đề từ Word (đáp án tô đỏ hoặc gạch chân, hoặc bảng đáp án cuối đề) và Excel (trang `CauHoi`), soạn đề 3 dạng câu (nhiều lựa chọn, đúng/sai, trả lời ngắn), xem trước và in, nhân bản, xuất Word/Excel/gói `.qlpmexam`, đưa đề sang trang Thi. File mẫu Word và Excel xuất ngay trong trang.
@@ -58,9 +58,9 @@ Trình cài cần Inno Setup 6 (`winget install JRSoftware.InnoSetup --scope use
 
 Dùng hai trình cài trong `artifacts\installer`:
 
-1. Cài `QLPM-GiaoVien-Setup-0.2.0.exe` lên máy giáo viên. Trình cài mở cổng tường lửa TCP 47743 và UDP 47744 (bản 0.1.0 dùng 7443/7444, trùng cổng của phần mềm quản lý phòng máy khác nên đã đổi).
+1. Cài `QLPM-GiaoVien-Setup-0.3.0.exe` lên máy giáo viên. Trình cài mở cổng tường lửa TCP 47743 và UDP 47744 (bản 0.1.0 dùng 7443/7444, trùng cổng của phần mềm quản lý phòng máy khác nên đã đổi).
 2. Mở Console, đặt tên phòng, vào Cài đặt bấm **Xuất student.json…**.
-3. Đặt `student.json` cạnh `QLPM-HocSinh-Setup-0.2.0.exe` rồi cài lên từng máy học sinh. Cài hàng loạt thì dùng `/VERYSILENT` (xem [installer/README.md](installer/README.md)).
+3. Đặt `student.json` cạnh `QLPM-HocSinh-Setup-0.3.0.exe` rồi cài lên từng máy học sinh. Cài hàng loạt thì dùng `/VERYSILENT` (xem [installer/README.md](installer/README.md)).
 
 Hướng dẫn từng bước có hình nằm ở [docs/ban-giao/QLPM-Huong-dan-cai-dat.docx](docs/ban-giao/QLPM-Huong-dan-cai-dat.docx).
 
@@ -102,5 +102,7 @@ Không cần admin và không mở cổng ra mạng. Mỗi lệnh chạy trong m
 | Lớp học, học sinh | `%LocalAppData%\QLPM\classes\classes.json` |
 | Đề thi (máy GV) | `C:\QLPM\Đề thi\*.qlpmexam`, đề đã xóa ở `C:\QLPM\Đề thi\Đã xóa` |
 | Bài nộp (máy GV) | `C:\QLPM\Bài nộp` |
-| Bài tập, tệp GV gửi (máy HS) | `C:\QLPM\Bài tập`, `C:\QLPM\Tệp từ giáo viên` |
+| Danh sách bài đã giao, điểm, bản chép file kèm và file đã chữa (máy GV) | `%LocalAppData%\QLPM\assignments\`, bài đã xóa ở `assignments\deleted\`, bản nháp ở `assignments\drafts\` |
+| Kho bài mẫu (máy GV) | `C:\QLPM\Bài mẫu`, bài đã xóa ở `C:\QLPM\Bài mẫu\Đã xóa`. Chép cả thư mục một bài sang máy khác thì dùng được ở đó |
+| Bài tập (mỗi bài một thư mục), tệp GV gửi (máy HS) | `C:\QLPM\Bài tập`, `C:\QLPM\Tệp từ giáo viên` |
 | Nhật ký cài đặt | `C:\Program Files\QLPM\uninstall\<giao-vien hoặc hoc-sinh>\cai-dat.log` |

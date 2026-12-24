@@ -34,7 +34,7 @@ using QLPM.Console.Features.ScreenShare;
 
 namespace QLPM.Console.Shell;
 
-public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, LessonPage.IHost, ControlWindow.IProjectionHost
+public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, LessonPage.IHost, AssignmentsPage.IHost, ControlWindow.IProjectionHost
 {
     /// <summary>Bật máy theo đợt để tránh sụt áp khi cả phòng khởi động cùng lúc.</summary>
     private const int WakeBatchSize = 5;
@@ -62,6 +62,12 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     private readonly QLPM.Console.Features.Ai.AiService _ai;
     private readonly AuditLog _audit;
     private readonly QLPM.Core.Classroom.AssignmentBook _assignments;
+    private readonly AssignmentDispatcher _assignmentSender;
+    private readonly ReturnDispatcher _assignmentReturns;
+    private readonly QLPM.Core.Classroom.AssignmentDraftStore _assignmentDrafts;
+    private readonly QLPM.Core.Classroom.AssignmentTemplateLibrary _assignmentTemplates = new(QlpmPaths.TemplatesDir);
+    /// <summary>Báo hết giờ nộp bài, chạy dù đang mở trang nào.</summary>
+    private readonly DispatcherTimer _dueTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     private readonly QLPM.Core.Classroom.QuizBook _quizzes;
     private readonly QLPM.Core.Classroom.LessonBoard _lessons = new();
     /// <summary>Lớp học, học sinh (dùng chung mọi phòng) và thư viện đề thi.</summary>
@@ -139,6 +145,18 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         // Bài nộp ở C:\QLPM\Bài nộp (không để Documents: OneDrive/Controlled Folder Access chặn ghi). Trình cài tạo lối tắt trên Desktop.
         string submissionsRoot = QlpmPaths.SubmissionsDir;
         _assignments = new QLPM.Core.Classroom.AssignmentBook(Path.Combine(QlpmPaths.UserDataDir, "assignments"), submissionsRoot);
+        if (_assignments.BrokenFiles.Count > 0)
+            Dispatcher.BeginInvoke(() => _logger.LogWarning("Không đọc được {Count} file bài đã giao, danh sách Giao bài thiếu các bài này: {Files}",
+                _assignments.BrokenFiles.Count, string.Join(", ", _assignments.BrokenFiles)));
+        _assignmentSender = new AssignmentDispatcher(_assignments, () => _server, _audit, _logger);
+        _assignmentDrafts = new QLPM.Core.Classroom.AssignmentDraftStore(Path.Combine(QlpmPaths.UserDataDir, "assignments", "drafts"));
+        if (_assignmentDrafts.BrokenFiles.Count > 0) _logger.LogWarning("Không đọc được {Count} bản nháp giao bài: {Files}", _assignmentDrafts.BrokenFiles.Count, string.Join(", ", _assignmentDrafts.BrokenFiles));
+        _assignmentReturns = new ReturnDispatcher(_assignments, () => _server, _audit, _logger);
+        _assignmentSender.MachineReport += (machine, text) => Dispatcher.BeginInvoke(() =>
+        {
+            if (_rowsByMachine.TryGetValue(machine, out var row)) row.LastResult = text;
+        });
+        _dueTimer.Tick += DueTimer_Tick;
         _quizzes = new QLPM.Core.Classroom.QuizBook(Path.Combine(QlpmPaths.UserDataDir, "quizzes"));
         _quizzes.LobbyChanged += record => _ = BroadcastLobbyAsync(record);
         // HS chọn tên sau khi đã bắt đầu, còn trong giới hạn vào trễ: tự vào thi
@@ -175,6 +193,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
             UpdatePresentStats();
         };
         _ticker.Start();
+        _dueTimer.Start();
         _webRenew.Tick += async (_, _) => await PushWebPolicyAsync(_rows.Where(r => r.Online).ToList(), quiet: true);
 
     }
@@ -330,8 +349,14 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         server.SubmissionHandler = (machine, message, paths) =>
         {
             var (error, record) = _assignments.Accept(machine, message, paths);
+            // Máy HS bản 0.2.0 chưa biết mã "assignment-closed" và sẽ hiện chữ sai; mã này cho ra "giáo viên không còn nhận bài này"
+            if (error == "assignment-closed" && MachinesWithout([machine], AgentCaps.Assignments2).Count > 0) error = "unknown-assignment";
             return (error, record?.Receipt);
         };
+        server.CollectReportHandler = _assignmentSender.OnCollectFailed;
+        server.AssignmentNamesHandler = _assignmentSender.OnNames;
+        server.ResultAckHandler = _assignmentReturns.OnAck;
+        server.ReturnPickHandler = _assignmentReturns.OnPickAsync;
         try
         {
             server.Start();
@@ -489,7 +514,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
             : _pages.FirstOrDefault(p => p.Value.Tab == current).Key ?? "";
         (string Key, Button Button)[] nav =
         [
-            ("room", RoomNav), ("give", GiveButton), ("submissions", SubmissionsButton), ("quiz", QuizButton),
+            ("room", RoomNav), ("give", GiveButton), ("quiz", QuizButton),
             ("lesson", LessonButton), ("chat", ChatNav), ("web", WebButton), ("log", LogNav), ("settings", SettingsNav),
             ("classes", ClassesNav), ("exams", ExamLibraryNav), ("devices", DevicesNav), ("repairs", RepairsNav), ("report", ReportNav),
         ];
@@ -766,8 +791,12 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         UpdateCommandButtons();
     }
 
+    /// <summary>Máy vào, ra, đổi máy đang chọn, mở hoặc dừng phòng.</summary>
+    public event Action? MachinesChanged;
+
     private void UpdateCommandButtons()
     {
+        MachinesChanged?.Invoke();
         var selected = SelectedRows();
         bool running = _server is not null;
         bool room = MainTabs.SelectedItem == RoomTab; // thanh công cụ chỉ thao tác được khi đang xem phòng máy
@@ -784,7 +813,6 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         ApproveButton.IsEnabled = room && running && (selected.Any(r => r.Pending) || _rows.Any(r => r.Pending));
         ScanButton.IsEnabled = room && running && _rows.Any(r => r.Online);
         UpdateFilterCounts();
-        GiveButton.IsEnabled = running && _rows.Any(r => r.Online) && !_giving;
         ControlButton.IsEnabled = room && running && selected.Count == 1 && selected[0].Online;
         PresentToggle.IsEnabled = room && running && (_presentation is not null || _rows.Any(r => r.Online));
         ProjectStudentToggle.IsEnabled = room && running && (_presentation is { RelaySource: not null } || ProjectionSource() is not null);
@@ -1241,99 +1269,37 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         _logger.LogInformation("Đóng bài giảng \"{Title}\".", args.Title);
     }
 
-    // ───────────── Giao bài / thu bài ─────────────
+    // ───────────── Giao bài ─────────────
 
-    private bool _giving;
-
-    private async void Give_Click(object sender, RoutedEventArgs e)
+    private void Give_Click(object sender, RoutedEventArgs e)
     {
-        if (_server is null || _giving) return;
-        var selected = SelectedRows().Where(r => r.Online).ToList();
-        var targets = selected.Count > 0 ? selected : _rows.Where(r => r.Online).ToList();
-        if (targets.Count == 0) return;
         if (SelectPage("give")) return;
-        var dialog = new GiveAssignmentPage(targets.Select(r => r.MachineName).ToList(), _settings.AssignmentCode, _settings.ClassName);
-        if (!await ShowPageAsync("give", "Giao bài", Wpf.Ui.Controls.SymbolRegular.BookOpen24, dialog) || dialog.Result is null) return;
-        var request = dialog.Result;
-        _assignments.Add(request.Args, targets.Select(r => r.MachineName), _settings.ClassName);
-        _audit.Append("assignment.give", new
-        {
-            id = request.Args.Id, title = request.Args.Title, machines = targets.Select(r => r.MachineName),
-            files = request.Args.Files.Select(f => new { f.Name, f.Size, f.Sha256 }),
-        });
-        _giving = true;
-        UpdateCommandButtons();
-        try
-        {
-            using var gate = new SemaphoreSlim(5);
-            var results = await Task.WhenAll(targets.Select(async row =>
-            {
-                await gate.WaitAsync();
-                try { return await GiveOneAsync(row, request); }
-                finally { gate.Release(); }
-            }));
-            _logger.LogInformation("Giao bài \"{Title}\": {Ok}/{Total} máy nhận được.", request.Args.Title, results.Count(r => r), results.Length);
-        }
-        finally
-        {
-            _giving = false;
-            UpdateCommandButtons();
-        }
+        OpenPage("give", "Giao bài", Wpf.Ui.Controls.SymbolRegular.BookOpen24, new AssignmentsPage(_assignments, _assignmentSender, _assignmentReturns, _assignmentDrafts, _assignmentTemplates, this, _logger));
     }
 
-    /// <summary>Mỗi máy nhận các file với mã chuyển riêng, rồi lệnh ký assignment.give liệt kê đúng các mã đó.</summary>
-    private async Task<bool> GiveOneAsync(StudentRow row, GiveRequest request)
-    {
-        var server = _server;
-        if (server is null) return false;
-        string title = request.Args.Title;
-        var files = request.Args.Files.Select(f => f with { TransferId = StreamIds.New() }).ToList();
-        for (int i = 0; i < files.Count; i++)
-        {
-            if (files[i].Size == 0) continue;
-            row.LastResult = $"Giao \"{title}\": gửi {files[i].Name}…";
-            if (!await server.SendFileAsync(row.MachineName, files[i].TransferId, request.Paths[i]))
-            {
-                row.LastResult = $"Giao \"{title}\": LỖI gửi file";
-                return false;
-            }
-        }
-        var result = await server.SendCommandAsync(row.MachineName, CommandTypes.AssignmentGive,
-            CommandArgs.ToElement(request.Args with { Files = files }), TimeSpan.FromSeconds(60));
-        row.LastResult = result.Ok ? $"Đã giao \"{title}\" {DateTime.Now:HH:mm}" : $"Giao \"{title}\": LỖI {result.Error}";
-        if (!result.Ok) _logger.LogWarning("{Machine}: giao bài lỗi: {Error}", row.MachineName, result.Error);
-        return result.Ok;
-    }
+    public string? CurrentRoomId => _server is null ? null : _settings.RoomId;
 
-    private void Submissions_Click(object sender, RoutedEventArgs e)
-    {
-        if (SelectPage("submissions")) return;
-        OpenPage("submissions", "Bài nộp", Wpf.Ui.Controls.SymbolRegular.ArrowDownload24,
-            new SubmissionsPage(_assignments, CollectAsync, _assignments.All.FirstOrDefault()?.Args.Id));
-    }
+    public string DefaultClassName => _settings.ClassName;
 
-    /// <summary>Thu bài: gửi assignment.collect tới các máy đã nhận bài, đang trực tuyến, chưa nộp lần nào.</summary>
-    private async Task CollectAsync(QLPM.Core.Classroom.AssignmentRecord record)
+    public string DefaultTitle => string.IsNullOrWhiteSpace(_settings.AssignmentCode) ? $"Bài {DateTime.Now:dd/MM HH'h'mm}" : _settings.AssignmentCode.Trim();
+
+    public bool IsInExam(string machine) => _quizzes.All.Any(q => q.StoppedAt is null && !q.InLobby
+        && q.Machines.Contains(machine, StringComparer.OrdinalIgnoreCase) && !(q.Results.TryGetValue(machine, out var r) && r.Final));
+
+    /// <summary>Báo hết giờ cho máy chưa nộp. Bỏ máy đang thi: thông báo sẽ che đề và bị tính là rời màn hình thi.</summary>
+    private async void DueTimer_Tick(object? sender, EventArgs e)
     {
         if (_server is null) return;
-        var submitted = record.Submissions.Select(s => s.Machine).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var targets = record.Machines.Where(m => !submitted.Contains(m) && _rowsByMachine.TryGetValue(m, out var r) && r.Online).ToList();
-        if (targets.Count == 0)
+        try
         {
-            FluentMessageBox.Show(this, "Không còn máy trực tuyến nào chưa nộp bài này.", "Thu bài", MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
+            var online = OnlineMachines();
+            await _assignmentSender.SyncMachinesAsync(_settings.RoomId, online);
+            if (online.Count == 0) return;
+            var free = online.Where(m => !IsInExam(m)).ToList();
+            await _assignmentSender.NotifyDueAsync(_settings.RoomId, free);
+            await _assignmentReturns.InviteAsync(free);
         }
-        if (FluentMessageBox.Show(this, $"Thu bài \"{record.Args.Title}\" từ {targets.Count} máy chưa nộp?\n\nMáy học sinh sẽ nén cả thư mục bài và gửi về.",
-                "Thu bài", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-        _audit.Append("assignment.collect", new { id = record.Args.Id, machines = targets });
-        var results = await _server.SendCommandToManyAsync(targets, CommandTypes.AssignmentCollect,
-            CommandArgs.ToElement(new QLPM.Core.Classroom.CollectArgs(record.Args.Id)));
-        foreach (var (machine, result) in results)
-        {
-            if (!result.Ok && _rowsByMachine.TryGetValue(machine, out var row)) row.LastResult = "Thu bài: LỖI " + result.Error;
-            if (!result.Ok) _logger.LogWarning("{Machine}: thu bài lỗi: {Error}", machine, result.Error);
-        }
-        _logger.LogInformation("Thu bài \"{Title}\": đã yêu cầu {Count} máy.", record.Args.Title, results.Count(r => r.Value.Ok));
+        catch (Exception ex) { _logger.LogWarning("Không gửi được thông báo hết giờ nộp bài: {Error}", ex.Message); }
     }
 
     // ───────────── Cài phần mềm ─────────────
@@ -2290,6 +2256,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     private static void FixAccentText(Wpf.Ui.Appearance.ApplicationTheme theme)
     {
         QLPM.Console.Common.TableTheme.Apply(theme);
+        QLPM.Console.Common.AccentTheme.Apply(theme);
         var resources = Application.Current.Resources;
         foreach (var key in new[] { "AccentButtonForeground", "AccentButtonForegroundPointerOver", "AccentButtonForegroundPressed", "TextOnAccentFillColorPrimaryBrush",
                                    "ToggleButtonForegroundChecked", "ToggleButtonForegroundCheckedPointerOver", "ToggleButtonForegroundCheckedPressed" })
@@ -2310,13 +2277,13 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         switch (theme)
         {
             case "dark":
-                Wpf.Ui.Appearance.ApplicationThemeManager.Apply(Wpf.Ui.Appearance.ApplicationTheme.Dark, Wpf.Ui.Controls.WindowBackdropType.Mica);
+                Wpf.Ui.Appearance.ApplicationThemeManager.Apply(Wpf.Ui.Appearance.ApplicationTheme.Dark, Wpf.Ui.Controls.WindowBackdropType.Mica, updateAccent: false);
                 break;
             case "light":
-                Wpf.Ui.Appearance.ApplicationThemeManager.Apply(Wpf.Ui.Appearance.ApplicationTheme.Light, Wpf.Ui.Controls.WindowBackdropType.Mica);
+                Wpf.Ui.Appearance.ApplicationThemeManager.Apply(Wpf.Ui.Appearance.ApplicationTheme.Light, Wpf.Ui.Controls.WindowBackdropType.Mica, updateAccent: false);
                 break;
             default:
-                Wpf.Ui.Appearance.ApplicationThemeManager.ApplySystemTheme();
+                Wpf.Ui.Appearance.ApplicationThemeManager.ApplySystemTheme(updateAccent: false);
                 if (IsLoaded) WatchSystemTheme();
                 else Loaded += (_, _) => { if (ThemeSystem.IsChecked == true && !_watchingTheme) WatchSystemTheme(); };
                 break;
@@ -2326,7 +2293,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
 
     private void WatchSystemTheme()
     {
-        Wpf.Ui.Appearance.SystemThemeWatcher.Watch(this, Wpf.Ui.Controls.WindowBackdropType.Mica);
+        Wpf.Ui.Appearance.SystemThemeWatcher.Watch(this, Wpf.Ui.Controls.WindowBackdropType.Mica, updateAccents: false);
         _watchingTheme = true;
     }
 

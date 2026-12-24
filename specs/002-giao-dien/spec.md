@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | **Mã** | 002-giao-dien |
-| **Trạng thái** | Bản nháp, chờ Andy duyệt |
+| **Trạng thái** | Đang làm: xong đợt A và B (Andy cho triển khai ngày 2026-12-23). Đợt C và D chưa làm |
 | **Ngày** | 2026-12-23 |
 | **Dựa trên code** | `main` tại `39af7c7` (bản 0.2.0), WPF-UI 4.3.0 |
 | **Yêu cầu gốc** | "Hãy tạo thêm spec về theme giao diện, tất cả quy tắc về của giao diện để triển khai code không bị sai style của giao diện." (Andy, 2026-12-23) |

@@ -133,7 +133,7 @@ public sealed class FluentMessageBox : Wpf.Ui.Controls.FluentWindow
             Margin = new Thickness(_buttons.Children.Count == 0 ? 0 : 8, 0, 0, 0), IsDefault = isDefault, IsCancel = isCancel };
         if (kind is { } k)
         {
-            // Console có sẵn kiểu nút theo vai trò (App.xaml); máy HS không có thì dùng màu của WPF-UI
+            // Kiểu nút theo vai trò có ở App.xaml (Console) và Ui/Theme.xaml (máy HS); thiếu thì dùng màu của WPF-UI
             string key = k switch { Kind.Danger => "DangerButton", Kind.Success => "SuccessButton", _ => "PrimaryButton" };
             if (TryFindResource(key) is Style style) button.Style = style;
             else button.Appearance = k switch
@@ -208,15 +208,37 @@ public sealed class FluentMessageBox : Wpf.Ui.Controls.FluentWindow
 
     /// <summary>
     /// Hỏi xác nhận với nút hành động có tên riêng (vd. "Xóa" màu đỏ) và nút Hủy. Danh sách chi tiết hiện mỗi mục một dòng.
-    /// Với thao tác nguy hiểm, nút mặc định (Enter) là Hủy để tránh bấm nhầm.
+    /// Với thao tác nguy hiểm, hoặc <paramref name="enterConfirms"/> là false (gửi tới máy học sinh, thu bài), nút mặc định (Enter) là Hủy.
     /// </summary>
     public static bool Confirm(Window? owner, string caption, string text, string confirmText, Kind kind = Kind.Primary,
-        IReadOnlyList<string>? details = null, MessageBoxImage image = MessageBoxImage.Question, string cancelText = "Hủy")
+        IReadOnlyList<string>? details = null, MessageBoxImage image = MessageBoxImage.Question, string cancelText = "Hủy", bool enterConfirms = true)
     {
         var box = new FluentMessageBox(owner, caption, text, image, details, MessageBoxResult.Cancel);
-        bool danger = kind == Kind.Danger;
-        box.AddButton(confirmText, MessageBoxResult.OK, kind, !danger, false);
-        box.AddButton(cancelText, MessageBoxResult.Cancel, null, danger, true);
+        bool enter = enterConfirms && kind != Kind.Danger;
+        box.AddButton(confirmText, MessageBoxResult.OK, kind, enter, false);
+        box.AddButton(cancelText, MessageBoxResult.Cancel, null, !enter, true);
         return box.Run() == MessageBoxResult.OK;
+    }
+
+    /// <summary>
+    /// Hỏi với hai lựa chọn có tên riêng và Hủy. True: lựa chọn đầu, false: lựa chọn sau, null: Hủy. Enter là Hủy,
+    /// trừ khi <paramref name="enterFirst"/> (lựa chọn đầu không mất gì và không gửi đi đâu).
+    /// </summary>
+    public static bool? Choose(Window? owner, string caption, string text, string firstText, string secondText, IReadOnlyList<string>? details = null,
+        string cancelText = "Hủy", bool enterFirst = false)
+    {
+        var box = new FluentMessageBox(owner, caption, text, MessageBoxImage.Question, details, MessageBoxResult.Cancel);
+        box.AddButton(firstText, MessageBoxResult.Yes, Kind.Primary, enterFirst, false);
+        box.AddButton(secondText, MessageBoxResult.No, null, false, false);
+        box.AddButton(cancelText, MessageBoxResult.Cancel, null, !enterFirst, true);
+        return box.Run() switch { MessageBoxResult.Yes => true, MessageBoxResult.No => false, _ => null };
+    }
+
+    /// <summary>Báo tin kèm danh sách, mỗi mục một dòng.</summary>
+    public static void ShowList(Window? owner, string caption, string text, IReadOnlyList<string> details)
+    {
+        var box = new FluentMessageBox(owner, caption, text, MessageBoxImage.Information, details, MessageBoxResult.OK);
+        box.AddButton("Đóng", MessageBoxResult.OK, Kind.Primary, true, true);
+        box.Run();
     }
 }

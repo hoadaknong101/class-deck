@@ -79,7 +79,7 @@ public sealed class AssignmentGrade
 | `WorkFiles` | `int?` = null | B | Số file mới hoặc bị sửa. `null` là không biết |
 | `Submitters` | `List<Submitter>?` = null | C | Một hoặc hai người nộp. `null` là bài cũ, dùng `StudentName` |
 
-`ReceivedAssignment` trên máy HS thêm ở cuối: `string? LastReceipt = null`, `DateTimeOffset? LastSubmittedAt = null`, `bool Closed = false` (đợt B), `List<Submitter>? Submitters = null` (đợt C). Điểm và nhận xét KHÔNG BAO GIỜ có trong file trạng thái này.
+`ReceivedAssignment` trên máy HS thêm ở cuối: `string? LastReceipt = null`, `DateTimeOffset? LastSubmittedAt = null`, `bool Closed = false` (đợt B), `List<Submitter>? Submitters = null` (các em đã chọn tên) và `List<Submitter>? Submitted = null` (các em đã đứng tên một lần nộp, để lần sau điền sẵn em còn lại) (đợt C). Điểm và nhận xét KHÔNG BAO GIỜ có trong file trạng thái này.
 
 `StudentName` của lần nộp có hai người là `"<tên 1> + <tên 2>"`, để thư mục bài nộp và Console bản cũ vẫn đọc được. Mỗi tên cắt còn 28 ký tự khi đặt tên thư mục.
 
@@ -169,7 +169,7 @@ Mọi hàm trả bản ghi đều trả **bản sao** (gồm bản sao các danh
 | Hàm | Đợt | Hành vi |
 | --- | --- | --- |
 | `Add(args, machines, className, roomId, closeAtDue)` | A | Thêm ba tham số tùy chọn ở cuối để test cũ còn chạy. Tạo `Recipients` ở `pending` |
-| `SaveFiles(id, paths)` | A | Chép vào kho. Lỗi thì xóa phần dở và ném `IOException` |
+| `SaveFiles(id, [(path, name)])` | A | Chép vào kho dưới tên `name`, trả đường dẫn bản chép. Lỗi thì xóa phần dở và ném `IOException` |
 | `FilePaths(record)` | A | Đường dẫn bản chép theo thứ tự `Args.Files`. Thiếu file thì trả `null` |
 | `AddRecipients(id, machines)` | A | Thêm máy chưa có, bỏ trùng không phân biệt hoa thường |
 | `SetDelivery(id, machine, state, error)` | A | Không hạ `delivered` xuống `failed` |
@@ -178,7 +178,9 @@ Mọi hàm trả bản ghi đều trả **bản sao** (gồm bản sao các danh
 | `Close`, `Reopen`, `SetDue` | A | Mục 5 |
 | `Delete(id)` | A | Chuyển JSON sang `deleted\`, xóa `files\<id>`. Từ đợt D chuyển `graded\<id>` sang `deleted\graded\<id>` |
 | `Accept(machine, message, tempPaths)` | sửa ở A | Mục 7 |
-| `TakeDueNotices(now)` | A | Trả các bài cần báo hết giờ và đánh dấu đã báo trong cùng một lần khóa |
+| `DiscardFiles(id)` | A | Bỏ bản chép của bài chưa giao được |
+| `BrokenFiles` | A | Tên các file JSON không đọc được khi mở sổ, để ghi nhật ký |
+| `TakeDueNotices(roomId)` | A | Trả các bài của phòng cần báo hết giờ và đánh dấu đã báo trong cùng một lần khóa |
 | `SetNames(id, machine, submitters)` | C | Tối đa hai, không trùng |
 | `AssignSubmitters(id, submissionId, nos)` | C | Một hoặc hai số thứ tự có trong `Roster` |
 | `SetGrade(id, key, score, comment)`, `AddGradedFiles`, `RemoveGradedFile`, `SplitGrade` | D | Mục 8 |
@@ -226,7 +228,13 @@ Cờ `có bài mới sau khi chấm` hiện thêm khi lần nộp mới nhất c
 
 `SetReturned` nhận số `revision` lúc gửi. GV sửa điểm trong khi đang gửi thì trạng thái đúng là `changed`.
 
-**Trả thẳng về máy** (`ReturnTargets(record, allRecords, onlineMachines, roomId, now)`, hàm thuần): lần nộp mới nhất của em trong 60 phút, máy trực tuyến có `assign3`, `RoomId` trùng, không đang thi, và không có bài nào khác lớp giao cho máy đó sau lần nộp. Không đạt thì trả lý do: `too-old`, `offline`, `old-version`, `other-room`, `in-exam`, `other-class`, `no-submission`.
+**Trả thẳng về máy** (`ReturnTargets(record, allRecords, onlineMachines, roomId, now)`, hàm thuần): lần nộp mới nhất của em trong 60 phút, máy trực tuyến có `assign3`, `RoomId` trùng, không đang thi, và không có bài nào khác lớp giao cho máy đó sau lần nộp. Không đạt thì trả lý do: `too-old`, `offline`, `old-version`, `other-room`, `in-exam`, `other-class`, `seat-changed`, `no-submission`.
+
+`seat-changed`: từ ba em trở lên nộp lần cuối ở cùng một máy thì chỉ hai em nộp sau cùng được trả thẳng, vì em nộp trước chắc đã đổi chỗ.
+
+**Giữ kết quả cũ khi có bài mới** (`KeepGrade`): GV đã xem bài mới và không đổi điểm thì gắn kết quả với lần nộp mới nhất, không tăng `Revision`. Không có thao tác này thì cờ "có bài mới" hiện mãi, vì lưu lại giá trị cũ không ghi gì.
+
+**Dòng ngoài danh sách** dùng khóa `nop:` của lần nộp đã chấm gần nhất, nên em nộp lại thì điểm còn. Gán bài đó cho HS thì kết quả chuyển sang khóa `hs:` của các em, trừ em đã có kết quả riêng.
 
 **Phiên nhận theo tên** chỉ nằm trong bộ nhớ (`ReturnSession`): id bài, máy nào giữ những số thứ tự nào. Đóng Console thì phiên kết thúc.
 
@@ -234,7 +242,9 @@ Cờ `có bài mới sau khi chấm` hiện thêm khi lần nộp mới nhất c
 
 ```csharp
 public sealed record AssignmentDraft(string Id, DateTimeOffset SavedAt, string Title, string? ClassName, string? ClassId, string Instructions,
-    List<string> FilePaths, string DueKind, int? DueMinutes, DateTimeOffset? DueAt, bool CloseAtDue, int MaxSubmitMB, string? FromTemplate);
+    List<DraftFile> Files, string DueKind, int? DueMinutes, DateTimeOffset? DueAt, bool CloseAtDue, int MaxSubmitMB, string? FromTemplate);
+
+public sealed record DraftFile(string Path, string Name); // tên gửi cho HS có thể khác tên trên đĩa khi nhân bản
 
 public sealed record AssignmentTemplate(string Id, string Title, string Instructions, List<AssignmentFile> Files, int MaxSubmitMB,
     int? DueMinutes, string? Grade, string? Subject, DateTimeOffset UpdatedAt, int Version = 1);
@@ -245,5 +255,7 @@ public sealed record AssignmentTemplate(string Id, string Title, string Instruct
 - `AssignmentDraftStore`: `All`, `Save`, `Delete`. Ghi qua file `.tmp`. File hỏng thì bỏ qua và ghi cảnh báo.
 - Nhân bản hoặc dùng bài mẫu: đường dẫn file trong bản nháp trỏ vào kho của bài gốc hoặc bài mẫu. Bài gốc bị xóa thì xử lý như file không còn (FR-123).
 - `AssignmentTemplateLibrary`: `All`, `Save`, `SaveFrom(record)`, `Update`, `Delete`, `Restore`. Ghi vào thư mục tạm cạnh đó rồi đổi tên, lỗi thì xóa thư mục tạm.
-- Bài mẫu thiếu file hoặc sai SHA-256 vẫn hiện, có cờ `Broken`, không dùng được cho tới khi sửa.
+- Bài mẫu thiếu file, sai cỡ hoặc sai SHA-256 vẫn hiện, có `Problem` ghi lý do, không dùng được cho tới khi sửa. Mở kho chỉ kiểm file còn và đúng cỡ; SHA-256 kiểm lúc bấm Dùng, vì kho có thể tới hàng trăm GB.
+- `bai-mau.json` không đọc được thì mục đó mang tên thư mục, chỉ xóa được.
+- Sửa bài mẫu giữ nguyên id và không để bản cũ vào "Đã xóa". Chỉ thay bản trùng tên mới làm vậy.
 - Tạo mẫu từ bài đã giao: `DueMinutes` là số phút từ `GivenAt` tới hạn, làm tròn, chỉ lấy khi từ 1 đến 1440.

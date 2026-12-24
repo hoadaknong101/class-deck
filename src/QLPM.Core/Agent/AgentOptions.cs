@@ -30,6 +30,8 @@ public sealed class AgentOptions
     public IReadOnlyList<string>? MacAddresses { get; init; }
     /// <summary>Ghi đè khả năng báo trong hello (test). Null = tự dò (có bộ giải nén H.264 thì báo h264 + mcast).</summary>
     public IReadOnlyList<string>? Caps { get; init; }
+    /// <summary>Chỗ tạm của file GV đã chữa, xóa khi HS đóng cửa sổ (null: thư mục tạm của Windows).</summary>
+    public string? ResultRoot { get; init; }
     public Func<Media.H264Decoder?>? DecoderFactory { get; init; }
     public TimeSpan MulticastTimeout { get; init; } = TimeSpan.FromSeconds(3);
     /// <summary>File lịch sử GV xem/điều khiển. Null = chỉ giữ trong bộ nhớ.</summary>

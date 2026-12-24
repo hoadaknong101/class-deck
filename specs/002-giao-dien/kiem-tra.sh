@@ -8,7 +8,7 @@ git rev-parse --verify --quiet "$base^{commit}" >/dev/null || { echo "Không tì
 
 # Mỗi dòng mới: file:số dòng:nội dung. Bỏ các file được phép khai báo màu.
 added=$(git -c core.quotepath=off diff -U0 "$base"...HEAD -- 'src/*.xaml' 'src/*.cs' \
-  ':!src/QLPM.Console/App.xaml' ':!src/QLPM.Console/Common/TableTheme.cs' \
+  ':!src/QLPM.Console/App.xaml' ':!src/QLPM.Console/Common/TableTheme.cs' ':!src/QLPM.Console/Common/AccentTheme.cs' \
   ':!src/QLPM.Agent/Ui/Theme.xaml' ':!src/Shared/FluentMessageBox.cs' |
   awk '/^\+\+\+ /{f=substr($0,7);next} /^@@/{split($3,a,",");n=substr(a[1],2)+0;next} /^\+/{print f":"n":"substr($0,2);n++}')
 

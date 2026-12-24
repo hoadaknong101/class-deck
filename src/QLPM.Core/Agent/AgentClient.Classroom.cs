@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.IO.Compression;
+using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using QLPM.Core.Classroom;
@@ -9,11 +10,27 @@ using QLPM.Core.Security;
 
 namespace QLPM.Core.Agent;
 
-/// <summary>Bài GV đã giao tới máy này.</summary>
-public sealed record ReceivedAssignment(AssignmentArgs Args, string Folder, DateTimeOffset ReceivedAt);
+/// <summary>Bài GV đã giao tới máy này, lưu trên đĩa nên các trường trạng thái còn sau khi Agent khởi động lại.</summary>
+/// <param name="LastReceipt">Mã kiểm tra của lần nộp gần nhất GV đã nhận.</param>
+/// <param name="Submitters">Các em đã chọn tên trên máy này cho riêng bài này.</param>
+/// <param name="Submitted">Các em đã đứng tên một lần nộp từ máy này.</param>
+/// <param name="Closed">GV đã đóng nhận bài (chỉ để hiển thị, máy GV vẫn là nơi quyết).</param>
+public sealed record ReceivedAssignment(AssignmentArgs Args, string Folder, DateTimeOffset ReceivedAt,
+    string? LastReceipt = null, DateTimeOffset? LastSubmittedAt = null, bool Closed = false,
+    IReadOnlyList<Submitter>? Submitters = null, IReadOnlyList<Submitter>? Submitted = null)
+{
+    /// <summary>Người điền sẵn cho lần nộp tới: các em đã chọn tên mà chưa nộp, đều nộp rồi thì tất cả.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlyList<Submitter> NextSubmitters =>
+        (Submitters ?? []).Where(p => !(Submitted ?? []).Any(s => AssignmentRoster.SamePerson(s, p))).ToList() is { Count: > 0 } pending ? pending : Submitters ?? [];
+}
 
 /// <summary>Kết quả nộp bài (HS tự nộp hoặc GV thu).</summary>
-public sealed record SubmitOutcome(ReceivedAssignment Assignment, bool Ok, string? Error, string? Receipt, bool Collected, int FileCount);
+public sealed record SubmitOutcome(ReceivedAssignment Assignment, bool Ok, string? Error, string? Receipt, bool Collected, int FileCount)
+{
+    /// <summary>Gói nộp đã gửi đi, Console tự biết kết quả.</summary>
+    internal bool Sent { get; init; }
+}
 
 public sealed partial class AgentClient
 {
@@ -23,6 +40,8 @@ public sealed partial class AgentClient
 
     /// <summary>GV giao bài: file đã nằm trong <see cref="ReceivedAssignment.Folder"/>.</summary>
     public event Action<ReceivedAssignment>? AssignmentReceived;
+    /// <summary>GV đổi hạn, đóng hoặc mở lại: bản trước và bản sau. Không bắn khi không có gì đổi.</summary>
+    public event Action<ReceivedAssignment, ReceivedAssignment>? AssignmentUpdated;
     /// <summary>Nộp xong (hoặc lỗi), kể cả khi GV thu bài.</summary>
     public event Action<SubmitOutcome>? SubmitCompleted;
 
@@ -91,20 +110,28 @@ public sealed partial class AgentClient
         string? error = args is null ? "bad-args" : args.Validate();
         if (error is not null) return new CommandResultMessage(body.Id, false, error);
 
-        string folder = Path.Combine(AssignmentRoot, AssignmentLimits.SafeFolderName(args!.Title, "Bai tap"));
-        Directory.CreateDirectory(folder);
-        foreach (var file in args.Files)
+        // Kiểm đủ mọi file rồi mới chép: một file hỏng thì thư mục bài không đổi gì
+        var temps = new List<string>();
+        foreach (var file in args!.Files)
         {
             string? temp = file.Size == 0 ? _transfers.CompleteEmpty(file.TransferId) : _transfers.Complete(file.TransferId, file.Size);
-            if (temp is null) return new CommandResultMessage(body.Id, false, "file-incomplete");
-            if (!string.Equals(Admin.DeployArgs.HashFile(temp), file.Sha256, StringComparison.OrdinalIgnoreCase))
-            {
-                _transfers.Delete(file.TransferId);
-                return new CommandResultMessage(body.Id, false, "hash-mismatch");
-            }
-            File.Move(temp, UniquePath(folder, file.Name));
+            if (temp is null) { error = "file-incomplete"; break; }
+            temps.Add(temp);
+            if (!string.Equals(Admin.DeployArgs.HashFile(temp), file.Sha256, StringComparison.OrdinalIgnoreCase)) { error = "hash-mismatch"; break; }
         }
-        var received = new ReceivedAssignment(args, folder, _time.GetUtcNow());
+        if (error is not null)
+        {
+            foreach (var file in args.Files) { _transfers.Abort(file.TransferId); _transfers.Delete(file.TransferId); }
+            return new CommandResultMessage(body.Id, false, error);
+        }
+
+        // Nhận lại đúng bài cũ thì vẫn thư mục cũ, kể cả thư mục không có mã của bản trước
+        var known = _assignments.GetValueOrDefault(args.Id);
+        string folder = known?.Folder ?? Path.Combine(AssignmentRoot,
+            AssignmentLimits.SafeFolderName(args.Title, "Bai tap") + " (" + args.Id[..Math.Min(6, args.Id.Length)] + ")");
+        Directory.CreateDirectory(folder);
+        for (int i = 0; i < temps.Count; i++) PlaceFile(temps[i], folder, args.Files[i]);
+        var received = known is null ? new ReceivedAssignment(args, folder, _time.GetUtcNow()) : known with { Args = args, Closed = false };
         _assignments[args.Id] = received;
         SaveAssignments();
         _log.LogInformation("Nhận bài \"{Title}\" ({Count} file) vào {Folder}.", args.Title, args.Files.Count, folder);
@@ -112,7 +139,31 @@ public sealed partial class AgentClient
         return Ok(body, new { folder, files = args.Files.Count });
     }
 
-    /// <summary>Không ghi đè bài làm dở của HS nếu GV giao lại cùng tên file.</summary>
+    /// <summary>
+    /// Đưa một file GV giao vào thư mục bài. Thư mục đã có đúng file đó thì thôi; có file cùng tên mà HS đã sửa thì giữ file của HS và thêm bản gốc "(2)".
+    /// </summary>
+    private static void PlaceFile(string temp, string folder, AssignmentFile file)
+    {
+        string path = Path.Combine(folder, file.Name);
+        for (int i = 2; File.Exists(path); i++)
+        {
+            if (SameContent(path, file)) { File.Delete(temp); return; }
+            path = Path.Combine(folder, $"{Path.GetFileNameWithoutExtension(file.Name)} ({i}){Path.GetExtension(file.Name)}");
+        }
+        File.Move(temp, path);
+    }
+
+    private static bool SameContent(string path, AssignmentFile file)
+    {
+        try
+        {
+            using var stream = OpenShared(path);
+            return stream.Length == file.Size && string.Equals(Convert.ToHexString(SHA256.HashData(stream)), file.Sha256, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    /// <summary>File GV gửi rời (không thuộc bài nào): trùng tên thì thêm "(2)".</summary>
     private static string UniquePath(string folder, string name)
     {
         string path = Path.Combine(folder, name);
@@ -121,39 +172,115 @@ public sealed partial class AgentClient
         return path;
     }
 
+    private CommandResultMessage UpdateAssignment(CommandBody body)
+    {
+        var args = CommandArgs.Read<AssignmentUpdateArgs>(body.Args);
+        if (args is null) return new CommandResultMessage(body.Id, false, "bad-args");
+        if (args.Id is null || ChangeAssignment(args.Id, a => a with { Args = a.Args with { Due = args.Due }, Closed = args.Closed }) is not var (before, after))
+            return new CommandResultMessage(body.Id, false, "unknown-assignment");
+        if (before.Args.Due != after.Args.Due || before.Closed != after.Closed) AssignmentUpdated?.Invoke(before, after);
+        return Ok(body, new { });
+    }
+
+    /// <summary>Đổi trạng thái một bài rồi lưu. Null: không có bài.</summary>
+    private (ReceivedAssignment Before, ReceivedAssignment After)? ChangeAssignment(string id, Func<ReceivedAssignment, ReceivedAssignment> change)
+    {
+        while (_assignments.TryGetValue(id, out var before))
+        {
+            var after = change(before);
+            if (!_assignments.TryUpdate(id, after, before)) continue; // vừa có luồng khác đổi: làm lại trên bản mới
+            if (after != before) SaveAssignments();
+            return (before, after);
+        }
+        return null;
+    }
+
     private CommandResultMessage Collect(CommandBody body)
     {
         var args = CommandArgs.Read<CollectArgs>(body.Args);
-        if (args is null || !_assignments.TryGetValue(args.AssignmentId, out var assignment))
+        if (args?.AssignmentId is null || !_assignments.TryGetValue(args.AssignmentId, out var assignment))
             return new CommandResultMessage(body.Id, false, "unknown-assignment");
         _ = Task.Run(async () =>
         {
             string zip = Path.Combine(Path.GetTempPath(), "QLPM-collect-" + StreamIds.New() + ".zip");
+            string? error = null; // lỗi mà Console chưa biết
             try
             {
-                int skipped = ZipFolder(assignment.Folder, zip);
-                if (skipped > 0) _log.LogWarning("Thu bài \"{Title}\": bỏ {Count} file không đọc được.", assignment.Args.Title, skipped);
-                string name = AssignmentLimits.SafeFolderName(assignment.Args.Title, "bai-lam") + ".zip";
-                await SubmitAsync(assignment.Args.Id, StudentName, [(zip, name)], collected: true, CancellationToken.None).ConfigureAwait(false);
+                var content = Directory.Exists(assignment.Folder) ? ZipFolder(assignment.Folder, zip, assignment.Args.Files) : null;
+                if (content?.Skipped > 0) _log.LogWarning("Thu bài \"{Title}\": bỏ {Count} file không đọc được.", assignment.Args.Title, content.Skipped);
+                if (content is not { Files: > 0 })
+                {
+                    error = content is null ? "no-folder" : content.Skipped > 0 ? "io-error" : "empty-folder";
+                    SubmitCompleted?.Invoke(new SubmitOutcome(assignment, false, error, null, true, 0));
+                }
+                else
+                {
+                    string name = AssignmentLimits.SafeFolderName(assignment.Args.Title, "bai-lam") + ".zip";
+                    var people = _assignments.GetValueOrDefault(assignment.Args.Id, assignment).NextSubmitters;
+                    // Chưa em nào chọn tên: không lấy tên người ngồi trước, để GV thấy bài này chưa rõ của ai
+                    string student = people.Count > 0 ? AssignmentRoster.Join(people) : assignment.Args.Roster is null ? StudentName : _options.UserName;
+                    var outcome = await SubmitAsync(assignment.Args.Id, student, [(zip, name)], collected: true, CancellationToken.None, content,
+                        people.Count > 0 ? people.ToList() : null).ConfigureAwait(false);
+                    if (!outcome.Ok && !outcome.Sent) error = outcome.Error;
+                }
             }
             catch (Exception ex)
             {
                 _log.LogWarning(ex, "Thu bài lỗi: {Message}", ex.Message);
-                SubmitCompleted?.Invoke(new SubmitOutcome(assignment, false, "io-error", null, true, 0));
+                error = "io-error";
+                SubmitCompleted?.Invoke(new SubmitOutcome(assignment, false, error, null, true, 0));
             }
             finally { try { File.Delete(zip); } catch (IOException) { } }
+            if (error is not null && args.Report) await ReportCollectAsync(assignment.Args.Id, error).ConfigureAwait(false);
         });
         return Ok(body, new { collecting = assignment.Args.Title });
+    }
+
+    private async Task ReportCollectAsync(string assignmentId, string error)
+    {
+        try { if (_connection is { } connection) await connection.SendAsync(new CollectReportMessage(assignmentId, error), CancellationToken.None).ConfigureAwait(false); }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException) { _log.LogWarning("Không báo được lỗi thu bài: {Message}", ex.Message); }
+    }
+
+    /// <summary>Các em ngồi ở máy này chọn tên cho một bài: nhớ lại và báo cho GV. False: tên không hợp lệ hoặc không còn bài.</summary>
+    public bool SetAssignmentNames(string assignmentId, IReadOnlyList<Submitter> names)
+    {
+        if (AssignmentRoster.Validate(names) is not null || ChangeAssignment(assignmentId, a => a with { Submitters = names.ToList() }) is not var (_, after)) return false;
+        StudentName = AssignmentRoster.Join(names);
+        if (_connection is { } connection) SendNames(connection, after);
+        return true;
+    }
+
+    /// <summary>Console đã mở lại hoặc máy vừa mất mạng: gửi lại tên đã chọn một lần.</summary>
+    private void ResendNames(FramedConnection connection)
+    {
+        foreach (var assignment in _assignments.Values) SendNames(connection, assignment);
+    }
+
+    private static void SendNames(FramedConnection connection, ReceivedAssignment assignment)
+    {
+        if (!assignment.Args.ReportNames || assignment.Submitters is not { Count: > 0 } names) return; // Console cũ ngắt kết nối khi gặp kiểu lạ
+        _ = connection.SendAsync(new AssignmentNamesMessage(assignment.Args.Id, names.ToList()), CancellationToken.None).ContinueWith(_ => { }, TaskScheduler.Default);
+    }
+
+    /// <summary>Thêm người vừa nộp vào các em của máy này. Người thứ ba thì máy đã đổi chỗ ngồi: lấy theo lần nộp mới.</summary>
+    private static ReceivedAssignment WithSubmitters(ReceivedAssignment a, IReadOnlyList<Submitter> people)
+    {
+        static List<Submitter> Union(IReadOnlyList<Submitter>? old, IReadOnlyList<Submitter> add) =>
+            [.. old ?? [], .. add.Where(p => !(old ?? []).Any(o => AssignmentRoster.SamePerson(o, p)))];
+        var names = Union(a.Submitters, people);
+        return a with { Submitters = names.Count <= AssignmentRoster.MaxSubmitters ? names : people, Submitted = Union(a.Submitted, people) };
     }
 
     /// <summary>
     /// Nén thư mục bài (kể cả thư mục con). Mở file cho phép chương trình khác đang ghi (Word/Excel đang mở bài),
     /// bỏ file khóa tạm của Office (~$…) và file .tmp; file vẫn không đọc được thì bỏ qua thay vì hỏng cả lần thu.
     /// </summary>
-    /// <returns>Số file bị bỏ vì không đọc được.</returns>
-    internal static int ZipFolder(string folder, string zipPath)
+    /// <param name="given">File GV giao, để đếm file mới hoặc đã sửa.</param>
+    internal static FolderContent ZipFolder(string folder, string zipPath, IEnumerable<AssignmentFile> given)
     {
-        int skipped = 0;
+        int files = 0, skipped = 0, work = 0;
+        var original = given.Select(f => f.Sha256).ToHashSet(StringComparer.OrdinalIgnoreCase);
         using var zipStream = new FileStream(zipPath, FileMode.Create, FileAccess.Write, FileShare.None);
         using var archive = new ZipArchive(zipStream, ZipArchiveMode.Create);
         foreach (string file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
@@ -163,15 +290,22 @@ public sealed partial class AgentClient
             try
             {
                 using var source = OpenShared(file);
+                bool changed = !original.Contains(Convert.ToHexString(SHA256.HashData(source)));
+                source.Position = 0;
                 var entry = archive.CreateEntry(Path.GetRelativePath(folder, file).Replace('\\', '/'), CompressionLevel.Optimal);
                 entry.LastWriteTime = File.GetLastWriteTime(file);
                 using var target = entry.Open();
                 source.CopyTo(target);
+                files++;
+                if (changed) work++;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { skipped++; }
         }
-        return skipped;
+        return new FolderContent(files, skipped, work);
     }
+
+    /// <summary>Số file đã nén, số file không đọc được, và số file mới hoặc khác file GV giao.</summary>
+    internal sealed record FolderContent(int Files, int Skipped, int WorkFiles);
 
     /// <summary>~$bai.docx (Word/Excel giữ khóa riêng khi đang mở), ~WRL1234.tmp, *.tmp: không phải bài làm.</summary>
     internal static bool IsOfficeTempFile(string name) =>
@@ -184,19 +318,23 @@ public sealed partial class AgentClient
     public Task<SubmitOutcome> SubmitAsync(string assignmentId, string studentName, IReadOnlyList<string> paths, CancellationToken ct) =>
         SubmitAsync(assignmentId, studentName, paths.Select(p => (p, Path.GetFileName(p))).ToList(), collected: false, ct);
 
+    /// <summary>Nộp đứng tên một hoặc hai em.</summary>
+    public Task<SubmitOutcome> SubmitAsync(string assignmentId, IReadOnlyList<Submitter> submitters, IReadOnlyList<string> paths, CancellationToken ct) =>
+        SubmitAsync(assignmentId, AssignmentRoster.Join(submitters), paths.Select(p => (p, Path.GetFileName(p))).ToList(), collected: false, ct, null, submitters.ToList());
+
     /// <summary>
     /// Gửi file lên GV (blob nối tiếp rồi <see cref="SubmitMessage"/>) và chờ GV xác nhận kèm mã kiểm tra.
     /// Không bao giờ ném lỗi: mọi lỗi thành <see cref="SubmitOutcome.Error"/>.
     /// </summary>
     private async Task<SubmitOutcome> SubmitAsync(string assignmentId, string studentName, IReadOnlyList<(string Path, string Name)> files,
-        bool collected, CancellationToken ct)
+        bool collected, CancellationToken ct, FolderContent? content = null, List<Submitter>? submitters = null)
     {
         // Chụp lại file vào thư mục tạm trước: HS hay nộp khi Word vẫn đang mở bài (File.OpenRead sẽ lỗi "đang được dùng"),
         // và Word tự lưu giữa chừng thì SHA-256 tính trước và nội dung gửi sau sẽ lệch nhau.
         string snapshotDir = Path.Combine(Path.GetTempPath(), "QLPM-submit-" + StreamIds.New());
         try
         {
-            return await SubmitCoreAsync(assignmentId, studentName, files, collected, snapshotDir, ct).ConfigureAwait(false);
+            return await SubmitCoreAsync(assignmentId, studentName, files, collected, snapshotDir, content, submitters, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception ex)
@@ -216,20 +354,21 @@ public sealed partial class AgentClient
     }
 
     private async Task<SubmitOutcome> SubmitCoreAsync(string assignmentId, string studentName, IReadOnlyList<(string Path, string Name)> files,
-        bool collected, string snapshotDir, CancellationToken ct)
+        bool collected, string snapshotDir, FolderContent? content, List<Submitter>? submitters, CancellationToken ct)
     {
         if (!_assignments.TryGetValue(assignmentId, out var assignment))
             return new SubmitOutcome(new ReceivedAssignment(new AssignmentArgs(assignmentId, "?", null, []), "", _time.GetUtcNow()), false, "unknown-assignment", null, collected, 0);
+        bool sent = false;
         SubmitOutcome Fail(string error)
         {
-            var o = new SubmitOutcome(assignment, false, error, null, collected, files.Count);
+            var o = new SubmitOutcome(assignment, false, error, null, collected, files.Count) { Sent = sent };
             SubmitCompleted?.Invoke(o);
             return o;
         }
         if (files.Count == 0) return Fail("no-files");
         studentName = (studentName ?? "").Trim();
-        if (studentName.Length is 0 or > 80) return Fail("bad-student-name");
-        StudentName = studentName;
+        if (submitters is not null ? AssignmentRoster.Validate(submitters) is not null : studentName.Length is 0 or > 80) return Fail("bad-student-name");
+        if (!collected) StudentName = studentName;
 
         // Kiểm dung lượng trước khi chép, để file quá lớn bị từ chối ngay.
         long total = 0;
@@ -273,7 +412,7 @@ public sealed partial class AgentClient
         var connection = _connection;
         if (connection is null) return Fail("offline");
         await _submitGate.WaitAsync(ct).ConfigureAwait(false);
-        var submit = new SubmitMessage(assignmentId, StreamIds.New(), studentName, list, collected);
+        var submit = new SubmitMessage(assignmentId, StreamIds.New(), studentName, list, collected, content?.Skipped ?? 0, content?.WorkFiles, submitters);
         var tcs = new TaskCompletionSource<SubmitAckMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
         _submitAcks[submit.SubmissionId] = tcs;
         try
@@ -281,9 +420,13 @@ public sealed partial class AgentClient
             for (int i = 0; i < files.Count; i++)
                 if (list[i].Size > 0) await SendFileAsync(connection, list[i].TransferId, sendPaths[i], ct).ConfigureAwait(false);
             await connection.SendAsync(submit, ct).ConfigureAwait(false);
+            sent = true;
             var ack = await tcs.Task.WaitAsync(TimeSpan.FromMinutes(2), ct).ConfigureAwait(false);
-            var outcome = new SubmitOutcome(assignment, ack.Ok, ack.Error, ack.Receipt, collected, list.Count);
+            if (ack.Ok) ChangeAssignment(assignmentId, a =>
+                (submitters is null ? a : WithSubmitters(a, submitters)) with { LastReceipt = ack.Receipt, LastSubmittedAt = _time.GetUtcNow() });
+            var outcome = new SubmitOutcome(_assignments.GetValueOrDefault(assignmentId, assignment), ack.Ok, ack.Error, ack.Receipt, collected, list.Count) { Sent = true };
             _log.LogInformation("Nộp bài \"{Title}\": {Result} {Receipt}", assignment.Args.Title, ack.Ok ? "OK" : ack.Error, ack.Receipt);
+            if (ack.Ok && submitters is not null) SendNames(connection, outcome.Assignment);
             SubmitCompleted?.Invoke(outcome);
             return outcome;
         }

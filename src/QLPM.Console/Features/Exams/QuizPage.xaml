@@ -82,6 +82,10 @@
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}"/>
         </Style>
+        <!-- Cột Cảnh báo: đặt màu ở ô chữ (không ở cột) để đổi theo giao diện sáng/tối -->
+        <Style x:Key="WarnCell" TargetType="TextBlock" BasedOn="{StaticResource TrimCell}">
+            <Setter Property="Foreground" Value="{DynamicResource TagErrorTextBrush}"/>
+        </Style>
     </local:HostedPage.Resources>
 
     <TabControl x:Name="Tabs" Background="Transparent" BorderThickness="0" Padding="0,10,0,0" SelectionChanged="Tabs_Changed">
@@ -186,7 +190,7 @@
                                 </CheckBox>
                                 <CheckBox x:Name="BlockWebCheck" Style="{StaticResource OptionCheck}"
                                           ToolTip="Chặn Internet cả phòng khi bắt đầu tính giờ, thu bài xong trả lại như cũ">
-                                    <TextBlock TextWrapping="Wrap" Text="Tự động ngắt Internet suốt ca thi (khôi phục khi kết thúc)" Foreground="#B91C1C"/>
+                                    <TextBlock TextWrapping="Wrap" Text="Tự động ngắt Internet suốt ca thi (khôi phục khi kết thúc)" Foreground="{DynamicResource SystemFillColorCriticalBrush}"/>
                                 </CheckBox>
                                 <CheckBox x:Name="NoCaptureCheck" Style="{StaticResource OptionCheck}"
                                           ToolTip="Phần mềm quay / chụp màn hình chỉ thấy màu đen ở cửa sổ thi. Lưu ý: ảnh màn hình GV xem từ máy HS cũng đen phần đề thi.">
@@ -251,12 +255,12 @@
                     <!-- Trạng thái ca + đồng hồ -->
                     <Border Grid.Row="0" Style="{StaticResource SettingsCard}" Margin="0" Padding="16,12">
                         <DockPanel>
-                            <Border x:Name="ClockBox" DockPanel.Dock="Right" CornerRadius="8" BorderThickness="2" BorderBrush="#2563EB" Padding="16,6" MinWidth="150">
+                            <Border x:Name="ClockBox" DockPanel.Dock="Right" CornerRadius="8" BorderThickness="2" BorderBrush="{DynamicResource AccentTextFillColorPrimaryBrush}" Padding="16,6" MinWidth="150">
                                 <StackPanel>
-                                    <TextBlock x:Name="ClockLabel" FontSize="11" FontWeight="SemiBold" Foreground="#2563EB" HorizontalAlignment="Center" Text="THỜI GIAN CÒN LẠI"/>
+                                    <TextBlock x:Name="ClockLabel" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" HorizontalAlignment="Center" Text="THỜI GIAN CÒN LẠI"/>
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                        <ui:SymbolIcon Symbol="Timer24" FontSize="24" Foreground="#1E40AF" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                        <TextBlock x:Name="ClockText" FontSize="30" FontWeight="Bold" Foreground="#1E40AF" Text="00:00" FontFamily="Segoe UI Semibold"/>
+                                        <ui:SymbolIcon Symbol="Timer24" FontSize="24" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="ClockText" FontSize="30" FontWeight="Bold" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Text="00:00" FontFamily="Segoe UI Semibold"/>
                                     </StackPanel>
                                 </StackPanel>
                             </Border>
@@ -363,7 +367,7 @@
                                                 </DataTemplate>
                                             </DataGridTemplateColumn.CellTemplate>
                                         </DataGridTemplateColumn>
-                                        <DataGridTextColumn Header="Cảnh báo" Binding="{Binding Warning}" Width="2*" MinWidth="100" Foreground="#B91C1C" ElementStyle="{StaticResource TrimCell}"/>
+                                        <DataGridTextColumn Header="Cảnh báo" Binding="{Binding Warning}" Width="2*" MinWidth="100" ElementStyle="{StaticResource WarnCell}"/>
                                         <DataGridTemplateColumn Header="Thao tác" Width="130" MinWidth="130">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>
@@ -478,7 +482,7 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTextColumn Header="Cảnh báo" Binding="{Binding Warning}" Width="110" Foreground="#B91C1C"/>
+                                <DataGridTextColumn Header="Cảnh báo" Binding="{Binding Warning}" Width="110" ElementStyle="{StaticResource WarnCell}"/>
                             </DataGrid.Columns>
                         </DataGrid>
                             </TabItem>

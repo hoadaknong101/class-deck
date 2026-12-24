@@ -320,18 +320,11 @@
                         </Button>
 
                         <TextBlock Text="DẠY HỌC" Style="{StaticResource SectionHeader}"/>
-                        <Button x:Name="GiveButton" Style="{StaticResource NavItem}" Click="Give_Click" IsEnabled="False" AutomationProperties.Name="Giao bài"
-                                ToolTip="Gửi đề/file mẫu tới các máy đang chọn (hoặc mọi máy trực tuyến)">
+                        <Button x:Name="GiveButton" Style="{StaticResource NavItem}" Click="Give_Click" AutomationProperties.Name="Giao bài"
+                                ToolTip="Giao bài cho học sinh, xem bài đã nộp và thu bài">
                             <StackPanel Orientation="Horizontal">
                                 <ui:SymbolIcon Symbol="BookOpen24" Style="{StaticResource NavIcon}" Foreground="#2563EB"/>
                                 <TextBlock Text="Giao bài"/>
-                            </StackPanel>
-                        </Button>
-                        <Button x:Name="SubmissionsButton" Style="{StaticResource NavItem}" Click="Submissions_Click" AutomationProperties.Name="Bài nộp"
-                                ToolTip="Xem bài học sinh đã nộp, thu bài">
-                            <StackPanel Orientation="Horizontal">
-                                <ui:SymbolIcon Symbol="ArrowDownload24" Style="{StaticResource NavIcon}" Foreground="#16A34A"/>
-                                <TextBlock Text="Bài nộp"/>
                             </StackPanel>
                         </Button>
                         <Button x:Name="QuizButton" Style="{StaticResource NavItem}" Click="Quiz_Click" AutomationProperties.Name="Thi trắc nghiệm"
@@ -460,7 +453,7 @@
                                 <TextBlock x:Name="SelectionText" Margin="16,0,0,10" VerticalAlignment="Bottom" FontSize="14"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                                 <TextBlock x:Name="PresentStatsText" Margin="16,0,0,10" VerticalAlignment="Bottom" FontSize="14"
-                                           Foreground="#7C3AED" AutomationProperties.Name="Số liệu buổi chiếu"/>
+                                           Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" AutomationProperties.Name="Số liệu buổi chiếu"/>
                             </StackPanel>
                         </DockPanel>
 

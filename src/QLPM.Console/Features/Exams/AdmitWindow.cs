@@ -20,7 +20,7 @@ public sealed class AdmitWindow : Wpf.Ui.Controls.FluentWindow
     private readonly QuizRecord _record;
     private readonly ObservableCollection<AdmitRow> _rows = [];
     private readonly DataGrid _grid;
-    private readonly TextBlock _error = new() { Foreground = System.Windows.Media.Brushes.Firebrick, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
+    private readonly TextBlock _error = new() { Style = (Style)System.Windows.Application.Current.FindResource("ErrorText"), Margin = new Thickness(0, 8, 0, 0) };
     private readonly Wpf.Ui.Controls.Button _go = new()
     {
         Content = "Đưa vào thi", Style = (Style)System.Windows.Application.Current.FindResource("PrimaryButton"), Margin = new Thickness(8, 0, 0, 0),
@@ -81,12 +81,12 @@ public sealed class AdmitWindow : Wpf.Ui.Controls.FluentWindow
         var hint = new TextBlock
         {
             TextWrapping = TextWrapping.Wrap, FontSize = 12.5,
-            Foreground = (System.Windows.Media.Brush)FindResource("TextFillColorSecondaryBrush"),
             Text = $"Dùng cho HS vào trễ (quá {record.LateLimitMinutes} phút sau khi bắt đầu thì không tự vào được), máy khởi động lại mất bài, hoặc HS đổi sang máy khác. " +
                    "GV đưa vào thì không giới hạn thời gian; HS vào trễ vẫn hết giờ cùng cả ca.\n" +
                    "• Gán tên: máy vào thi ngay với tên đó, HS không phải chọn. Tên đang làm bài ở máy khác → chuyển sang máy này, bài ở máy cũ không nhận nữa.\n" +
                    "• Để trống: máy hiện danh sách tên để HS tự chọn" + (record.InLobby ? "." : ", chọn xong vào thi ngay."),
         };
+        hint.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
         var top = new DockPanel();
         DockPanel.SetDock(_all, Dock.Left);
         top.Children.Add(_all);

@@ -45,7 +45,7 @@
             <!-- HS không có trong danh sách lớp (GV cho phép) -->
             <Border x:Name="OtherPanel" DockPanel.Dock="Bottom" Visibility="Collapsed" Margin="0,14,0,0" Style="{StaticResource Card}">
                 <DockPanel>
-                    <ui:Button DockPanel.Dock="Right" Appearance="Primary" Content="Đây là tên em" Click="Other_Click" Margin="10,0,0,0"/>
+                    <ui:Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="Đây là tên em" Click="Other_Click" Margin="10,0,0,0"/>
                     <TextBlock DockPanel.Dock="Left" Text="Không có tên em trong danh sách?" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,12,0"/>
                     <ui:TextBox x:Name="OtherName" MaxLength="80" PlaceholderText="Gõ đầy đủ họ và tên" AutomationProperties.Name="Họ tên tự nhập"/>
                 </DockPanel>

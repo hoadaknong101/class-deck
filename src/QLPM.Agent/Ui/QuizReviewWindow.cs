@@ -59,7 +59,7 @@ internal sealed class QuizReviewWindow : Wpf.Ui.Controls.FluentWindow
         DockPanel.SetDock(head, Dock.Top);
         root.Children.Add(head);
 
-        var close = new Wpf.Ui.Controls.Button { Content = "Đóng", Appearance = Wpf.Ui.Controls.ControlAppearance.Primary, MinWidth = 120, HorizontalAlignment = WHorizontalAlignment.Right };
+        var close = new Wpf.Ui.Controls.Button { Content = "Đóng", Style = (Style)FindResource("PrimaryButton"), MinWidth = 120, HorizontalAlignment = WHorizontalAlignment.Right };
         close.Click += (_, _) => Close();
         var foot = new Border { Padding = new Thickness(24, 12, 24, 14), Child = close };
         DockPanel.SetDock(foot, Dock.Bottom);

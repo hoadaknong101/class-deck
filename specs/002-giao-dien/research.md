@@ -9,7 +9,9 @@
 - Mọi bảng Console dùng kiểu chung. `Table*`, `Tag*` có đủ sáng và tối.
 - Phần lớn nút thêm, xóa, lưu đã đúng kiểu vai trò.
 
-## 2. Chữ khó đọc ở giao diện tối (lỗi thật, nên sửa trước)
+## 2. Chữ khó đọc ở giao diện tối
+
+Số đo trước khi sửa. Đợt B đã sửa các chỗ trong hai bảng dưới.
 
 | Chỗ | Màu ghi cứng | Tương phản ở tối | Ở sáng |
 | --- | --- | --- | --- |
@@ -34,6 +36,8 @@ Ngoài ra ô icon thống kê ở Quản lý lớp học và dải tiêu đề n
 
 ## 3. Hai màu xanh, một màu theo Windows
 
+Hiện trạng trước đợt B.
+
 `ApplicationThemeManager.Apply(theme, backdrop, updateAccent = true)` lấy màu nhấn từ Windows. Nút lọc, công tắc, ô đánh dấu, vạch menu theo màu đó. `PrimaryButton` thì cố định `#1D4ED8`. Máy để Windows màu mặc định thì hai xanh chỉ hơi khác nhau nên khó thấy. Máy để màu khác thì hai thứ lệch hẳn. Ảnh chụp màn hình trên máy Andy không lộ lỗi này. (LR-1)
 
 ## 4. Cùng một thứ, nhiều kiểu
@@ -55,6 +59,10 @@ Ngoài ra ô icon thống kê ở Quản lý lớp học và dải tiêu đề n
 Lần đếm từ là đếm thô trong chuỗi, gồm cả chuỗi ghi log.
 
 Trang Giao bài và Bài nộp hiện lệch nhiều (nút thường, emoji). Hai trang này bị thay ở 001 nên không sửa riêng.
+
+### Còn mờ sau đợt B
+
+Đo trên Windows với dữ liệu giả, sửa ở T008: chữ A đến D trong vòng tròn ở Theo dõi bài thi (2,6 đến 3,3:1), "Chưa có ảnh màn hình" (3,75:1), chữ trên thanh cam ở giao diện tối (3,7:1); ở Soạn đề giao diện sáng, dòng thiếu đáp án (4,36:1) và dòng tên phần (4,45:1).
 
 ### Luật cố ý khác giao diện hiện tại
 

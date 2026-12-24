@@ -15,6 +15,7 @@ internal sealed class AgentTray : ApplicationContext
     private readonly NotifyIcon _icon;
     private readonly ToolStripMenuItem _statusItem;
     private readonly ToolStripMenuItem _handItem;
+    private readonly ToolStripMenuItem _returnItem;
     private readonly MonitoringBanner _banner = new();
     private readonly BlankScreen _blank = new();
     private readonly BlankScreen _presentation = new();
@@ -44,6 +45,8 @@ internal sealed class AgentTray : ApplicationContext
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(_handItem);
         menu.Items.Add(new ToolStripMenuItem("📤 Nộp bài…", null, (_, _) => OpenSubmit(null)));
+        _returnItem = new ToolStripMenuItem("Xem kết quả bài…", null, (_, _) => ShowReturnPick()) { Visible = false };
+        menu.Items.Add(_returnItem);
         menu.Items.Add(new ToolStripMenuItem("📂 Thư mục bài tập", null, (_, _) =>
             FolderOpener.Open(_client.Assignments.FirstOrDefault()?.Folder ?? QLPM.Core.QlpmPaths.ClassFilesDir)));
 
@@ -56,7 +59,7 @@ internal sealed class AgentTray : ApplicationContext
         };
         _icon.DoubleClick += (_, _) => _home.ShowHome();
 
-        client.StateChanged += s => OnUi(() => { UpdateStatus(s); _home.UpdateState(s); });
+        client.StateChanged += s => OnUi(() => { UpdateStatus(s); _home.UpdateState(s); if (s != AgentState.Connected) _returnPick?.OnDisconnected(); });
         client.HandChanged += raised => OnUi(() => { UpdateHand(raised); _home.UpdateHand(raised); });
         client.MonitoringChanged += on => OnUi(() => { UpdateMonitoring(on); _home.UpdateMonitoring(on); });
         client.MessageReceived += m => OnUi(() =>
@@ -90,7 +93,41 @@ internal sealed class AgentTray : ApplicationContext
         client.AssignmentReceived += a => OnUi(() =>
         {
             _home.RefreshAssignments();
-            WpfHost.Show(NoticeWindow.ForAssignment(a, OpenSubmit));
+            WpfHost.Show(NoticeWindow.ForAssignment(a, client, OpenSubmit));
+        });
+        client.AssignmentUpdated += (before, after) => OnUi(() =>
+        {
+            _home.RefreshAssignments();
+            _submitWindow?.OnAssignmentUpdated(after);
+            string title = after.Args.Title;
+            string? text = after.Closed && !before.Closed ? $"Bài \"{title}\" đã đóng nhận bài."
+                : before.Args.Due != after.Args.Due ? after.Args.Due is { } due ? $"Bài \"{title}\": hạn nộp mới {StudentHomeWindow.DueText(due)}." : $"Bài \"{title}\": không còn hạn nộp."
+                : before.Closed && !after.Closed ? $"Bài \"{title}\" nhận bài trở lại." : null;
+            if (text is not null) _icon.ShowBalloonTip(8000, "QLPM", text, ToolTipIcon.Info);
+        });
+        // Kết quả bài đã chấm. Cửa sổ mới thay cửa sổ cũ: máy chỉ hiện kết quả của lần gửi cuối
+        client.ResultReceived += r => OnUi(() => ShowResult(r));
+        client.ReturnOpened += args => OnUi(() =>
+        {
+            _returnOffer = args;
+            _returnItem.Visible = true;
+            _returnPick?.Close();
+            if (_result?.AssignmentId != args.AssignmentId) ShowReturnPick(); // đang xem kết quả bài này thì không che
+        });
+        client.ReturnStateChanged += state => OnUi(() =>
+        {
+            if (state.AssignmentId != _returnOffer?.AssignmentId) return;
+            _returnState = state;
+            _returnPick?.OnState(state);
+            // GV gỡ tên khỏi máy này: đóng kết quả đang xem và quay về danh sách tên
+            if (state.Error is null && state.Mine is not { Count: > 0 } && _result is { } open && open.AssignmentId == state.AssignmentId && _resultByName) open.Close();
+        });
+        client.ReturnClosed += id => OnUi(() =>
+        {
+            if (_returnOffer?.AssignmentId != id) return;
+            (_returnOffer, _returnState) = (null, null);
+            _returnItem.Visible = false;
+            _returnPick?.Close();
         });
         // Ca thi: phòng chờ chọn tên. Đóng khi GV bắt đầu (cửa sổ làm bài hiện ngay sau) hoặc hủy / thu ca.
         client.QuizLobbyOpened += l => OnUi(() =>
@@ -167,10 +204,56 @@ internal sealed class AgentTray : ApplicationContext
 
     private void OpenSubmit(ReceivedAssignment? assignment)
     {
-        if (_submitWindow is not null) { WpfHost.Show(_submitWindow); return; }
+        if (_submitWindow is not null)
+        {
+            if (assignment is not null) _submitWindow.SwitchTo(assignment);
+            WpfHost.Show(_submitWindow);
+            return;
+        }
         _submitWindow = new SubmitWindow(_client, assignment);
         _submitWindow.Closed += (_, _) => _submitWindow = null;
         WpfHost.Show(_submitWindow);
+    }
+
+    // ───────────── Kết quả bài đã chấm ─────────────
+
+    private ResultWindow? _result;
+    private bool _resultByName;
+    private ReturnPickWindow? _returnPick;
+    private QLPM.Core.Classroom.ReturnOpenArgs? _returnOffer;
+    private QLPM.Core.Classroom.ReturnStateMessage? _returnState;
+
+    private void ShowResult(ReceivedResult r)
+    {
+        var old = _result;
+        _result = null;
+        old?.Close();
+        bool byName = _resultByName = _returnOffer?.AssignmentId == r.Message.AssignmentId;
+        var window = new ResultWindow(r);
+        window.Refused += () => { if (byName) _client.PickReturn(r.Message.AssignmentId, []); };
+        window.Closed += (_, _) =>
+        {
+            _client.ClearResults(r.Message.DeliveryId);
+            if (_result != window) return; // đã có kết quả khác thay
+            _result = null;
+            if (_returnOffer?.AssignmentId == r.Message.AssignmentId) ShowReturnPick(); // em khác ngồi vào máy này thì chọn tiếp
+        };
+        _result = window;
+        if (_returnPick is { } pick) { pick.Reset(); pick.Hide(); }
+        WpfHost.Show(window);
+    }
+
+    private void ShowReturnPick()
+    {
+        if (_returnOffer is not { } offer) return;
+        if (_returnPick is null)
+        {
+            var window = new ReturnPickWindow(offer, nos => _client.PickReturn(offer.AssignmentId, nos));
+            window.Closed += (_, _) => { if (_returnPick == window) _returnPick = null; };
+            _returnPick = window;
+            if (_returnState is { } state) window.OnState(state with { Error = null });
+        }
+        WpfHost.Show(_returnPick);
     }
 
     private void OnPresentationFrame(QLPM.Core.Protocol.ThumbnailMessage frame)
@@ -274,21 +357,26 @@ internal sealed class AgentTray : ApplicationContext
         var files = new List<QLPM.Core.Classroom.AssignmentFile> { new("t1", "De bai - Tinh tong day so.docx", 1000, ""), new("t2", "Mau trinh bay.pptx", 1000, "") };
         var a = new ReceivedAssignment(new QLPM.Core.Classroom.AssignmentArgs("demo1", "Bài 3 - Lập trình tính tổng dãy số",
             "Viết chương trình nhập n, tính tổng 1 + 2 + ... + n. Lưu bài làm vào thư mục bài tập rồi bấm Nộp bài.", files,
-            DateTimeOffset.Now.AddMinutes(40)), @"C:\QLPM\Bài tập\Bài 3",DateTimeOffset.Now.AddMinutes(-5));
+            DateTimeOffset.Now.AddMinutes(40), Roster: [new(1, "Trần Thị Bình"), new(2, "Nguyễn Văn An"), new(3, "Lê Hoàng Phúc")]), @"C:\QLPM\Bài tập\Bài 3",DateTimeOffset.Now.AddMinutes(-5));
         var old = new ReceivedAssignment(new QLPM.Core.Classroom.AssignmentArgs("demo0", "Bài 2 - Trang trình bày nhóm", "Làm slide giới thiệu trường.",
             [], DateTimeOffset.Now.AddDays(-2)), @"C:\QLPM\Bài tập\Bài 2",DateTimeOffset.Now.AddDays(-3));
         _home.ShowHome();
-        _home.ShowDemo([(a, null), (old, "5CA8-E7FF-ED35")]);
+        _home.ShowDemo([a, old with { LastReceipt = "5CA8-E7FF-ED35" }]);
         var msg = new MessageArgs("Các em mở file đề trong thư mục Bài tập, làm xong nhớ bấm Nộp bài nhé.", "https://vi.wikipedia.org/wiki/Thuật_toán");
         _home.AddMessage(msg);
         WpfHost.Show(NoticeWindow.ForMessage(msg));
-        WpfHost.Show(NoticeWindow.ForAssignment(a, x => WpfHost.Show(new SubmitWindow(_client, x, [x]))));
+        WpfHost.Show(NoticeWindow.ForAssignment(a, _client, x => WpfHost.Show(new SubmitWindow(_client, x, [x]))));
         WpfHost.Show(new SubmitWindow(_client, a, [a]));
         var quiz = new QLPM.Core.Classroom.QuizStartArgs("q1", "Kiểm tra 15 phút - Tin học 10", [
             new("c1", "Thủ đô của Việt Nam là?", ["Huế", "Hà Nội", "Đà Nẵng"]),
             new("c2", "Kết quả của 2 + 3 là bao nhiêu?", ["4", "6", "5", "23"]),
             new("c3", "Chọn các hệ điều hành", ["Windows", "Linux", "Excel"], Multiple: true, Points: 2)], QLPM.Core.Classroom.QuizModes.Exam, 15);
         WpfHost.Show(new QuizWindow(_client, new QuizSession(quiz, DateTimeOffset.UtcNow.AddMinutes(-3))));
+        ShowResult(new ReceivedResult(new QLPM.Core.Classroom.AssignmentResultMessage("d1", "demo0", "Bài 2 - Trang trình bày nhóm", "10A1", [
+            new(["Nguyễn Văn An", "Trần Thị Bình"], 8.5m, "Bố cục rõ, chữ hơi nhỏ. Lần sau các em ghi nguồn ảnh nhé.", [new("t3", "Slide đã chữa.pptx", 1000, "")])]),
+            [[@"C:\QLPM\Slide đã chữa.pptx"]]));
+        WpfHost.Show(new ReturnPickWindow(new QLPM.Core.Classroom.ReturnOpenArgs("demo0", "Bài 2 - Trang trình bày nhóm", "10A1",
+            [new(1, "Trần Thị Bình"), new(2, "Nguyễn Văn An"), new(3, "Lê Hoàng Phúc")]), _ => true));
         var pushArgs = new QLPM.Core.Classroom.FilePushArgs(files, "Buổi học", "Các em mở file mẫu rồi làm theo.");
         string desk = @"C:\QLPM\Tệp từ giáo viên\Buổi học";
         WpfHost.Show(NoticeWindow.ForFiles(new PushedFiles(pushArgs, desk, [Path.Combine(desk, files[0].Name), Path.Combine(desk, files[1].Name)])));

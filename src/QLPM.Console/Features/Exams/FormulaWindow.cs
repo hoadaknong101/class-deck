@@ -36,7 +36,7 @@ public sealed class FormulaWindow : Wpf.Ui.Controls.FluentWindow
     };
     private readonly CheckBox _display = new() { Content = "Công thức dòng riêng, căn giữa ($$…$$)", MinWidth = 0 };
     private readonly Border _preview = new() { MinHeight = 110, Padding = new Thickness(16), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1) };
-    private readonly TextBlock _error = new() { TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.FromRgb(0xDC, 0x26, 0x26)), Margin = new Thickness(0, 6, 0, 0) };
+    private readonly TextBlock _error = new() { Style = (Style)System.Windows.Application.Current.FindResource("ErrorText"), Margin = new Thickness(0, 6, 0, 0) };
     private readonly Wpf.Ui.Controls.Button _insert;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(250) };
 

@@ -24,11 +24,11 @@
                     <DataGridTextColumn Header="Trạng thái" Binding="{Binding StatusText}" Width="95">
                         <DataGridTextColumn.ElementStyle>
                             <Style TargetType="TextBlock">
-                                <Setter Property="Foreground" Value="#EA580C"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TagWarnTextBrush}"/>
                                 <Setter Property="FontWeight" Value="SemiBold"/>
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsOpen}" Value="False">
-                                        <Setter Property="Foreground" Value="#16A34A"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource TagSubjectTextBrush}"/>
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>

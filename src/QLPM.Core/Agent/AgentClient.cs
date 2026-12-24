@@ -48,6 +48,7 @@ public sealed partial class AgentClient
         _log = log;
         _time = time ?? TimeProvider.System;
         LoadAssignments();
+        ClearResults();
         _verifier = BuildVerifier();
         _helper = new HelperPipeClient(options.HelperPipeName);
         _capturer = options.ScreenCapturer ?? SecureDesktopCapturer.Create();
@@ -308,6 +309,7 @@ public sealed partial class AgentClient
         _connection = connection;
         SetState(AgentState.Connected);
         ResendPendingQuizzes(connection);
+        ResendNames(connection);
         if (_handRaised) await connection.SendAsync(new HandMessage(true), handshake.Token).ConfigureAwait(false);
 
         using var session = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -392,6 +394,14 @@ public sealed partial class AgentClient
                 else if (message is Classroom.QuizLobbyMessage lobby)
                 {
                     ReceiveQuizLobby(lobby);
+                }
+                else if (message is Classroom.AssignmentResultMessage result)
+                {
+                    ReceiveResult(connection, result);
+                }
+                else if (message is Classroom.ReturnStateMessage returnState)
+                {
+                    ReturnStateChanged?.Invoke(returnState);
                 }
                 else if (message is Classroom.QuizReviewMessage review)
                 {
@@ -516,6 +526,9 @@ public sealed partial class AgentClient
                     CommandTypes.PresentStop => StopPresentation(body),
                     CommandTypes.AssignmentGive => GiveAssignment(body),
                     CommandTypes.AssignmentCollect => Collect(body),
+                    CommandTypes.AssignmentUpdate => UpdateAssignment(body),
+                    CommandTypes.AssignmentReturnOpen => OpenReturn(body),
+                    CommandTypes.AssignmentReturnClose => CloseReturn(body),
                     CommandTypes.QuizStart => StartQuiz(body, message.Command),
                     CommandTypes.QuizStop => StopQuiz(body, message.Command),
                     CommandTypes.QuizLobby => OpenQuizLobby(body),
@@ -784,7 +797,9 @@ public sealed partial class AgentClient
         catch (Exception) { return false; }
     });
 
-    private IReadOnlyList<string> Caps() => _options.Caps ?? (CanDecodeH264.Value ? [AgentCaps.H264, AgentCaps.Multicast, AgentCaps.RichQuiz, AgentCaps.QuizLobby] : [AgentCaps.RichQuiz, AgentCaps.QuizLobby]);
+    private IReadOnlyList<string> Caps() => _options.Caps ?? (CanDecodeH264.Value
+        ? [AgentCaps.H264, AgentCaps.Multicast, AgentCaps.RichQuiz, AgentCaps.QuizLobby, AgentCaps.Assignments2, AgentCaps.Assignments3]
+        : [AgentCaps.RichQuiz, AgentCaps.QuizLobby, AgentCaps.Assignments2, AgentCaps.Assignments3]);
 
     private IPAddress? _localAddress;
     private Media.VideoViewer? _viewer;

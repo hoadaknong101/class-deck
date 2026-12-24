@@ -208,7 +208,7 @@
                         <StackPanel DockPanel.Dock="Top">
                             <TextBlock x:Name="QuickTitle" Style="{StaticResource CardTitle}" TextWrapping="Wrap" Margin="0,0,0,4"/>
                             <TextBlock x:Name="QuickMeta" Style="{StaticResource HintText}" TextWrapping="Wrap"/>
-                            <TextBlock x:Name="QuickWarn" FontWeight="SemiBold" Foreground="#C2410C" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                            <TextBlock x:Name="QuickWarn" FontWeight="SemiBold" Foreground="{DynamicResource SystemFillColorCautionBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
                         </StackPanel>
                         <WrapPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
                             <ui:Button Style="{StaticResource PrimaryButton}" x:Name="UseButton" Icon="{ui:SymbolIcon ClipboardTask24}" Content="Tổ chức thi" Click="Use_Click" Margin="0,0,6,6"
@@ -232,7 +232,18 @@
                                             <Run Text="{Binding Text, Mode=OneWay}"/>
                                         </TextBlock>
                                         <Image Source="{Binding Thumb}" Visibility="{Binding ThumbVisibility}" MaxHeight="70" HorizontalAlignment="Left" Margin="0,4,0,0"/>
-                                        <TextBlock Text="{Binding Answer}" FontSize="12" FontWeight="SemiBold" Foreground="{Binding AnswerBrush}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                        <TextBlock Text="{Binding Answer}" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,3,0,0">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding HasAnswer}" Value="False">
+                                                            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
                                         <TextBlock Text="{Binding Detail}" FontSize="12" Opacity="0.75" TextTrimming="CharacterEllipsis"/>
                                     </StackPanel>
                                 </DataTemplate>
