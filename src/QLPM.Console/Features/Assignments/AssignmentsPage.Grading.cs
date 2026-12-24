@@ -61,6 +61,7 @@ public partial class AssignmentsPage
         var other = on ? Visibility.Collapsed : Visibility.Visible;
         StatsPanel.Visibility = CollectButton.Visibility = RemindButton.Visibility = ResendButton.Visibility = CloseButton.Visibility = FolderButton.Visibility
             = MoreButton.Visibility = NoteText.Visibility = TimeColumn.Visibility = FilesColumn.Visibility = ReceiptColumn.Visibility = other;
+        GradeColumn.Width = on ? new DataGridLength(1, DataGridLengthUnitType.Star) : 170; // cột File đang ẩn, cột Chấm lấp phần còn lại
         if (on) StatAll.IsChecked = true; // dải số đã ẩn thì không được lọc ngầm
         UpdateLayoutWidths();
     }
