@@ -158,8 +158,8 @@ public partial class AssignmentComposer : UserControl
     {
         int count = FindClass(out bool ambiguous)?.Students.Count ?? 0;
         ClassHint.Text = ambiguous ? "Có nhiều lớp cùng tên này. Chọn một lớp trong danh sách để theo dõi theo từng em."
-            : count > 0 ? $"{count} học sinh. Các em chọn tên khi nhận bài, bảng theo dõi liệt kê theo từng em."
-            : "Lớp chưa có danh sách học sinh thì theo dõi theo máy.";
+            : count > 0 ? $"{count} học sinh, theo dõi theo từng em."
+            : "Chưa có danh sách học sinh: theo dõi theo máy.";
     }
 
     // ───────────── Máy nhận ─────────────
@@ -245,6 +245,7 @@ public partial class AssignmentComposer : UserControl
     {
         FileBox.Visibility = _files.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         FilesHint.Text = _files.Count == 0 ? "Kéo thả file vào đây cũng được."
+            : _files.Count(f => f.Missing) is > 0 and var missing ? $"{_files.Count} file, {missing} file không tìm thấy."
             : $"{_files.Count} file, {AttachedFile.FormatSize(_files.Sum(f => Math.Max(0, f.Size)))}. Máy này giữ một bản chép tới khi xóa bài.";
         MissingRows.Children.Clear();
         foreach (var file in _files.Where(f => f.Missing)) MissingRows.Children.Add(MissingRow(file));

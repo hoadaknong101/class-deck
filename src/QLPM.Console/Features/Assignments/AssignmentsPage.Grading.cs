@@ -57,6 +57,12 @@ public partial class AssignmentsPage
         GradeHost.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         if (!on) _grading.Clear();
         GradeButton.Content = on ? "Đóng khung chấm" : "Chấm bài";
+        // Nhường chỗ cho bảng và khung chấm: các nút theo dõi, thu bài hiện lại khi đóng khung
+        var other = on ? Visibility.Collapsed : Visibility.Visible;
+        StatsPanel.Visibility = CollectButton.Visibility = RemindButton.Visibility = ResendButton.Visibility = CloseButton.Visibility = FolderButton.Visibility
+            = MoreButton.Visibility = NoteText.Visibility = FilesColumn.Visibility = ReceiptColumn.Visibility = other;
+        if (on) StatAll.IsChecked = true; // dải số đã ẩn thì không được lọc ngầm
+        UpdateLayoutWidths();
     }
 
     private void ShowTarget(AssignmentRecord record, DetailItem row)

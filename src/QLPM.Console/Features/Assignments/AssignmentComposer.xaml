@@ -19,71 +19,76 @@
             <TextBlock x:Name="DraftText" Style="{StaticResource HintText}" AutomationProperties.LiveSetting="Off"/>
         </StackPanel>
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel x:Name="Fields" MaxWidth="760" HorizontalAlignment="Stretch" Margin="0,0,18,0">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition/>
-                        <ColumnDefinition Width="16"/>
-                        <ColumnDefinition Width="220"/>
-                    </Grid.ColumnDefinitions>
-                    <StackPanel>
-                        <TextBlock Text="Tên bài" Style="{StaticResource FieldLabel}"/>
-                        <ui:TextBox x:Name="TitleInput" MaxLength="100" AutomationProperties.Name="Tên bài"/>
-                        <TextBlock x:Name="TitleError" Style="{StaticResource ErrorText}" Visibility="Collapsed" Margin="0,4,0,0"/>
-                    </StackPanel>
-                    <StackPanel Grid.Column="2">
-                        <TextBlock Text="Lớp" Style="{StaticResource FieldLabel}"/>
-                        <ComboBox x:Name="ClassInput" IsEditable="True" IsTextSearchEnabled="False" DisplayMemberPath="Display" TextSearch.TextPath="Name"
-                                  AutomationProperties.Name="Lớp" ToolTip="Chọn lớp trong Quản lý lớp học, gõ tên khác, hoặc để trống"/>
-                        <TextBlock x:Name="ClassHint" Style="{StaticResource HintText}" Margin="0,4,0,0"/>
-                        <TextBlock x:Name="ClassError" Style="{StaticResource ErrorText}" Visibility="Collapsed" Margin="0,4,0,0"/>
-                    </StackPanel>
-                </Grid>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition MaxWidth="780"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel x:Name="Fields" Margin="0,0,18,0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition/>
+                            <ColumnDefinition Width="16"/>
+                            <ColumnDefinition Width="220"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Tên bài" Style="{StaticResource FieldLabel}"/>
+                            <ui:TextBox x:Name="TitleInput" MaxLength="100" AutomationProperties.Name="Tên bài"/>
+                            <TextBlock x:Name="TitleError" Style="{StaticResource ErrorText}" Visibility="Collapsed" Margin="0,4,0,0"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Lớp" Style="{StaticResource FieldLabel}"/>
+                            <ComboBox x:Name="ClassInput" IsEditable="True" IsTextSearchEnabled="False" DisplayMemberPath="Display" TextSearch.TextPath="Name"
+                                      AutomationProperties.Name="Lớp" ToolTip="Chọn lớp trong Quản lý lớp học, gõ tên khác, hoặc để trống"/>
+                            <TextBlock x:Name="ClassHint" Style="{StaticResource HintText}" Margin="0,4,0,0"/>
+                            <TextBlock x:Name="ClassError" Style="{StaticResource ErrorText}" Visibility="Collapsed" Margin="0,4,0,0"/>
+                        </StackPanel>
+                    </Grid>
 
-                <TextBlock Text="Hướng dẫn cho học sinh" Style="{StaticResource FieldLabel}"/>
-                <TextBox x:Name="InstructionsInput" Height="64" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" MaxLength="4000"
-                         AutomationProperties.Name="Hướng dẫn cho học sinh"/>
+                    <TextBlock Text="Hướng dẫn cho học sinh" Style="{StaticResource FieldLabel}"/>
+                    <TextBox x:Name="InstructionsInput" Height="64" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" MaxLength="4000"
+                             AutomationProperties.Name="Hướng dẫn cho học sinh"/>
 
-                <TextBlock Text="File gửi kèm (có thể để trống)" Style="{StaticResource FieldLabel}"/>
-                <!-- Chưa có file thì ẩn khung, chỉ còn nút và gợi ý kéo thả -->
-                <Border x:Name="FileBox" BorderThickness="1" CornerRadius="6" Padding="4" Margin="0,0,0,8" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
-                    <ListBox x:Name="FileList" MaxHeight="150" SelectionMode="Extended" BorderThickness="0"
-                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="FileList_SelectionChanged" KeyDown="FileList_KeyDown" AutomationProperties.Name="File gửi kèm">
-                        <ListBox.ItemTemplate>
-                            <DataTemplate DataType="{x:Type local:AttachedFile}">
-                                <DockPanel ToolTip="{Binding Path}" Margin="0,0,14,0">
-                                    <TextBlock DockPanel.Dock="Right" Text="{Binding SizeText}" Opacity="0.85" Margin="12,0,0,0"/>
-                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
-                                </DockPanel>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
-                </Border>
-                <StackPanel x:Name="MissingRows"/>
-                <WrapPanel>
-                    <ui:Button x:Name="AddFilesButton" Icon="{ui:SymbolIcon Attach24}" Content="Thêm file…" Click="AddFiles_Click" Margin="0,0,8,6"/>
-                    <ui:Button x:Name="RemoveFilesButton" Icon="{ui:SymbolIcon Dismiss24}" Content="Bỏ file đã chọn" Click="RemoveFiles_Click" Margin="0,0,8,6" IsEnabled="False"/>
-                    <TextBlock x:Name="FilesHint" Style="{StaticResource HintText}" VerticalAlignment="Center" Margin="4,0,0,6"/>
-                </WrapPanel>
-                <TextBlock x:Name="FilesError" Style="{StaticResource ErrorText}" Visibility="Collapsed"/>
+                    <TextBlock Text="File gửi kèm (có thể để trống)" Style="{StaticResource FieldLabel}"/>
+                    <!-- Chưa có file thì ẩn khung, chỉ còn nút và gợi ý kéo thả -->
+                    <Border x:Name="FileBox" BorderThickness="1" CornerRadius="6" Padding="4" Margin="0,0,0,8" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+                        <ListBox x:Name="FileList" MaxHeight="150" SelectionMode="Extended" BorderThickness="0"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="FileList_SelectionChanged" KeyDown="FileList_KeyDown" AutomationProperties.Name="File gửi kèm">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate DataType="{x:Type local:AttachedFile}">
+                                    <DockPanel ToolTip="{Binding Path}" Margin="0,0,14,0">
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding SizeText}" Opacity="0.85" Margin="12,0,0,0"/>
+                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Border>
+                    <StackPanel x:Name="MissingRows"/>
+                    <WrapPanel>
+                        <ui:Button x:Name="AddFilesButton" Icon="{ui:SymbolIcon Attach24}" Content="Thêm file…" Click="AddFiles_Click" Margin="0,0,8,6"/>
+                        <ui:Button x:Name="RemoveFilesButton" Icon="{ui:SymbolIcon Dismiss24}" Content="Bỏ file đã chọn" Click="RemoveFiles_Click" Margin="0,0,8,6" IsEnabled="False"/>
+                        <TextBlock x:Name="FilesHint" Style="{StaticResource HintText}" VerticalAlignment="Center" Margin="4,0,0,6"/>
+                    </WrapPanel>
+                    <TextBlock x:Name="FilesError" Style="{StaticResource ErrorText}" Visibility="Collapsed"/>
 
-                <TextBlock Text="Hạn nộp" Style="{StaticResource FieldLabel}"/>
-                <local:DueEditor x:Name="Due"/>
-                <TextBlock x:Name="DueError" Style="{StaticResource ErrorText}" Visibility="Collapsed"/>
-                <CheckBox x:Name="CloseAtDueInput" Content="Tự đóng nhận bài khi hết hạn" Visibility="Collapsed"
-                          ToolTip="Không bật thì học sinh vẫn nộp được sau hạn, bài được đánh dấu nộp muộn"/>
+                    <TextBlock Text="Hạn nộp" Style="{StaticResource FieldLabel}"/>
+                    <local:DueEditor x:Name="Due"/>
+                    <TextBlock x:Name="DueError" Style="{StaticResource ErrorText}" Visibility="Collapsed"/>
+                    <CheckBox x:Name="CloseAtDueInput" Content="Tự đóng nhận bài khi hết hạn" Visibility="Collapsed"
+                              ToolTip="Không bật thì học sinh vẫn nộp được sau hạn, bài được đánh dấu nộp muộn"/>
 
-                <TextBlock Text="Dung lượng bài nộp tối đa (MB)" Style="{StaticResource FieldLabel}"/>
-                <ui:TextBox x:Name="MaxSubmitInput" Width="100" HorizontalAlignment="Left" Text="50" MaxLength="3" ClearButtonEnabled="False" AutomationProperties.Name="Dung lượng bài nộp tối đa, MB"/>
-                <TextBlock x:Name="MaxSubmitError" Style="{StaticResource ErrorText}" Visibility="Collapsed" Margin="0,4,0,0"/>
+                    <TextBlock Text="Dung lượng bài nộp tối đa (MB)" Style="{StaticResource FieldLabel}"/>
+                    <ui:TextBox x:Name="MaxSubmitInput" Width="100" HorizontalAlignment="Left" Text="50" MaxLength="3" ClearButtonEnabled="False" AutomationProperties.Name="Dung lượng bài nộp tối đa, MB"/>
+                    <TextBlock x:Name="MaxSubmitError" Style="{StaticResource ErrorText}" Visibility="Collapsed" Margin="0,4,0,0"/>
 
-                <TextBlock Text="Giao cho" Style="{StaticResource FieldLabel}"/>
-                <RadioButton x:Name="WholeRoomOption" GroupName="Scope" Content="Cả phòng" Checked="Scope_Checked" Margin="0,0,0,4"/>
-                <RadioButton x:Name="SelectedOption" GroupName="Scope" Content="Máy đang chọn" Checked="Scope_Checked" Margin="0,0,0,4"/>
-                <TextBlock x:Name="MachinesText" Style="{StaticResource HintText}"/>
-                <TextBlock Style="{StaticResource HintText}" Margin="0,12,0,4"
-                           Text="File được chép vào C:\QLPM\Bài tập\&lt;tên bài&gt; trên máy học sinh. Học sinh nộp bằng nút Nộp bài. Thu bài thì lấy cả thư mục đó."/>
-            </StackPanel>
+                    <TextBlock Text="Giao cho" Style="{StaticResource FieldLabel}"/>
+                    <RadioButton x:Name="WholeRoomOption" GroupName="Scope" Content="Cả phòng" Checked="Scope_Checked" Margin="0,0,0,4"/>
+                    <RadioButton x:Name="SelectedOption" GroupName="Scope" Content="Máy đang chọn" Checked="Scope_Checked" Margin="0,0,0,4"/>
+                    <TextBlock x:Name="MachinesText" Style="{StaticResource HintText}"/>
+                    <TextBlock Style="{StaticResource HintText}" Margin="0,12,0,4"
+                               Text="File được chép vào C:\QLPM\Bài tập\&lt;tên bài&gt; trên máy học sinh. Học sinh nộp bằng nút Nộp bài. Thu bài thì lấy cả thư mục đó."/>
+                </StackPanel>
+            </Grid>
         </ScrollViewer>
     </DockPanel>
 </UserControl>

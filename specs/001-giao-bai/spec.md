@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | **Mã** | 001-giao-bai |
-| **Trạng thái** | Đã duyệt. Andy duyệt bản 2 ngày 2026-12-23. Đợt A đã code, xem `tasks.md` |
+| **Trạng thái** | Đã duyệt. Andy duyệt bản 2 ngày 2026-12-23. Cả năm đợt đã code, còn thử với máy học sinh thật, xem `tasks.md` |
 | **Ngày** | 2026-12-23 |
 | **Dựa trên code** | `main` tại `ee752a1` (bản 0.2.0) |
 | **Yêu cầu gốc** | "Hiện tại nó đang được chia ra thành 2 màn hình, Giao bài và Bài nộp. Bây giờ tôi muốn gom nó thành một màn hình thành chức năng "Giao bài", bỏ màn hình Bài nộp đi." (Andy, 2026-12-23) |

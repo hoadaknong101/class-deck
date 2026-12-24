@@ -17,13 +17,13 @@ internal sealed class ResultWindow : Wpf.Ui.Controls.FluentWindow
 {
     private readonly ReceivedResult _result;
     private readonly StackPanel _body = new() { Margin = new Thickness(24, 4, 24, 24) };
+    private readonly ContentControl _host = new() { Focusable = false };
 
     public ResultWindow(ReceivedResult result)
     {
         _result = result;
         Title = "Kết quả bài";
         Width = 560;
-        MaxHeight = 720;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -36,7 +36,8 @@ internal sealed class ResultWindow : Wpf.Ui.Controls.FluentWindow
         var bar = new Wpf.Ui.Controls.TitleBar { Title = Title, ShowMaximize = false };
         DockPanel.SetDock(bar, Dock.Top);
         root.Children.Add(bar);
-        root.Children.Add(new ScrollViewer { Content = _body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled });
+        root.Children.Add(_host);
+        _host.Content = _body;
         Content = root;
         ShowCover();
     }
@@ -66,6 +67,8 @@ internal sealed class ResultWindow : Wpf.Ui.Controls.FluentWindow
     internal void ShowResults()
     {
         _body.Children.Clear();
+        _host.Content = new ScrollViewer { MaxHeight = 640, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        ((ScrollViewer)_host.Content).Content = _body;
         _body.Children.Add(Text($"Bài \"{_result.Message.Title}\"", "PageTitle", 20));
         for (int i = 0; i < _result.Message.Items.Count; i++)
         {

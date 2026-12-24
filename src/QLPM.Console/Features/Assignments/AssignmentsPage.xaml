@@ -51,12 +51,12 @@
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition x:Name="ListColumn" Width="300"/>
-            <ColumnDefinition Width="10"/>
+            <ColumnDefinition x:Name="GapColumn" Width="10"/>
             <ColumnDefinition/>
         </Grid.ColumnDefinitions>
 
         <!-- ═════ Danh sách bài ═════ -->
-        <Border Style="{StaticResource SettingsCard}" Margin="0" Padding="12">
+        <Border x:Name="ListCard" Style="{StaticResource SettingsCard}" Margin="0" Padding="12">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Top">
                     <ui:Button x:Name="ComposeButton" Style="{StaticResource SuccessButton}" Icon="{ui:SymbolIcon Add24}" Content="Soạn bài mới" Click="Compose_Click"
@@ -140,12 +140,21 @@
                             <TextBlock x:Name="TitleText" Style="{StaticResource CardTitle}" Margin="0,0,0,2" TextTrimming="CharacterEllipsis"/>
                         </DockPanel>
                         <TextBlock x:Name="InfoText" Style="{StaticResource HintText}" Margin="0,0,0,10"/>
-                        <StackPanel x:Name="ViewPanel" Orientation="Horizontal" Margin="0,0,0,4">
-                            <RadioButton x:Name="ByStudentOption" Style="{StaticResource StatChoice}" GroupName="AssignmentView" Content="Theo học sinh" Checked="View_Checked"
-                                         ToolTip="Một dòng mỗi em trong danh sách lớp lúc giao"/>
-                            <RadioButton x:Name="ByMachineOption" Style="{StaticResource StatChoice}" GroupName="AssignmentView" Content="Theo máy" IsChecked="True" Checked="View_Checked"
-                                         ToolTip="Một dòng mỗi máy, có trạng thái giao và lỗi"/>
-                        </StackPanel>
+                        <DockPanel Margin="0,0,0,4">
+                            <ComboBox x:Name="GradeFilter" DockPanel.Dock="Right" SelectedIndex="0" Width="230" Margin="0,0,0,6" SelectionChanged="GradeFilter_Changed" AutomationProperties.Name="Lọc theo trạng thái chấm">
+                                <ComboBoxItem Content="Mọi trạng thái chấm"/>
+                                <ComboBoxItem Content="Chưa chấm"/>
+                                <ComboBoxItem Content="Đã chấm, chưa trả"/>
+                                <ComboBoxItem Content="Đã trả"/>
+                                <ComboBoxItem Content="Có bài mới sau khi chấm"/>
+                            </ComboBox>
+                            <StackPanel x:Name="ViewPanel" Orientation="Horizontal" HorizontalAlignment="Left">
+                                <RadioButton x:Name="ByStudentOption" Style="{StaticResource StatChoice}" GroupName="AssignmentView" Content="Theo học sinh" Checked="View_Checked"
+                                             ToolTip="Một dòng mỗi em trong danh sách lớp lúc giao"/>
+                                <RadioButton x:Name="ByMachineOption" Style="{StaticResource StatChoice}" GroupName="AssignmentView" Content="Theo máy" IsChecked="True" Checked="View_Checked"
+                                             ToolTip="Một dòng mỗi máy, có trạng thái giao và lỗi"/>
+                            </StackPanel>
+                        </DockPanel>
                         <WrapPanel x:Name="StatsPanel">
                             <RadioButton x:Name="StatAll" Style="{StaticResource StatChoice}" Tag="None" IsChecked="True" Checked="Stat_Checked" ToolTip="Hiện mọi dòng"/>
                             <RadioButton x:Name="StatReceived" Style="{StaticResource StatChoice}" Tag="Received" Checked="Stat_Checked" ToolTip="Máy đã xác nhận có đủ file"/>
@@ -153,13 +162,6 @@
                             <RadioButton x:Name="StatLate" Style="{StaticResource StatChoice}" Tag="Late" Checked="Stat_Checked" ToolTip="Học sinh tự nộp sau hạn"/>
                             <RadioButton x:Name="StatMissing" Style="{StaticResource StatChoice}" Tag="NotSubmitted" Checked="Stat_Checked" ToolTip="Chưa có bài nộp nào"/>
                             <RadioButton x:Name="StatError" Style="{StaticResource StatChoice}" Tag="Error" Checked="Stat_Checked" ToolTip="Máy lỗi khi giao hoặc khi thu"/>
-                            <ComboBox x:Name="GradeFilter" SelectedIndex="0" Width="230" Margin="0,0,8,6" SelectionChanged="GradeFilter_Changed" AutomationProperties.Name="Lọc theo trạng thái chấm">
-                                <ComboBoxItem Content="Mọi trạng thái chấm"/>
-                                <ComboBoxItem Content="Chưa chấm"/>
-                                <ComboBoxItem Content="Đã chấm, chưa trả"/>
-                                <ComboBoxItem Content="Đã trả"/>
-                                <ComboBoxItem Content="Có bài mới sau khi chấm"/>
-                            </ComboBox>
                         </WrapPanel>
                         <WrapPanel Margin="0,4,0,0">
                             <ui:Button x:Name="CollectButton" Style="{StaticResource PrimaryButton}" Icon="{ui:SymbolIcon ArrowDownload24}" Content="Thu bài" Click="Collect_Click"
@@ -172,7 +174,7 @@
                             <ui:Button x:Name="ByNameButton" Style="{StaticResource ActionButton}" Content="Nhận theo tên" Click="ByName_Click"/>
                             <ui:Button x:Name="ResendButton" Style="{StaticResource ActionButton}" Content="Giao tiếp" Click="Resend_Click"/>
                             <ui:Button x:Name="CloseButton" Style="{StaticResource ActionButton}" Content="Đóng nhận bài" Click="CloseReopen_Click"/>
-                            <ui:Button Style="{StaticResource ActionButton}" Content="Mở thư mục" Click="OpenFolder_Click"
+                            <ui:Button x:Name="FolderButton" Style="{StaticResource ActionButton}" Content="Mở thư mục" Click="OpenFolder_Click"
                                        ToolTip="Thư mục chứa bài nộp của cả bài"/>
                             <ui:Button x:Name="MoreButton" Style="{StaticResource ActionButton}" Icon="{ui:SymbolIcon ChevronDown24}" Content="Thêm" Click="More_Click"
                                        ToolTip="Đặt lại hạn nộp, nhân bản, xuất bảng điểm, cất thành bài mẫu, xem hướng dẫn, xóa bài">
@@ -198,7 +200,7 @@
                             </DockPanel>
                         </Border>
                     </StackPanel>
-                    <!-- Trang hẹp thì khung chấm nằm dưới bảng -->
+                    <!-- Đang chấm thì ẩn bớt nút và cột, trang không đủ rộng thì ẩn cả danh sách bài: xem ShowGrading -->
                     <ContentControl x:Name="GradeHost" DockPanel.Dock="Right" Width="320" Margin="10,0,0,0" Visibility="Collapsed" Focusable="False"/>
                     <Grid>
                         <DataGrid x:Name="Grid" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False" SelectionMode="Extended"
@@ -219,8 +221,8 @@
                             <DataGrid.Columns>
                                 <DataGridTextColumn x:Name="NumberColumn" Header="STT" Binding="{Binding Number}" Width="56" MinWidth="50" SortMemberPath="Order" Visibility="Collapsed"/>
                                 <DataGridTextColumn x:Name="MachineColumn" Header="Máy" Binding="{Binding MachineText}" Width="110" MinWidth="90" ElementStyle="{StaticResource TrimmedCell}"/>
-                                <DataGridTextColumn x:Name="StudentColumn" Header="Học sinh" Binding="{Binding Student}" Width="170" MinWidth="110" FontWeight="SemiBold" ElementStyle="{StaticResource TrimmedCell}"/>
-                                <DataGridTemplateColumn Header="Trạng thái" Width="200" MinWidth="140" SortMemberPath="Status">
+                                <DataGridTextColumn x:Name="StudentColumn" Header="Học sinh" Binding="{Binding Student}" Width="170" MinWidth="165" FontWeight="SemiBold" ElementStyle="{StaticResource TrimmedCell}"/>
+                                <DataGridTemplateColumn Header="Trạng thái" Width="200" MinWidth="180" SortMemberPath="Status">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <Border Style="{StaticResource StatusTag}" ToolTip="{Binding Status}">
@@ -230,10 +232,10 @@
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
                                 <DataGridTextColumn x:Name="ScoreColumn" Header="Điểm" Binding="{Binding ScoreText}" Width="70" MinWidth="60" SortMemberPath="Score"/>
-                                <DataGridTextColumn x:Name="GradeColumn" Header="Chấm" Binding="{Binding GradeText}" Width="150" MinWidth="110" ElementStyle="{StaticResource TrimmedCell}"/>
+                                <DataGridTextColumn x:Name="GradeColumn" Header="Chấm" Binding="{Binding GradeText}" Width="170" MinWidth="150" ElementStyle="{StaticResource TrimmedCell}"/>
                                 <DataGridTextColumn Header="Lúc" Binding="{Binding Time}" Width="80" MinWidth="70" SortMemberPath="ReceivedAt"/>
-                                <DataGridTextColumn Header="File" Binding="{Binding Files}" Width="*" MinWidth="120" ElementStyle="{StaticResource TrimmedCell}"/>
-                                <DataGridTextColumn Header="Mã kiểm tra" Binding="{Binding Receipt}" Width="130" MinWidth="110" ElementStyle="{StaticResource TrimmedCell}"/>
+                                <DataGridTextColumn x:Name="FilesColumn" Header="File" Binding="{Binding Files}" Width="*" MinWidth="120" ElementStyle="{StaticResource TrimmedCell}"/>
+                                <DataGridTextColumn x:Name="ReceiptColumn" Header="Mã kiểm tra" Binding="{Binding Receipt}" Width="130" MinWidth="110" ElementStyle="{StaticResource TrimmedCell}"/>
                             </DataGrid.Columns>
                         </DataGrid>
                         <TextBlock x:Name="NoRowsText" Text="Không có máy nào trong nhóm này." Style="{StaticResource HintText}" HorizontalAlignment="Center" VerticalAlignment="Center"

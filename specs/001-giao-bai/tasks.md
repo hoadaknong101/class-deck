@@ -76,7 +76,7 @@
 - [x] **T020** Thao tác: Thu bài, Nhắc, Giao tiếp, Mở thư mục. (FR-017, FR-023 đến FR-025, FR-034, FR-035, FR-040 đến FR-045)
 - [x] **T021** Thao tác: Đóng, Mở lại, Đặt hạn, Nhân bản, Xem hướng dẫn, Xóa. (FR-026, FR-050 đến FR-056)
 - [x] **T022** [P] `SubmissionHistoryWindow.cs` cho Các lần nộp. (FR-034)
-- [ ] **T029** Hẹn giờ 2 giây ở `MainWindow` gọi `NotifyDueAsync` với phòng đang mở, bỏ máy đang thi. Dừng khi đóng phòng. (FR-046)
+- [x] **T029** Hẹn giờ 2 giây ở `MainWindow` gọi `NotifyDueAsync` với phòng đang mở, bỏ máy đang thi. Dừng khi đóng phòng. (FR-046)
   - Xong khi: chạy thử hạn 1 phút, trang đang mở là Phòng máy, máy HS vẫn hiện thông báo trong 5 giây. Lỗi gửi không làm dừng hẹn giờ.
 - [x] **T023** Menu: `Give_Click` chỉ mở trang. Bỏ `GiveButton.IsEnabled`, `SubmissionsButton`, `Submissions_Click`, khóa `submissions` trong `SyncNav`. Xóa bốn file của hai trang cũ và code thừa trong `MainWindow`. (FR-001, FR-002)
   - Xong khi: `git grep -nE "SubmissionsPage|GiveAssignmentPage|SubmissionsButton|\"submissions\"" -- src` không ra gì, và mục 2 của `research.md` đối chiếu đủ.
@@ -164,10 +164,10 @@ Trước khi bắt đầu: hỏi 2 đến 3 GV đã dùng đợt A xem họ ch�
   - Ca test: chỉ máy đích nhận gói; ack lỗi và quá 60 giây thành `Lỗi trả`; sửa điểm trong lúc gửi thành `Đã sửa, chưa trả lại`; máy thiếu `assign3` không nhận gói nào và không bị ngắt kết nối; chấm xong mà chưa trả thì không có gói nào chứa điểm.
 - [x] **T066** Agent: nhận kết quả, kiểm file, dọn thư mục tạm. (FR-113)
   - Ca test: sau khi đóng cửa sổ và sau khi khởi động lại, tìm toàn bộ thư mục dữ liệu Agent không thấy chuỗi nhận xét hay file chữa.
-- [ ] **T067** `ResultWindow`, `ReturnPickWindow` ở Agent, nối trong `AgentTray`. (FR-109 đến FR-113)
-- [ ] **T068** `GradePanel` ở Console, cột Điểm và Chấm, lọc, phím tắt. (FR-100 đến FR-106, SC-009)
+- [x] **T067** `ResultWindow`, `ReturnPickWindow` ở Agent, nối trong `AgentTray`. (FR-109 đến FR-113)
+- [x] **T068** `GradePanel` ở Console, cột Điểm và Chấm, lọc, phím tắt. (FR-100 đến FR-106, SC-009)
   - Xong khi: chấm 5 em liên tiếp không dùng chuột. Tắt Console ngay sau khi rời ô, mở lại vẫn còn điểm.
-- [ ] **T069** Trả bài, Nhận theo tên, gỡ tên, trả lại khi lỗi. (FR-107, FR-108, FR-110 đến FR-112, FR-114, FR-118)
+- [x] **T069** Trả bài, Nhận theo tên, gỡ tên, trả lại khi lỗi. (FR-107, FR-108, FR-110 đến FR-112, FR-114, FR-118)
 - [x] **T070** [P] **Test** rồi code `GradeExcel.cs` và hai cột mới ở `ReportWorkbook.cs`. (FR-115)
   - Ca test: em chưa nộp có dòng; điểm là số; nhận xét bắt đầu bằng `=` không thành công thức.
 - [x] **T071** Nhật ký, cảnh báo khi xóa bài có điểm. (FR-116, FR-117)
@@ -182,14 +182,14 @@ Trước khi bắt đầu: hỏi 2 đến 3 GV đã dùng đợt A xem họ ch�
 
 - [x] **T080** **Test** rồi code `AssignmentDrafts.cs`. (FR-120, FR-121, FR-123)
   - Ca test: lưu và đọc lại; file nháp hỏng không làm hỏng danh sách; bản thứ 101 bị từ chối; giá trị chưa hợp lệ vẫn lưu được; đang ghi mà tắt ngang thì bản trước còn.
-- [ ] **T081** Nối vào `AssignmentComposer`: chờ 1 giây sau thay đổi cuối rồi lưu, và lưu ngay khi rời trang hoặc đóng Console. (FR-120, FR-122, FR-123, SC-011)
+- [x] **T081** Nối vào `AssignmentComposer`: chờ 1 giây sau thay đổi cuối rồi lưu, và lưu ngay khi rời trang hoặc đóng Console. (FR-120, FR-122, FR-123, SC-011)
   - Đang gõ liên tục thì vẫn lưu mỗi 3 giây.
-- [ ] **T082** Danh sách: bộ lọc Bản nháp, mở, xóa. Giao xong xóa nháp. Hộp Hủy mới. (FR-121, FR-124, FR-125)
+- [x] **T082** Danh sách: bộ lọc Bản nháp, mở, xóa. Giao xong xóa nháp. Hộp Hủy mới. (FR-121, FR-124, FR-125)
   - Xong khi: lỗi đầy đĩa lúc tạo bài thì bản nháp còn. Hộp Hủy cần ba nút, dùng `FluentMessageBox.Choose` của T017.
 - [x] **T083** **Test** rồi code `AssignmentTemplates.cs`. (FR-130, FR-131, FR-134 đến FR-136)
   - Ca test: tạo từ bài đã giao có bài nộp và điểm, JSON mẫu không chứa tên máy, lớp, HS; trùng tên; thay bản cũ; xóa rồi lấy lại; thiếu file; sai SHA-256; lỗi chép giữa chừng không để lại thư mục dở; tên bài có ký tự cấm của Windows.
-- [ ] **T084** `TemplatesPanel`: danh sách, tìm, lọc, sửa, xóa, mục đã xóa. (FR-132, FR-134, FR-136)
-- [ ] **T085** Cất thành bài mẫu từ form và từ chi tiết bài. Dùng bài mẫu mở form. (FR-130, FR-133, FR-135)
+- [x] **T084** `TemplatesPanel`: danh sách, tìm, lọc, sửa, xóa, mục đã xóa. (FR-132, FR-134, FR-136)
+- [x] **T085** Cất thành bài mẫu từ form và từ chi tiết bài. Dùng bài mẫu mở form. (FR-130, FR-133, FR-135)
 - [ ] **T086** Tài liệu: `README.md` (bảng Dữ liệu thêm `C:\QLPM\Bài mẫu`). Test Windows, `quickstart.md` K16, K17. Mở PR.
 
 **Điểm dừng E:** US-9 đạt đủ năm kịch bản, SC-011 đạt.

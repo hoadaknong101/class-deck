@@ -45,6 +45,7 @@ public partial class AssignmentsPage : HostedPage
     }
 
     private const double NarrowWidth = 900;
+    private const double GradingFullWidth = 1400; // đủ chỗ cho cả danh sách bài, bảng và khung chấm
     private readonly AssignmentBook _book;
     private readonly AssignmentDispatcher _dispatcher;
     private readonly ReturnDispatcher _returns;
@@ -168,7 +169,7 @@ public partial class AssignmentsPage : HostedPage
             }
             for (int i = 0; i < records.Count; i++) _items[i].Update(records[i], now, _dispatcher.GivingId == records[i].Args.Id, showRoom: RoomFilter.SelectedIndex == 1);
             // Đang soạn thì không tô bài nào, để bấm lại đúng bài đang xem vẫn mở được nó
-            AssignmentList.SelectedItem = _composing ? null : _items.FirstOrDefault(i => i.Id == _currentId);
+            AssignmentList.SelectedItem = _composing || _browsing ? null : _items.FirstOrDefault(i => i.Id == _currentId);
         }
         finally { _syncing = false; ShowListState(); }
     }
@@ -232,7 +233,8 @@ public partial class AssignmentsPage : HostedPage
         var c = _byStudent ? AssignmentStatus.Count(students) : machines;
         StatAll.Content = $"Tất cả {c.Total}";
         StatReceived.Content = $"Đã nhận {machines.Received}/{machines.Total}{(_byStudent ? " máy" : "")}";
-        StatSubmitted.Content = $"Đã nộp {c.Submitted}";
+        int outside = students.Count(r => r.Kind != StudentRowKind.Roster);
+        StatSubmitted.Content = $"Đã nộp {c.Submitted}" + (outside > 0 ? $" ({outside} ngoài danh sách)" : "");
         StatLate.Content = $"Nộp muộn {c.Late}";
         StatMissing.Content = $"Chưa nộp {c.NotSubmitted}";
         StatError.Content = $"Có lỗi {machines.Error}{(_byStudent ? " máy" : "")}";
@@ -318,7 +320,7 @@ public partial class AssignmentsPage : HostedPage
         int selected = Grid.SelectedItems.Count;
 
         int collect = CollectTargets(record, online).Targets.Count;
-        CollectButton.Content = selected > 0 ? $"Thu bài {collect} máy" : "Thu bài";
+        CollectButton.Content = selected > 0 && collect > 0 ? $"Thu bài {collect} máy" : "Thu bài";
         CollectButton.IsEnabled = collect > 0;
         CollectButton.ToolTip = collect > 0 ? "Máy học sinh nén thư mục bài và gửi về" : wrongRoom ?? "Không có máy trực tuyến nào để thu.";
 
@@ -354,15 +356,16 @@ public partial class AssignmentsPage : HostedPage
 
     // ───────────── Danh sách và khung ─────────────
 
-    private void Page_SizeChanged(object sender, SizeChangedEventArgs e)
+    private void Page_SizeChanged(object sender, SizeChangedEventArgs e) => UpdateLayoutWidths();
+
+    private void UpdateLayoutWidths()
     {
         bool narrow = ActualWidth < NarrowWidth;
-        ListColumn.Width = new GridLength(narrow ? 240 : 300);
+        bool hideList = _isGrading && ActualWidth < GradingFullWidth;
+        ListCard.Visibility = hideList ? Visibility.Collapsed : Visibility.Visible;
+        GapColumn.Width = new GridLength(hideList ? 0 : 10);
+        ListColumn.Width = new GridLength(hideList ? 0 : narrow ? 240 : 300);
         FilterPanel.Columns = narrow ? 1 : 2;
-        DockPanel.SetDock(GradeHost, narrow ? Dock.Bottom : Dock.Right);
-        GradeHost.Width = narrow ? double.NaN : 320;
-        GradeHost.MaxHeight = narrow ? Math.Max(200, ActualHeight / 2) : double.PositiveInfinity;
-        GradeHost.Margin = narrow ? new Thickness(0, 10, 0, 0) : new Thickness(10, 0, 0, 0);
     }
 
     private void Page_PreviewKeyDown(object sender, KeyEventArgs e)
