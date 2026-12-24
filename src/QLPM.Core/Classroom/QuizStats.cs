@@ -74,6 +74,9 @@ public sealed record QuestionStat(int Number, string Text, string Kind, double P
 {
     public double RightRate => Answered == 0 ? 0 : (double)Right / Answered;
 
+    /// <summary>Rút gọn câu dài; câu có công thức giữ nguyên, vì cắt giữa công thức thì chỉ còn mã LaTeX.</summary>
+    private static string Brief(string text) => text.Length > 120 && !ExamMath.HasMath(text) ? text[..119] + "…" : text;
+
     /// <summary>Các ca cùng đề: gộp bài đã nộp. Câu theo thứ tự đề gốc (mã câu giống nhau giữa các ca).</summary>
     public static List<QuestionStat> Analyze(IReadOnlyList<QuizRecord> sessions)
     {
@@ -102,7 +105,7 @@ public sealed record QuestionStat(int Number, string Text, string Kind, double P
             };
             string text = k.Question.Text.Replace(QuizKinds.BlankToken, "___").ReplaceLineEndings(" ");
             var common = wrong.OrderByDescending(kv => kv.Value).FirstOrDefault();
-            list.Add(new QuestionStat(n, text.Length > 120 ? text[..119] + "…" : text, kind, k.Question.Points, finals.Count, right,
+            list.Add(new QuestionStat(n, Brief(text), kind, k.Question.Points, finals.Count, right,
                 finals.Count == 0 ? 0 : Math.Round(sum / finals.Count, 2), QuizBook.KeyText(k),
                 common.Key is null ? null : $"{common.Key} ({common.Value} HS)"));
         }

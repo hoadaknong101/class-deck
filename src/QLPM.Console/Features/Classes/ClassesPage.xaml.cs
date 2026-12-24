@@ -54,17 +54,19 @@ public partial class ClassesPage : HostedPage
     /// </summary>
     private void Compact(bool narrow, bool low)
     {
-        ClassColumn.Width = new GridLength(narrow ? 270 : 300);
+        ClassColumn.Width = new GridLength(narrow ? 280 : 300);
+        AddClassColumn.Width = new GridLength(narrow ? 1.2 : 1.4, GridUnitType.Star);
         ClassListTitle.Visibility = low ? Visibility.Collapsed : Visibility.Visible;
         foreach (var (box, wide, small) in new[]
-                 { (SubjectFilter, 170, 124), (YearFilter, 150, 124), (GradeFilter, 160, 110), (ClassFilter, 200, 150), (GenderFilter, 120, 100) })
+                 { (SubjectFilter, 170, 124), (YearFilter, 150, 124), (GradeFilter, 160, 124), (ClassFilter, 200, 150), (GenderFilter, 120, 100) })
         {
             box.Width = narrow ? small : wide;
-            box.Margin = new Thickness(0, 0, narrow ? 10 : 20, 8);
+            box.Margin = new Thickness(0, 0, narrow ? 6 : 20, 8);
         }
         foreach (var (button, full, brief) in new[]
                  {
                      (AddGradeButton, "Thêm khối", "Khối"), (ResetFilterButton, "Đặt lại lọc", "Đặt lại"),
+                     (AddClassButton, "Thêm lớp", "Thêm"),
                      (AddStudentButton, "Thêm học sinh", "Thêm"), (QuickAddButton, "Thêm nhanh nhiều HS", "Thêm nhiều"),
                      (EditStudentButton, "Sửa thông tin", "Sửa"), (DeleteStudentButton, "Xóa học sinh", "Xóa"), (ExportButton, "Xuất Excel…", "Excel…"),
                  })
@@ -73,7 +75,7 @@ public partial class ClassesPage : HostedPage
             button.Content = narrow ? brief : full;
             System.Windows.Automation.AutomationProperties.SetName(button, full);
             var margin = button.Margin;
-            button.Margin = new Thickness(margin.Left, margin.Top, button == ResetFilterButton ? 0 : narrow ? 4 : button == DeleteStudentButton ? 16 : 8, margin.Bottom);
+            button.Margin = new Thickness(margin.Left, margin.Top, button == ResetFilterButton ? 0 : narrow || button == AddClassButton ? 4 : button == DeleteStudentButton ? 16 : 8, margin.Bottom);
         }
     }
 
@@ -105,7 +107,7 @@ public partial class ClassesPage : HostedPage
             var classes = _book.Classes;
             var visible = classes.Where(Matches).ToList();
 
-            var grades = new[] { new GradeItem(null, $"Tất cả khối ({classes.Count(c => MatchesExceptGrade(c))})") }
+            var grades = new[] { new GradeItem(null, $"Tất cả ({classes.Count(c => MatchesExceptGrade(c))})") }
                 .Concat(_book.Grades.Select(g => new GradeItem(g, $"Khối {g} ({classes.Count(c => MatchesExceptGrade(c) && c.Grade == g)})")))
                 .ToList();
             GradeFilter.ItemsSource = grades;

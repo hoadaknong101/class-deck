@@ -488,7 +488,7 @@
                                                 <DataGridTemplateColumn.CellTemplate>
                                                     <DataTemplate>
                                                         <!-- xuống dòng: công thức dài không bị cắt giữa chừng -->
-                                                        <TextBlock common:MathBlock.Text="{Binding Text}" ToolTip="{Binding Text}" TextWrapping="Wrap" MaxHeight="96" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,4"/>
+                                                        <TextBlock common:MathBlock.Text="{Binding Text}" ToolTip="{Binding Text}" TextWrapping="Wrap" MaxHeight="200" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,4"/>
                                                     </DataTemplate>
                                                 </DataGridTemplateColumn.CellTemplate>
                                             </DataGridTemplateColumn>
