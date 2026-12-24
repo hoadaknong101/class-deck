@@ -43,7 +43,7 @@ public partial class BackupCard : UserControl
         LastText.Text = last is null ? "Chưa sao lưu lần nào."
             : $"Sao lưu gần nhất: {last.At.ToLocalTime():HH:mm dd/MM/yyyy} ({last.Path})";
         bool old = last is not null && DateTimeOffset.UtcNow - last.At > LastBackup.RemindAfter;
-        if (old) LastText.Text += ". Đã quá 30 ngày.";
+        RemindText.Text = old ? "Đã quá 30 ngày. Nên sao lưu lại và để file ở USB hoặc máy khác." : "Nên sao lưu ngay và để file ở USB hoặc máy khác.";
         RemindText.Visibility = last is null || old ? Visibility.Visible : Visibility.Collapsed;
         SafetyButton.IsEnabled = Directory.Exists(_roots.BackupsDir) && Directory.EnumerateFiles(_roots.BackupsDir, "*" + BackupArchive.Extension).Any();
         SafetyButton.ToolTip = SafetyButton.IsEnabled ? "Dữ liệu được tự lưu ngay trước mỗi lần khôi phục. Chọn một bản để lấy lại."
@@ -51,7 +51,7 @@ public partial class BackupCard : UserControl
     }
 
     /// <summary>Chạy việc nặng ở luồng nền, hiện tiến độ. Null khi bị hủy hoặc lỗi (lỗi đã báo).</summary>
-    private async Task<T?> RunAsync<T>(string caption, string failed, Func<IProgress<BackupProgress>, CancellationToken, T> work) where T : class
+    private async Task<T?> RunAsync<T>(string caption, string failed, string failedAction, string path, Func<IProgress<BackupProgress>, CancellationToken, T> work) where T : class
     {
         using var cancel = _cancel = new CancellationTokenSource();
         ButtonsPanel.IsEnabled = SubmissionsCheck.IsEnabled = false;
@@ -70,6 +70,7 @@ public partial class BackupCard : UserControl
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or BackupException)
         {
             _host!.Logger.LogError(ex, "{Failed}", failed);
+            _host.WriteAudit(failedAction, new { path, error = ex.Message });
             FluentMessageBox.Show(OwnerWindow, $"{failed}\n\n{ex.Message}", caption, MessageBoxButton.OK, MessageBoxImage.Error);
             return null;
         }
@@ -94,7 +95,7 @@ public partial class BackupCard : UserControl
         if (dialog.ShowDialog(OwnerWindow) != true) return;
         bool submissions = SubmissionsCheck.IsChecked == true;
         var now = DateTimeOffset.UtcNow;
-        var result = await RunAsync(Caption, "Không sao lưu được. Chưa có file nào được tạo.",
+        var result = await RunAsync(Caption, "Không sao lưu được. Chưa có file nào được tạo.", "backup.failed", dialog.FileName,
             (progress, cancel) =>
             {
                 var done = BackupArchive.Create(dialog.FileName, _roots, submissions, now, progress, cancel);
@@ -127,7 +128,7 @@ public partial class BackupCard : UserControl
         if (dialog.ShowDialog(OwnerWindow) != true) return;
 
         var job = new RestoreJob(_roots);
-        var manifest = await RunAsync(RestoreCaption, "Không dùng được file này. Dữ liệu trên máy không thay đổi.",
+        var manifest = await RunAsync(RestoreCaption, "Không dùng được file này. Dữ liệu trên máy không thay đổi.", "restore.failed", dialog.FileName,
             (progress, cancel) => job.Prepare(dialog.FileName, progress, cancel));
         if (manifest is null) return;
         try

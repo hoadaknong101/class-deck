@@ -6,12 +6,12 @@
     <Border Style="{StaticResource SettingsCard}">
         <StackPanel>
             <StackPanel Orientation="Horizontal">
-                <ui:SymbolIcon Symbol="HardDrive24" Filled="True" FontSize="22" Foreground="#0D9488" Margin="0,0,10,0"/>
+                <ui:SymbolIcon Symbol="HardDrive20" Filled="True" FontSize="22" Foreground="#0D9488" Margin="0,0,10,0"/>
                 <TextBlock Text="Sao lưu dữ liệu" Style="{StaticResource CardTitle}"/>
             </StackPanel>
             <TextBlock x:Name="LastText" Margin="32,8,12,0" FontWeight="SemiBold" TextWrapping="Wrap"/>
             <TextBlock x:Name="RemindText" Margin="32,4,12,0" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCautionBrush}"
-                       Text="Nên sao lưu lại và để file ở USB hoặc máy khác." Visibility="Collapsed"/>
+                       Visibility="Collapsed"/>
             <TextBlock Margin="32,4,12,0" Style="{StaticResource HintText}"
                        Text="Gom lớp học, đề thi, kết quả thi, bài đã giao, điểm, bài mẫu, sơ đồ phòng và thiết lập vào một file. Khóa giáo viên không nằm trong file này: dùng nút Xuất khóa ở trên."/>
             <TextBlock Margin="32,4,12,0" Style="{StaticResource HintText}"

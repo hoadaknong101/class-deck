@@ -4,7 +4,7 @@ Thẻ **Sao lưu dữ liệu** trong trang Cài đặt, ngay sau thẻ Khóa gi�
 
 | Phần | Nội dung |
 | --- | --- |
-| Dòng đầu | `Sao lưu gần nhất: 08:15 24/12/2026 (E:\…)`, hoặc `Chưa sao lưu lần nào.` Quá 30 ngày thì thêm `Đã quá 30 ngày, nên sao lưu lại.` |
+| Dòng đầu | `Sao lưu gần nhất: 08:15 24/12/2026 (E:\…)`, hoặc `Chưa sao lưu lần nào.` Dòng nhắc bên dưới: chưa sao lưu thì `Nên sao lưu ngay…`, quá 30 ngày thì `Đã quá 30 ngày. Nên sao lưu lại…` |
 | Mô tả | có gì trong file, khóa GV phải xuất riêng, file không có mật khẩu |
 | Ô đánh dấu | `Kèm bài học sinh đã nộp`, mặc định bật |
 | Nút | `Sao lưu…` (`PrimaryButton`), `Khôi phục…`, `Mở bản tự lưu…` (khóa khi chưa có bản nào) |
@@ -22,6 +22,6 @@ Nút `Khôi phục` kiểu `Kind.Danger`, Enter là Hủy. Danh sách: ngày và
 
 ## Sau khi mở lại
 
-- Xong: `Đã khôi phục dữ liệu lúc …` kèm nơi để bản tự lưu và số bài nộp đã thêm, số giữ nguyên.
+- Xong: `Đã khôi phục từ bản sao lưu lúc …` kèm nơi để bản tự lưu và số bài nộp đã thêm, số giữ nguyên.
 - Lỗi: nói lý do và `Dữ liệu vẫn như trước.`
 - Đổi dở mà không lùi được: nói mở lại QLPM để làm tiếp, rồi thoát.

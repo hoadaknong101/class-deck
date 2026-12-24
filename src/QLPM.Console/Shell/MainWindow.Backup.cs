@@ -49,7 +49,7 @@ public partial class MainWindow : BackupCard.IHost
             : $"\n\nBài nộp: thêm {r.SubmissionsAdded} file"
               + (r.SubmissionsKept > 0 ? $", giữ bản đang có trên máy của {r.SubmissionsKept} file khác nội dung" : "")
               + (r.SubmissionsFailed > 0 ? $", {r.SubmissionsFailed} file không chép được (vẫn còn trong file sao lưu)" : "") + ".";
-        FluentMessageBox.Show($"Đã khôi phục dữ liệu lúc {r.BackupCreatedAt.ToLocalTime():HH:mm dd/MM/yyyy}.{submissions}\n\nDữ liệu trước khi khôi phục được lưu ở:\n{r.SafetyFile}",
+        FluentMessageBox.Show($"Đã khôi phục từ bản sao lưu lúc {r.BackupCreatedAt.ToLocalTime():HH:mm dd/MM/yyyy}.{submissions}\n\nDữ liệu trước khi khôi phục được lưu ở:\n{r.SafetyFile}",
             caption, MessageBoxButton.OK, r.SubmissionsFailed > 0 ? MessageBoxImage.Warning : MessageBoxImage.Information);
     }
 }

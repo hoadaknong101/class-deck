@@ -20,7 +20,9 @@
         </Style>
     </local:HostedPage.Resources>
 
-    <DockPanel>
+    <!-- Cửa sổ thấp thì cuộn cả trang, để danh sách lớp và bảng học sinh không bị ép mất -->
+    <ScrollViewer x:Name="PageScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <DockPanel MinHeight="640" Height="{Binding ViewportHeight, ElementName=PageScroll}">
         <!-- ═════ Thống kê ═════ -->
         <UniformGrid DockPanel.Dock="Top" Columns="5" Margin="0,0,0,10">
             <Border Style="{StaticResource SettingsCard}" Margin="0,0,10,0">
@@ -140,11 +142,13 @@
                     <ui:Button Style="{StaticResource PrimaryButton}" DockPanel.Dock="Top" HorizontalAlignment="Stretch" Icon="{ui:SymbolIcon ArrowImport24}"
                                Content="Nhập từ Excel / vnEdu…" Click="Import_Click" Margin="0,0,0,6"
                                ToolTip="Đọc file danh sách lớp xuất từ vnEdu (.xls) hoặc file Excel (.xlsx) có cột Họ và tên, Mã học sinh, Ngày sinh, Giới tính"/>
-                    <ui:Button DockPanel.Dock="Top" HorizontalAlignment="Stretch" Icon="{ui:SymbolIcon ArrowDownload24}"
-                               Content="Tải file mẫu (vnEdu)…" Click="Template_Click" Margin="0,0,0,6"/>
-                    <ui:Button DockPanel.Dock="Top" HorizontalAlignment="Stretch" Icon="{ui:SymbolIcon ArrowCircleUp24}"
-                               Content="Lên lớp đầu năm…" Click="Promote_Click" Margin="0,0,0,10"
+                    <Grid DockPanel.Dock="Top" Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                        <ui:Button HorizontalAlignment="Stretch" Icon="{ui:SymbolIcon ArrowDownload24}" Content="File mẫu…" Click="Template_Click" Margin="0,0,3,0"
+                                   ToolTip="Tải file Excel mẫu theo dạng vnEdu"/>
+                        <ui:Button Grid.Column="1" HorizontalAlignment="Stretch" Icon="{ui:SymbolIcon ArrowCircleUp24}" Content="Lên lớp…" Click="Promote_Click" Margin="3,0,0,0"
                                ToolTip="Tạo lớp của năm học mới từ lớp cũ, vd. 6A1 thành 7A1. Lớp cũ và điểm cũ giữ nguyên"/>
+                    </Grid>
                     <Grid DockPanel.Dock="Bottom" Margin="0,10,0,0">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="1.4*"/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
                         <ui:Button Style="{StaticResource SuccessButton}" Icon="{ui:SymbolIcon Add24}" Content="Thêm lớp" Click="AddClass_Click" HorizontalAlignment="Stretch" Margin="0,0,4,0"/>
@@ -257,4 +261,5 @@
             </Border>
         </Grid>
     </DockPanel>
+    </ScrollViewer>
 </local:HostedPage>

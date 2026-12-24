@@ -10,3 +10,5 @@
 - [x] **T005** Đóng phòng, mở lại, báo kết quả, ghi nhật ký. (FR-027, FR-028)
 - [ ] **T006** Chạy test trên Windows, chụp thẻ theo `specs/002-giao-dien/quickstart.md`.
 - [ ] **T007** Chạy `quickstart.md`.
+- [x] **T008** Nhật ký hoạt động không báo hỏng nhầm dòng có ngày giờ. (FR-028)
+  - Xong khi: dòng `restore.requested` kiểm đúng sau khi mở lại, và dòng do bản 0.3.0 ghi cũng kiểm đúng.
