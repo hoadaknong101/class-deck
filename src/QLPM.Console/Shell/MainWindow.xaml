@@ -769,7 +769,7 @@
                                                    ToolTip="Dùng khóa đã xuất từ máy giáo viên khác (máy học sinh không cần cài lại)"/>
                                     </WrapPanel>
                                     <Border x:Name="RotationPanel" Visibility="Collapsed" Margin="32,12,0,0" Padding="12" CornerRadius="6"
-                                            Background="{DynamicResource SystemFillColorCautionBackgroundBrush}">
+                                            Background="{DynamicResource TagWarnBrush}">
                                         <StackPanel>
                                             <TextBlock Text="Đang đổi khóa giáo viên" FontWeight="SemiBold"/>
                                             <TextBlock x:Name="RotationText" TextWrapping="Wrap" Margin="0,4,0,0"/>

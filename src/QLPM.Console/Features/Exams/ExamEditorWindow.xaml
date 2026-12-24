@@ -213,7 +213,8 @@
 
                                 <!-- nội dung câu hỏi + ảnh -->
                                 <DockPanel Margin="0,16,0,6">
-                                    <WrapPanel DockPanel.Dock="Right" x:Name="TextTools">
+                                    <TextBlock DockPanel.Dock="Left" Text="Nội dung câu hỏi" Style="{StaticResource FieldLabel}" VerticalAlignment="Center" Margin="0"/>
+                                    <WrapPanel x:Name="TextTools" HorizontalAlignment="Right">
                                         <ui:Button Padding="10,4" Margin="6,0,0,4" Icon="{ui:SymbolIcon MathFormula24}" Content="Công thức…" Click="Formula_Click"
                                                    ToolTip="Chèn công thức (LaTeX) vào ô đang soạn: nội dung câu, phương án hoặc lời giải"/>
                                         <ui:Button Padding="10,4" Margin="6,0,0,4" Icon="{ui:SymbolIcon Eye24}" Content="Xem trước câu này" Click="PreviewQuestion_Click"/>
@@ -222,7 +223,6 @@
                                         <ui:Button Padding="10,4" Margin="6,0,0,4" Icon="{ui:SymbolIcon Image24}" Content="Chọn ảnh…" Click="PickImage_Click"/>
                                         <ui:Button x:Name="RemoveImageButton" Style="{StaticResource DangerButton}" Padding="10,4" Margin="6,0,0,4" Icon="{ui:SymbolIcon ImageOff24}" Content="Xóa ảnh" Click="RemoveImage_Click"/>
                                     </WrapPanel>
-                                    <TextBlock Text="Nội dung câu hỏi" Style="{StaticResource FieldLabel}" VerticalAlignment="Center" Margin="0"/>
                                 </DockPanel>
                                 <TextBox x:Name="QuestionText" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="84" MaxHeight="220" VerticalScrollBarVisibility="Auto"
                                          MaxLength="2000" TextChanged="Field_Changed" AutomationProperties.Name="Nội dung câu hỏi"/>

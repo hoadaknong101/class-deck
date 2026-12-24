@@ -380,7 +380,7 @@
                     </Border>
 
                     <!-- Nhật ký giám sát -->
-                    <Border Grid.Row="4" Margin="0,12,0,0" CornerRadius="8" BorderThickness="1" Padding="14,10" Background="{DynamicResource SystemFillColorCautionBackgroundBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+                    <Border Grid.Row="4" Margin="0,12,0,0" CornerRadius="8" BorderThickness="1" Padding="14,10" Background="{DynamicResource TagWarnBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
                         <DockPanel>
                             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
                                 <ui:SymbolIcon Symbol="Warning24" Filled="True" Foreground="#D97706" Margin="0,0,6,0"/>

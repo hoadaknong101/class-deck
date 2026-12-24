@@ -228,7 +228,7 @@
                                                         </DataTrigger>
                                                         <!-- câu đang chọn có nền màu nhấn: chữ theo màu chữ của dòng cho dễ đọc -->
                                                         <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
-                                                            <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
+                                                            <Setter Property="Foreground" Value="{DynamicResource ListBoxItemSelectedForegroundThemeBrush}"/>
                                                         </DataTrigger>
                                                     </Style.Triggers>
                                                 </Style>

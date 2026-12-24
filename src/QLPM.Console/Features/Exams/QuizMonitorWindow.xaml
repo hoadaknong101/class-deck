@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         xmlns:local="clr-namespace:QLPM.Console.Features.Exams"
+        xmlns:common="clr-namespace:QLPM.Console.Common"
         Title="Theo dõi bài thi" Width="1380" Height="880" MinWidth="1040" MinHeight="640"
         WindowStartupLocation="CenterOwner" FontSize="15"
         ExtendsContentIntoTitleBar="True" WindowBackdropType="Mica" WindowCornerPreference="Round">
@@ -186,7 +187,7 @@
                                 Background="{DynamicResource AccentFillColorDefaultBrush}">
                             <TextBlock Text="{Binding Label}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}"/>
                         </Border>
-                        <TextBlock Text="{Binding Text}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,8,0"/>
+                        <TextBlock common:MathBlock.Text="{Binding Text}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,8,0"/>
                     </DockPanel>
                     <ItemsControl ItemsSource="{Binding Choices}" Margin="0,10,0,0">
                         <ItemsControl.ItemTemplate>
@@ -212,7 +213,7 @@
                                             </Grid.ColumnDefinitions>
                                             <Border Padding="0" CornerRadius="4" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Style="{StaticResource StatusTag}"/>
                                         </Grid>
-                                        <TextBlock Text="{Binding Text}" FontSize="13" Margin="8,0,6,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock common:MathBlock.Text="{Binding Text}" FontSize="13" Margin="8,0,6,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                                     </Grid>
                                     <TextBlock Grid.Column="2" Text="{Binding CountText}" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Right"
                                                VerticalAlignment="Center"/>
@@ -403,7 +404,7 @@
 
         <!-- Cảnh báo: máy mất kết nối, HS giơ tay -->
         <Border x:Name="AlertBar" DockPanel.Dock="Top" Margin="20,12,20,0" CornerRadius="8" Padding="14,8" Visibility="Collapsed"
-                Background="{DynamicResource SystemFillColorCautionBackgroundBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                Background="{DynamicResource TagWarnBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
             <DockPanel>
                 <ui:SymbolIcon Symbol="AlertUrgent24" Filled="True" FontSize="20" Foreground="#D97706" Margin="0,0,10,0"/>
                 <TextBlock x:Name="AlertText" TextWrapping="Wrap" VerticalAlignment="Center"/>
@@ -421,7 +422,10 @@
             <Border Style="{StaticResource PanelCard}" Padding="18,14,6,6">
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,12,12">
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <ui:SymbolIcon Symbol="DesktopPulse24" FontSize="22" Foreground="{DynamicResource AccentFillColorDefaultBrush}" Margin="0,0,8,0"/>
+                        <TextBlock DockPanel.Dock="Left" Text="Màn hình học sinh" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <!-- phần còn lại của hàng: cửa sổ hẹp thì các nút lọc xuống dòng, không đè tiêu đề -->
+                        <WrapPanel HorizontalAlignment="Right" Margin="12,0,0,0">
                             <RadioButton GroupName="MonitorFilter" Style="{StaticResource ThemeChoice}" Padding="12,6" Tag="all" IsChecked="True"
                                          Checked="Filter_Checked"><TextBlock x:Name="FilterAll" Text="Tất cả"/></RadioButton>
                             <RadioButton GroupName="MonitorFilter" Style="{StaticResource ThemeChoice}" Padding="12,6" Tag="working"
@@ -430,9 +434,7 @@
                                          Checked="Filter_Checked"><TextBlock x:Name="FilterSubmitted" Text="Đã nộp"/></RadioButton>
                             <RadioButton GroupName="MonitorFilter" Style="{StaticResource ThemeChoice}" Padding="12,6" Tag="attention"
                                          Checked="Filter_Checked"><TextBlock x:Name="FilterAttention" Text="Cần chú ý"/></RadioButton>
-                        </StackPanel>
-                        <ui:SymbolIcon Symbol="DesktopPulse24" FontSize="22" Foreground="{DynamicResource AccentFillColorDefaultBrush}" Margin="0,0,8,0"/>
-                        <TextBlock Text="Màn hình học sinh" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        </WrapPanel>
                     </DockPanel>
                     <Grid>
                         <ScrollViewer VerticalScrollBarVisibility="Auto" PanningMode="VerticalOnly">

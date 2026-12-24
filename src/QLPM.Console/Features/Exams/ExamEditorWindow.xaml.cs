@@ -557,7 +557,7 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
     private Grid OptionGrid(out ColumnDefinition first)
     {
         var grid = new Grid { Margin = new Thickness(0, 0, 0, 8) };
-        first = new ColumnDefinition { Width = new GridLength(130) };
+        first = new ColumnDefinition { Width = new GridLength(150) };
         grid.ColumnDefinitions.Add(first);
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });

@@ -206,7 +206,9 @@ public partial class QuizMonitorWindow : FluentWindow
         StatsHeading.Text = poll ? "Kết quả bình chọn" : "Thống kê từng câu";
         StatsHint.Text = poll ? "Số học sinh chọn mỗi phương án, cập nhật ngay khi HS bấm chọn."
             : "Đáp án đúng màu xanh lá, đáp án sai màu cam. Câu có tỉ lệ đúng thấp nên giảng lại.";
-        Questions.ItemsSource = BuildStats(record, poll);
+        // chỉ dựng lại khi số liệu đổi: hàm này chạy mỗi giây, vẽ lại công thức liên tục sẽ chậm và làm mất chỗ đang cuộn
+        var stats = BuildStats(record, poll);
+        if (Questions.ItemsSource is not List<QuestionStat> shown || !SameStats(shown, stats)) Questions.ItemsSource = stats;
     }
 
     private static string Names(IReadOnlyList<string> names) => string.Join(", ", names.Take(6)) + (names.Count > 6 ? $" và {names.Count - 6} máy khác" : "");
@@ -243,6 +245,9 @@ public partial class QuizMonitorWindow : FluentWindow
     }
 
     private static string Format(TimeSpan t) => t.TotalHours >= 1 ? $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}" : $"{t.Minutes:00}:{t.Seconds:00}";
+
+    private static bool SameStats(List<QuestionStat> a, List<QuestionStat> b) =>
+        a.Count == b.Count && a.Zip(b).All(p => p.First with { Choices = p.Second.Choices } == p.Second && p.First.Choices.SequenceEqual(p.Second.Choices));
 
     private static List<QuestionStat> BuildStats(QuizRecord record, bool poll)
     {
