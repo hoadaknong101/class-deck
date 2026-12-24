@@ -606,6 +606,8 @@
                 <Setter Property="CellStyle" Value="{StaticResource TableCell}"/>
                 <Setter Property="Background" Value="{DynamicResource TableRowBrush}"/>
                 <Setter Property="RowBackground" Value="Transparent"/>
+                <!-- Không đặt thì dòng chẵn lấy nền trắng của Windows, lộ ra ở phần bảng không có cột -->
+                <Setter Property="AlternatingRowBackground" Value="Transparent"/>
                 <Setter Property="Foreground" Value="{DynamicResource TableTextBrush}"/>
                 <Setter Property="BorderBrush" Value="{DynamicResource TableLineBrush}"/>
                 <Setter Property="BorderThickness" Value="1"/>
