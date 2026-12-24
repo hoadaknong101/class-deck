@@ -5,6 +5,7 @@
         xmlns:local="clr-namespace:QLPM.Console.Common"
         xmlns:map="clr-namespace:QLPM.Console.Features.Classroom.Map"
         xmlns:ai="clr-namespace:QLPM.Console.Features.Ai"
+        xmlns:backup="clr-namespace:QLPM.Console.Features.Backup"
         Title="QLPM — Quản lý phòng máy" Height="880" Width="1440" MinWidth="1100" MinHeight="660" FontSize="15"
         WindowStartupLocation="CenterScreen" Icon="pack://application:,,,/Assets/qlpm.ico"
         ExtendsContentIntoTitleBar="True" WindowBackdropType="Mica" WindowCornerPreference="Round"
@@ -782,6 +783,9 @@
                                     </Border>
                                 </StackPanel>
                             </Border>
+
+                            <!-- Sao lưu và khôi phục -->
+                            <backup:BackupCard x:Name="BackupSettings"/>
 
                             <!-- Xác thực máy học sinh -->
                             <Border Style="{StaticResource SettingsCard}">

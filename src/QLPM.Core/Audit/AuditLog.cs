@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using QLPM.Core.Protocol;
 using QLPM.Core.Security;
 
@@ -15,7 +16,7 @@ public sealed record AuditEntry(long Seq, DateTimeOffset Ts, string Action, Json
 /// "nhân chứng": mỗi lệnh ký mang mốc (seq, hash) hiện tại, Helper máy HS lưu mốc lớn nhất (GV không xóa được) và
 /// báo lại khi kết nối (<see cref="CheckAnchor"/>).
 /// </summary>
-public sealed class AuditLog
+public sealed partial class AuditLog
 {
     public static readonly string GenesisHash = new('0', 64);
 
@@ -83,7 +84,9 @@ public sealed class AuditLog
     {
         lock (_lock)
         {
+            // Đọc lại từ đúng chữ sẽ ghi ra file: SerializeToElement giữ "+07:00", còn lúc ghi thành "\u002B07:00", băm lệch nhau
             var element = JsonSerializer.SerializeToElement(data, QlpmJson.Options);
+            element = JsonSerializer.Deserialize<JsonElement>(JsonSerializer.Serialize(element, QlpmJson.Options), QlpmJson.Options);
             var entry = new AuditEntry(_seq + 1, DateTimeOffset.UtcNow, action, element, _prev, "");
             entry = entry with { Hash = ComputeHash(entry) };
             File.AppendAllText(_path, JsonSerializer.Serialize(entry, QlpmJson.Options) + "\n", Encoding.UTF8);
@@ -122,20 +125,31 @@ public sealed class AuditLog
             AuditEntry? e;
             try { e = JsonSerializer.Deserialize<AuditEntry>(line, QlpmJson.Options); }
             catch (JsonException) { return lineNo; }
-            if (e is null || e.Seq != expectedSeq || e.Prev != prev || e.Hash != ComputeHash(e)) return lineNo;
+            if (e is null || e.Seq != expectedSeq || e.Prev != prev || (e.Hash != ComputeHash(e) && e.Hash != LegacyHash(e))) return lineNo;
             prev = e.Hash;
             expectedSeq++;
         }
         return null;
     }
 
-    private static string ComputeHash(AuditEntry e)
+    /// <summary>
+    /// Bản 0.3.0 trở về trước băm ngày giờ với dấu "+" nhưng ghi ra file là "\u002B". Hai cách viết là cùng một nội dung JSON,
+    /// nên nhận cả hai không che được việc sửa nhật ký.
+    /// </summary>
+    private static string LegacyHash(AuditEntry e) => ComputeHash(e, EscapedOffset().Replace(e.Data.GetRawText(), "$1+$2"));
+
+    [GeneratedRegex(@"(T\d{2}:\d{2}:\d{2}(?:\.\d+)?)\\u002B(\d{2}:\d{2}"")")]
+    private static partial Regex EscapedOffset();
+
+    private static string ComputeHash(AuditEntry e) => ComputeHash(e, e.Data.GetRawText());
+
+    private static string ComputeHash(AuditEntry e, string data)
     {
         string material = string.Join('|',
             e.Seq.ToString(CultureInfo.InvariantCulture),
             e.Ts.ToString("O", CultureInfo.InvariantCulture),
             e.Action,
-            e.Data.GetRawText(),
+            data,
             e.Prev);
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(material)));
     }

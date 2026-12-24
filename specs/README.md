@@ -8,6 +8,8 @@ Mỗi tính năng một thư mục `specs/<số 3 chữ số>-<tên-ngắn>/`. B
 | --- | --- | --- |
 | [001](001-giao-bai/spec.md) | Giao bài: gom Giao bài và Bài nộp vào một màn hình, nộp muộn, chấm và trả bài, bản nháp, bài mẫu | Đang làm. Cả năm đợt đã code, còn chạy thử `quickstart.md` với máy học sinh thật |
 | [002](002-giao-dien/spec.md) | Quy tắc giao diện cho mọi màn hình: màu, chữ, bố cục, thành phần, câu chữ | Đang làm: cả bốn đợt đã code, còn chờ Andy xem |
+| [003](003-sao-luu/spec.md) | Sao lưu dữ liệu giáo viên ra một file và khôi phục, tự lưu trước khi khôi phục | Đang làm, Andy chưa duyệt đặc tả |
+| [004](004-len-lop/spec.md) | Lên lớp đầu năm: tạo lớp của năm học mới từ lớp cũ | Đang làm, Andy chưa duyệt đặc tả |
 
 Trạng thái đi theo thứ tự: Bản nháp, Đã duyệt, Đang làm, Xong. Chỉ Andy chuyển sang Đã duyệt.
 
