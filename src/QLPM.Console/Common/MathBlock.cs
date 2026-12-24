@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
+using WpfMath.Controls;
 
 namespace QLPM.Console.Common;
 
@@ -32,6 +33,9 @@ public static class MathBlock
         Shrink(block);
     }
 
+    /// <summary>Thu nhỏ quá mức này thì chữ khó đọc: rê chuột vào công thức để xem cỡ đầy đủ.</summary>
+    private const double ReadableScale = 0.75;
+
     /// <summary>
     /// Công thức không xuống dòng được: rộng hơn ô chữ thì phần bên phải mất mà không có dấu hiệu gì, người xem tưởng đề chỉ có vậy.
     /// Thu nhỏ công thức cho vừa bề rộng ô.
@@ -39,17 +43,27 @@ public static class MathBlock
     private static void Shrink(TextBlock block)
     {
         block.SizeChanged -= FitWidth;
-        bool any = false;
-        foreach (var box in block.Inlines.OfType<InlineUIContainer>())
+        // chốt danh sách trước: thay Child làm Inlines đổi, duyệt thẳng thì WPF ném "Collection was modified"
+        var boxes = block.Inlines.OfType<InlineUIContainer>().Where(b => b.Child is FormulaControl).ToList();
+        if (boxes.Count == 0) return;
+        foreach (var box in boxes)
         {
-            if (box.Child is not FrameworkElement formula) continue;
+            var formula = (FormulaControl)box.Child;
             box.Child = null;
-            box.Child = new Viewbox { Child = formula, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly };
-            any = true;
+            var view = new Viewbox { Child = formula, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly };
+            view.SizeChanged += (_, _) => ShowFullOnHover(view, formula);
+            box.Child = view;
         }
-        if (!any) return;
         block.SizeChanged += FitWidth;
         if (block.ActualWidth > 0) SetWidth(block, block.ActualWidth);
+    }
+
+    private static void ShowFullOnHover(Viewbox view, FormulaControl formula)
+    {
+        double full = formula.ActualWidth + formula.Margin.Left + formula.Margin.Right;
+        if (view.ActualWidth >= full * ReadableScale) view.ClearValue(FrameworkElement.ToolTipProperty);
+        else if (view.ToolTip is null)
+            view.ToolTip = new ToolTip { Content = QLPM.Maths.MathText.Formula(formula.Formula, 16), MaxWidth = double.PositiveInfinity };
     }
 
     private static void FitWidth(object sender, SizeChangedEventArgs e)
@@ -59,7 +73,7 @@ public static class MathBlock
 
     private static void SetWidth(TextBlock block, double width)
     {
-        foreach (var box in block.Inlines.OfType<InlineUIContainer>())
-            if (box.Child is Viewbox view) view.MaxWidth = Math.Max(40, width - 2);
+        foreach (var view in block.Inlines.OfType<InlineUIContainer>().Select(b => b.Child).OfType<Viewbox>().ToList())
+            view.MaxWidth = Math.Max(40, width - 2);
     }
 }
