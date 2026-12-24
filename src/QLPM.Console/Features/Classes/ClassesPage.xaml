@@ -77,10 +77,10 @@
             <DockPanel>
                 <!-- cao bằng ô chọn của bộ lọc và cùng lề dưới, nên thẳng hàng với hàng lọc đầu tiên -->
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,0,0,8">
-                    <ui:Button Style="{StaticResource SuccessButton}" Icon="{ui:SymbolIcon Add24}" Content="Thêm khối" Click="AddGrade_Click" Margin="0,0,8,0"
+                    <ui:Button Style="{StaticResource SuccessButton}" Icon="{ui:SymbolIcon Add24}" x:Name="AddGradeButton" Content="Thêm khối" Click="AddGrade_Click" Margin="0,0,8,0"
                                Height="{Binding ActualHeight, ElementName=SubjectFilter}" VerticalContentAlignment="Center"
                                ToolTip="Thêm khối ngoài 6–12 (vd. khối tiểu học, lớp chuyên)"/>
-                    <ui:Button Icon="{ui:SymbolIcon ArrowReset24}" Content="Đặt lại lọc" Click="ResetFilter_Click"
+                    <ui:Button Icon="{ui:SymbolIcon ArrowReset24}" x:Name="ResetFilterButton" Content="Đặt lại lọc" Click="ResetFilter_Click"
                                Height="{Binding ActualHeight, ElementName=SubjectFilter}" VerticalContentAlignment="Center"/>
                 </StackPanel>
                 <StackPanel>
@@ -114,7 +114,7 @@
 
         <Grid>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="300"/>
+                <ColumnDefinition x:Name="ClassColumn" Width="300"/>
                 <ColumnDefinition Width="10"/>
                 <ColumnDefinition/>
             </Grid.ColumnDefinitions>
@@ -122,7 +122,7 @@
             <!-- ═════ Danh sách lớp ═════ -->
             <Border Grid.Column="0" Style="{StaticResource SettingsCard}" Margin="0" Padding="14,14,14,12">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Text="Danh sách lớp học" Style="{StaticResource CardTitle}" Margin="2,0,0,10"/>
+                    <TextBlock x:Name="ClassListTitle" DockPanel.Dock="Top" Text="Danh sách lớp học" Style="{StaticResource CardTitle}" Margin="2,0,0,10"/>
                     <ui:Button Style="{StaticResource PrimaryButton}" DockPanel.Dock="Top" HorizontalAlignment="Stretch" Icon="{ui:SymbolIcon ArrowImport24}"
                                Content="Nhập từ Excel / vnEdu…" Click="Import_Click" Margin="0,0,0,6"
                                ToolTip="Đọc file danh sách lớp xuất từ vnEdu (.xls) hoặc file Excel (.xlsx) có cột Họ và tên, Mã học sinh, Ngày sinh, Giới tính"/>

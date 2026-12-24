@@ -493,7 +493,9 @@ public static partial class ExamWord
                     break;
                 default:
                     body.Append(Para("Dạng: phân loại", italic: true, size: 20));
-                    body.Append(Para("Nhóm: " + string.Join(" | ", q.Options)));
+                    var names = new Paragraph();
+                    AppendRich(names, main, "Nhóm: " + string.Join(" | ", q.Options), ref drawingId);
+                    body.Append(names);
                     for (int i = 0; i < q.Choices.Count; i++) Line($"- {q.Choices[i]} = {Opt(q.Correct.ElementAtOrDefault(i))}", red: true);
                     break;
             }

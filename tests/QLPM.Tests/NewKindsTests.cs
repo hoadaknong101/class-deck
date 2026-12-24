@@ -184,6 +184,14 @@ public class NewKindsTests
             var body = d.MainDocumentPart!.Document!.Body!;
             Assert.DoesNotContain("frac", body.InnerText);
             Assert.Equal(3, body.Descendants<DocumentFormat.OpenXml.Wordprocessing.Drawing>().Count());
+
+            // bản đáp án: hai vế nối cột, dòng tên nhóm và nhóm của từng mục
+            string keyPath = dir.File("dap-an.docx");
+            ExamWord.Export(keyPath, paper, markAnswers: true);
+            using var k = WordprocessingDocument.Open(keyPath, false);
+            var keyBody = k.MainDocumentPart!.Document!.Body!;
+            Assert.DoesNotContain("frac", keyBody.InnerText);
+            Assert.Equal(4, keyBody.Descendants<DocumentFormat.OpenXml.Wordprocessing.Drawing>().Count());
         }
         finally { ExamWord.MathRenderer = old; }
     }
