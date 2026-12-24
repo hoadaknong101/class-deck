@@ -103,5 +103,5 @@ Không cần admin và không mở cổng ra mạng. Mỗi lệnh chạy trong m
 | Đề thi (máy GV) | `C:\QLPM\Đề thi\*.qlpmexam`, đề đã xóa ở `C:\QLPM\Đề thi\Đã xóa` |
 | Bài nộp (máy GV) | `C:\QLPM\Bài nộp` |
 | Danh sách bài đã giao, bản chép file kèm (máy GV) | `%LocalAppData%\QLPM\assignments\`, bài đã xóa ở `assignments\deleted\` |
-| Bài tập, tệp GV gửi (máy HS) | `C:\QLPM\Bài tập`, `C:\QLPM\Tệp từ giáo viên` |
+| Bài tập (mỗi bài một thư mục), tệp GV gửi (máy HS) | `C:\QLPM\Bài tập`, `C:\QLPM\Tệp từ giáo viên` |
 | Nhật ký cài đặt | `C:\Program Files\QLPM\uninstall\<giao-vien hoặc hoc-sinh>\cai-dat.log` |

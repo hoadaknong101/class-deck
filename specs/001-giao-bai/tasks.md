@@ -124,22 +124,22 @@
 
 Andy đã chọn theo học sinh ngày 2026-12-23 (mục Làm rõ của `spec.md`). Làm sau điểm dừng B.
 
-- [ ] **T050** **Test** rồi code `Roster` trong `AssignmentRecord` và `AssignmentArgs`, `Validate` thêm `bad-roster`. (FR-080, FR-086)
+- [x] **T050** **Test** rồi code `Roster` trong `AssignmentRecord` và `AssignmentArgs`, `Validate` thêm `bad-roster`. (FR-080, FR-086)
   - Ca test: sửa lớp sau khi giao không đổi bài; JSON gửi máy HS không có `StudentId`, mã, ngày sinh.
-- [ ] **T058** **Test** rồi code `Submitter`, `Submitters` trong `SubmitMessage`, `SubmissionRecord`, `ReceivedAssignment`, và mã `bad-submitters`. (FR-088, FR-089)
+- [x] **T058** **Test** rồi code `Submitter`, `Submitters` trong `SubmitMessage`, `SubmissionRecord`, `ReceivedAssignment`, và mã `bad-submitters`. (FR-088, FR-089)
   - Ca test: một người, hai người, ba người (từ chối), trùng số, trùng tên gõ tay; `StudentName` ghép đúng; hai tên dài không làm tên thư mục vượt giới hạn; `SubmitMessage` của bản B không có trường mới vẫn được nhận.
-- [ ] **T051**
+- [x] **T051**
   - Ca test: hai HS trùng tên có `No`; trùng tên mà không có số thì không khớp; tên gõ Unicode tổ hợp; số đúng mà tên khác; hai người khớp cùng một HS; "An + Bình" từ Agent cũ không bị tự tách.
-- [ ] **T052** **Test** rồi code `AssignmentStatus.StudentRows`: một dòng mỗi HS, hai nhóm cuối bảng. (FR-082 đến FR-084, FR-089, FR-090)
+- [x] **T052** **Test** rồi code `AssignmentStatus.StudentRows`: một dòng mỗi HS, hai nhóm cuối bảng. (FR-082 đến FR-084, FR-089, FR-090)
   - Ca test: nộp chung và muộn thì hai dòng đều muộn; hai lần nộp riêng trên một máy, một đúng giờ, một muộn; chỉ An đứng tên thì Bình "Chưa nộp"; Bình nộp chung rồi nộp riêng.
   - HS chưa nộp không có máy, nên trạng thái giao từng máy chỉ xem ở Theo máy. Dải số liệu Đã nhận vẫn đếm máy.
-- [ ] **T059** **Test** rồi code `assignment-names`, cờ `ReportNames`, `SetNames`, `NeedsSubmission`. (FR-040, FR-046, FR-091, FR-092)
+- [x] **T059** **Test** rồi code `assignment-names`, cờ `ReportNames`, `SetNames`, `NeedsSubmission`. (FR-040, FR-046, FR-091, FR-092)
   - Ca test: máy chưa duyệt gửi thì bị bỏ; máy không nhận bài gửi thì bị bỏ; không có cờ thì Agent không gửi; kết nối lại thì gửi lại; An nộp một mình, Bình đã chọn tên thì máy vẫn là đích thu, nhắc, báo hết giờ; bài thu sau đó đứng tên Bình.
-- [ ] **T053**
-- [ ] **T054** Agent: lưu người nộp theo bài, ô chọn tên và nút bạn ngồi cùng máy ở `NoticeWindow` và `SubmitWindow`, bài GV thu dùng tên đã chọn theo FR-092. (FR-081, FR-088, FR-092)
-- [ ] **T055** Console: nút chuyển Theo học sinh và Theo máy, cột Học sinh nhiều tên, `Gán cho học sinh…` chọn được một hoặc hai em, nhật ký. (FR-082, FR-085, FR-091)
+- [x] **T053**
+- [x] **T054** Agent: lưu người nộp theo bài, ô chọn tên và nút bạn ngồi cùng máy ở `NoticeWindow` và `SubmitWindow`, bài GV thu dùng tên đã chọn theo FR-092. (FR-081, FR-088, FR-092)
+- [x] **T055** Console: nút chuyển Theo học sinh và Theo máy, cột Học sinh nhiều tên, `Gán cho học sinh…` chọn được một hoặc hai em, nhật ký. (FR-082, FR-085, FR-091)
   - Ở Theo học sinh, Thu bài khi không chọn dòng vẫn nhắm các máy chưa nộp như FR-040. Chọn dòng HS chưa có máy thì bỏ qua và nói rõ.
-- [ ] **T056** Báo cáo Excel có HS chưa nộp. (FR-087)
+- [x] **T056** Báo cáo Excel có HS chưa nộp. (FR-087)
 - [ ] **T057** Tài liệu, test Windows, `quickstart.md` K11, K12, K13. Mở PR.
 
 **Điểm dừng C:** US-6 và US-7 đạt đủ kịch bản, SC-007 đạt.

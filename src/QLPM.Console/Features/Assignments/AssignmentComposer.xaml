@@ -33,6 +33,7 @@
                         <TextBlock Text="Lớp" Style="{StaticResource FieldLabel}"/>
                         <ComboBox x:Name="ClassInput" IsEditable="True" IsTextSearchEnabled="False" DisplayMemberPath="Display" TextSearch.TextPath="Name"
                                   AutomationProperties.Name="Lớp" ToolTip="Chọn lớp trong Quản lý lớp học, gõ tên khác, hoặc để trống"/>
+                        <TextBlock x:Name="ClassHint" Style="{StaticResource HintText}" Margin="0,4,0,0"/>
                         <TextBlock x:Name="ClassError" Style="{StaticResource ErrorText}" Visibility="Collapsed" Margin="0,4,0,0"/>
                     </StackPanel>
                 </Grid>

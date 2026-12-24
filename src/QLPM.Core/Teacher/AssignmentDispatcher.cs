@@ -104,8 +104,22 @@ public sealed class AssignmentDispatcher(AssignmentBook book, Func<TeacherServer
             MachineReport?.Invoke(machine, $"Giao \"{record.Args.Title}\": gửi {files[i].Name}…");
             if (!await srv.SendFileAsync(machine, files[i].TransferId, paths[i], ct: ct).ConfigureAwait(false)) return "send-failed";
         }
-        var result = await srv.SendCommandAsync(machine, CommandTypes.AssignmentGive, CommandArgs.ToElement(record.Args with { Files = files }), GiveTimeout, ct).ConfigureAwait(false);
+        var result = await srv.SendCommandAsync(machine, CommandTypes.AssignmentGive, CommandArgs.ToElement(ArgsFor(record, files)), GiveTimeout, ct).ConfigureAwait(false);
         return result.Ok ? null : result.Error ?? "send-failed";
+    }
+
+    /// <summary>Lệnh gửi máy HS: danh sách lớp chỉ có số thứ tự và tên.</summary>
+    internal static AssignmentArgs ArgsFor(AssignmentRecord record, List<AssignmentFile> files) =>
+        record.Args with { Files = files, ClassName = record.ClassName, Roster = AssignmentRoster.ForStudents(record.Roster), ReportNames = true };
+
+    /// <summary>HS chọn tên trên một máy. Dữ liệu sai hoặc máy không giữ bài thì bỏ, chỉ ghi log.</summary>
+    public void OnNames(string machine, AssignmentNamesMessage message)
+    {
+        try
+        {
+            if (book.SetNames(message.AssignmentId ?? "", machine, message.Names) is { } error) log.LogWarning("{Machine}: bỏ tên học sinh gửi lên: {Error}", machine, error);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { log.LogError("Không ghi được tên học sinh của {Machine}: {Error}", machine, ex.Message); }
     }
 
     private static bool IsOnline(TeacherServer srv, string machine) =>
@@ -209,6 +223,13 @@ public sealed class AssignmentDispatcher(AssignmentBook book, Func<TeacherServer
         string? error = book.SetDue(id, due);
         if (error is null) audit.Append("assignment.due", new { id, due });
         if (error is null) _ = PushUpdateAsync(id);
+        return error;
+    }
+
+    public string? AssignStudents(string id, string submissionId, IReadOnlyList<int> nos)
+    {
+        string? error = book.AssignSubmitters(id, submissionId, nos);
+        if (error is null) audit.Append("assignment.assign-student", new { id, submission = submissionId, students = nos });
         return error;
     }
 

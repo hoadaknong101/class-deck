@@ -48,7 +48,8 @@ public partial class AssignmentsPage : HostedPage
     private readonly IHost _host;
     private readonly ILogger _log;
     private readonly ObservableCollection<AssignmentItem> _items = [];
-    private readonly ObservableCollection<MachineItem> _rows = [];
+    private readonly ObservableCollection<DetailItem> _rows = [];
+    private bool _byStudent;
     private readonly ICollectionView _view;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(5) }; // nộp muộn, quá hạn, tự đóng, thu quá giờ đổi theo thời gian
     private string? _currentId;
@@ -64,15 +65,14 @@ public partial class AssignmentsPage : HostedPage
         InitializeComponent();
         (_book, _dispatcher, _host, _log) = (book, dispatcher, host, log);
         AssignmentList.ItemsSource = _items;
-        _view = new ListCollectionView(_rows) { Filter = r => _group == AssignmentGroups.None || ((MachineItem)r).Groups.HasFlag(_group) };
+        _view = new ListCollectionView(_rows) { Filter = r => _group == AssignmentGroups.None || ((DetailItem)r).Groups.HasFlag(_group) };
         Grid.ItemsSource = _view;
         _roomId = host.CurrentRoomId;
         RoomFilter.SelectedIndex = _roomId is null ? 1 : 0;
         _ready = true;
 
         var visible = Visible();
-        _currentId = (visible.FirstOrDefault(r => !r.IsClosed(DateTimeOffset.UtcNow)) ?? visible.FirstOrDefault())?.Args.Id;
-        RefreshAll();
+        ShowAssignment((visible.FirstOrDefault(r => !r.IsClosed(DateTimeOffset.UtcNow)) ?? visible.FirstOrDefault())?.Args.Id);
 
         book.Changed += Book_Changed;
         book.SubmissionAdded += Book_SubmissionAdded;
@@ -182,34 +182,67 @@ public partial class AssignmentsPage : HostedPage
         InfoText.Text = Describe(record, now);
 
         var rows = AssignmentStatus.Rows(record, now, _dispatcher.SendingMachines(record.Args.Id));
+        var students = _byStudent ? AssignmentStatus.StudentRows(record, now) : [];
+        SyncRows(_byStudent ? students.Select(r => r.Key).ToList() : rows.Select(r => r.Machine).ToList());
         bool regroup = false;
-        if (!rows.Select(r => r.Machine).SequenceEqual(_rows.Select(r => r.Machine), StringComparer.OrdinalIgnoreCase))
+        for (int i = 0; i < _rows.Count; i++)
         {
-            // Máy mới chen vào đúng chỗ, dòng cũ giữ nguyên đối tượng nên không mất dòng đang chọn
-            var wanted = rows.Select(r => r.Machine).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            foreach (var gone in _rows.Where(r => !wanted.Contains(r.Machine)).ToList()) _rows.Remove(gone);
-            for (int i = 0; i < rows.Count; i++)
-                if (i >= _rows.Count || !string.Equals(_rows[i].Machine, rows[i].Machine, StringComparison.OrdinalIgnoreCase)) _rows.Insert(i, new MachineItem(rows[i].Machine));
-        }
-        for (int i = 0; i < rows.Count; i++)
-        {
-            regroup |= _rows[i].Groups != rows[i].Groups;
-            _rows[i].Update(rows[i], off: inRoom && !online.Contains(rows[i].Machine), now);
+            var before = _rows[i].Groups;
+            if (_byStudent) _rows[i].Update(i, students[i], off: inRoom && !online.Contains(students[i].Machine), now);
+            else _rows[i].Update(i, rows[i], off: inRoom && !online.Contains(rows[i].Machine), now);
+            regroup |= before != _rows[i].Groups;
         }
         if (regroup && _group != AssignmentGroups.None) _view.Refresh();
         NoRowsText.Visibility = _view.IsEmpty ? Visibility.Visible : Visibility.Collapsed;
 
-        var c = AssignmentStatus.Count(rows);
+        ViewPanel.Visibility = record.Roster.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        // Nhận bài và lỗi là chuyện của máy, nên hai số này luôn đếm máy
+        var machines = AssignmentStatus.Count(rows);
+        var c = _byStudent ? AssignmentStatus.Count(students) : machines;
         StatAll.Content = $"Tất cả {c.Total}";
-        StatReceived.Content = $"Đã nhận {c.Received}/{c.Total}";
+        StatReceived.Content = $"Đã nhận {machines.Received}/{machines.Total}{(_byStudent ? " máy" : "")}";
         StatSubmitted.Content = $"Đã nộp {c.Submitted}";
         StatLate.Content = $"Nộp muộn {c.Late}";
         StatMissing.Content = $"Chưa nộp {c.NotSubmitted}";
-        StatError.Content = $"Có lỗi {c.Error}";
+        StatError.Content = $"Có lỗi {machines.Error}{(_byStudent ? " máy" : "")}";
         int oldAgents = inRoom ? _host.MachinesWithout(rows.Select(r => r.Machine).Where(online.Contains), AgentCaps.Assignments2).Count : 0;
         OldAgentText.Visibility = oldAgents > 0 ? Visibility.Visible : Visibility.Collapsed;
         OldAgentText.Text = $"{oldAgents} máy chạy bản Học sinh cũ: bài trùng tên có thể lẫn thư mục. Cài bản mới cho các máy này.";
         RefreshActions(record, online, now);
+    }
+
+    /// <summary>Dòng mới chen vào đúng chỗ, dòng cũ giữ nguyên đối tượng nên không mất dòng đang chọn.</summary>
+    private void SyncRows(List<string> keys)
+    {
+        if (keys.SequenceEqual(_rows.Select(r => r.Key), StringComparer.OrdinalIgnoreCase)) return;
+        var wanted = keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var gone in _rows.Where(r => !wanted.Contains(r.Key)).ToList()) _rows.Remove(gone);
+        for (int i = 0; i < keys.Count; i++)
+        {
+            int at = -1;
+            for (int j = i; j < _rows.Count && at < 0; j++) if (string.Equals(_rows[j].Key, keys[i], StringComparison.OrdinalIgnoreCase)) at = j;
+            if (at < 0) _rows.Insert(i, new DetailItem(keys[i]));
+            else if (at != i) _rows.Move(at, i);
+        }
+    }
+
+    private void SetView(bool byStudent)
+    {
+        _byStudent = byStudent;
+        NumberColumn.Visibility = byStudent ? Visibility.Visible : Visibility.Collapsed;
+        MachineColumn.DisplayIndex = byStudent ? 2 : 0;
+        MachineColumn.Width = byStudent ? 150 : 110;
+        Grid.FrozenColumnCount = byStudent ? 2 : 1;
+        foreach (var column in Grid.Columns) column.SortDirection = null;
+        _view.SortDescriptions.Clear(); // khóa sắp xếp của cách xem kia không còn nghĩa
+        _rows.Clear();
+    }
+
+    private void View_Checked(object sender, RoutedEventArgs e)
+    {
+        if (!_ready || _byStudent == (sender == ByStudentOption)) return;
+        SetView(sender == ByStudentOption);
+        RefreshDetail();
     }
 
     private static string Describe(AssignmentRecord record, DateTimeOffset now)
@@ -225,14 +258,15 @@ public partial class AssignmentsPage : HostedPage
 
     private HashSet<string> Online(AssignmentRecord record) => InRoom(record) ? _host.OnlineMachines().ToHashSet(StringComparer.OrdinalIgnoreCase) : [];
 
-    private List<string> SelectedRowMachines() => Grid.SelectedItems.Cast<MachineItem>().Select(r => r.Machine).ToList();
+    private List<string> SelectedRowMachines() =>
+        Grid.SelectedItems.Cast<DetailItem>().Select(r => r.Machine).Where(m => m.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
     /// <summary>FR-040: có chọn dòng thì các máy đó, không thì mọi máy đã nhận mà chưa nộp. Skipped là máy phải bỏ qua vì không trực tuyến.</summary>
     private (List<string> Targets, int Skipped) CollectTargets(AssignmentRecord record, HashSet<string> online)
     {
         var selected = SelectedRowMachines();
-        var wanted = selected.Count > 0 ? selected.Where(m => AssignmentStatus.HasAssignment(record, m)).ToList()
-            : _rows.Select(r => r.Machine).Where(m => AssignmentStatus.NeedsSubmission(record, m)).ToList();
+        var wanted = Grid.SelectedItems.Count > 0 ? selected.Where(m => AssignmentStatus.HasAssignment(record, m)).ToList()
+            : record.Recipients.Select(r => r.Machine).Where(m => AssignmentStatus.NeedsSubmission(record, m)).ToList();
         var targets = wanted.Where(online.Contains).ToList();
         return (targets, wanted.Count - targets.Count);
     }
@@ -266,9 +300,16 @@ public partial class AssignmentsPage : HostedPage
         CloseButton.ToolTip = closed ? "Học sinh nộp được trở lại" : "Học sinh không tự nộp được nữa, giáo viên vẫn thu bài được";
 
         NoteText.Text = !inRoom ? _roomId is null ? "Chưa mở phòng. Mở phòng để thu bài hoặc giao tiếp." : $"Bài này của phòng {record.RoomId}. Mở phòng đó để thu bài hoặc giao tiếp."
-            : selected > 0 ? $"Đang chọn {selected} máy. Bấm Esc để bỏ chọn."
+            : selected > 0 ? $"Đang chọn {selected} {(_byStudent ? "em" : "máy")}." + NoMachineText() + " Bấm Esc để bỏ chọn."
             : _note.Length > 0 ? _note
-            : "Bấm vào số liệu để lọc máy. Nhấp đúp một dòng để mở thư mục bài nộp của máy đó.";
+            : "Bấm vào số liệu để lọc. Nhấp đúp một dòng để mở thư mục bài nộp.";
+    }
+
+    /// <summary>Em chưa chọn tên thì không biết ngồi máy nào, nên không thu hay nhắc riêng được.</summary>
+    private string NoMachineText()
+    {
+        int none = Grid.SelectedItems.Cast<DetailItem>().Count(r => r.Machine.Length == 0);
+        return none == 0 ? "" : $" {none} em chưa chọn tên trên máy nào nên không thu hay nhắc riêng được.";
     }
 
     // ───────────── Danh sách và khung ─────────────
@@ -319,6 +360,11 @@ public partial class AssignmentsPage : HostedPage
             _note = "";
             _rows.Clear();
             StatAll.IsChecked = true;
+            bool byStudent = id is not null && _book.Get(id)?.Roster.Count > 0;
+            _ready = false;
+            (byStudent ? ByStudentOption : ByMachineOption).IsChecked = true;
+            _ready = true;
+            if (byStudent != _byStudent) SetView(byStudent);
         }
         _composing = false;
         RefreshAll();
@@ -328,6 +374,7 @@ public partial class AssignmentsPage : HostedPage
     {
         if (!_ready || sender is not RadioButton { Tag: string tag }) return;
         _group = Enum.Parse<AssignmentGroups>(tag);
+        if (_byStudent && _group is (AssignmentGroups.Received or AssignmentGroups.Error)) ByMachineOption.IsChecked = true; // hai nhóm này chỉ có theo máy
         _view.Refresh();
         RefreshDetail();
     }
@@ -365,7 +412,7 @@ public partial class AssignmentsPage : HostedPage
             _composer?.ShowGeneralError("Chưa mở phòng.");
             return;
         }
-        try { _book.Add(result.Args, result.Machines, result.ClassName, room, result.CloseAtDue); }
+        try { _book.Add(result.Args, result.Machines, result.ClassName, room, result.CloseAtDue, result.ClassId, result.Roster); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             _book.DiscardFiles(id);
@@ -470,6 +517,7 @@ public partial class AssignmentsPage : HostedPage
                 null => null,
                 "unknown-assignment" => "Bài này không còn trong danh sách.",
                 "assignment-closed" => "Bài đã đóng. Mở lại nhận bài rồi đặt hạn.",
+                "unknown-submission" => "Lần nộp này không còn trong danh sách.",
                 "bad-due" => "Giờ hết hạn phải sau giờ hiện tại.",
                 "giving" => "Đang giao bài này. Chờ giao xong rồi xóa.",
                 "collecting" => "Đang thu bài này. Chờ thu xong rồi xóa.",
@@ -568,11 +616,11 @@ public partial class AssignmentsPage : HostedPage
         else FluentMessageBox.Show(owner, "Không còn thư mục bài nộp này. Có thể nó đã bị xóa hoặc chuyển đi.", "Mở thư mục", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
-    private void OpenRowFolder(MachineItem? row)
+    private void OpenRowFolder(DetailItem? row)
     {
         if (row is null) return;
         if (row.Last is { } last) OpenFolder(OwnerWindow, last.Folder);
-        else FluentMessageBox.Show(OwnerWindow, $"{row.Machine} chưa nộp bài nên chưa có thư mục.", "Mở thư mục", MessageBoxButton.OK, MessageBoxImage.Information);
+        else FluentMessageBox.Show(OwnerWindow, $"{(_byStudent ? row.Student : row.Machine)} chưa nộp bài nên chưa có thư mục.", "Mở thư mục", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
     private void Grid_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -590,12 +638,12 @@ public partial class AssignmentsPage : HostedPage
 
     private void Grid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
-        if (e.ChangedButton == MouseButton.Left && RowAt(e.OriginalSource)?.Item is MachineItem row) OpenRowFolder(row);
+        if (e.ChangedButton == MouseButton.Left && RowAt(e.OriginalSource)?.Item is DetailItem row) OpenRowFolder(row);
     }
 
     private void Grid_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Enter && Grid.SelectedItem is MachineItem row) OpenRowFolder(row);
+        if (e.Key == Key.Enter && Grid.SelectedItem is DetailItem row) OpenRowFolder(row);
         else if (e.Key == Key.Escape && Grid.SelectedItems.Count > 0) Grid.UnselectAll();
         else return;
         e.Handled = true;
@@ -612,20 +660,44 @@ public partial class AssignmentsPage : HostedPage
 
     private void Grid_ContextMenuOpening(object sender, ContextMenuEventArgs e)
     {
-        if (Current is not { } record || Grid.SelectedItem is not MachineItem row) { e.Handled = true; return; }
+        if (Current is not { } record || Grid.SelectedItem is not DetailItem row) { e.Handled = true; return; }
         var online = Online(record);
         var selected = SelectedRowMachines();
-        RowFolderItem.IsEnabled = selected.Count == 1 && row.Last is not null;
-        RowHistoryItem.IsEnabled = selected.Count == 1 && row.Last is not null;
+        bool single = Grid.SelectedItems.Count == 1 && row.Last is not null;
+        RowFolderItem.IsEnabled = RowHistoryItem.IsEnabled = single;
+        RowAssignItem.Visibility = record.Roster.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        RowAssignItem.IsEnabled = single;
         RowCollectItem.IsEnabled = CollectTargets(record, online).Targets.Count > 0;
         RowRemindItem.IsEnabled = RemindTargets(record, online).Any(m => selected.Contains(m, StringComparer.OrdinalIgnoreCase));
     }
 
-    private void RowFolder_Click(object sender, RoutedEventArgs e) => OpenRowFolder(Grid.SelectedItem as MachineItem);
+    private void RowFolder_Click(object sender, RoutedEventArgs e) => OpenRowFolder(Grid.SelectedItem as DetailItem);
 
     private void RowHistory_Click(object sender, RoutedEventArgs e)
     {
-        if (Current is not { } record || Grid.SelectedItem is not MachineItem row) return;
-        new SubmissionHistoryWindow(record, row.Machine) { Owner = OwnerWindow }.ShowDialog();
+        if (Current is not { } record || Grid.SelectedItem is not DetailItem row) return;
+        new SubmissionHistoryWindow(record, _byStudent ? row.Student : row.Machine, _byStudent && int.TryParse(row.Number, out int no)
+            ? record.Submissions.Where(s => AssignmentRoster.Of(s).Any(p => p.No == no))
+            : record.Submissions.Where(s => string.Equals(s.Machine, row.Machine, StringComparison.OrdinalIgnoreCase))) { Owner = OwnerWindow }.ShowDialog();
+    }
+
+    /// <summary>Gán lần nộp mới nhất của dòng cho một hoặc hai em trong danh sách lớp.</summary>
+    private void RowAssign_Click(object sender, RoutedEventArgs e)
+    {
+        if (Current is not { } record || Grid.SelectedItem is not DetailItem { Last: { } last }) return;
+        const string none = "Không có";
+        var names = record.Roster.Select(s => $"{s.No}. {s.FullName}").ToList();
+        string? NameOf(int index) => AssignmentRoster.Of(last).Where(p => p.No is not null).ElementAtOrDefault(index) is { No: { } no } ? names.ElementAtOrDefault(no - 1) : null;
+        var form = new FormDialog(OwnerWindow, "Gán cho học sinh", "Gán", 520);
+        form.AddText($"Bài {(last.Collected ? "thu" : "nộp")} từ {last.Machine} lúc {last.ReceivedAt.ToLocalTime():HH:mm dd/MM}, đang ghi tên: {last.StudentName}.", hint: true);
+        var first = form.AddCombo("Học sinh", names, NameOf(0), editable: false);
+        if (NameOf(0) is null) first.SelectedIndex = -1; // không điền sẵn em đầu danh sách: dễ gán nhầm
+        var second = form.AddCombo("Bạn nộp chung", names.Prepend(none), NameOf(1) ?? none, editable: false);
+        form.Validate = () => first.SelectedIndex < 0 ? "Hãy chọn một học sinh."
+            : second.SelectedIndex - 1 == first.SelectedIndex ? "Hai bạn phải khác nhau." : null;
+        if (form.ShowDialog() != true) return;
+        var nos = new List<int> { record.Roster[first.SelectedIndex].No };
+        if (second.SelectedIndex > 0) nos.Add(record.Roster[second.SelectedIndex - 1].No);
+        Change("Gán cho học sinh", () => _dispatcher.AssignStudents(record.Args.Id, last.SubmissionId, nos));
     }
 }

@@ -31,7 +31,7 @@ internal static class SubmitErrors
         "no-folder" => "không còn thư mục bài.",
         "io-error" => "không đọc/ghi được file bài làm, thử lại.",
         "not-approved" => "máy này chưa được giáo viên duyệt vào lớp.",
-        "bad-student-name" => "họ tên không hợp lệ (tối đa 80 ký tự).",
+        "bad-student-name" or "bad-submitters" => "họ tên không hợp lệ (tối đa 80 ký tự).",
         "too-many-transfers" or "file-incomplete" => "file bị lỗi khi gửi, thử lại.",
         _ => error ?? "lỗi không rõ.",
     };

@@ -348,6 +348,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
             return (error, record?.Receipt);
         };
         server.CollectReportHandler = _assignmentSender.OnCollectFailed;
+        server.AssignmentNamesHandler = _assignmentSender.OnNames;
         try
         {
             server.Start();

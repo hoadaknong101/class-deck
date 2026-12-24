@@ -18,7 +18,8 @@ internal partial class SubmitWindow : Wpf.Ui.Controls.FluentWindow
         AssignmentBox.ItemsSource = list.Select(a => new Item(a)).ToList();
         int index = preselect is null ? 0 : list.FindIndex(a => a.Args.Id == preselect.Args.Id);
         if (list.Count > 0) AssignmentBox.SelectedIndex = Math.Max(0, index);
-        NameBox.Text = client.StudentName;
+        Names.Changed += UpdateClosed;
+        ShowNames();
         FileList.Items.Clear();
         if (list.Count == 0)
         {
@@ -27,6 +28,15 @@ internal partial class SubmitWindow : Wpf.Ui.Controls.FluentWindow
         }
         UpdateFiles();
         UpdateClosed();
+    }
+
+    /// <summary>Điền sẵn các em đã chọn tên cho bài này mà chưa nộp. Bài không có danh sách lớp thì lấy tên gõ gần nhất.</summary>
+    private void ShowNames()
+    {
+        if (Selected is not { } a) return;
+        var people = a.NextSubmitters;
+        if (people.Count == 0 && a.Args.Roster is null && _client.StudentName != Environment.UserName && !_client.StudentName.Contains(" + ")) people = [new Submitter(_client.StudentName)];
+        Names.Show(a.Args.Roster, people);
     }
 
     /// <summary>Mở từ một bài khác: chuyển sang bài đó, bỏ file đang chọn. Đang gửi thì giữ nguyên.</summary>
@@ -59,6 +69,7 @@ internal partial class SubmitWindow : Wpf.Ui.Controls.FluentWindow
         if (_switching || !IsInitialized || Selected is null) return;
         FileList.Items.Clear();
         StatusText.Visibility = Visibility.Collapsed;
+        ShowNames();
         UpdateFiles();
         UpdateClosed();
     }
@@ -68,8 +79,10 @@ internal partial class SubmitWindow : Wpf.Ui.Controls.FluentWindow
     private void UpdateClosed()
     {
         bool closed = Selected?.Closed == true;
-        SendButton.IsEnabled = Selected is not null && !closed && !_sending;
-        AssignmentBox.IsEnabled = !_sending;
+        bool duplicate = Names.People.Count == 2 && Names.Problem is not null;
+        SendButton.IsEnabled = Selected is not null && !closed && !_sending && !duplicate;
+        AssignmentBox.IsEnabled = Names.IsEnabled = !_sending;
+        ForText.Text = Names.People.Count == 0 ? "" : "Bài này nộp cho: " + string.Join(" và ", Names.People.Select(p => p.Name));
         if (closed) ShowStatus(ClosedText, error: true);
         else if (StatusText.Text == ClosedText) StatusText.Visibility = Visibility.Collapsed;
     }
@@ -103,7 +116,7 @@ internal partial class SubmitWindow : Wpf.Ui.Controls.FluentWindow
     {
         var assignment = Selected;
         if (assignment is null) return;
-        if (string.IsNullOrWhiteSpace(NameBox.Text)) { ShowStatus("Hãy ghi họ tên.", error: true); NameBox.Focus(); return; }
+        if (Names.Problem is { } problem) { ShowStatus(problem, error: true); return; }
         if (FileList.Items.Count == 0) { ShowStatus("Hãy chọn ít nhất một file.", error: true); return; }
         _sending = true;
         UpdateClosed();
@@ -111,7 +124,7 @@ internal partial class SubmitWindow : Wpf.Ui.Controls.FluentWindow
         SubmitOutcome outcome;
         try
         {
-            outcome = await _client.SubmitAsync(assignment.Args.Id, NameBox.Text, FileList.Items.Cast<string>().ToList(), CancellationToken.None);
+            outcome = await _client.SubmitAsync(assignment.Args.Id, Names.People, FileList.Items.Cast<string>().ToList(), CancellationToken.None);
         }
         catch (Exception ex)
         {

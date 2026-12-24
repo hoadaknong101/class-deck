@@ -126,12 +126,18 @@
                             <TextBlock x:Name="TitleText" Style="{StaticResource CardTitle}" Margin="0,0,0,2" TextTrimming="CharacterEllipsis"/>
                         </DockPanel>
                         <TextBlock x:Name="InfoText" Style="{StaticResource HintText}" Margin="0,0,0,10"/>
+                        <StackPanel x:Name="ViewPanel" Orientation="Horizontal" Margin="0,0,0,4">
+                            <RadioButton x:Name="ByStudentOption" Style="{StaticResource StatChoice}" GroupName="AssignmentView" Content="Theo học sinh" Checked="View_Checked"
+                                         ToolTip="Một dòng mỗi em trong danh sách lớp lúc giao"/>
+                            <RadioButton x:Name="ByMachineOption" Style="{StaticResource StatChoice}" GroupName="AssignmentView" Content="Theo máy" IsChecked="True" Checked="View_Checked"
+                                         ToolTip="Một dòng mỗi máy, có trạng thái giao và lỗi"/>
+                        </StackPanel>
                         <WrapPanel x:Name="StatsPanel">
-                            <RadioButton x:Name="StatAll" Style="{StaticResource StatChoice}" Tag="None" IsChecked="True" Checked="Stat_Checked" ToolTip="Hiện mọi máy"/>
+                            <RadioButton x:Name="StatAll" Style="{StaticResource StatChoice}" Tag="None" IsChecked="True" Checked="Stat_Checked" ToolTip="Hiện mọi dòng"/>
                             <RadioButton x:Name="StatReceived" Style="{StaticResource StatChoice}" Tag="Received" Checked="Stat_Checked" ToolTip="Máy đã xác nhận có đủ file"/>
                             <RadioButton x:Name="StatSubmitted" Style="{StaticResource StatChoice}" Tag="Submitted" Checked="Stat_Checked" ToolTip="Học sinh tự nộp hoặc giáo viên thu"/>
                             <RadioButton x:Name="StatLate" Style="{StaticResource StatChoice}" Tag="Late" Checked="Stat_Checked" ToolTip="Học sinh tự nộp sau hạn"/>
-                            <RadioButton x:Name="StatMissing" Style="{StaticResource StatChoice}" Tag="NotSubmitted" Checked="Stat_Checked" ToolTip="Máy chưa có bài nộp nào"/>
+                            <RadioButton x:Name="StatMissing" Style="{StaticResource StatChoice}" Tag="NotSubmitted" Checked="Stat_Checked" ToolTip="Chưa có bài nộp nào"/>
                             <RadioButton x:Name="StatError" Style="{StaticResource StatChoice}" Tag="Error" Checked="Stat_Checked" ToolTip="Máy lỗi khi giao hoặc khi thu"/>
                         </WrapPanel>
                         <WrapPanel Margin="0,4,0,0">
@@ -162,7 +168,7 @@
                         <DataGrid x:Name="Grid" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False" SelectionMode="Extended"
                                   SelectionUnit="FullRow" FrozenColumnCount="1" IsSynchronizedWithCurrentItem="False" SelectionChanged="Grid_SelectionChanged" MouseDoubleClick="Grid_MouseDoubleClick"
                                   PreviewKeyDown="Grid_PreviewKeyDown" PreviewMouseRightButtonDown="Grid_PreviewMouseRightButtonDown" ContextMenuOpening="Grid_ContextMenuOpening"
-                                  AutomationProperties.Name="Trạng thái nộp bài từng máy">
+                                  AutomationProperties.Name="Trạng thái nộp bài">
                             <DataGrid.ContextMenu>
                                 <ContextMenu>
                                     <MenuItem x:Name="RowFolderItem" Header="Mở thư mục bài nộp" Click="RowFolder_Click"/>
@@ -170,11 +176,13 @@
                                     <Separator/>
                                     <MenuItem x:Name="RowCollectItem" Header="Thu bài" Click="Collect_Click"/>
                                     <MenuItem x:Name="RowRemindItem" Header="Nhắc nộp bài" Click="RowRemind_Click"/>
+                                    <MenuItem x:Name="RowAssignItem" Header="Gán cho học sinh…" Click="RowAssign_Click"/>
                                 </ContextMenu>
                             </DataGrid.ContextMenu>
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="Máy" Binding="{Binding MachineText}" Width="110" MinWidth="90" ElementStyle="{StaticResource TrimmedCell}"/>
-                                <DataGridTextColumn Header="Học sinh" Binding="{Binding Student}" Width="170" MinWidth="110" FontWeight="SemiBold" ElementStyle="{StaticResource TrimmedCell}"/>
+                                <DataGridTextColumn x:Name="NumberColumn" Header="STT" Binding="{Binding Number}" Width="56" MinWidth="50" SortMemberPath="Order" Visibility="Collapsed"/>
+                                <DataGridTextColumn x:Name="MachineColumn" Header="Máy" Binding="{Binding MachineText}" Width="110" MinWidth="90" ElementStyle="{StaticResource TrimmedCell}"/>
+                                <DataGridTextColumn x:Name="StudentColumn" Header="Học sinh" Binding="{Binding Student}" Width="170" MinWidth="110" FontWeight="SemiBold" ElementStyle="{StaticResource TrimmedCell}"/>
                                 <DataGridTemplateColumn Header="Trạng thái" Width="200" MinWidth="140" SortMemberPath="Status">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>

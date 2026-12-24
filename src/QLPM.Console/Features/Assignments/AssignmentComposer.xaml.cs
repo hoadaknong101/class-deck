@@ -20,7 +20,8 @@ public sealed record AttachedFile(string Path, string Name, long Size)
 }
 
 /// <summary>Bài soạn xong: file kèm đã nằm trong kho riêng của bài, danh sách máy đã chốt.</summary>
-public sealed record ComposeResult(AssignmentArgs Args, string? ClassName, bool CloseAtDue, IReadOnlyList<string> Machines);
+public sealed record ComposeResult(AssignmentArgs Args, string? ClassName, bool CloseAtDue, IReadOnlyList<string> Machines, string? ClassId = null,
+    IReadOnlyList<AssignmentStudent>? Roster = null);
 
 /// <summary>Form soạn bài mới hoặc nhân bản. Chỉ nhập liệu; trang Giao bài lưu và gửi.</summary>
 public partial class AssignmentComposer : UserControl
@@ -32,7 +33,7 @@ public partial class AssignmentComposer : UserControl
     private readonly string _initial;
     private bool _givingOther, _busy;
 
-    private sealed record ClassItem(string Name, string Display);
+    private sealed record ClassItem(string Name, string Display, string Id);
 
     /// <param name="source">Bài để nhân bản, null là bài mới.</param>
     public AssignmentComposer(AssignmentBook book, AssignmentsPage.IHost host, AssignmentRecord? source)
@@ -41,7 +42,7 @@ public partial class AssignmentComposer : UserControl
         _book = book;
         _host = host;
         FileList.ItemsSource = _files;
-        foreach (var c in host.Classes()) ClassInput.Items.Add(new ClassItem(c.Name, c.Describe()));
+        foreach (var c in host.Classes()) ClassInput.Items.Add(new ClassItem(c.Name, c.Describe(), c.Id));
         TitleInput.Text = source?.Args.Title ?? host.DefaultTitle;
         ClassInput.Text = host.DefaultClassName;
         if (source is not null)
@@ -53,6 +54,9 @@ public partial class AssignmentComposer : UserControl
                 foreach (var (path, file) in paths.Zip(source.Args.Files)) _files.Add(new AttachedFile(path, file.Name, new FileInfo(path).Length));
             else ShowError(FilesError, "Không còn bản chép file kèm của bài này. Hãy thêm lại file.");
         }
+        ClassInput.AddHandler(System.Windows.Controls.Primitives.TextBoxBase.TextChangedEvent, new TextChangedEventHandler((_, _) => UpdateClassHint()));
+        ClassInput.SelectionChanged += (_, _) => Dispatcher.BeginInvoke(UpdateClassHint);
+        UpdateClassHint();
         Due.KindChanged += () => CloseAtDueInput.Visibility = Due.HasDue ? Visibility.Visible : Visibility.Collapsed;
         _files.CollectionChanged += (_, _) => UpdateFilesHint();
         UpdateFilesHint();
@@ -72,6 +76,28 @@ public partial class AssignmentComposer : UserControl
 
     private string Snapshot() => string.Join('\n', TitleInput.Text, ClassInput.Text, InstructionsInput.Text, MaxSubmitInput.Text, Due.Snapshot,
         CloseAtDueInput.IsChecked, string.Join('|', _files.Select(f => f.Path)));
+
+    // ───────────── Lớp ─────────────
+
+    /// <summary>
+    /// Lớp đang chọn, hoặc lớp duy nhất có đúng tên đã gõ. Hai lớp cùng tên thì không đoán: <paramref name="ambiguous"/>.
+    /// </summary>
+    private SchoolClass? FindClass(out bool ambiguous)
+    {
+        string name = ClassInput.Text.Trim();
+        var same = _host.Classes().Where(c => string.Equals(c.Name.Trim(), name, StringComparison.CurrentCultureIgnoreCase)).ToList();
+        var picked = ClassInput.SelectedItem is ClassItem item ? same.FirstOrDefault(c => c.Id == item.Id) : null;
+        ambiguous = picked is null && same.Count > 1;
+        return picked ?? (same.Count == 1 ? same[0] : null);
+    }
+
+    private void UpdateClassHint()
+    {
+        int count = FindClass(out bool ambiguous)?.Students.Count ?? 0;
+        ClassHint.Text = ambiguous ? "Có nhiều lớp cùng tên này. Chọn một lớp trong danh sách để theo dõi theo từng em."
+            : count > 0 ? $"{count} học sinh. Các em chọn tên khi nhận bài, bảng theo dõi liệt kê theo từng em."
+            : "Lớp chưa có danh sách học sinh thì theo dõi theo máy.";
+    }
 
     // ───────────── Máy nhận ─────────────
 
@@ -221,8 +247,10 @@ public partial class AssignmentComposer : UserControl
                 ShowGeneralError(invalid == "too-large" ? $"Tổng file gửi kèm vượt {AssignmentLimits.MaxGiveBytes >> 20} MB." : $"Bài chưa hợp lệ ({invalid}).");
                 return;
             }
+            var school = FindClass(out _);
+            var roster = school is null ? [] : AssignmentRoster.Snapshot(school.Students);
             kept = true;
-            Submitted?.Invoke(new ComposeResult(args, className.Length == 0 ? null : className, due is not null && CloseAtDueInput.IsChecked == true, machines));
+            Submitted?.Invoke(new ComposeResult(args, className.Length == 0 ? null : className, due is not null && CloseAtDueInput.IsChecked == true, machines, school?.Id, roster));
         }
         catch (UnreadableFileException ex) { ShowError(FilesError, CannotRead(ex.Message)); }
         catch (IOException ex) when ((ex.HResult & 0xFFFF) is 112 or 39) // ERROR_DISK_FULL, ERROR_HANDLE_DISK_FULL

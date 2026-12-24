@@ -62,6 +62,9 @@ public sealed class TeacherServer : IAsyncDisposable
     /// <summary>Máy HS không gửi được bài GV yêu cầu thu, hoặc bài thu gửi tới bị từ chối (<c>rejected</c>, mã do Console đặt).</summary>
     public Action<string, Classroom.CollectReportMessage, bool>? CollectReportHandler { get; set; }
 
+    /// <summary>HS chọn tên cho một bài.</summary>
+    public Action<string, Classroom.AssignmentNamesMessage>? AssignmentNamesHandler { get; set; }
+
     /// <summary>Ghi câu trả lời bài thi/bình chọn; trả ack để gửi lại máy HS (null: không trả lời, vd. lưu tạm).</summary>
     public Func<string, Classroom.QuizAnswerMessage, Classroom.QuizAckMessage?>? QuizHandler { get; set; }
 
@@ -471,6 +474,7 @@ public sealed class TeacherServer : IAsyncDisposable
             // Máy chưa được duyệt / chưa xác thực: chỉ giữ kết nối, bỏ mọi dữ liệu gửi lên.
             if (message is Classroom.SubmitMessage or Classroom.QuizAnswerMessage or Classroom.LessonReportMessage or BlobChunkMessage
                     or Classroom.ExamEventMessage or Classroom.QuizJoinMessage or Classroom.CollectReportMessage
+                    or Classroom.AssignmentNamesMessage
                 && !IsAuthorized(session))
             {
                 if (message is Classroom.SubmitMessage s)
@@ -520,6 +524,9 @@ public sealed class TeacherServer : IAsyncDisposable
                     break;
                 case Classroom.SubmitMessage submit:
                     _ = Task.Run(() => HandleSubmitAsync(session, submit), CancellationToken.None);
+                    break;
+                case Classroom.AssignmentNamesMessage names:
+                    AssignmentNamesHandler?.Invoke(session.MachineName, names);
                     break;
                 case Classroom.CollectReportMessage report:
                     CollectReportHandler?.Invoke(session.MachineName, report, false);

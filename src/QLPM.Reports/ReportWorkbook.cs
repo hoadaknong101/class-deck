@@ -142,12 +142,21 @@ public static class ReportWorkbook
             var rows = new List<object?[]>();
             foreach (var a in list)
             {
+                // Bài có danh sách lớp: đủ mọi em, kể cả em chưa nộp
+                if (a.Roster.Count > 0)
+                {
+                    foreach (var row in AssignmentStatus.StudentRows(a, d.GeneratedAt))
+                        rows.Add([a.Args.Title, a.ClassName, a.GivenAt, a.Args.Due, row.Machine, row.Kind == StudentRowKind.Unknown ? "Chưa rõ học sinh"
+                            : row.Kind == StudentRowKind.Outside ? row.Name + " (ngoài danh sách)" : row.Name, row.Text, row.Last?.ReceivedAt,
+                            row.Last is null ? null : string.Join(", ", row.Last.Files), row.Last?.Receipt, row.No]);
+                    continue;
+                }
                 foreach (var row in AssignmentStatus.Rows(a, d.GeneratedAt))
-                    rows.Add([a.Args.Title, a.ClassName, a.GivenAt, a.Args.Due, row.Machine, row.Last?.StudentName, row.Text, row.Last?.ReceivedAt,
-                        row.Last is null ? null : string.Join(", ", row.Last.Files), row.Last?.Receipt]);
+                    rows.Add([a.Args.Title, a.ClassName, a.GivenAt, a.Args.Due, row.Machine, row.Students, row.Text, row.Last?.ReceivedAt,
+                        row.Last is null ? null : string.Join(", ", row.Last.Files), row.Last?.Receipt, null]);
             }
             var ws = wb.AddWorksheet("Bài nộp");
-            ExcelTables.Write(ws, 1, ["Bài", "Lớp", "Giao lúc", "Hạn nộp", "Máy", "Học sinh", "Trạng thái", "Nộp lúc", "File", "Mã kiểm tra"], rows, "BaiNop");
+            ExcelTables.Write(ws, 1, ["Bài", "Lớp", "Giao lúc", "Hạn nộp", "Máy", "Học sinh", "Trạng thái", "Nộp lúc", "File", "Mã kiểm tra", "STT trong lớp"], rows, "BaiNop");
         }
 
         if (d.Quizzes is { } quizzes)

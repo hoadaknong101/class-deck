@@ -54,13 +54,18 @@ public static class AssignmentLimits
 }
 
 /// <summary>assignment.give: GV giao bài (kèm file mẫu/đề, có thể không có file).</summary>
+/// <param name="Roster">Tên các em trong lớp để chọn. Chỉ có trong lệnh gửi máy HS, sổ của GV giữ ở <see cref="AssignmentRecord.Roster"/>.</param>
+/// <param name="ReportNames">Console hiểu <see cref="AssignmentNamesMessage"/>.</param>
 public sealed record AssignmentArgs(
     string Id,
     string Title,
     string? Instructions,
     List<AssignmentFile> Files,
     DateTimeOffset? Due = null,
-    int MaxSubmitMB = 50)
+    int MaxSubmitMB = 50,
+    string? ClassName = null,
+    List<RosterName>? Roster = null,
+    bool ReportNames = false)
 {
     public string? Validate()
     {
@@ -68,6 +73,7 @@ public sealed record AssignmentArgs(
         if (string.IsNullOrWhiteSpace(Title) || Title.Length > AssignmentLimits.MaxTitle) return "bad-title";
         if ((Instructions?.Length ?? 0) > 4000) return "bad-instructions";
         if (MaxSubmitMB is < 1 or > AssignmentLimits.MaxSubmitMBLimit) return "bad-max-submit";
+        if (!AssignmentRoster.IsValidRoster(Roster)) return "bad-roster";
         return AssignmentLimits.ValidateFiles(Files, AssignmentLimits.MaxGiveBytes, allowEmpty: true);
     }
 
@@ -88,8 +94,9 @@ public sealed record CollectReportMessage(string AssignmentId, string Error) : M
 /// </summary>
 /// <param name="Skipped">Số file không đọc được khi thu.</param>
 /// <param name="WorkFiles">Số file mới hoặc đã sửa so với file GV giao. Null là không biết.</param>
+/// <param name="Submitters">Một hoặc hai người nộp. Null là máy HS bản cũ, hoặc bài thu khi chưa em nào chọn tên.</param>
 public sealed record SubmitMessage(string AssignmentId, string SubmissionId, string StudentName, List<AssignmentFile> Files, bool Collected = false,
-    int Skipped = 0, int? WorkFiles = null) : Message;
+    int Skipped = 0, int? WorkFiles = null, List<Submitter>? Submitters = null) : Message;
 
 /// <summary>Console → Agent: đã nhận (kèm mã kiểm tra) hoặc lỗi.</summary>
 public sealed record SubmitAckMessage(string SubmissionId, bool Ok, string? Error = null, string? Receipt = null) : Message;
@@ -122,7 +129,8 @@ public sealed record SubmissionRecord(
     string Receipt,
     bool Collected,
     int Skipped = 0,
-    int? WorkFiles = null);
+    int? WorkFiles = null,
+    List<Submitter>? Submitters = null);
 
 /// <summary>Kết quả gửi bài tới một máy.</summary>
 public static class DeliveryStates
@@ -148,6 +156,8 @@ public sealed class AssignmentRecipient
     public DateTimeOffset? CollectRequestedAt { get; set; }
     /// <summary>Mã lỗi của lần thu gần nhất.</summary>
     public string? CollectError { get; set; }
+    /// <summary>Các em đã chọn tên trên máy này, 0 đến 2. Đổi thì gán danh sách mới, không sửa tại chỗ.</summary>
+    public IReadOnlyList<Submitter> Names { get; set; } = [];
 
     internal AssignmentRecipient Clone() => (AssignmentRecipient)MemberwiseClone();
 }
@@ -166,6 +176,10 @@ public sealed class AssignmentRecord
     /// <summary>Tên mọi máy nhận, luôn khớp với <see cref="Recipients"/>. Giữ để Console bản cũ đọc được.</summary>
     public List<string> Machines { get; init; } = [];
     public List<SubmissionRecord> Submissions { get; init; } = [];
+    /// <summary>Id lớp trong Quản lý lớp học.</summary>
+    public string? ClassId { get; init; }
+    /// <summary>Danh sách lớp chụp lúc giao. Trống thì theo dõi theo máy.</summary>
+    public IReadOnlyList<AssignmentStudent> Roster { get; init; } = [];
     /// <summary>Phòng lúc giao. Null là bài từ bản cũ.</summary>
     public string? RoomId { get; init; }
     public List<AssignmentRecipient> Recipients { get; init; } = [];
@@ -183,7 +197,7 @@ public sealed class AssignmentRecord
     /// <summary>Bản sao để đưa ra ngoài sổ: luồng mạng thêm bài nộp vào bản gốc bất cứ lúc nào.</summary>
     internal AssignmentRecord Clone() => new()
     {
-        Args = Args, GivenAt = GivenAt, ClassName = ClassName, RoomId = RoomId, CloseAtDue = CloseAtDue, ClosedAt = ClosedAt, DueNoticeFor = DueNoticeFor,
+        Args = Args, GivenAt = GivenAt, ClassName = ClassName, ClassId = ClassId, Roster = Roster, RoomId = RoomId, CloseAtDue = CloseAtDue, ClosedAt = ClosedAt, DueNoticeFor = DueNoticeFor,
         Machines = [.. Machines], Submissions = [.. Submissions], Recipients = Recipients.Select(r => r.Clone()).ToList(),
     };
 }
@@ -280,12 +294,13 @@ public sealed class AssignmentBook
 
     // ───────────── Giao bài ─────────────
 
-    public AssignmentRecord Add(AssignmentArgs args, IEnumerable<string> machines, string? className = null, string? roomId = null, bool closeAtDue = false)
+    public AssignmentRecord Add(AssignmentArgs args, IEnumerable<string> machines, string? className = null, string? roomId = null, bool closeAtDue = false,
+        string? classId = null, IReadOnlyList<AssignmentStudent>? roster = null)
     {
         var record = new AssignmentRecord
         {
             Args = args, GivenAt = _time.GetUtcNow(), RoomId = roomId, CloseAtDue = closeAtDue && args.Due is not null,
-            ClassName = string.IsNullOrWhiteSpace(className) ? null : className.Trim(),
+            ClassName = string.IsNullOrWhiteSpace(className) ? null : className.Trim(), ClassId = classId, Roster = roster ?? [],
         };
         foreach (var machine in machines.Distinct(StringComparer.OrdinalIgnoreCase)) AddRecipient(record, machine, DeliveryStates.Pending);
         AssignmentRecord copy;
@@ -362,6 +377,51 @@ public sealed class AssignmentBook
         if (state == DeliveryStates.Delivered) r.DeliveredAt = _time.GetUtcNow();
         return null;
     });
+
+    // ───────────── Học sinh ─────────────
+
+    /// <summary>Các em vừa chọn tên trên một máy. Máy không giữ bài này thì bỏ.</summary>
+    public string? SetNames(string id, string machine, IReadOnlyList<Submitter>? names)
+    {
+        if (AssignmentRoster.Validate(names) is { } invalid) return invalid;
+        if (Get(id) is not { } current) return "unknown-assignment";
+        if (!AssignmentStatus.HasAssignment(current, machine)) return "unknown-machine";
+        var matched = AssignmentRoster.Match(current.Roster, names!);
+        if (current.Recipient(machine)!.Names.SequenceEqual(matched)) return null; // máy HS gửi lại sau mỗi lần kết nối
+        return Update(id, record =>
+        {
+            if (record.Recipient(machine) is not { } r) return "unknown-machine";
+            r.Names = matched;
+            return null;
+        });
+    }
+
+    /// <summary>GV gán một lần nộp cho một hoặc hai em. Thư mục đã lưu giữ tên cũ.</summary>
+    public string? AssignSubmitters(string id, string submissionId, IReadOnlyList<int> nos) => Update(id, record =>
+    {
+        int index = record.Submissions.FindIndex(s => s.SubmissionId == submissionId);
+        if (index < 0) return "unknown-submission";
+        var people = nos.Distinct().Select(no => record.Roster.FirstOrDefault(s => s.No == no)).OfType<AssignmentStudent>().Select(s => new Submitter(s.FullName, s.No)).ToList();
+        if (people.Count != nos.Count || people.Count is 0 or > AssignmentRoster.MaxSubmitters) return "bad-submitters";
+        record.Submissions[index] = record.Submissions[index] with { Submitters = people, StudentName = AssignmentRoster.Join(people) };
+        return null;
+    });
+
+    /// <summary>
+    /// Người đứng tên một bài vừa tới. Bài GV thu thì đứng tên các em đã chọn tên trên máy mà chưa nộp (đều nộp rồi thì tất cả).
+    /// Null: bài không có danh sách lớp và máy HS không gửi người nộp, chỉ có một tên như bản cũ.
+    /// </summary>
+    private static List<Submitter>? SubmittersOf(AssignmentRecord record, string machine, SubmitMessage message)
+    {
+        if (message.Collected && record.Recipient(machine)?.Names is { Count: > 0 } names)
+        {
+            var pending = names.Where(n => !AssignmentStatus.HasSubmitted(record, n)).ToList();
+            return pending.Count > 0 ? pending : [.. names];
+        }
+        if (message.Submitters is { } people) return AssignmentRoster.Match(record.Roster, people);
+        // Tên có dấu cộng hay dấu phẩy từ máy bản cũ không tự tách, vì dễ tách sai
+        return record.Roster.Count == 0 ? null : AssignmentRoster.Match(record.Roster, [new Submitter(message.StudentName ?? "")]);
+    }
 
     // ───────────── Thu bài, đóng, hạn ─────────────
 
@@ -464,11 +524,14 @@ public sealed class AssignmentBook
         string? error = AssignmentLimits.ValidateFiles(message.Files, record.Args.MaxSubmitBytes, allowEmpty: false);
         if (error is not null) return (error, null);
         if (!StreamIds.IsValid(message.SubmissionId)) return ("bad-id", null);
+        if (message.Submitters is not null && AssignmentRoster.Validate(message.Submitters) is { } badPeople) return (badPeople, null);
         var now = _time.GetUtcNow();
         if (record.IsClosed(now) && !(message.Collected && record.Recipient(machine)?.CollectRequestedAt is { } asked && now - asked <= CollectWindow))
             return ("assignment-closed", null);
 
-        string student = AssignmentLimits.SafeFolderName(message.StudentName, "(không tên)");
+        var submitters = SubmittersOf(record, machine, message);
+        string studentName = submitters is null ? (message.StudentName ?? "").Trim() : AssignmentRoster.Join(submitters);
+        string student = AssignmentLimits.SafeFolderName(submitters is null ? studentName : AssignmentRoster.FolderName(submitters), "(không tên)");
         string folder = Path.Combine(FolderOf(record),
             $"{AssignmentLimits.SafeFolderName(machine, "may")} - {student} - {now.ToLocalTime():yyyyMMdd-HHmmss}");
         if (Directory.Exists(folder)) folder += "-" + message.SubmissionId[..8];
@@ -481,10 +544,10 @@ public sealed class AssignmentBook
             for (int i = 0; i < tempPaths.Count; i++)
                 File.Move(tempPaths[i], Path.Combine(folder, message.Files[i].Name));
 
-            submission = new SubmissionRecord(message.SubmissionId, machine, (message.StudentName ?? "").Trim(), now, folder,
+            submission = new SubmissionRecord(message.SubmissionId, machine, studentName, now, folder,
                 message.Files.Select(f => f.Name).ToList(), message.Files.Sum(f => f.Size),
                 Receipt.Compute(message.AssignmentId, message.Files), message.Collected,
-                Math.Clamp(message.Skipped, 0, MaxCount), message.WorkFiles is { } work ? Math.Clamp(work, 0, MaxCount) : null);
+                Math.Clamp(message.Skipped, 0, MaxCount), message.WorkFiles is { } work ? Math.Clamp(work, 0, MaxCount) : null, submitters);
             lock (_lock)
             {
                 if (!_records.TryGetValue(message.AssignmentId, out var current)) saved = null!; // GV vừa xóa bài

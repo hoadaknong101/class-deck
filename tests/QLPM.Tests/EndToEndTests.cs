@@ -431,7 +431,7 @@ public class EndToEndTests : IAsyncLifetime
         using var zip = System.IO.Compression.ZipFile.OpenRead(Path.Combine(s.Folder, s.Files[0]));
         Assert.Equal(["bai-lam-2.txt", "de.txt"], zip.Entries.Select(e => e.FullName).Order());
         Assert.Equal((0, (int?)1), (s.Skipped, s.WorkFiles)); // đề còn nguyên thì không tính là bài làm
-        Assert.Equal(s.Receipt, agent.Assignments.Single(x => x.Args.Id == second).LastReceipt);
+        await Wait.UntilAsync(() => agent.Assignments.Single(x => x.Args.Id == second).LastReceipt == s.Receipt, TimeSpan.FromSeconds(10), "máy HS có mã kiểm tra");
     }
 
     [Fact]
@@ -533,6 +533,55 @@ public class EndToEndTests : IAsyncLifetime
         await Connected();
         await dispatcher.SyncMachinesAsync(Room, ["PC01"]);
         await Wait.UntilAsync(() => !again.Assignments.Single().Closed, TimeSpan.FromSeconds(10), "máy HS biết bài mở lại");
+    }
+
+    [Fact]
+    public async Task Students_Pick_Names_And_Teacher_Sees_Who_Is_Missing()
+    {
+        var (book, dispatcher) = OpenBook();
+        var names = new ConcurrentQueue<QLPM.Core.Classroom.AssignmentNamesMessage>();
+        _server.AssignmentNamesHandler = (machine, m) => { names.Enqueue(m); dispatcher.OnNames(machine, m); };
+        using var stop = new CancellationTokenSource();
+        var agent = StartAgent(Config(), ct: stop.Token);
+        await Connected();
+        string id = StreamIds.New();
+        var students = new[] { "Lê An", "Trần Bình", "Phạm Chi" }.Select(n => new QLPM.Core.Classroom.ClassStudent { FullName = n });
+        book.Add(new QLPM.Core.Classroom.AssignmentArgs(id, "Bài theo lớp", null, []), ["PC01"], "10A1", Room, roster: QLPM.Core.Classroom.AssignmentRoster.Snapshot(students));
+        await dispatcher.GiveAsync(id, ["PC01"], resend: false);
+        var roster = Assert.Single(agent.Assignments).Args.Roster!;
+        Assert.Equal(["Lê An", "Trần Bình", "Phạm Chi"], roster.Select(r => r.Name));
+
+        QLPM.Core.Classroom.Submitter an = new("Lê An", 1), binh = new("Trần Bình", 2);
+        Assert.False(agent.SetAssignmentNames(id, [an, an]));
+        Assert.True(agent.SetAssignmentNames(id, [an, binh]));
+        await Wait.UntilAsync(() => book.Get(id)!.Recipient("PC01")!.Names.Count == 2, TimeSpan.FromSeconds(10), "GV thấy hai tên");
+
+        // An nộp một mình: Bình vẫn còn thiếu, máy vẫn là đích thu, và lần nộp sau điền sẵn tên Bình
+        string work = Path.Combine(agent.Assignments[0].Folder, "bai.txt");
+        File.WriteAllText(work, "bài của An");
+        Assert.True((await agent.SubmitAsync(id, new[] { an }, [work], CancellationToken.None)).Ok);
+        Assert.Equal([binh], agent.Assignments[0].NextSubmitters);
+        Assert.Equal(2, book.Get(id)!.Recipient("PC01")!.Names.Count);
+        Assert.True(QLPM.Core.Classroom.AssignmentStatus.NeedsSubmission(book.Get(id)!, "PC01"));
+
+        // Vào lại phòng thì gửi lại tên, và bài thu đứng tên Bình
+        stop.Cancel();
+        await Connected(0);
+        names.Clear();
+        var again = StartAgent(Config());
+        await Connected();
+        await Wait.UntilAsync(() => !names.IsEmpty, TimeSpan.FromSeconds(10), "máy HS gửi lại tên");
+        await dispatcher.CollectAsync(id, ["PC01"]);
+        await Wait.UntilAsync(() => book.Get(id)!.Submissions.Count == 2, TimeSpan.FromSeconds(10), "bài thu về");
+        Assert.Equal([2], book.Get(id)!.Submissions[1].Submitters!.Select(p => p.No));
+        Assert.False(QLPM.Core.Classroom.AssignmentStatus.NeedsSubmission(book.Get(id)!, "PC01"));
+
+        // Console trước đợt C không đặt ReportNames: máy HS chỉ nhớ tên, không gửi kiểu thông điệp lạ
+        var old = new QLPM.Core.Classroom.AssignmentArgs(StreamIds.New(), "Bài từ Console cũ", null, []);
+        Assert.True((await _server.SendCommandAsync("PC01", CommandTypes.AssignmentGive, CommandArgs.ToElement(old))).Ok);
+        Assert.True(again.SetAssignmentNames(old.Id, [an]));
+        await Task.Delay(500);
+        Assert.DoesNotContain(names, m => m.AssignmentId == old.Id);
     }
 
     [Fact]

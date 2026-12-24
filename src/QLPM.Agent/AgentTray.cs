@@ -90,7 +90,7 @@ internal sealed class AgentTray : ApplicationContext
         client.AssignmentReceived += a => OnUi(() =>
         {
             _home.RefreshAssignments();
-            WpfHost.Show(NoticeWindow.ForAssignment(a, OpenSubmit));
+            WpfHost.Show(NoticeWindow.ForAssignment(a, client, OpenSubmit));
         });
         client.AssignmentUpdated += (before, after) => OnUi(() =>
         {
@@ -289,7 +289,7 @@ internal sealed class AgentTray : ApplicationContext
         var files = new List<QLPM.Core.Classroom.AssignmentFile> { new("t1", "De bai - Tinh tong day so.docx", 1000, ""), new("t2", "Mau trinh bay.pptx", 1000, "") };
         var a = new ReceivedAssignment(new QLPM.Core.Classroom.AssignmentArgs("demo1", "Bài 3 - Lập trình tính tổng dãy số",
             "Viết chương trình nhập n, tính tổng 1 + 2 + ... + n. Lưu bài làm vào thư mục bài tập rồi bấm Nộp bài.", files,
-            DateTimeOffset.Now.AddMinutes(40)), @"C:\QLPM\Bài tập\Bài 3",DateTimeOffset.Now.AddMinutes(-5));
+            DateTimeOffset.Now.AddMinutes(40), Roster: [new(1, "Trần Thị Bình"), new(2, "Nguyễn Văn An"), new(3, "Lê Hoàng Phúc")]), @"C:\QLPM\Bài tập\Bài 3",DateTimeOffset.Now.AddMinutes(-5));
         var old = new ReceivedAssignment(new QLPM.Core.Classroom.AssignmentArgs("demo0", "Bài 2 - Trang trình bày nhóm", "Làm slide giới thiệu trường.",
             [], DateTimeOffset.Now.AddDays(-2)), @"C:\QLPM\Bài tập\Bài 2",DateTimeOffset.Now.AddDays(-3));
         _home.ShowHome();
@@ -297,7 +297,7 @@ internal sealed class AgentTray : ApplicationContext
         var msg = new MessageArgs("Các em mở file đề trong thư mục Bài tập, làm xong nhớ bấm Nộp bài nhé.", "https://vi.wikipedia.org/wiki/Thuật_toán");
         _home.AddMessage(msg);
         WpfHost.Show(NoticeWindow.ForMessage(msg));
-        WpfHost.Show(NoticeWindow.ForAssignment(a, x => WpfHost.Show(new SubmitWindow(_client, x, [x]))));
+        WpfHost.Show(NoticeWindow.ForAssignment(a, _client, x => WpfHost.Show(new SubmitWindow(_client, x, [x]))));
         WpfHost.Show(new SubmitWindow(_client, a, [a]));
         var quiz = new QLPM.Core.Classroom.QuizStartArgs("q1", "Kiểm tra 15 phút - Tin học 10", [
             new("c1", "Thủ đô của Việt Nam là?", ["Huế", "Hà Nội", "Đà Nẵng"]),

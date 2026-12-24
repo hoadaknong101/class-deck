@@ -5,7 +5,19 @@ namespace QLPM.Core.Classroom;
 public enum AssignmentGroups { None = 0, Received = 1, Submitted = 2, Late = 4, NotSubmitted = 8, Error = 16 }
 
 /// <summary>Một máy trong bảng theo dõi bài. <see cref="Last"/> là lần nộp mới nhất, <see cref="Attempts"/> là số lần nộp.</summary>
-public sealed record AssignmentRow(string Machine, string Code, string Text, AssignmentGroups Groups, SubmissionRecord? Last, int Attempts);
+/// <param name="Students">Các em đã chọn tên hoặc đã nộp ở máy này, em khác trạng thái chung thì ghi rõ.</param>
+public sealed record AssignmentRow(string Machine, string Code, string Text, AssignmentGroups Groups, SubmissionRecord? Last, int Attempts, string Students = "");
+
+public enum StudentRowKind { Roster, Outside, Unknown }
+
+/// <summary>Một dòng của cách xem theo học sinh. <see cref="Machine"/> trống khi em chưa chọn tên và chưa nộp ở máy nào.</summary>
+/// <param name="With">Bạn nộp chung lần mới nhất.</param>
+public sealed record AssignmentStudentRow(StudentRowKind Kind, int? No, string Name, string Machine, string? With, string Code, string Text, AssignmentGroups Groups,
+    SubmissionRecord? Last, int Attempts)
+{
+    /// <summary>Khóa giữ dòng khi bảng làm mới.</summary>
+    public string Key => No is { } no ? "hs:" + no : $"{Kind}:{Machine}:{QuizNames.Key(Name)}";
+}
 
 public sealed record AssignmentCounts(int Total, int Received, int Submitted, int Late, int NotSubmitted, int Error);
 
@@ -48,7 +60,52 @@ public static class AssignmentStatus
                 if (last is null) groups |= AssignmentGroups.NotSubmitted;
             }
         }
-        return new AssignmentRow(machine, code, text, groups, last, submissions.Count);
+        return new AssignmentRow(machine, code, text, groups, last, submissions.Count, MachineStudents(record, recipient, submissions));
+    }
+
+    private static string MachineStudents(AssignmentRecord record, AssignmentRecipient? recipient, List<SubmissionRecord> submissions)
+    {
+        var people = new List<Submitter>();
+        foreach (var p in (recipient?.Names ?? []).Concat(submissions.SelectMany(AssignmentRoster.Of)))
+            if (p.Name.Length > 0 && !people.Any(x => AssignmentRoster.SamePerson(x, p))) people.Add(p);
+        return string.Join(", ", people.Select(p =>
+        {
+            var last = submissions.LastOrDefault(s => AssignmentRoster.Of(s).Any(x => AssignmentRoster.SamePerson(x, p)));
+            return p.Name + (last is null ? HasSubmitted(record, p) ? "" : " (chưa nộp)" : LateBy(record, last) is not null ? " (muộn)" : "");
+        }));
+    }
+
+    /// <summary>Em này đứng tên ít nhất một lần nộp của bài, ở bất kỳ máy nào.</summary>
+    public static bool HasSubmitted(AssignmentRecord record, Submitter person) =>
+        record.Submissions.Any(s => AssignmentRoster.Of(s).Any(p => AssignmentRoster.SamePerson(p, person)));
+
+    /// <summary>
+    /// Một dòng mỗi em trong danh sách lớp, rồi tới bài nộp ngoài danh sách và bài thu chưa rõ của em nào. Em nộp ở nhiều máy thì lấy lần mới nhất.
+    /// </summary>
+    public static IReadOnlyList<AssignmentStudentRow> StudentRows(AssignmentRecord record, DateTimeOffset now)
+    {
+        var ordered = record.Submissions.OrderBy(s => s.ReceivedAt).ToList();
+        var rows = new List<AssignmentStudentRow>();
+        AssignmentStudentRow Make(StudentRowKind kind, Submitter person, string machine, List<SubmissionRecord> submissions)
+        {
+            var last = submissions.LastOrDefault();
+            var (code, text, groups) = Base(record, null, last, submissions.Count, now, sending: false);
+            string with = last is null ? "" : string.Join(", ", AssignmentRoster.Of(last).Where(p => !AssignmentRoster.SamePerson(p, person)).Select(p => p.Name));
+            return new AssignmentStudentRow(kind, person.No, person.Name, last?.Machine ?? machine, with.Length == 0 ? null : with, code, text, groups, last, submissions.Count);
+        }
+        foreach (var s in record.Roster)
+        {
+            var person = new Submitter(s.FullName, s.No);
+            string machine = record.Recipients.FirstOrDefault(r => r.Names.Any(n => n.No == s.No))?.Machine ?? "";
+            rows.Add(Make(StudentRowKind.Roster, person, machine, ordered.Where(x => AssignmentRoster.Of(x).Any(p => p.No == s.No)).ToList()));
+        }
+        var strangers = ordered.SelectMany(s => AssignmentRoster.Of(s) is var people && people.All(p => p.No is null) && s.Collected
+                ? [(Kind: StudentRowKind.Unknown, Person: new Submitter(""), Submission: s)]
+                : people.Where(p => p.No is null).Select(p => (Kind: StudentRowKind.Outside, Person: p, Submission: s)))
+            .GroupBy(x => (x.Kind, Machine: x.Submission.Machine.ToUpperInvariant(), Name: QuizNames.Key(x.Person.Name)));
+        rows.AddRange(strangers.Select(g => Make(g.Key.Kind, g.First().Person, g.First().Submission.Machine, g.Select(x => x.Submission).ToList()))
+            .OrderBy(r => r.Kind).ThenBy(r => r.Machine, StringComparer.OrdinalIgnoreCase));
+        return rows;
     }
 
     private static (string Code, string Text, AssignmentGroups Groups) Base(AssignmentRecord record, AssignmentRecipient? recipient, SubmissionRecord? last, int attempts,
@@ -88,17 +145,21 @@ public static class AssignmentStatus
             : $"{minutes / (24 * 60)} ngày";
     }
 
-    public static AssignmentCounts Count(IReadOnlyList<AssignmentRow> rows)
+    public static AssignmentCounts Count(IReadOnlyList<AssignmentRow> rows) => Count(rows.Select(r => r.Groups).ToList());
+
+    public static AssignmentCounts Count(IReadOnlyList<AssignmentStudentRow> rows) => Count(rows.Select(r => r.Groups).ToList());
+
+    private static AssignmentCounts Count(List<AssignmentGroups> rows)
     {
-        int Of(AssignmentGroups g) => rows.Count(r => r.Groups.HasFlag(g));
+        int Of(AssignmentGroups g) => rows.Count(r => r.HasFlag(g));
         return new AssignmentCounts(rows.Count, Of(AssignmentGroups.Received), Of(AssignmentGroups.Submitted), Of(AssignmentGroups.Late),
             Of(AssignmentGroups.NotSubmitted), Of(AssignmentGroups.Error));
     }
 
-    /// <summary>Máy đang giữ bài mà chưa nộp lần nào: đích của Thu bài, Nhắc nộp bài và báo hết giờ.</summary>
+    /// <summary>Máy đang giữ bài mà chưa nộp lần nào, hoặc có em đã chọn tên ở đó mà chưa nộp: đích của Thu bài, Nhắc nộp bài và báo hết giờ.</summary>
     public static bool NeedsSubmission(AssignmentRecord record, string machine) =>
         record.Recipient(machine) is { } r && DeliveryStates.HasAssignment(r.Delivery)
-        && !record.Submissions.Any(s => string.Equals(s.Machine, machine, StringComparison.OrdinalIgnoreCase));
+        && (!record.Submissions.Any(s => string.Equals(s.Machine, machine, StringComparison.OrdinalIgnoreCase)) || r.Names.Any(n => !HasSubmitted(record, n)));
 
     /// <summary>GV đã yêu cầu thu, bài chưa về và chưa báo lỗi.</summary>
     public static bool IsCollecting(AssignmentRecord record, string machine) =>
@@ -130,10 +191,15 @@ public static class AssignmentStatus
         "too-large" => $"thư mục bài vượt {maxSubmitMB} MB",
         "empty-folder" => "chưa có file nào trong thư mục bài",
         "no-folder" => "không còn thư mục bài",
+        "bad-submitters" => "tên người nộp không hợp lệ",
         "assignment-closed" => "bài đã đóng nhận",
         "unknown-command" => "máy học sinh cần cài bản mới",
         _ => null,
     };
+
+    /// <summary>Tiến độ ở danh sách bài: đếm theo em khi bài có danh sách lớp, không thì theo máy.</summary>
+    public static (int Done, int Total) Progress(AssignmentRecord record) => record.Roster.Count == 0 ? (SubmittedCount(record), Rows(record, DateTimeOffset.MinValue).Count)
+        : (record.Roster.Count(s => HasSubmitted(record, new Submitter(s.FullName, s.No))), record.Roster.Count);
 
     public static int SubmittedCount(AssignmentRecord record) =>
         record.Submissions.Select(s => s.Machine).Distinct(StringComparer.OrdinalIgnoreCase).Count();

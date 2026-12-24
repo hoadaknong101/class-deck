@@ -6,17 +6,17 @@ using QLPM.Core.Classroom;
 
 namespace QLPM.Console.Features.Assignments;
 
-/// <summary>Mọi lần nộp của một máy trong một bài, lần mới nhất ở trên. Nhấp đúp hoặc Enter mở thư mục của lần đó.</summary>
+/// <summary>Các lần nộp của một máy hoặc một em trong một bài, lần mới nhất ở trên. Nhấp đúp hoặc Enter mở thư mục của lần đó.</summary>
 public sealed class SubmissionHistoryWindow : Wpf.Ui.Controls.FluentWindow
 {
-    private sealed record Row(int Number, string Time, string Kind, string Student, string Files, string Size, string Receipt, string Folder);
+    private sealed record Row(int Number, string Time, string Kind, string Machine, string Student, string Files, string Size, string Receipt, string Folder);
 
     private readonly DataGrid _grid;
 
-    public SubmissionHistoryWindow(AssignmentRecord record, string machine)
+    public SubmissionHistoryWindow(AssignmentRecord record, string who, IEnumerable<SubmissionRecord> list)
     {
-        Title = $"Các lần nộp của {machine}";
-        Width = 860;
+        Title = $"Các lần nộp của {who}";
+        Width = 940;
         Height = 420;
         MinWidth = 640;
         MinHeight = 300;
@@ -27,11 +27,11 @@ public sealed class SubmissionHistoryWindow : Wpf.Ui.Controls.FluentWindow
         WindowBackdropType = Wpf.Ui.Controls.WindowBackdropType.Mica;
         WindowCornerPreference = Wpf.Ui.Controls.WindowCornerPreference.Round;
 
-        var submissions = record.Submissions.Where(s => string.Equals(s.Machine, machine, StringComparison.OrdinalIgnoreCase)).OrderBy(s => s.ReceivedAt).ToList();
+        var submissions = list.OrderBy(s => s.ReceivedAt).ToList();
         _grid = new DataGrid
         {
             AutoGenerateColumns = false, IsReadOnly = true, CanUserAddRows = false, HeadersVisibility = DataGridHeadersVisibility.Column, SelectionMode = DataGridSelectionMode.Single,
-            ItemsSource = submissions.Select((s, i) => new Row(i + 1, s.ReceivedAt.ToLocalTime().ToString("HH:mm dd/MM"), Kind(record, s), s.StudentName,
+            ItemsSource = submissions.Select((s, i) => new Row(i + 1, s.ReceivedAt.ToLocalTime().ToString("HH:mm dd/MM"), Kind(record, s), s.Machine, s.StudentName,
                 string.Join(", ", s.Files), AttachedFile.FormatSize(s.TotalBytes), s.Receipt, s.Folder)).Reverse().ToList(),
         };
         System.Windows.Automation.AutomationProperties.SetName(_grid, Title);
@@ -40,6 +40,7 @@ public sealed class SubmissionHistoryWindow : Wpf.Ui.Controls.FluentWindow
         Column("Lần", nameof(Row.Number), 56, 50);
         Column("Lúc", nameof(Row.Time), 110, 100);
         Column("Kiểu", nameof(Row.Kind), 150, 90);
+        Column("Máy", nameof(Row.Machine), 100, 80);
         Column("Học sinh", nameof(Row.Student), 150, 110);
         Column("File", nameof(Row.Files), new DataGridLength(1, DataGridLengthUnitType.Star), 120);
         Column("Dung lượng", nameof(Row.Size), 100, 90);

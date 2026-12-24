@@ -92,8 +92,8 @@ internal partial class NoticeWindow : Wpf.Ui.Controls.FluentWindow
         return w;
     }
 
-    /// <summary>GV vừa giao bài: tiêu đề, hướng dẫn, file kèm, hạn nộp; mở thư mục bài hoặc nộp bài.</summary>
-    public static NoticeWindow ForAssignment(ReceivedAssignment assignment, Action<ReceivedAssignment> openSubmit)
+    /// <summary>GV vừa giao bài: tiêu đề, hướng dẫn, file kèm, hạn nộp, chọn tên trong danh sách lớp; mở thư mục bài hoặc nộp bài.</summary>
+    public static NoticeWindow ForAssignment(ReceivedAssignment assignment, AgentClient client, Action<ReceivedAssignment> openSubmit)
     {
         var args = assignment.Args;
         var w = new NoticeWindow("Bài tập mới từ giáo viên", SymbolRegular.BookOpen24, MediaColor.FromRgb(0x25, 0x63, 0xEB), args.Title);
@@ -101,6 +101,14 @@ internal partial class NoticeWindow : Wpf.Ui.Controls.FluentWindow
         w.AddDetail(args.Files.Count == 0 ? "Không kèm file." : $"{args.Files.Count} file: " + string.Join(", ", args.Files.Select(f => f.Name)));
         w.AddDetail("Thư mục bài: " + assignment.Folder);
         if (args.Due is { } due) w.AddDetail($"Hạn nộp: {due.ToLocalTime():HH:mm dd/MM}", "ErrorText");
+        if (args.Roster is { Count: > 0 })
+        {
+            w.Details.Children.Add(new WpfTextBlock { Text = "Họ tên của em", Style = (System.Windows.Style)w.FindResource("FieldLabel") });
+            var names = new NamePicker();
+            names.Show(args.Roster, assignment.Submitters ?? []);
+            names.Changed += () => { if (names.Problem is null) client.SetAssignmentNames(args.Id, names.People); };
+            w.Details.Children.Add(names);
+        }
         w.AddButton("Nộp bài…", SymbolRegular.ArrowUpload24, primary: true, () => { w.Close(); openSubmit(assignment); });
         w.AddButton("Mở thư mục bài", SymbolRegular.FolderOpen24, primary: false, () => FolderOpener.Open(assignment.Folder));
         w.AddCloseButton();

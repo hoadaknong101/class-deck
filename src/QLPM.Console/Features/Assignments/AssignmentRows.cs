@@ -37,9 +37,8 @@ public sealed class AssignmentItem(string id) : LiveItem
     public void Update(AssignmentRecord record, DateTimeOffset now, bool giving, bool showRoom)
     {
         string info = string.Join(" · ", new[] { record.ClassName, record.GivenAt.ToLocalTime().ToString("HH:mm dd/MM"), showRoom ? record.RoomId : null }.Where(t => !string.IsNullOrEmpty(t)));
-        int total = record.Machines.Union(record.Recipients.Select(r => r.Machine), StringComparer.OrdinalIgnoreCase)
-            .Union(record.Submissions.Select(s => s.Machine), StringComparer.OrdinalIgnoreCase).Count();
-        string progress = $"{AssignmentStatus.SubmittedCount(record)}/{total} đã nộp" + (record.Args.Due is { } due ? $" · hạn {When(due, now)}" : "");
+        var (done, total) = AssignmentStatus.Progress(record);
+        string progress = $"{done}/{total}{(record.Roster.Count > 0 ? " em" : "")} đã nộp" + (record.Args.Due is { } due ? $" · hạn {When(due, now)}" : "");
         string state = AssignmentStatus.StateText(record, now, giving);
         var tone = giving ? StatusTone.Busy : record.IsClosed(now) ? StatusTone.Neutral : record.Args.Due is { } d && now > d ? StatusTone.Warn : StatusTone.Good;
         Set(ref _data, new Data(record.Args.Title, info, progress, state, tone));
@@ -53,24 +52,30 @@ public sealed class AssignmentItem(string id) : LiveItem
     }
 }
 
-/// <summary>Một máy trong bảng chi tiết bài.</summary>
-public sealed class MachineItem(string machine) : LiveItem
+/// <summary>Một dòng của bảng chi tiết: một máy, hoặc một em khi xem theo học sinh.</summary>
+public sealed class DetailItem(string key) : LiveItem
 {
-    private sealed record Data(AssignmentRow Row, bool Off, string Time);
-    private Data _data = new(new AssignmentRow(machine, "", "", AssignmentGroups.None, null, 0), false, "");
+    private sealed record Data(int Order, string Machine, bool Off, string Number, string Student, string With, string Code, string Status, AssignmentGroups Groups,
+        SubmissionRecord? Last, string Time);
+    private Data _data = new(0, "", false, "", "", "", "", "", AssignmentGroups.None, null, "");
 
-    public string Machine { get; } = machine;
-    public string MachineText => _data.Off ? Machine + " (tắt)" : Machine;
-    public string Student => _data.Row.Last?.StudentName ?? "";
-    public string Status => _data.Row.Text;
+    /// <summary>Tên máy, hoặc khóa của em. Dòng giữ nguyên đối tượng khi bảng làm mới.</summary>
+    public string Key { get; } = key;
+    public int Order => _data.Order;
+    /// <summary>Trống khi em chưa chọn tên và chưa nộp ở máy nào.</summary>
+    public string Machine => _data.Machine;
+    public string MachineText => (_data.Off ? Machine + " (tắt)" : Machine) + (_data.With.Length > 0 ? " · chung với " + _data.With : "");
+    public string Number => _data.Number;
+    public string Student => _data.Student;
+    public string Status => _data.Status;
     public string Time => _data.Time;
-    public DateTimeOffset? ReceivedAt => _data.Row.Last?.ReceivedAt;
-    public string Files => _data.Row.Last is { } s ? string.Join(", ", s.Files) : "";
-    public string Receipt => _data.Row.Last?.Receipt ?? "";
-    public AssignmentGroups Groups => _data.Row.Groups;
-    public SubmissionRecord? Last => _data.Row.Last;
+    public DateTimeOffset? ReceivedAt => _data.Last?.ReceivedAt;
+    public string Files => _data.Last is { } s ? string.Join(", ", s.Files) : "";
+    public string Receipt => _data.Last?.Receipt ?? "";
+    public AssignmentGroups Groups => _data.Groups;
+    public SubmissionRecord? Last => _data.Last;
 
-    public StatusTone Tone => _data.Row.Code switch
+    public StatusTone Tone => _data.Code switch
     {
         AssignmentStatus.Submitted or AssignmentStatus.Collected => StatusTone.Good,
         AssignmentStatus.Late => StatusTone.Warn,
@@ -79,10 +84,18 @@ public sealed class MachineItem(string machine) : LiveItem
         _ => StatusTone.Neutral,
     };
 
-    public void Update(AssignmentRow row, bool off, DateTimeOffset now)
-    {
-        string time = row.Last is not { } s ? "" : s.ReceivedAt.ToLocalTime() is var t && t.Date == now.ToLocalTime().Date ? t.ToString("HH:mm") : t.ToString("dd/MM");
-        // Bản sao của sổ tạo SubmissionRecord cũ nguyên đối tượng, nên so sánh record là đủ để biết dòng có đổi
-        Set(ref _data, new Data(row, off, time));
-    }
+    public void Update(int order, AssignmentRow row, bool off, DateTimeOffset now) =>
+        Set(ref _data, new Data(order, row.Machine, off, "", row.Students, "", row.Code, row.Text, row.Groups, row.Last, TimeText(row.Last, now)));
+
+    public void Update(int order, AssignmentStudentRow row, bool off, DateTimeOffset now) =>
+        Set(ref _data, new Data(order, row.Machine, off && row.Machine.Length > 0, row.No?.ToString() ?? "", row.Kind switch
+        {
+            StudentRowKind.Outside => row.Name + " (ngoài danh sách)",
+            StudentRowKind.Unknown => "Chưa rõ học sinh",
+            _ => row.Name,
+        }, row.With ?? "", row.Code, row.Text, row.Groups, row.Last, TimeText(row.Last, now)));
+
+    // Bản sao của sổ giữ nguyên đối tượng SubmissionRecord không đổi, nên so sánh record là đủ để biết dòng có đổi
+    private static string TimeText(SubmissionRecord? last, DateTimeOffset now) =>
+        last is null ? "" : last.ReceivedAt.ToLocalTime() is var t && t.Date == now.ToLocalTime().Date ? t.ToString("HH:mm") : last.ReceivedAt.ToLocalTime().ToString("dd/MM");
 }

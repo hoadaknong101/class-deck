@@ -79,7 +79,7 @@ public sealed class AssignmentGrade
 | `WorkFiles` | `int?` = null | B | Số file mới hoặc bị sửa. `null` là không biết |
 | `Submitters` | `List<Submitter>?` = null | C | Một hoặc hai người nộp. `null` là bài cũ, dùng `StudentName` |
 
-`ReceivedAssignment` trên máy HS thêm ở cuối: `string? LastReceipt = null`, `DateTimeOffset? LastSubmittedAt = null`, `bool Closed = false` (đợt B), `List<Submitter>? Submitters = null` (đợt C). Điểm và nhận xét KHÔNG BAO GIỜ có trong file trạng thái này.
+`ReceivedAssignment` trên máy HS thêm ở cuối: `string? LastReceipt = null`, `DateTimeOffset? LastSubmittedAt = null`, `bool Closed = false` (đợt B), `List<Submitter>? Submitters = null` (các em đã chọn tên) và `List<Submitter>? Submitted = null` (các em đã đứng tên một lần nộp, để lần sau điền sẵn em còn lại) (đợt C). Điểm và nhận xét KHÔNG BAO GIỜ có trong file trạng thái này.
 
 `StudentName` của lần nộp có hai người là `"<tên 1> + <tên 2>"`, để thư mục bài nộp và Console bản cũ vẫn đọc được. Mỗi tên cắt còn 28 ký tự khi đặt tên thư mục.
 

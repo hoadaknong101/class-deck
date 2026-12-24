@@ -308,6 +308,7 @@ public sealed partial class AgentClient
         _connection = connection;
         SetState(AgentState.Connected);
         ResendPendingQuizzes(connection);
+        ResendNames(connection);
         if (_handRaised) await connection.SendAsync(new HandMessage(true), handshake.Token).ConfigureAwait(false);
 
         using var session = CancellationTokenSource.CreateLinkedTokenSource(ct);

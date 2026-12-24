@@ -115,7 +115,7 @@ Bài không thuộc phòng đang mở: các nút tới máy bị khóa, có dòn
 
 Chữ `Nộp muộn 7 phút` dùng `TagWarnTextBrush`, `Chưa nộp, quá hạn` dùng `TagErrorTextBrush`. Không chỉ dựa vào màu: chữ luôn đủ nghĩa.
 
-Từ đợt C, dòng theo máy có hai em ghi `Ng. Văn A, Trần Thị B (muộn)`. Dòng theo học sinh có cột `STT`, `Học sinh`, `Máy`, rồi các cột như trên. Bài nộp chung thêm ` · chung với <tên>` ở cột Máy.
+Từ đợt C, dòng theo máy có hai em ghi `Ng. Văn A, Trần Thị B (muộn)`. Dòng theo học sinh có cột `STT`, `Học sinh`, `Máy`, rồi các cột như trên. Bài nộp chung thêm ` · chung với <tên>` ở cột Máy. Hai nhóm cuối bảng ghi ngay ở cột Học sinh: `<tên> (ngoài danh sách)` và `Chưa rõ học sinh`. Bấm `Đã nhận` hoặc `Có lỗi` thì chuyển sang Theo máy, vì hai số này đếm máy.
 
 Từ đợt B, chữ trạng thái của dòng GV thu có `WorkFiles = 0` thêm ` · chưa có file mới hoặc bị sửa`. `Skipped > 0` thì thêm ` · bỏ <n> file không đọc được`.
 
@@ -145,7 +145,7 @@ Từ đợt B, chữ trạng thái của dòng GV thu có `WorkFiles = 0` thêm 
 | Cửa sổ Nộp bài | bài đã đóng: nút `Nộp bài` khóa, dòng `Giáo viên đã đóng nhận bài này.` | B |
 | Cửa sổ Nộp bài | mở từ bài khác thì chuyển sang bài đó, bỏ danh sách file đang chọn. Đang gửi thì không chuyển | B |
 | Gia hạn, đóng | bóng thông báo: `Bài "<tên>": hạn nộp mới HH:mm.`, `Bài "<tên>" đã đóng nhận bài.` | B |
-| Cửa sổ bài mới và Nộp bài | `Họ tên của em`: ô chọn `<số>. <tên>`, gõ để tìm, mục cuối `Tên em không có ở đây` mở ô gõ tay. Bên dưới có nút `+ Bạn ngồi cùng máy`, bấm thì hiện ô thứ hai và nút `Bỏ` | C |
+| Cửa sổ bài mới và Nộp bài | `Họ tên của em`: bấm vào ô thì mở hộp chọn tên có ô tìm (gõ có dấu hay không dấu đều được), danh sách `<số>. <tên>` và ô `Tên em không có ở đây` để gõ tay. Bài không có danh sách lớp thì gõ thẳng vào ô. Mở lại sau khi một em đã nộp riêng thì điền sẵn em chưa nộp. Bên dưới có nút `Bạn ngồi cùng máy`, bấm thì hiện ô thứ hai và nút `Bỏ` | C |
 | Cửa sổ Nộp bài | trên nút nộp ghi rõ: `Bài này nộp cho: <tên 1>` hoặc `<tên 1> và <tên 2>` | C |
 | Cửa sổ Nộp bài | chọn cùng một tên hai lần: `Hai bạn phải khác nhau.`, nút nộp khóa | C |
 | Hết giờ | cửa sổ thông báo có sẵn (`NoticeWindow`), chữ ở `giao-thuc.md` mục 10 | A |

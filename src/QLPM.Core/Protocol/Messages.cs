@@ -19,6 +19,7 @@ namespace QLPM.Core.Protocol;
 [JsonDerivedType(typeof(Classroom.SubmitMessage), "submit")]
 [JsonDerivedType(typeof(Classroom.SubmitAckMessage), "submit-ack")]
 [JsonDerivedType(typeof(Classroom.CollectReportMessage), "collect-report")]
+[JsonDerivedType(typeof(Classroom.AssignmentNamesMessage), "assignment-names")]
 [JsonDerivedType(typeof(Classroom.QuizAnswerMessage), "quiz-answer")]
 [JsonDerivedType(typeof(Classroom.QuizAckMessage), "quiz-ack")]
 [JsonDerivedType(typeof(Classroom.QuizJoinMessage), "quiz-join")]
