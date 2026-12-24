@@ -257,15 +257,16 @@ Mọi lệnh vẫn là lệnh ký (mục 4). File đi theo gói `blob` như M3, 
 
 | Lệnh | Args | Tác dụng trên máy HS |
 |---|---|---|
-| `assignment.give` | `AssignmentArgs { id, title, instructions?, files[{transferId, name, size, sha256}], due?, maxSubmitMB=50 }` | Kiểm SHA-256, chép file vào `C:\QLPM\Bài tập\<tên bài>` (không ghi đè file HS đã có), hiện cửa sổ bài mới. |
-| `assignment.collect` | `CollectArgs { assignmentId }` | Nén cả thư mục bài thành `.zip` và nộp (`collected: true`). |
+| `assignment.give` | `AssignmentArgs { id, title, instructions?, files[{transferId, name, size, sha256}], due?, maxSubmitMB=50 }` | Kiểm SHA-256, kiểm đủ mọi file rồi mới chép vào `C:\QLPM\Bài tập\<tên bài> (<6 ký tự id>)`, hiện cửa sổ bài mới. Nhận lại cùng `id` thì dùng thư mục cũ: file còn nguyên không chép thêm, file HS đã sửa giữ nguyên và bản gốc thêm dưới tên "(2)". Một file sai thì không file nào vào thư mục. |
+| `assignment.collect` | `CollectArgs { assignmentId, report=false }` | Nén cả thư mục bài thành `.zip` và nộp (`collected: true`). Có `report` mà không gửi được bài thì gửi `collect-report`. |
+| `assignment.update` | `AssignmentUpdateArgs { id, due?, closed }` | Đổi hạn và trạng thái nhận bài trên máy HS, chỉ để hiển thị. Chỉ gửi tới máy có khả năng `assign2`. |
 | `quiz.start` | `QuizStartArgs { id, title, questions[{id, text, choices, multiple, points}], mode: exam\|poll, durationMinutes, shuffleQuestions, shuffleChoices, showScore }` | Mở cửa sổ làm bài. **Đề không có đáp án**; đáp án chỉ ở máy GV. |
 | `quiz.stop` | `QuizStopArgs { id }` | Nộp ngay phần đã làm và đóng cửa sổ. |
 | `lesson.open` | `LessonArgs { id, title, package{…}, entry="index.html", fullscreen }` | Giải nén gói, mở bằng WebView2. |
 | `lesson.close` | `LessonCloseArgs { id }` | Đóng cửa sổ bài giảng. |
 
 **Gói mới (không ký):**
-- `submit` (Agent → Console): `{ assignmentId, submissionId, studentName, files[…], collected }`, gửi sau các gói `blob` của bài nộp. Console trả `submit-ack { submissionId, ok, error?, receipt? }`.
+- `submit` (Agent → Console): `{ assignmentId, submissionId, studentName, files[…], collected, skipped=0, workFiles? }`, gửi sau các gói `blob` của bài nộp. `skipped` là số file không đọc được khi thu, `workFiles` là số file mới hoặc khác file GV giao. Console trả `submit-ack { submissionId, ok, error?, receipt? }`.
 - `quiz-answer` (Agent → Console): `{ quizId, studentName, answers: { q1: [1], q2: [0,2] }, final }`. Chỉ số theo thứ tự gốc dù máy HS đã xáo. Gửi mỗi lần HS chọn (`final: false`, lưu tạm) và lần cuối (`final: true`). Console trả `quiz-ack { quizId, ok, score?, maxScore? }` cho lần cuối.
 - `lesson-report` (Agent → Console): `{ lessonId, studentName, data }`, `data` là object JSON ≤ 4 KB, tối đa ~5 lần/giây.
 
@@ -275,8 +276,10 @@ Mọi lệnh vẫn là lệnh ký (mục 4). File đi theo gói `blob` như M3, 
 - Console nhận file vào thư mục tạm của phiên (xóa khi máy rớt), kiểm SHA-256 từng file rồi chuyển vào `C:\QLPM\Bài nộp\<bài>\<máy> - <tên HS> - <yyyyMMdd-HHmmss>\`. Nộp lại tạo thư mục mới, không ghi đè.
 - **Mã kiểm tra** = 12 ký tự hex đầu của SHA-256(id bài + tên và SHA-256 từng file, xếp theo tên), dạng `AB12-CD34-EF56`. HS và GV cùng thấy; khi có tranh cãi "em nộp rồi", hai bên so mã. Audit ghi `assignment.submit` kèm SHA-256 từng file.
 - Danh sách bài, bài nộp và trạng thái nhận bài từng máy lưu ở `%LocalAppData%\QLPM\assignments\<id>.json`, mở lại Console vẫn còn. File kèm chép vào `assignments\files\<id>\` trước khi gửi, nên GV sửa hay xóa file gốc không ảnh hưởng. Xóa bài thì JSON chuyển sang `assignments\deleted\`, bản chép file kèm bị xóa, thư mục bài nộp giữ nguyên.
+- `collect-report` (Agent → Console, không ký, nằm sau bước kiểm máy đã duyệt): `{ assignmentId, error }`. Chỉ gửi khi lệnh thu có `report: true`, vì Console cũ ngắt kết nối khi gặp kiểu lạ. Console bỏ qua nếu máy đó không có yêu cầu thu đang chờ; mã lạ ghi thành `io-error`.
+- **Khả năng `assign2`** trong `hello.caps`: Agent hiểu `assignment.update`. Console gửi lệnh này sau khi đóng, mở lại, đặt hạn, và một lần khi máy vào lại phòng (cho các bài giao trong 24 giờ), để máy vừa mất mạng không giữ trạng thái đóng cũ.
 - **Giao tiếp**: gửi lại `assignment.give` cùng `id` cho máy trực tuyến chưa nhận được hoặc mới vào phòng. Không gửi lại máy đã nhận.
-- **Đóng nhận bài**: Console từ chối bài tự nộp (trả `unknown-assignment` để máy HS bản 0.2.0 hiện đúng câu "giáo viên không còn nhận bài này"), nhưng vẫn nhận bài GV thu nếu đã gửi `assignment.collect` cho máy đó trong 10 phút gần nhất. Bài bật tự đóng thì đóng sau hạn 30 giây, theo giờ máy GV.
+- **Đóng nhận bài**: Console từ chối bài tự nộp bằng mã `assignment-closed` (máy chưa có `assign2` thì nhận `unknown-assignment`, để hiện đúng câu "giáo viên không còn nhận bài này"), nhưng vẫn nhận bài GV thu nếu đã gửi `assignment.collect` cho máy đó trong 10 phút gần nhất. Bài bật tự đóng thì đóng sau hạn 30 giây, theo giờ máy GV.
 - **Hết giờ**: Console gửi `message.show` tới máy đã nhận mà chưa nộp, mỗi hạn một lần, bỏ máy đang thi. Nộp sau hạn được đánh dấu nộp muộn theo giờ máy GV nhận.
 
 **Thi trắc nghiệm:**

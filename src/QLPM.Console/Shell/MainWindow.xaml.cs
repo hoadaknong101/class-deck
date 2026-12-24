@@ -344,8 +344,10 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         {
             var (error, record) = _assignments.Accept(machine, message, paths);
             // Máy HS bản 0.2.0 chưa biết mã "assignment-closed" và sẽ hiện chữ sai; mã này cho ra "giáo viên không còn nhận bài này"
-            return (error == "assignment-closed" ? "unknown-assignment" : error, record?.Receipt);
+            if (error == "assignment-closed" && MachinesWithout([machine], AgentCaps.Assignments2).Count > 0) error = "unknown-assignment";
+            return (error, record?.Receipt);
         };
+        server.CollectReportHandler = _assignmentSender.OnCollectFailed;
         try
         {
             server.Start();
@@ -1279,6 +1281,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         try
         {
             var online = OnlineMachines();
+            await _assignmentSender.SyncMachinesAsync(_settings.RoomId, online);
             if (online.Count == 0) return;
             var exams = _quizzes.All.Where(q => q.StoppedAt is null && !q.InLobby).ToList();
             await _assignmentSender.NotifyDueAsync(_settings.RoomId, online.Where(m => !exams.Any(q =>

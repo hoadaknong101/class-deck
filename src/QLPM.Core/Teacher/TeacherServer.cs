@@ -59,6 +59,9 @@ public sealed class TeacherServer : IAsyncDisposable
     /// </summary>
     public Func<string, Classroom.SubmitMessage, IReadOnlyList<string>, (string? Error, string? Receipt)>? SubmissionHandler { get; set; }
 
+    /// <summary>Máy HS không gửi được bài GV yêu cầu thu, hoặc bài thu gửi tới bị từ chối (<c>rejected</c>, mã do Console đặt).</summary>
+    public Action<string, Classroom.CollectReportMessage, bool>? CollectReportHandler { get; set; }
+
     /// <summary>Ghi câu trả lời bài thi/bình chọn; trả ack để gửi lại máy HS (null: không trả lời, vd. lưu tạm).</summary>
     public Func<string, Classroom.QuizAnswerMessage, Classroom.QuizAckMessage?>? QuizHandler { get; set; }
 
@@ -467,7 +470,7 @@ public sealed class TeacherServer : IAsyncDisposable
             session.LastSeen = _time.GetUtcNow();
             // Máy chưa được duyệt / chưa xác thực: chỉ giữ kết nối, bỏ mọi dữ liệu gửi lên.
             if (message is Classroom.SubmitMessage or Classroom.QuizAnswerMessage or Classroom.LessonReportMessage or BlobChunkMessage
-                    or Classroom.ExamEventMessage or Classroom.QuizJoinMessage
+                    or Classroom.ExamEventMessage or Classroom.QuizJoinMessage or Classroom.CollectReportMessage
                 && !IsAuthorized(session))
             {
                 if (message is Classroom.SubmitMessage s)
@@ -517,6 +520,9 @@ public sealed class TeacherServer : IAsyncDisposable
                     break;
                 case Classroom.SubmitMessage submit:
                     _ = Task.Run(() => HandleSubmitAsync(session, submit), CancellationToken.None);
+                    break;
+                case Classroom.CollectReportMessage report:
+                    CollectReportHandler?.Invoke(session.MachineName, report, false);
                     break;
                 case PresentFeedbackMessage fb:
                     PresentFeedback?.Invoke(session.MachineName, fb);
@@ -586,6 +592,7 @@ public sealed class TeacherServer : IAsyncDisposable
         });
         if (error is null) _log.LogInformation("{Machine}: nhận bài nộp của {Student} ({Count} file), mã {Receipt}.", session.MachineName, submit.StudentName, submit.Files!.Count, receipt);
         else _log.LogWarning("{Machine}: từ chối bài nộp: {Error}", session.MachineName, error);
+        if (error is not null && submit.Collected) CollectReportHandler?.Invoke(session.MachineName, new Classroom.CollectReportMessage(submit.AssignmentId, error), true);
         try { await session.Connection.SendAsync(new Classroom.SubmitAckMessage(submit.SubmissionId, error is null, error, receipt), CancellationToken.None).ConfigureAwait(false); }
         catch (Exception ex) when (ex is IOException or ObjectDisposedException) { }
     }

@@ -117,7 +117,7 @@ Chữ `Nộp muộn 7 phút` dùng `TagWarnTextBrush`, `Chưa nộp, quá hạn`
 
 Từ đợt C, dòng theo máy có hai em ghi `Ng. Văn A, Trần Thị B (muộn)`. Dòng theo học sinh có cột `STT`, `Học sinh`, `Máy`, rồi các cột như trên. Bài nộp chung thêm ` · chung với <tên>` ở cột Máy.
 
-Từ đợt B, dòng GV thu có `WorkFiles = 0` thêm ` · chưa có file mới hoặc bị sửa`. `Skipped > 0` thì thêm ` · bỏ <n> file không đọc được`.
+Từ đợt B, chữ trạng thái của dòng GV thu có `WorkFiles = 0` thêm ` · chưa có file mới hoặc bị sửa`. `Skipped > 0` thì thêm ` · bỏ <n> file không đọc được`.
 
 **Menu chuột phải của dòng:** `Mở thư mục bài nộp`, `Các lần nộp…`, `Thu bài`, `Nhắc nộp bài`, từ đợt C thêm `Gán cho học sinh…`.
 

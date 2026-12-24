@@ -57,7 +57,7 @@ public static class AssignmentStatus
         if (last is not null)
         {
             string suffix = attempts > 1 ? $" (lần {attempts})" : "";
-            if (last.Collected) return (Collected, "GV thu" + suffix, AssignmentGroups.Submitted);
+            if (last.Collected) return (Collected, "GV thu" + suffix + CollectNote(last), AssignmentGroups.Submitted);
             if (LateBy(record, last) is { } late) return (Late, $"Nộp muộn {LateText(late)}{suffix}", AssignmentGroups.Submitted | AssignmentGroups.Late);
             return (Submitted, "Đã nộp" + suffix, AssignmentGroups.Submitted);
         }
@@ -70,6 +70,10 @@ public static class AssignmentStatus
             _ => (NotSubmitted, "Chưa nộp", AssignmentGroups.NotSubmitted),
         };
     }
+
+    /// <summary>Điều GV cần biết về bài thu: em chưa làm gì, hoặc có file không lấy được.</summary>
+    private static string CollectNote(SubmissionRecord s) =>
+        (s.WorkFiles == 0 ? " · chưa có file mới hoặc bị sửa" : "") + (s.Skipped > 0 ? $" · bỏ {s.Skipped} file không đọc được" : "");
 
     /// <summary>Muộn bao lâu so với hạn hiện hành. Null là không muộn; bài GV thu không tính muộn.</summary>
     public static TimeSpan? LateBy(AssignmentRecord record, SubmissionRecord submission) =>
@@ -96,12 +100,22 @@ public static class AssignmentStatus
         record.Recipient(machine) is { } r && DeliveryStates.HasAssignment(r.Delivery)
         && !record.Submissions.Any(s => string.Equals(s.Machine, machine, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>GV đã yêu cầu thu, bài chưa về và chưa báo lỗi.</summary>
+    public static bool IsCollecting(AssignmentRecord record, string machine) =>
+        record.Recipient(machine) is { CollectRequestedAt: { } asked, CollectError: null }
+        && !record.Submissions.Any(s => s.ReceivedAt >= asked && string.Equals(s.Machine, machine, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>Máy đang giữ bài, đã nộp hay chưa.</summary>
     public static bool HasAssignment(AssignmentRecord record, string machine) =>
         record.Recipient(machine) is { } r && DeliveryStates.HasAssignment(r.Delivery);
 
     /// <summary>Mã lỗi giao, thu thành chữ cho GV (specs/001-giao-bai/contracts/giao-thuc.md mục 7).</summary>
-    public static string ErrorText(string? code, int maxSubmitMB) => code switch
+    public static string ErrorText(string? code, int maxSubmitMB) => KnownError(code, maxSubmitMB) ?? $"lỗi không rõ ({code ?? "không có mã"})";
+
+    /// <summary>Mã nằm trong bảng. Mã lạ do máy HS gửi lên thì không đưa thẳng ra màn hình GV.</summary>
+    public static bool IsKnownError(string? code) => KnownError(code, 0) is not null;
+
+    private static string? KnownError(string? code, int maxSubmitMB) => code switch
     {
         "offline" => "máy không kết nối",
         "not-approved" => "máy chưa được duyệt",
@@ -116,8 +130,9 @@ public static class AssignmentStatus
         "too-large" => $"thư mục bài vượt {maxSubmitMB} MB",
         "empty-folder" => "chưa có file nào trong thư mục bài",
         "no-folder" => "không còn thư mục bài",
+        "assignment-closed" => "bài đã đóng nhận",
         "unknown-command" => "máy học sinh cần cài bản mới",
-        _ => $"lỗi không rõ ({code ?? "không có mã"})",
+        _ => null,
     };
 
     public static int SubmittedCount(AssignmentRecord record) =>

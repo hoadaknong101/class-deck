@@ -14,7 +14,7 @@
                        Style="{StaticResource HintText}" Margin="0,4,0,0"/>
 
             <TextBlock Text="Bài" Style="{StaticResource FieldLabel}"/>
-            <ComboBox x:Name="AssignmentBox" DisplayMemberPath="Label" AutomationProperties.Name="Bài"/>
+            <ComboBox x:Name="AssignmentBox" DisplayMemberPath="Label" SelectionChanged="Assignment_Changed" AutomationProperties.Name="Bài"/>
 
             <TextBlock Text="Họ tên (và lớp)" Style="{StaticResource FieldLabel}"/>
             <ui:TextBox x:Name="NameBox" PlaceholderText="Ví dụ: Nguyễn Văn A - 10A1" MaxLength="100" AutomationProperties.Name="Họ tên"/>

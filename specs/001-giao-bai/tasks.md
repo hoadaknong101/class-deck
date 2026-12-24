@@ -94,25 +94,26 @@
 
 # Đợt B. Máy học sinh
 
-- [ ] **T030** **Test** đầu-cuối: hai bài cùng tên khác `id` nằm ở hai thư mục, thu bài sau không có file của bài trước. (FR-070, SC-006)
-- [ ] **T031** **Test** đầu-cuối: giao lại cùng `id` khi HS đã sửa một file: file sửa còn nguyên, bản gốc thêm dưới tên "(2)", file chưa sửa không nhân đôi. Một file sai SHA-256 thì không file nào vào thư mục. (FR-071)
-- [ ] **T032** Sửa `GiveAssignment` trong `AgentClient.Classroom.cs`. (FR-070, FR-071)
+- [x] **T030** **Test** đầu-cuối: hai bài cùng tên khác `id` nằm ở hai thư mục, thu bài sau không có file của bài trước. (FR-070, SC-006)
+- [x] **T031** **Test** đầu-cuối: giao lại cùng `id` khi HS đã sửa một file: file sửa còn nguyên, bản gốc thêm dưới tên "(2)", file chưa sửa không nhân đôi. Một file sai SHA-256 thì không file nào vào thư mục. (FR-071)
+- [x] **T032** Sửa `GiveAssignment` trong `AgentClient.Classroom.cs`. (FR-070, FR-071)
   - Thư mục: `SafeFolderName(Title) + " (" + Id[..6] + ")"`. `Id` ngắn hơn 6 ký tự thì dùng cả `Id`.
   - Đã có bài cùng `id` thì dùng thư mục đã lưu, kể cả thư mục kiểu cũ, và giữ các trường trạng thái đã nộp.
   - Kiểm hết file rồi mới chuyển. Lỗi thì xóa mọi file tạm của lệnh.
-- [ ] **T033** Thêm `AgentCaps.Assignments2`, `CommandTypes.AssignmentUpdate`, `AssignmentUpdateArgs`, `CollectReportMessage`, trường mới của `CollectArgs`, `SubmitMessage`. (FR-072, FR-073, FR-075, FR-077)
+- [x] **T033** Thêm `AgentCaps.Assignments2`, `CommandTypes.AssignmentUpdate`, `AssignmentUpdateArgs`, `CollectReportMessage`, trường mới của `CollectArgs`, `SubmitMessage`. (FR-072, FR-073, FR-075, FR-077)
   - Hàm `Caps()` trong `AgentClient.cs` có hai nhánh, thêm mã mới vào cả hai.
-- [ ] **T034** **Test** tuần tự hóa: JSON của bản 0.2.0 đọc được ở kiểu mới; JSON mới có trường lạ đọc được ở kiểu cũ (khai báo bản sao kiểu cũ trong test). (FR-077)
-- [ ] **T035** **Test** đầu-cuối thu lỗi: quá dung lượng, thư mục rỗng, thư mục bị xóa. Có `Report` thì đúng một `collect-report`. Không có cờ thì không gửi. (FR-072)
-- [ ] **T036** Sửa `Collect` và `ZipFolder`: đếm `Skipped`, `WorkFiles`, báo lỗi. (FR-072, FR-073)
-- [ ] **T037** `TeacherServer`: nhận `collect-report` sau `IsAuthorized`, thêm `CollectReportHandler`, ghi `assignment.collect-failed` vào nhật ký. Khi `submit` có `Collected` bị từ chối thì ghi `SetCollectError`. (FR-072)
+- [x] **T034** **Test** tuần tự hóa: JSON của bản 0.2.0 đọc được ở kiểu mới; JSON mới có trường lạ đọc được ở kiểu cũ (khai báo bản sao kiểu cũ trong test). (FR-077)
+- [x] **T035** **Test** đầu-cuối thu lỗi: quá dung lượng, thư mục rỗng, thư mục bị xóa. Có `Report` thì đúng một `collect-report`. Không có cờ thì không gửi. (FR-072)
+- [x] **T036** Sửa `Collect` và `ZipFolder`: đếm `Skipped`, `WorkFiles`, báo lỗi. (FR-072, FR-073)
+- [x] **T037** `TeacherServer`: nhận `collect-report` sau `IsAuthorized`, thêm `CollectReportHandler`, ghi `assignment.collect-failed` vào nhật ký. Khi `submit` có `Collected` bị từ chối thì ghi `SetCollectError`. (FR-072)
   - Ca test: máy chưa duyệt gửi `collect-report` thì bị bỏ; mã lạ thành `io-error`.
-- [ ] **T038** Agent lưu `LastReceipt`, `LastSubmittedAt`, `Closed`. `StudentHomeWindow` bỏ `_receipts`. (FR-074)
+- [x] **T038** Agent lưu `LastReceipt`, `LastSubmittedAt`, `Closed`. `StudentHomeWindow` bỏ `_receipts`. (FR-074)
   - Ca test: nộp, dựng lại `AgentClient`, vẫn thấy mã.
-- [ ] **T039** Lệnh `assignment.update` ở Agent, `PushUpdateAsync` ở dispatcher, gọi sau Đóng, Mở lại, Đặt hạn. (FR-075)
-- [ ] **T040** `SubmitWindow`, `StudentHomeWindow`, `SubmitErrors`, `AgentTray.OpenSubmit` theo `contracts/giao-dien.md` mục 7. (FR-074 đến FR-076)
-- [ ] **T041** Console: hiện `WorkFiles`, `Skipped`. `SubmissionHandler` chỉ đổi mã `assignment-closed` cho máy thiếu `assign2`. Có máy nhận thiếu `assign2` thì hiện dòng `<n> máy chạy bản Học sinh cũ: bài trùng tên có thể lẫn thư mục. Cài bản mới cho các máy này.` (FR-073, FR-077)
+- [x] **T039** Lệnh `assignment.update` ở Agent, `PushUpdateAsync` ở dispatcher, gọi sau Đóng, Mở lại, Đặt hạn. (FR-075)
+- [x] **T040** `SubmitWindow`, `StudentHomeWindow`, `SubmitErrors`, `AgentTray.OpenSubmit` theo `contracts/giao-dien.md` mục 7. (FR-074 đến FR-076)
+- [x] **T041** Console: hiện `WorkFiles`, `Skipped`. `SubmissionHandler` chỉ đổi mã `assignment-closed` cho máy thiếu `assign2`. Có máy nhận thiếu `assign2` thì hiện dòng `<n> máy chạy bản Học sinh cũ: bài trùng tên có thể lẫn thư mục. Cài bản mới cho các máy này.` (FR-073, FR-077)
 - [ ] **T042** Cập nhật `docs/protocol.md`, `README.md`. Tăng phiên bản trong `Directory.Build.props` nếu Andy đồng ý.
+  - Tài liệu đã cập nhật. Phiên bản chưa tăng, chờ Andy.
 - [ ] **T043** Test trên Windows, `quickstart.md` K1 đến K10, gồm Console mới với Agent 0.2.0 và Console 0.2.0 với Agent mới. Mở PR.
 
 **Điểm dừng B:** SC-004, SC-006 đạt. Bảng tương thích đã thử đủ.

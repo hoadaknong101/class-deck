@@ -70,6 +70,8 @@ public sealed class AssignmentDispatcher(AssignmentBook book, Func<TeacherServer
                 try { book.SetDelivery(id, machine, error is null ? DeliveryStates.Delivered : DeliveryStates.Failed, error); }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { log.LogError("Không ghi được kết quả giao bài của {Machine}: {Error}", machine, ex.Message); }
                 _sending.TryRemove(machine, out _);
+                // GV đổi hạn hoặc đóng trong lúc máy này đang nhận: lệnh cập nhật đã bỏ qua nó
+                if (error is null && book.Get(id) is { } latest && (latest.Args.Due != record.Args.Due || latest.IsClosed(DateTimeOffset.UtcNow))) _ = PushUpdateAsync(id, [machine]);
                 MachineReport?.Invoke(machine, error is null ? $"Đã giao \"{record.Args.Title}\" {DateTime.Now:HH:mm}"
                     : $"Giao \"{record.Args.Title}\": lỗi, {AssignmentStatus.ErrorText(error, record.Args.MaxSubmitMB)}");
                 if (error is not null) log.LogWarning("{Machine}: giao bài lỗi: {Error}", machine, error);
@@ -115,7 +117,7 @@ public sealed class AssignmentDispatcher(AssignmentBook book, Func<TeacherServer
         if (machines.Count == 0 || book.Get(id) is not { } record) return;
         audit.Append("assignment.collect", new { id, machines });
         book.MarkCollect(id, machines); // trước khi gửi: bài đã đóng chỉ nhận bài thu khi có dấu này
-        var results = await SendAsync(machines, CommandTypes.AssignmentCollect, CommandArgs.ToElement(new CollectArgs(id))).ConfigureAwait(false);
+        var results = await SendAsync(machines, CommandTypes.AssignmentCollect, CommandArgs.ToElement(new CollectArgs(id, Report: true))).ConfigureAwait(false);
         foreach (var (machine, error) in results.Where(r => r.Error is not null))
         {
             book.SetCollectError(id, machine, error!);
@@ -123,6 +125,55 @@ public sealed class AssignmentDispatcher(AssignmentBook book, Func<TeacherServer
             log.LogWarning("{Machine}: thu bài lỗi: {Error}", machine, error);
         }
         log.LogInformation("Thu bài \"{Title}\": đã yêu cầu {Count} máy.", record.Args.Title, results.Count(r => r.Error is null));
+    }
+
+    /// <summary>
+    /// Bài thu không về được. <paramref name="rejected"/>: Console từ chối, mã là của mình; nếu không thì mã do máy HS gửi nên phải kiểm.
+    /// Bỏ qua khi máy đó không có yêu cầu thu nào đang chờ.
+    /// </summary>
+    public void OnCollectFailed(string machine, CollectReportMessage report, bool rejected)
+    {
+        if (report.AssignmentId is null || book.Get(report.AssignmentId) is not { } record || !AssignmentStatus.IsCollecting(record, machine)) return;
+        string error = rejected || AssignmentStatus.IsKnownError(report.Error) ? report.Error : "io-error";
+        try { book.SetCollectError(report.AssignmentId, machine, error); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { log.LogError("Không ghi được lỗi thu bài của {Machine}: {Error}", machine, ex.Message); }
+        audit.Append("assignment.collect-failed", new { id = report.AssignmentId, machine, error });
+        MachineReport?.Invoke(machine, "Thu bài: lỗi, " + AssignmentStatus.ErrorText(error, record.Args.MaxSubmitMB));
+        log.LogWarning("{Machine}: thu bài lỗi: {Error}", machine, error);
+    }
+
+    /// <summary>
+    /// Báo hạn hiện hành và trạng thái nhận bài cho máy đang giữ bài (bản có assign2). Lỗi chỉ ghi log: máy lỡ lần này sẽ được báo lại khi kết nối lại.
+    /// </summary>
+    public async Task PushUpdateAsync(string id, IReadOnlyCollection<string>? only = null)
+    {
+        if (server() is not { } srv || book.Get(id) is not { } record) return;
+        var targets = srv.Students.Where(s => s.Online && s.Supports(AgentCaps.Assignments2) && AssignmentStatus.HasAssignment(record, s.MachineName)
+            && only?.Contains(s.MachineName, StringComparer.OrdinalIgnoreCase) != false).Select(s => s.MachineName).ToList();
+        if (targets.Count == 0) return;
+        try
+        {
+            var results = await SendAsync(targets, CommandTypes.AssignmentUpdate,
+                CommandArgs.ToElement(new AssignmentUpdateArgs(id, record.Args.Due, record.IsClosed(DateTimeOffset.UtcNow)))).ConfigureAwait(false);
+            foreach (var (machine, error) in results.Where(r => r.Error is not null)) log.LogWarning("{Machine}: không báo được hạn mới: {Error}", machine, error);
+        }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException) { log.LogWarning("Không báo được hạn mới: {Error}", ex.Message); }
+    }
+
+    private HashSet<string> _seen = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Máy vừa vào phòng: báo lại hạn và trạng thái của các bài máy đó còn giữ. Không có bước này thì máy mất mạng đúng lúc GV mở lại nhận bài sẽ khóa nút nộp mãi.
+    /// Gọi định kỳ với danh sách máy trực tuyến; mỗi lần vào phòng chỉ gửi một lần.
+    /// </summary>
+    public async Task SyncMachinesAsync(string roomId, IReadOnlyList<string> online)
+    {
+        var now = online.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var joined = now.Where(m => !_seen.Contains(m)).ToList();
+        _seen = now;
+        if (joined.Count == 0) return;
+        foreach (var record in book.All.Where(r => AssignmentBook.InRoom(r, roomId) && DateTimeOffset.UtcNow - r.GivenAt <= Agent.AgentClient.AssignmentKeep))
+            if (joined.Any(m => AssignmentStatus.HasAssignment(record, m))) await PushUpdateAsync(record.Args.Id, joined).ConfigureAwait(false);
     }
 
     /// <summary>Gửi tin nhắn nhắc nộp bài. Trả số máy nhận được.</summary>
@@ -157,6 +208,7 @@ public sealed class AssignmentDispatcher(AssignmentBook book, Func<TeacherServer
     {
         string? error = book.SetDue(id, due);
         if (error is null) audit.Append("assignment.due", new { id, due });
+        if (error is null) _ = PushUpdateAsync(id);
         return error;
     }
 
@@ -172,6 +224,7 @@ public sealed class AssignmentDispatcher(AssignmentBook book, Func<TeacherServer
     private string? Change(string id, string? error, string action)
     {
         if (error is null) audit.Append(action, new { id, title = book.Get(id)?.Args.Title });
+        if (error is null) _ = PushUpdateAsync(id);
         return error;
     }
 

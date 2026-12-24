@@ -21,7 +21,6 @@ internal partial class StudentHomeWindow : Wpf.Ui.Controls.FluentWindow
     private readonly ObservableCollection<AssignmentRow> _assignments = [];
     private readonly ObservableCollection<MessageRow> _messages = [];
     private int _unread;
-    private readonly Dictionary<string, string> _receipts = new(StringComparer.Ordinal);
     private bool _exiting;
 
     public StudentHomeWindow(AgentClient client, string room, Action<ReceivedAssignment?> openSubmit)
@@ -89,31 +88,29 @@ internal partial class StudentHomeWindow : Wpf.Ui.Controls.FluentWindow
         _assignments.Clear();
         foreach (var a in _client.Assignments)
         {
-            _assignments.Add(new AssignmentRow(a,
-                a.ReceivedAt.ToLocalTime().ToString("HH:mm dd/MM"),
-                a.Args.Due is { } due ? due.ToLocalTime().ToString("HH:mm dd/MM") : "không hạn",
-                _receipts.TryGetValue(a.Args.Id, out var r) ? "✔ " + r : "chưa nộp"));
+            _assignments.Add(Row(a));
         }
         AssignmentGrid.SelectedItem = _assignments.FirstOrDefault(r => r.Assignment.Args.Id == selected);
     }
 
+    private static AssignmentRow Row(ReceivedAssignment a) => new(a, a.ReceivedAt.ToLocalTime().ToString("HH:mm dd/MM"),
+        a.Args.Due is { } due ? due.ToLocalTime().ToString("HH:mm dd/MM") : "không hạn",
+        a.LastReceipt is { } receipt ? "✔ " + receipt : a.Closed ? "đã đóng" : "chưa nộp");
+
+    /// <summary>Hạn trong hôm nay chỉ ghi giờ.</summary>
+    internal static string DueText(DateTimeOffset due) => due.ToLocalTime() is var t && t.Date == DateTime.Today ? t.ToString("HH:mm") : t.ToString("HH:mm dd/MM");
+
 #if DEBUG
     /// <summary>Chỉ bản Debug (--demo-ui): hiện bài mẫu và trạng thái đã kết nối để chụp màn hình.</summary>
-    internal void ShowDemo(IEnumerable<(ReceivedAssignment Assignment, string? Receipt)> items)
+    internal void ShowDemo(IEnumerable<ReceivedAssignment> items)
     {
         _assignments.Clear();
-        foreach (var (a, receipt) in items)
-            _assignments.Add(new AssignmentRow(a, a.ReceivedAt.ToLocalTime().ToString("HH:mm dd/MM"),
-                a.Args.Due is { } due ? due.ToLocalTime().ToString("HH:mm dd/MM") : "không hạn", receipt is null ? "chưa nộp" : "✔ " + receipt));
+        foreach (var a in items) _assignments.Add(Row(a));
         UpdateState(AgentState.Connected);
     }
 #endif
 
-    internal void OnSubmitted(SubmitOutcome outcome)
-    {
-        if (outcome.Ok && outcome.Receipt is not null) _receipts[outcome.Assignment.Args.Id] = outcome.Receipt;
-        RefreshAssignments();
-    }
+    internal void OnSubmitted(SubmitOutcome outcome) => RefreshAssignments();
 
     internal void AddMessage(MessageArgs message)
     {

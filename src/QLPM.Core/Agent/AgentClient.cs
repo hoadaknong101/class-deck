@@ -516,6 +516,7 @@ public sealed partial class AgentClient
                     CommandTypes.PresentStop => StopPresentation(body),
                     CommandTypes.AssignmentGive => GiveAssignment(body),
                     CommandTypes.AssignmentCollect => Collect(body),
+                    CommandTypes.AssignmentUpdate => UpdateAssignment(body),
                     CommandTypes.QuizStart => StartQuiz(body, message.Command),
                     CommandTypes.QuizStop => StopQuiz(body, message.Command),
                     CommandTypes.QuizLobby => OpenQuizLobby(body),
@@ -784,7 +785,9 @@ public sealed partial class AgentClient
         catch (Exception) { return false; }
     });
 
-    private IReadOnlyList<string> Caps() => _options.Caps ?? (CanDecodeH264.Value ? [AgentCaps.H264, AgentCaps.Multicast, AgentCaps.RichQuiz, AgentCaps.QuizLobby] : [AgentCaps.RichQuiz, AgentCaps.QuizLobby]);
+    private IReadOnlyList<string> Caps() => _options.Caps ?? (CanDecodeH264.Value
+        ? [AgentCaps.H264, AgentCaps.Multicast, AgentCaps.RichQuiz, AgentCaps.QuizLobby, AgentCaps.Assignments2]
+        : [AgentCaps.RichQuiz, AgentCaps.QuizLobby, AgentCaps.Assignments2]);
 
     private IPAddress? _localAddress;
     private Media.VideoViewer? _viewer;

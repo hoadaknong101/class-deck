@@ -38,6 +38,8 @@ public partial class AssignmentsPage : HostedPage
         string DefaultTitle { get; }
         /// <summary>Máy vào, ra, đổi máy đang chọn, mở hoặc dừng phòng.</summary>
         event Action? MachinesChanged;
+        /// <summary>Các máy trực tuyến trong danh sách chưa có khả năng này (bản Học sinh cũ).</summary>
+        IReadOnlyList<string> MachinesWithout(IEnumerable<string> machines, string cap);
     }
 
     private const double NarrowWidth = 900;
@@ -204,6 +206,9 @@ public partial class AssignmentsPage : HostedPage
         StatLate.Content = $"Nộp muộn {c.Late}";
         StatMissing.Content = $"Chưa nộp {c.NotSubmitted}";
         StatError.Content = $"Có lỗi {c.Error}";
+        int oldAgents = inRoom ? _host.MachinesWithout(rows.Select(r => r.Machine).Where(online.Contains), AgentCaps.Assignments2).Count : 0;
+        OldAgentText.Visibility = oldAgents > 0 ? Visibility.Visible : Visibility.Collapsed;
+        OldAgentText.Text = $"{oldAgents} máy chạy bản Học sinh cũ: bài trùng tên có thể lẫn thư mục. Cài bản mới cho các máy này.";
         RefreshActions(record, online, now);
     }
 
@@ -505,9 +510,10 @@ public partial class AssignmentsPage : HostedPage
     {
         if (Current is not { } record) return;
         var form = new FormDialog(OwnerWindow, "Đặt lại hạn nộp", "Lưu", 560);
-        form.AddText("Máy học sinh vẫn hiện hạn cũ. Anh/chị nhắn cho các em biết hạn mới.", hint: true);
-        var editor = new DueEditor { Margin = new Thickness(0, 12, 0, 0) };
-        if (record.Args.Due is { } old && old > DateTimeOffset.UtcNow && old.ToLocalTime().Date == DateTime.Today) editor.Show(old);
+        int old = _host.MachinesWithout(Online(record).Where(m => AssignmentStatus.HasAssignment(record, m)), AgentCaps.Assignments2).Count;
+        if (old > 0) form.AddText($"{old} máy chạy bản Học sinh cũ nên vẫn hiện hạn cũ. Anh/chị nhắn cho các em ở máy đó biết.", hint: true);
+        var editor = new DueEditor { Margin = new Thickness(0, old > 0 ? 12 : 0, 0, 0) };
+        if (record.Args.Due is { } current && current > DateTimeOffset.UtcNow && current.ToLocalTime().Date == DateTime.Today) editor.Show(current);
         form.AddElement(editor);
         DateTimeOffset? due = null;
         form.Validate = () =>

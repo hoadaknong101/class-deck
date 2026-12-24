@@ -156,6 +156,7 @@
                             </ui:Button>
                         </WrapPanel>
                         <TextBlock x:Name="NoteText" Style="{StaticResource HintText}" Margin="0,2,0,8" AutomationProperties.LiveSetting="Polite"/>
+                        <TextBlock x:Name="OldAgentText" Visibility="Collapsed" Style="{StaticResource HintText}" Foreground="{DynamicResource TagWarnTextBrush}" Margin="0,0,0,8"/>
                     </StackPanel>
                     <Grid>
                         <DataGrid x:Name="Grid" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False" SelectionMode="Extended"

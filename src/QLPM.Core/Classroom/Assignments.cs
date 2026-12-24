@@ -74,13 +74,22 @@ public sealed record AssignmentArgs(
     public long MaxSubmitBytes => (long)MaxSubmitMB << 20;
 }
 
-/// <summary>assignment.collect: GV thu bài: máy HS tự nén thư mục bài làm và nộp.</summary>
-public sealed record CollectArgs(string AssignmentId);
+/// <summary>assignment.collect: GV thu bài: máy HS tự nén thư mục bài làm và nộp. <see cref="Report"/>: thu lỗi thì gửi <see cref="CollectReportMessage"/>.</summary>
+public sealed record CollectArgs(string AssignmentId, bool Report = false);
+
+/// <summary>assignment.update: hạn hiện hành và trạng thái nhận bài, chỉ để máy HS hiển thị. Máy GV luôn là nơi quyết có nhận bài hay không.</summary>
+public sealed record AssignmentUpdateArgs(string Id, DateTimeOffset? Due, bool Closed);
+
+/// <summary>Agent → Console: không gửi được bài GV yêu cầu thu. Chỉ gửi khi lệnh thu có <see cref="CollectArgs.Report"/>.</summary>
+public sealed record CollectReportMessage(string AssignmentId, string Error) : Message;
 
 /// <summary>
 /// Agent → Console sau các gói blob của bài nộp. <see cref="Collected"/>: do GV thu, không phải HS tự bấm nộp.
 /// </summary>
-public sealed record SubmitMessage(string AssignmentId, string SubmissionId, string StudentName, List<AssignmentFile> Files, bool Collected = false) : Message;
+/// <param name="Skipped">Số file không đọc được khi thu.</param>
+/// <param name="WorkFiles">Số file mới hoặc đã sửa so với file GV giao. Null là không biết.</param>
+public sealed record SubmitMessage(string AssignmentId, string SubmissionId, string StudentName, List<AssignmentFile> Files, bool Collected = false,
+    int Skipped = 0, int? WorkFiles = null) : Message;
 
 /// <summary>Console → Agent: đã nhận (kèm mã kiểm tra) hoặc lỗi.</summary>
 public sealed record SubmitAckMessage(string SubmissionId, bool Ok, string? Error = null, string? Receipt = null) : Message;
@@ -111,7 +120,9 @@ public sealed record SubmissionRecord(
     List<string> Files,
     long TotalBytes,
     string Receipt,
-    bool Collected);
+    bool Collected,
+    int Skipped = 0,
+    int? WorkFiles = null);
 
 /// <summary>Kết quả gửi bài tới một máy.</summary>
 public static class DeliveryStates
@@ -188,6 +199,9 @@ public sealed class AssignmentBook
     public static readonly TimeSpan CollectWindow = TimeSpan.FromMinutes(10);
     /// <summary>Console mở lại sau hạn quá khoảng này thì không báo hết giờ bù.</summary>
     public static readonly TimeSpan DueNoticeWindow = TimeSpan.FromMinutes(2);
+
+    /// <summary>Chặn số đếm máy HS gửi lên.</summary>
+    private const int MaxCount = 100_000;
 
     private readonly string _stateDir;
     private readonly string _submissionsRoot;
@@ -469,7 +483,8 @@ public sealed class AssignmentBook
 
             submission = new SubmissionRecord(message.SubmissionId, machine, (message.StudentName ?? "").Trim(), now, folder,
                 message.Files.Select(f => f.Name).ToList(), message.Files.Sum(f => f.Size),
-                Receipt.Compute(message.AssignmentId, message.Files), message.Collected);
+                Receipt.Compute(message.AssignmentId, message.Files), message.Collected,
+                Math.Clamp(message.Skipped, 0, MaxCount), message.WorkFiles is { } work ? Math.Clamp(work, 0, MaxCount) : null);
             lock (_lock)
             {
                 if (!_records.TryGetValue(message.AssignmentId, out var current)) saved = null!; // GV vừa xóa bài

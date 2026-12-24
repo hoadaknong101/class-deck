@@ -336,7 +336,7 @@ Cột Đợt: A và E chỉ cập nhật Console. B, C, D cần cài lại máy 
 | FR-072 | Thu bài lỗi trên máy HS PHẢI báo về GV kèm lý do. | B |
 | FR-073 | Bài GV thu PHẢI kèm số file không đọc được và số file mới hoặc bị sửa so với file GV giao. | B |
 | FR-074 | Trạng thái đã nộp và mã kiểm tra trên máy HS PHẢI còn sau khi Agent khởi động lại. | B |
-| FR-075 | Đóng, mở lại, gia hạn PHẢI được gửi tới máy HS đang kết nối. Máy không kết nối lúc đó thì có thể hiện hạn cũ, còn việc nhận bài luôn do máy GV quyết. | B |
+| FR-075 | Đóng, mở lại, gia hạn PHẢI được gửi tới máy HS đang kết nối. Máy không kết nối lúc đó thì được gửi khi vào lại phòng. Việc nhận bài luôn do máy GV quyết. | B |
 | FR-076 | Bấm Nộp bài ở bài nào thì cửa sổ Nộp bài PHẢI chuyển sang bài đó, kể cả khi đang mở. | B |
 | FR-077 | Console mới PHẢI làm việc được với Agent 0.2.0 và ngược lại, theo bảng tương thích ở `contracts/giao-thuc.md`. | B |
 

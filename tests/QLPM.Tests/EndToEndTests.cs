@@ -375,6 +375,189 @@ public class EndToEndTests : IAsyncLifetime
     }
 
     /// <summary>Giao từ bản chép, máy vắng mặt thành lỗi riêng, giao tiếp chỉ gửi cho máy còn thiếu (001 FR-019 đến FR-023).</summary>
+    // ───────────── Giao bài đợt B: phía máy học sinh ─────────────
+
+    private (QLPM.Core.Classroom.AssignmentBook Book, AssignmentDispatcher Dispatcher) OpenBook()
+    {
+        var book = new QLPM.Core.Classroom.AssignmentBook(_dir.File("gv-state"), _dir.File("gv-bai-nop"));
+        var dispatcher = new AssignmentDispatcher(book, () => _server, _audit, Log.Null);
+        _server.SubmissionHandler = (machine, msg, paths) => { var (error, record) = book.Accept(machine, msg, paths); return (error, record?.Receipt); };
+        _server.CollectReportHandler = dispatcher.OnCollectFailed;
+        return (book, dispatcher);
+    }
+
+    /// <summary>Tạo bài có file kèm (tên, nội dung) trong sổ, chưa giao.</summary>
+    private string AddAssignment(QLPM.Core.Classroom.AssignmentBook book, string title, string[] machines, params (string Name, string Text)[] files)
+    {
+        string id = StreamIds.New();
+        var sources = files.Select(f => { string p = _dir.File(StreamIds.New()); File.WriteAllText(p, f.Text); return (p, f.Name); }).ToList();
+        var copies = book.SaveFiles(id, sources);
+        book.Add(new QLPM.Core.Classroom.AssignmentArgs(id, title, null, copies.Select((p, i) => new QLPM.Core.Classroom.AssignmentFile(StreamIds.New(), files[i].Name,
+            new FileInfo(p).Length, QLPM.Core.Admin.DeployArgs.HashFile(p))).ToList(), DateTimeOffset.UtcNow.AddHours(1), 1), machines, roomId: Room);
+        return id;
+    }
+
+    private Task Connected(int count = 1) => Wait.UntilAsync(() => _server.Students.Count(s => s.Online) == count, TimeSpan.FromSeconds(10), $"{count} máy kết nối");
+
+    /// <summary>Gửi thẳng lệnh giao, bỏ qua luật "máy đã nhận thì không gửi lại" của dispatcher.</summary>
+    private async Task<CommandResultMessage> GiveRaw(QLPM.Core.Classroom.AssignmentBook book, string id, bool breakLast = false)
+    {
+        var record = book.Get(id)!;
+        var paths = book.FilePaths(record)!;
+        var files = record.Args.Files.Select(f => f with { TransferId = StreamIds.New() }).ToList();
+        for (int i = 0; i < files.Count; i++) Assert.True(await _server.SendFileAsync("PC01", files[i].TransferId, paths[i]));
+        if (breakLast) files[^1] = files[^1] with { Sha256 = new string('0', 64) };
+        return await _server.SendCommandAsync("PC01", CommandTypes.AssignmentGive, CommandArgs.ToElement(record.Args with { Files = files }));
+    }
+
+    [Fact]
+    public async Task Same_Title_Gets_Separate_Folders_And_Collect_Does_Not_Mix()
+    {
+        var (book, dispatcher) = OpenBook();
+        var agent = StartAgent(Config());
+        await Connected();
+        string first = AddAssignment(book, "Bài 1", ["PC01"], ("de.txt", "đề 1")), second = AddAssignment(book, "Bài 1", ["PC01"], ("de.txt", "đề 2"));
+        await dispatcher.GiveAsync(first, ["PC01"], resend: false);
+        await dispatcher.GiveAsync(second, ["PC01"], resend: false);
+        string a = agent.Assignments.Single(x => x.Args.Id == first).Folder, b = agent.Assignments.Single(x => x.Args.Id == second).Folder;
+        Assert.NotEqual(a, b);
+        Assert.EndsWith($"({second[..6]})", b);
+        File.WriteAllText(Path.Combine(a, "bai-lam-1.txt"), "bài làm 1");
+        File.WriteAllText(Path.Combine(b, "bai-lam-2.txt"), "bài làm 2");
+
+        await dispatcher.CollectAsync(second, ["PC01"]);
+        await Wait.UntilAsync(() => book.Get(second)!.Submissions.Count == 1, TimeSpan.FromSeconds(10), "bài thu về");
+        var s = Assert.Single(book.Get(second)!.Submissions);
+        using var zip = System.IO.Compression.ZipFile.OpenRead(Path.Combine(s.Folder, s.Files[0]));
+        Assert.Equal(["bai-lam-2.txt", "de.txt"], zip.Entries.Select(e => e.FullName).Order());
+        Assert.Equal((0, (int?)1), (s.Skipped, s.WorkFiles)); // đề còn nguyên thì không tính là bài làm
+        Assert.Equal(s.Receipt, agent.Assignments.Single(x => x.Args.Id == second).LastReceipt);
+    }
+
+    [Fact]
+    public async Task Receiving_Again_Keeps_Student_Work_And_Bad_File_Changes_Nothing()
+    {
+        var (book, _) = OpenBook();
+        var agent = StartAgent(Config());
+        await Connected();
+        string id = AddAssignment(book, "Bài nhận lại", ["PC01"], ("sua.txt", "gốc"), ("nguyen.txt", "không đổi"));
+
+        var bad = await GiveRaw(book, id, breakLast: true);
+        Assert.Equal("hash-mismatch", bad.Error);
+        Assert.Empty(agent.Assignments);
+        Assert.False(Directory.Exists(_dir.File("bai-tap-PC01")) && Directory.EnumerateDirectories(_dir.File("bai-tap-PC01")).Any());
+
+        Assert.True((await GiveRaw(book, id)).Ok);
+        string folder = Assert.Single(agent.Assignments).Folder;
+        File.WriteAllText(Path.Combine(folder, "sua.txt"), "em đã làm");
+        for (int i = 0; i < 2; i++) Assert.True((await GiveRaw(book, id)).Ok); // nhận lại lần thứ ba cũng không thêm bản nào
+        Assert.Equal(["nguyen.txt", "sua (2).txt", "sua.txt"], Directory.GetFiles(folder).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        Assert.Equal("em đã làm", File.ReadAllText(Path.Combine(folder, "sua.txt")));
+        Assert.Equal("gốc", File.ReadAllText(Path.Combine(folder, "sua (2).txt")));
+        Assert.Single(agent.Assignments);
+    }
+
+    [Fact]
+    public async Task Failed_Collect_Reports_One_Reason()
+    {
+        var (book, dispatcher) = OpenBook();
+        var reports = new ConcurrentQueue<QLPM.Core.Classroom.CollectReportMessage>();
+        _server.CollectReportHandler = (machine, report, rejected) => { reports.Enqueue(report); dispatcher.OnCollectFailed(machine, report, rejected); };
+        var agent = StartAgent(Config());
+        await Connected();
+        string id = AddAssignment(book, "Bài thu lỗi", ["PC01"]);
+        await dispatcher.GiveAsync(id, ["PC01"], resend: false);
+        string folder = Assert.Single(agent.Assignments).Folder;
+
+        async Task<string?> Collect()
+        {
+            reports.Clear();
+            await dispatcher.CollectAsync(id, ["PC01"]);
+            await Wait.UntilAsync(() => book.Get(id)!.Recipient("PC01")!.CollectError is not null, TimeSpan.FromSeconds(10), "máy báo lỗi thu");
+            await Task.Delay(300);
+            Assert.Single(reports);
+            return book.Get(id)!.Recipient("PC01")!.CollectError;
+        }
+        Assert.Equal("empty-folder", await Collect());
+        var noise = new byte[2 << 20]; // ngẫu nhiên nên nén không nhỏ đi, quá 1 MB cho phép
+        Random.Shared.NextBytes(noise);
+        File.WriteAllBytes(Path.Combine(folder, "to.bin"), noise);
+        Assert.Equal("too-large", await Collect());
+        Directory.Delete(folder, recursive: true);
+        Assert.Equal("no-folder", await Collect());
+        Assert.Contains("assignment.collect-failed", File.ReadAllText(_dir.File("audit.jsonl")));
+
+        // Console 0.2.0 không đặt cờ: máy HS không được gửi kiểu thông điệp mà bên kia không biết
+        reports.Clear();
+        Assert.True((await _server.SendCommandAsync("PC01", CommandTypes.AssignmentCollect, CommandArgs.ToElement(new QLPM.Core.Classroom.CollectArgs(id)))).Ok);
+        await Task.Delay(800);
+        Assert.Empty(reports);
+        Assert.Contains(_server.Students, s => s.Online);
+    }
+
+    [Fact]
+    public async Task Update_Reaches_New_Agents_And_State_Survives_Restart()
+    {
+        var (book, dispatcher) = OpenBook();
+        using var stop = new CancellationTokenSource();
+        var agent = StartAgent(Config(), ct: stop.Token);
+        var changes = new ConcurrentQueue<ReceivedAssignment>();
+        agent.AssignmentUpdated += (_, after) => changes.Enqueue(after);
+        await Connected();
+        string id = AddAssignment(book, "Bài đổi hạn", ["PC01"], ("de.txt", "đề"));
+        await dispatcher.GiveAsync(id, ["PC01"], resend: false);
+        string work = Path.Combine(Assert.Single(agent.Assignments).Folder, "bai.txt");
+        File.WriteAllText(work, "bài làm");
+        var outcome = await agent.SubmitAsync(id, "Nguyễn Văn A", [work], CancellationToken.None);
+        Assert.True(outcome.Ok, outcome.Error);
+
+        var due = DateTimeOffset.UtcNow.AddHours(2);
+        Assert.Null(dispatcher.SetDue(id, due));
+        await Wait.UntilAsync(() => agent.Assignments.Single().Args.Due == due, TimeSpan.FromSeconds(10), "máy HS có hạn mới");
+        Assert.Null(dispatcher.Close(id));
+        await Wait.UntilAsync(() => agent.Assignments.Single().Closed, TimeSpan.FromSeconds(10), "máy HS biết bài đã đóng");
+        int count = changes.Count;
+        await dispatcher.PushUpdateAsync(id); // gửi lại cùng nội dung thì không báo HS lần nữa
+        Assert.Equal(count, changes.Count);
+        Assert.Equal("assignment-closed", (await agent.SubmitAsync(id, "Nguyễn Văn A", [work], CancellationToken.None)).Error);
+
+        // Máy tắt đúng lúc GV mở lại: khi vào lại phòng phải biết, nếu không nút nộp khóa mãi
+        stop.Cancel();
+        await Connected(0);
+        await dispatcher.SyncMachinesAsync(Room, []);
+        Assert.Null(dispatcher.Reopen(id));
+        var again = StartAgent(Config());
+        Assert.Equal(outcome.Receipt, Assert.Single(again.Assignments).LastReceipt);
+        Assert.NotNull(again.Assignments[0].LastSubmittedAt);
+        Assert.True(again.Assignments[0].Closed);
+        await Connected();
+        await dispatcher.SyncMachinesAsync(Room, ["PC01"]);
+        await Wait.UntilAsync(() => !again.Assignments.Single().Closed, TimeSpan.FromSeconds(10), "máy HS biết bài mở lại");
+    }
+
+    [Fact]
+    public async Task Unapproved_Machine_Cannot_Report_Collect()
+    {
+        var (_, _) = OpenBook();
+        int reports = 0;
+        _server.CollectReportHandler = (_, _, _) => reports++;
+        _server.Authorize = _ => true;
+        var agent = StartAgent(Config());
+        await Connected();
+        string folder = _dir.File("bai-tap-PC01");
+        var args = new QLPM.Core.Classroom.AssignmentArgs(StreamIds.New(), "Bài", null, []);
+        Assert.True((await _server.SendCommandAsync("PC01", CommandTypes.AssignmentGive, CommandArgs.ToElement(args))).Ok);
+        Assert.True(Directory.Exists(folder));
+        bool approved = true;
+        _server.Authorize = _ => approved;
+        var collect = _server.SendCommandAsync("PC01", CommandTypes.AssignmentCollect, CommandArgs.ToElement(new QLPM.Core.Classroom.CollectArgs(args.Id, true)));
+        approved = false; // GV bỏ duyệt ngay sau khi lệnh đi
+        await collect;
+        await Task.Delay(800);
+        Assert.Equal(0, reports);
+        Assert.Single(agent.Assignments);
+    }
+
     [Fact]
     public async Task Dispatcher_Gives_Then_Resends_Only_To_Missing_Machines()
     {

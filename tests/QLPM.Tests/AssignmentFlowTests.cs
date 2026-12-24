@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using System.Text.Json;
+using QLPM.Core.Agent;
 using QLPM.Core.Audit;
 using QLPM.Core.Classroom;
 using QLPM.Core.Config;
@@ -33,6 +35,60 @@ public sealed class AssignmentFlowTests : IDisposable
 
     private (string? Error, SubmissionRecord? Record) Accept(AssignmentBook book, string id, string machine = "PC01", bool collected = false) =>
         book.Accept(machine, Submit(id, collected), [Temp()]);
+
+    // ───────────── Đợt B: tương thích hai phiên bản, thu lỗi ─────────────
+
+    // Kiểu của bản 0.2.0, chép lại để thử hai chiều
+    private sealed record OldCollectArgs(string AssignmentId);
+    private sealed record OldSubmit(string AssignmentId, string SubmissionId, string StudentName, List<AssignmentFile> Files, bool Collected = false);
+    private sealed record OldReceived(AssignmentArgs Args, string Folder, DateTimeOffset ReceivedAt);
+
+    private static TTo Convert<TTo>(object value) => JsonSerializer.Deserialize<TTo>(JsonSerializer.Serialize(value, value.GetType(), QlpmJson.Options), QlpmJson.Options)!;
+
+    [Fact]
+    public void Version_0_2_0_And_New_Types_Read_Each_Other()
+    {
+        Assert.False(Convert<CollectArgs>(new OldCollectArgs("a")).Report);
+        Assert.Equal("a", Convert<OldCollectArgs>(new CollectArgs("a", true)).AssignmentId);
+        var submit = Convert<SubmitMessage>(new OldSubmit("a", "b", "An", [], true));
+        Assert.Equal((0, (int?)null, true), (submit.Skipped, submit.WorkFiles, submit.Collected));
+        Assert.Equal("An", Convert<OldSubmit>(new SubmitMessage("a", "b", "An", [], true, 2, 3)).StudentName);
+        var received = Convert<ReceivedAssignment>(new OldReceived(new AssignmentArgs("a", "Bài", null, []), "x", Now));
+        Assert.Equal((null, null, false), (received.LastReceipt, received.LastSubmittedAt, received.Closed));
+        Assert.Equal("x", Convert<OldReceived>(received with { LastReceipt = "AAAA" }).Folder);
+        Assert.IsType<CollectReportMessage>(JsonSerializer.Deserialize<Message>("""{"t":"collect-report","assignmentId":"a","error":"no-folder"}""", QlpmJson.Options));
+    }
+
+    [Fact]
+    public void Collect_Failure_Needs_A_Pending_Request_And_Unknown_Code_Is_Hidden()
+    {
+        var book = Open();
+        string id = book.Add(Args(), ["PC01", "PC02"], roomId: "PHONG-1").Args.Id;
+        var dispatcher = new AssignmentDispatcher(book, () => null, new QLPM.Core.Audit.AuditLog(_dir.File("audit-thu.jsonl")), Log.Null);
+        dispatcher.OnCollectFailed("PC01", new CollectReportMessage(id, "no-folder"), rejected: false);
+        Assert.Null(book.Get(id)!.Recipient("PC01")!.CollectError); // không ai yêu cầu thu
+        book.MarkCollect(id, ["PC01", "PC02"]);
+        dispatcher.OnCollectFailed("PC01", new CollectReportMessage(id, "<chữ lạ từ máy HS>"), rejected: false);
+        dispatcher.OnCollectFailed("PC02", new CollectReportMessage(id, "empty-folder"), rejected: false);
+        dispatcher.OnCollectFailed("PC99", new CollectReportMessage(id, "empty-folder"), rejected: false);
+        dispatcher.OnCollectFailed("PC01", new CollectReportMessage("khong-co", "io-error"), rejected: false);
+        Assert.Equal("io-error", book.Get(id)!.Recipient("PC01")!.CollectError);
+        Assert.Equal("Lỗi thu: chưa có file nào trong thư mục bài", AssignmentStatus.Rows(book.Get(id)!, Now).Single(r => r.Machine == "PC02").Text);
+    }
+
+    [Fact]
+    public void Collected_Row_Tells_When_Nothing_Was_Done()
+    {
+        var book = Open();
+        string id = book.Add(Args(), ["PC01", "PC02"], roomId: "PHONG-1").Args.Id;
+        book.MarkCollect(id, ["PC01"]);
+        Assert.Null(book.Accept("PC01", Submit(id, collected: true) with { Skipped = -5, WorkFiles = 0 }, [Temp()]).Error);
+        Assert.Equal("GV thu · chưa có file mới hoặc bị sửa", AssignmentStatus.Rows(book.Get(id)!, Now).Single(r => r.Machine == "PC01").Text);
+        Assert.Null(book.Accept("PC01", Submit(id, collected: true) with { Skipped = 2, WorkFiles = int.MaxValue }, [Temp()]).Error);
+        var last = book.Get(id)!.Submissions[^1];
+        Assert.Equal((2, (int?)100_000), (last.Skipped, last.WorkFiles));
+        Assert.EndsWith("bỏ 2 file không đọc được", AssignmentStatus.Rows(book.Get(id)!, Now).Single(r => r.Machine == "PC01").Text);
+    }
 
     // ───────────── Dữ liệu cũ, bản sao, đồng thời ─────────────
 

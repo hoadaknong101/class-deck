@@ -92,6 +92,16 @@ internal sealed class AgentTray : ApplicationContext
             _home.RefreshAssignments();
             WpfHost.Show(NoticeWindow.ForAssignment(a, OpenSubmit));
         });
+        client.AssignmentUpdated += (before, after) => OnUi(() =>
+        {
+            _home.RefreshAssignments();
+            _submitWindow?.OnAssignmentUpdated(after);
+            string title = after.Args.Title;
+            string? text = after.Closed && !before.Closed ? $"Bài \"{title}\" đã đóng nhận bài."
+                : before.Args.Due != after.Args.Due ? after.Args.Due is { } due ? $"Bài \"{title}\": hạn nộp mới {StudentHomeWindow.DueText(due)}." : $"Bài \"{title}\": không còn hạn nộp."
+                : before.Closed && !after.Closed ? $"Bài \"{title}\" nhận bài trở lại." : null;
+            if (text is not null) _icon.ShowBalloonTip(8000, "QLPM", text, ToolTipIcon.Info);
+        });
         // Ca thi: phòng chờ chọn tên. Đóng khi GV bắt đầu (cửa sổ làm bài hiện ngay sau) hoặc hủy / thu ca.
         client.QuizLobbyOpened += l => OnUi(() =>
         {
@@ -167,7 +177,12 @@ internal sealed class AgentTray : ApplicationContext
 
     private void OpenSubmit(ReceivedAssignment? assignment)
     {
-        if (_submitWindow is not null) { WpfHost.Show(_submitWindow); return; }
+        if (_submitWindow is not null)
+        {
+            if (assignment is not null) _submitWindow.SwitchTo(assignment);
+            WpfHost.Show(_submitWindow);
+            return;
+        }
         _submitWindow = new SubmitWindow(_client, assignment);
         _submitWindow.Closed += (_, _) => _submitWindow = null;
         WpfHost.Show(_submitWindow);
@@ -278,7 +293,7 @@ internal sealed class AgentTray : ApplicationContext
         var old = new ReceivedAssignment(new QLPM.Core.Classroom.AssignmentArgs("demo0", "Bài 2 - Trang trình bày nhóm", "Làm slide giới thiệu trường.",
             [], DateTimeOffset.Now.AddDays(-2)), @"C:\QLPM\Bài tập\Bài 2",DateTimeOffset.Now.AddDays(-3));
         _home.ShowHome();
-        _home.ShowDemo([(a, null), (old, "5CA8-E7FF-ED35")]);
+        _home.ShowDemo([a, old with { LastReceipt = "5CA8-E7FF-ED35" }]);
         var msg = new MessageArgs("Các em mở file đề trong thư mục Bài tập, làm xong nhớ bấm Nộp bài nhé.", "https://vi.wikipedia.org/wiki/Thuật_toán");
         _home.AddMessage(msg);
         WpfHost.Show(NoticeWindow.ForMessage(msg));

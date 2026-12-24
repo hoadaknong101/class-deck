@@ -25,6 +25,7 @@ public sealed record AssignmentUpdateArgs(string Id, DateTimeOffset? Due, bool C
 ```
 
 - Chỉ gửi tới máy có `assign2`, đang trực tuyến, đã nhận bài.
+- Máy vừa vào lại phòng thì được gửi lại một lần cho mỗi bài giao trong 24 giờ mà máy còn giữ. Thiếu bước này, máy mất mạng đúng lúc GV mở lại nhận bài sẽ khóa nút nộp mãi.
 - `Due` là hạn mới đầy đủ, `null` là không hạn. Gửi lại nhiều lần cho kết quả như nhau.
 - Agent: không có bài thì trả `unknown-assignment`. Có thì cập nhật, lưu, bắn sự kiện `AssignmentUpdated`.
 - Đây chỉ để hiển thị. Máy GV luôn là nơi quyết có nhận bài hay không.

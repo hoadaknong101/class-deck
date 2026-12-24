@@ -60,6 +60,8 @@ public static class CommandTypes
     public const string AssignmentGive = "assignment.give";
     /// <summary>Thu bài: Agent nén thư mục bài làm và nộp. Args: <see cref="Classroom.CollectArgs"/>.</summary>
     public const string AssignmentCollect = "assignment.collect";
+    /// <summary>Báo hạn mới, đóng hoặc mở lại nhận bài. Chỉ gửi tới máy có <see cref="AgentCaps.Assignments2"/>. Args: <see cref="Classroom.AssignmentUpdateArgs"/>.</summary>
+    public const string AssignmentUpdate = "assignment.update";
     /// <summary>Mở bài thi / bình chọn trên máy HS. Args: <see cref="Classroom.QuizStartArgs"/> (không có đáp án).</summary>
     public const string QuizStart = "quiz.start";
     /// <summary>Kết thúc: máy HS nộp ngay câu trả lời hiện có. Args: <see cref="Classroom.QuizStopArgs"/>.</summary>
