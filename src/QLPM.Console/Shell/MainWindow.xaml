@@ -481,33 +481,33 @@
 
                         <!-- Thanh xem: bật/tắt ảnh, cỡ ô, chất lượng ảnh, lớp, mã bài -->
                         <DockPanel DockPanel.Dock="Top" Margin="0,8,0,6">
-                            <ui:ToggleSwitch DockPanel.Dock="Left" x:Name="WatchCheck" Content="Xem màn hình" IsChecked="True"
+                            <ui:ToggleSwitch DockPanel.Dock="Left" x:Name="WatchCheck" AutomationProperties.Name="Xem màn hình" Content="Xem màn hình" IsChecked="True"
                                              Checked="WatchCheck_Changed" Unchecked="WatchCheck_Changed" Margin="0,0,20,0"/>
                             <ui:SymbolIcon x:Name="TileZoomOutIcon" DockPanel.Dock="Left" Symbol="ZoomOut24" Margin="0,0,6,0"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                            <Slider DockPanel.Dock="Left" x:Name="TileSize" Minimum="160" Maximum="560" Value="260" Width="140"
+                            <Slider DockPanel.Dock="Left" x:Name="TileSize" AutomationProperties.Name="Cỡ ô màn hình" Minimum="160" Maximum="560" Value="260" Width="140"
                                     VerticalAlignment="Center" ToolTip="Cỡ ô màn hình"/>
                             <ui:SymbolIcon x:Name="TileZoomInIcon" DockPanel.Dock="Left" Symbol="ZoomIn24" Margin="6,0,20,0"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                             <TextBlock DockPanel.Dock="Left" Text="Chất lượng ảnh" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                            <ComboBox DockPanel.Dock="Left" x:Name="QualityBox" Width="230" SelectionChanged="Quality_Changed" Margin="0,0,20,0">
+                            <ComboBox DockPanel.Dock="Left" x:Name="QualityBox" AutomationProperties.Name="Chất lượng ảnh" Width="230" SelectionChanged="Quality_Changed" Margin="0,0,20,0">
                                 <ComboBoxItem Tag="auto" Content="Tự động (theo số máy)"/>
                                 <ComboBoxItem Tag="high" Content="Cao (nét, tốn mạng)"/>
                                 <ComboBoxItem Tag="medium" Content="Vừa"/>
                                 <ComboBoxItem Tag="low" Content="Thấp (mạng yếu)"/>
                             </ComboBox>
                             <TextBlock DockPanel.Dock="Left" Text="Lớp" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                            <TextBox DockPanel.Dock="Left" x:Name="ClassBox" Width="90" MaxLength="30" LostFocus="ClassInfo_LostFocus" Margin="0,0,16,0"
+                            <TextBox DockPanel.Dock="Left" x:Name="ClassBox" AutomationProperties.Name="Lớp đang dạy" Width="90" MaxLength="30" LostFocus="ClassInfo_LostFocus" Margin="0,0,16,0"
                                      ToolTip="Lớp đang dạy: bài nộp được xếp vào thư mục của lớp"/>
                             <TextBlock DockPanel.Dock="Left" Text="Mã bài" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                            <TextBox DockPanel.Dock="Left" x:Name="CodeBox" Width="120" MaxLength="100" LostFocus="ClassInfo_LostFocus" Margin="0,0,16,0"
+                            <TextBox DockPanel.Dock="Left" x:Name="CodeBox" AutomationProperties.Name="Mã bài" Width="120" MaxLength="100" LostFocus="ClassInfo_LostFocus" Margin="0,0,16,0"
                                      ToolTip="Tên bài điền sẵn khi Giao bài"/>
                             <Border/>
                         </DockPanel>
 
                         <Grid>
                             <!-- Lưới màn hình -->
-                            <ListBox x:Name="TileList" SelectionMode="Extended" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                            <ListBox x:Name="TileList" AutomationProperties.Name="Máy học sinh" SelectionMode="Extended" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                      SelectionChanged="Selection_Changed" BorderThickness="0" Background="Transparent" Padding="0,4"
                                      MouseDoubleClick="Tile_DoubleClick" ContextMenuOpening="Machines_ContextMenuOpening"
                                      PreviewMouseLeftButtonDown="Machines_PreviewMouseDown" PreviewKeyDown="Machines_PreviewKeyDown">
@@ -535,7 +535,8 @@
                                                 BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="2" CornerRadius="8">
                                             <DockPanel>
                                                 <DockPanel DockPanel.Dock="Bottom" Margin="10,6">
-                                                    <TextBlock DockPanel.Dock="Right" Text="✋" FontSize="16" ToolTip="Đang giơ tay"
+                                                    <ui:SymbolIcon DockPanel.Dock="Right" Symbol="HandRight24" Filled="True" FontSize="16" ToolTip="Đang giơ tay"
+                                                                     Foreground="{DynamicResource SystemFillColorCautionBrush}"
                                                                Visibility="{Binding HandRaised, Converter={StaticResource BoolToVis}}"/>
                                                     <ui:SymbolIcon DockPanel.Dock="Right" Symbol="LockClosed24" Margin="0,0,6,0" ToolTip="Đang khóa màn hình"
                                                                    Visibility="{Binding Blanked, Converter={StaticResource BoolToVis}}"/>
@@ -590,7 +591,7 @@
                             </map:RoomMapView>
 
                             <!-- Danh sách chi tiết -->
-                            <DataGrid x:Name="StudentGrid" AutoGenerateColumns="False" IsReadOnly="True" Visibility="Collapsed"
+                            <DataGrid x:Name="StudentGrid" AutomationProperties.Name="Danh sách máy học sinh" AutoGenerateColumns="False" IsReadOnly="True" Visibility="Collapsed"
                                       SelectionMode="Extended" CanUserAddRows="False" HeadersVisibility="Column"
                                       SelectionChanged="Selection_Changed" ContextMenuOpening="Machines_ContextMenuOpening"
                                       PreviewMouseLeftButtonDown="Machines_PreviewMouseDown" PreviewKeyDown="Machines_PreviewKeyDown">
@@ -601,7 +602,7 @@
                                     <DataGridTextColumn Header="Người dùng" Binding="{Binding UserName}" Width="150"/>
                                     <DataGridTextColumn Header="Địa chỉ" Binding="{Binding RemoteAddress}" Width="110"/>
                                     <DataGridTextColumn Header="Trạng thái" Binding="{Binding Status}" Width="130"/>
-                                    <DataGridCheckBoxColumn Header="✋" Binding="{Binding HandRaised, Mode=OneWay}" Width="40"/>
+                                    <DataGridCheckBoxColumn Header="Giơ tay" Binding="{Binding HandRaised, Mode=OneWay}" Width="75"/>
                                     <DataGridCheckBoxColumn Header="Khóa" Binding="{Binding Blanked, Mode=OneWay}" Width="50"/>
                                     <DataGridTextColumn Header="Heartbeat cuối" Binding="{Binding LastSeenText}" Width="150"/>
                                     <DataGridTextColumn Header="Helper" Binding="{Binding HelperText}" Width="120"/>
@@ -623,7 +624,7 @@
                             <ui:SymbolIcon Symbol="CalendarClock24" Margin="0,0,6,0" VerticalAlignment="Center"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                             <TextBlock Text="Thời gian" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                            <ComboBox x:Name="LogRangeBox" Width="210" SelectionChanged="LogFilter_Changed" Margin="0,0,16,0" SelectedIndex="0">
+                            <ComboBox x:Name="LogRangeBox" AutomationProperties.Name="Thời gian" Width="210" SelectionChanged="LogFilter_Changed" Margin="0,0,16,0" SelectedIndex="0">
                                 <ComboBoxItem Tag="all" Content="Tất cả"/>
                                 <ComboBoxItem Tag="15m" Content="15 phút gần đây"/>
                                 <ComboBoxItem Tag="1h" Content="1 giờ gần đây"/>
@@ -633,20 +634,20 @@
                             </ComboBox>
                             <StackPanel x:Name="LogCustomPanel" Orientation="Horizontal" Visibility="Collapsed" Margin="0,0,16,0">
                                 <TextBlock Text="Từ" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                <DatePicker x:Name="LogFromDate" Width="150" SelectedDateFormat="Short" Language="vi-VN" SelectedDateChanged="LogFilter_Changed"/>
-                                <TextBox x:Name="LogFromTime" Width="76" Margin="4,0,12,0" Text="00:00" MaxLength="5" ToolTip="Giờ:phút, vd. 07:30"
+                                <DatePicker x:Name="LogFromDate" AutomationProperties.Name="Từ ngày" Width="150" SelectedDateFormat="Short" Language="vi-VN" SelectedDateChanged="LogFilter_Changed"/>
+                                <TextBox x:Name="LogFromTime" AutomationProperties.Name="Từ giờ" Width="76" Margin="4,0,12,0" Text="00:00" MaxLength="5" ToolTip="Giờ:phút, vd. 07:30"
                                          TextChanged="LogFilter_Changed"/>
                                 <TextBlock Text="Đến" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                <DatePicker x:Name="LogToDate" Width="150" SelectedDateFormat="Short" Language="vi-VN" SelectedDateChanged="LogFilter_Changed"/>
-                                <TextBox x:Name="LogToTime" Width="76" Margin="4,0,0,0" Text="23:59" MaxLength="5" ToolTip="Giờ:phút, vd. 11:15"
+                                <DatePicker x:Name="LogToDate" AutomationProperties.Name="Đến ngày" Width="150" SelectedDateFormat="Short" Language="vi-VN" SelectedDateChanged="LogFilter_Changed"/>
+                                <TextBox x:Name="LogToTime" AutomationProperties.Name="Đến giờ" Width="76" Margin="4,0,0,0" Text="23:59" MaxLength="5" ToolTip="Giờ:phút, vd. 11:15"
                                          TextChanged="LogFilter_Changed"/>
                             </StackPanel>
                             <TextBlock Text="Mức" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                            <ComboBox x:Name="LogLevelBox" Width="170" SelectionChanged="LogFilter_Changed" Margin="0,0,16,0" SelectedIndex="0">
+                            <ComboBox x:Name="LogLevelBox" AutomationProperties.Name="Mức" Width="170" SelectionChanged="LogFilter_Changed" Margin="0,0,16,0" SelectedIndex="0">
                                 <ComboBoxItem Tag="all" Content="Tất cả"/>
                                 <ComboBoxItem Tag="warn" Content="Cảnh báo và lỗi"/>
                             </ComboBox>
-                            <ui:TextBox x:Name="LogSearchBox" Width="260" PlaceholderText="Tìm (tên máy, lệnh…)" Icon="{ui:SymbolIcon Search24}"
+                            <ui:TextBox x:Name="LogSearchBox" AutomationProperties.Name="Tìm trong nhật ký" Width="260" PlaceholderText="Tìm (tên máy, lệnh…)" Icon="{ui:SymbolIcon Search24}"
                                         TextChanged="LogFilter_Changed"/>
                         </WrapPanel>
                         <DockPanel DockPanel.Dock="Bottom" Margin="2,8,2,0">
@@ -656,7 +657,7 @@
                             </StackPanel>
                             <TextBlock x:Name="LogCountText" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                         </DockPanel>
-                        <DataGrid x:Name="LogGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column"
+                        <DataGrid x:Name="LogGrid" AutomationProperties.Name="Nhật ký hoạt động" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column"
                                   SelectionMode="Extended" GridLinesVisibility="None">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Thời gian" Binding="{Binding TimeText}" Width="160"/>
@@ -747,7 +748,7 @@
                                     <TextBlock Margin="32,8,0,0" Text="Vân tay khóa GV (SHA-256)"/>
                                     <DockPanel Margin="32,4,0,0">
                                         <ui:Button DockPanel.Dock="Right" Icon="{ui:SymbolIcon Copy24}" Content="Sao chép" Click="CopyFingerprint_Click" Margin="8,0,0,0"/>
-                                        <TextBox x:Name="FingerprintBox" IsReadOnly="True" FontFamily="Consolas" FontSize="13" TextWrapping="Wrap"/>
+                                        <TextBox x:Name="FingerprintBox" AutomationProperties.Name="Vân tay khóa giáo viên" IsReadOnly="True" FontFamily="Consolas" FontSize="13" TextWrapping="Wrap"/>
                                     </DockPanel>
                                     <TextBlock Margin="32,4,0,0" Style="{StaticResource HintText}" TextWrapping="Wrap"
                                                Text="So vân tay này với student.json trên máy học sinh khi cần kiểm tra. Ai có khóa này là ra lệnh được cho mọi máy học sinh tin nó."/>
@@ -756,7 +757,7 @@
                                                    ToolTip="Tạo khóa mới và chuyển các máy học sinh sang khóa mới qua mạng (máy phải bật trong lúc đổi)"/>
                                         <ui:Button Style="{StaticResource PrimaryButton}" Icon="{ui:SymbolIcon ArrowExportLtr24}" Content="Xuất khóa…" Click="ExportKey_Click" Margin="0,0,8,0"
                                                    ToolTip="Lưu khóa ra file .pfx có mật khẩu để dùng ở máy giáo viên khác hoặc cất dự phòng"/>
-                                        <ui:Button Style="{StaticResource PrimaryButton}" x:Name="ImportKeyButton" Icon="{ui:SymbolIcon ArrowImport24}" Content="Nhập khóa…" Click="ImportKey_Click"
+                                        <ui:Button x:Name="ImportKeyButton" Icon="{ui:SymbolIcon ArrowImport24}" Content="Nhập khóa…" Click="ImportKey_Click"
                                                    ToolTip="Dùng khóa đã xuất từ máy giáo viên khác (máy học sinh không cần cài lại)"/>
                                     </WrapPanel>
                                     <Border x:Name="RotationPanel" Visibility="Collapsed" Margin="32,12,0,0" Padding="12" CornerRadius="6"
@@ -782,7 +783,7 @@
                                                      AutomationProperties.Name="Bắt buộc xác thực khóa máy"/>
                                     <StackPanel>
                                         <StackPanel Orientation="Horizontal">
-                                            <ui:SymbolIcon Symbol="ShieldKeyhole24" Filled="True" FontSize="22" Foreground="#0F766E" Margin="0,0,10,0"/>
+                                            <ui:SymbolIcon Symbol="ShieldKeyhole24" Filled="True" FontSize="22" Foreground="#0D9488" Margin="0,0,10,0"/>
                                             <TextBlock Text="Bắt buộc xác thực khóa máy" Style="{StaticResource CardTitle}"/>
                                         </StackPanel>
                                         <TextBlock Margin="32,4,12,0" Style="{StaticResource HintText}"
@@ -840,17 +841,17 @@
                             <Border Style="{StaticResource SettingsCard}">
                                 <StackPanel>
                                     <StackPanel Orientation="Horizontal">
-                                        <ui:SymbolIcon Symbol="DarkTheme24" Filled="True" FontSize="22" Foreground="#6366F1" Margin="0,0,10,0"/>
+                                        <ui:SymbolIcon Symbol="DarkTheme24" Filled="True" FontSize="22" Foreground="#4F46E5" Margin="0,0,10,0"/>
                                         <TextBlock Text="Giao diện" Style="{StaticResource CardTitle}"/>
                                     </StackPanel>
                                     <UniformGrid Columns="3" Margin="30,10,0,0" HorizontalAlignment="Left" Width="420">
                                         <RadioButton x:Name="ThemeLight" GroupName="Theme" Style="{StaticResource ThemeChoice}" Padding="4,10" Checked="Theme_Checked" Tag="light"
                                                      AutomationProperties.Name="Giao diện sáng">
-                                            <StackPanel><ui:SymbolIcon Symbol="WeatherSunny24" Filled="True" Style="{StaticResource ChoiceColorIcon}" Tag="#F59E0B" FontSize="24"/><TextBlock Text="Sáng" HorizontalAlignment="Center" Margin="0,4,0,0"/></StackPanel>
+                                            <StackPanel><ui:SymbolIcon Symbol="WeatherSunny24" Filled="True" Style="{StaticResource ChoiceColorIcon}" Tag="#D97706" FontSize="24"/><TextBlock Text="Sáng" HorizontalAlignment="Center" Margin="0,4,0,0"/></StackPanel>
                                         </RadioButton>
                                         <RadioButton x:Name="ThemeDark" GroupName="Theme" Style="{StaticResource ThemeChoice}" Padding="4,10" Checked="Theme_Checked" Tag="dark"
                                                      AutomationProperties.Name="Giao diện tối">
-                                            <StackPanel><ui:SymbolIcon Symbol="WeatherMoon24" Filled="True" Style="{StaticResource ChoiceColorIcon}" Tag="#6366F1" FontSize="24"/><TextBlock Text="Tối" HorizontalAlignment="Center" Margin="0,4,0,0"/></StackPanel>
+                                            <StackPanel><ui:SymbolIcon Symbol="WeatherMoon24" Filled="True" Style="{StaticResource ChoiceColorIcon}" Tag="#4F46E5" FontSize="24"/><TextBlock Text="Tối" HorizontalAlignment="Center" Margin="0,4,0,0"/></StackPanel>
                                         </RadioButton>
                                         <RadioButton x:Name="ThemeSystem" GroupName="Theme" Style="{StaticResource ThemeChoice}" Padding="4,10" Checked="Theme_Checked" Tag="system"
                                                      AutomationProperties.Name="Giao diện theo Windows">

@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using Microsoft.Win32;
+using QLPM.Console.Common;
 using QLPM.Console.Features.Ai;
 using QLPM.Core.Ai;
 using QLPM.Core.Classroom;
@@ -126,9 +127,11 @@ public sealed class ExamCodesWindow : ExamToolWindow
         var c1 = new StackPanel();
         c1.Children.Add(Label($"Số mã đề (1–{ExamVariants.MaxCodes})", 0));
         c1.Children.Add(_count);
+        System.Windows.Automation.AutomationProperties.SetName(_count, "Số mã đề");
         var c2 = new StackPanel();
         c2.Children.Add(Label("Mã đề đầu tiên", 0));
         c2.Children.Add(_first);
+        System.Windows.Automation.AutomationProperties.SetName(_first, "Mã đề đầu tiên");
         Grid.SetColumn(c2, 2);
         numbers.Children.Add(c1);
         numbers.Children.Add(c2);
@@ -151,6 +154,7 @@ public sealed class ExamCodesWindow : ExamToolWindow
         DockPanel.SetDock(pick, Dock.Right);
         folderRow.Children.Add(pick);
         folderRow.Children.Add(_folder);
+        System.Windows.Automation.AutomationProperties.SetName(_folder, "Thư mục lưu");
         var folderPanel = new StackPanel();
         folderPanel.Children.Add(Label("Lưu vào thư mục", 0));
         folderPanel.Children.Add(folderRow);
@@ -163,6 +167,7 @@ public sealed class ExamCodesWindow : ExamToolWindow
         var previewPanel = new StackPanel();
         previewPanel.Children.Add(Label("Xem trước đáp án các mã", 0));
         previewPanel.Children.Add(_preview);
+        System.Windows.Automation.AutomationProperties.SetName(_preview, "Xem trước đáp án các mã");
         body.Children.Add(Card(previewPanel));
 
         _count.TextChanged += (_, _) => UpdatePreview();
@@ -262,6 +267,7 @@ public sealed class RandomExamWindow : ExamToolWindow
             var p = new StackPanel { Margin = new Thickness(col == 0 ? 0 : 16, 0, 0, 0) };
             p.Children.Add(Label(label, 0));
             p.Children.Add(box);
+            System.Windows.Automation.AutomationProperties.SetName(box, label);
             Grid.SetColumn(p, col);
             info.Children.Add(p);
         }
@@ -273,6 +279,7 @@ public sealed class RandomExamWindow : ExamToolWindow
         top.Children.Add(info);
         top.Children.Add(Label("Chuyên đề (bấm để chọn, chọn được nhiều; không chọn = tất cả)"));
         top.Children.Add(_topics);
+        System.Windows.Automation.AutomationProperties.SetName(_topics, "Chuyên đề");
         body.Children.Add(Card(top));
 
         var matrix = new Grid { Margin = new Thickness(0, 4, 0, 0) };
@@ -294,6 +301,7 @@ public sealed class RandomExamWindow : ExamToolWindow
             for (int c = 0; c < 5; c++)
             {
                 var box = new TextBox { Text = "0", Width = 64, HorizontalContentAlignment = HorizontalAlignment.Center };
+                System.Windows.Automation.AutomationProperties.SetName(box, $"Số câu {ExamQuestionKinds.Label(Kinds[r])}, {heads[c]}");
                 box.TextChanged += (_, _) => UpdateTotal();
                 box.GotKeyboardFocus += (_, _) => box.SelectAll();
                 var have = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0), Opacity = 0.7 };
@@ -512,7 +520,7 @@ public sealed class AiExamWindow : ExamToolWindow
         var provider = _ai.Enabled ? _ai.Current.Provider : AiProviders.None;
         _privacy.Text = Disclosure(provider, _ai.Describe());
         _privacy.FontWeight = provider == AiProviders.Bedrock ? FontWeights.SemiBold : FontWeights.Normal;
-        _send.IsEnabled = _ai.Enabled && _images.Count > 0 && _cts is null;
+        _send.Allow(_ai.Enabled && _images.Count > 0 && _cts is null, !_ai.Enabled ? "Bật Trợ lý AI trong Cài đặt trước." : _cts is not null ? "Đang nhận dạng." : "Thêm ảnh đề trước.");
         _thumbs.Children.Clear();
         for (int i = 0; i < _images.Count; i++)
         {

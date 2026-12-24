@@ -15,22 +15,22 @@
                     <ui:Button Style="{StaticResource SuccessButton}" Icon="{ui:SymbolIcon Add24}" Content="Thêm…" Click="Add_Click" HorizontalAlignment="Stretch"/>
                     <ui:Button Icon="{ui:SymbolIcon Delete24}" Content="Bỏ" Click="Remove_Click" Margin="0,6,0,0" HorizontalAlignment="Stretch"/>
                 </StackPanel>
-                <ListBox x:Name="FileList" Height="96" DisplayMemberPath="FileName"/>
+                <ListBox x:Name="FileList" AutomationProperties.Name="Tài liệu nguồn" Height="96" DisplayMemberPath="FileName"/>
             </DockPanel>
 
             <DockPanel Margin="0,10,0,0">
                 <StackPanel DockPanel.Dock="Right" Margin="12,0,0,0">
                     <TextBlock Text="Lớp"/>
-                    <ComboBox x:Name="GradeBox" IsEditable="True" Width="120" Margin="0,4,0,0"/>
+                    <ComboBox x:Name="GradeBox" AutomationProperties.Name="Khối lớp" IsEditable="True" Width="120" Margin="0,4,0,0"/>
                 </StackPanel>
                 <StackPanel>
                     <TextBlock Text="Tên bài giảng"/>
-                    <TextBox x:Name="TitleInput" MaxLength="100" Margin="0,4,0,0"/>
+                    <TextBox x:Name="TitleInput" AutomationProperties.Name="Tên bài giảng" MaxLength="100" Margin="0,4,0,0"/>
                 </StackPanel>
             </DockPanel>
 
             <TextBlock Text="Yêu cầu thêm (không bắt buộc)" Margin="0,10,0,0"/>
-            <TextBox x:Name="InstructionsInput" AcceptsReturn="True" TextWrapping="Wrap" Height="80" MaxLength="4000" Margin="0,4,0,0"
+            <TextBox x:Name="InstructionsInput" AutomationProperties.Name="Yêu cầu thêm" AcceptsReturn="True" TextWrapping="Wrap" Height="80" MaxLength="4000" Margin="0,4,0,0"
                      VerticalScrollBarVisibility="Auto"/>
             <TextBlock Style="{StaticResource HintText}" TextWrapping="Wrap" Margin="0,2,0,0"
                        Text="Vd. tập trung vào phần 2, khoảng 10 trang chiếu, có ví dụ gần gũi, màu sắc vui tươi cho học sinh tiểu học."/>

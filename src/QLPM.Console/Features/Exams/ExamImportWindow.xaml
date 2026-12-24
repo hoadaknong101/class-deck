@@ -41,9 +41,9 @@
         <Border DockPanel.Dock="Bottom" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Padding="20,12">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Button Content="Hủy" IsCancel="True" Style="{StaticResource DialogButton}" Margin="0,0,8,0"/>
                     <ui:Button x:Name="EditorButton" Icon="{ui:SymbolIcon Edit24}" Content="Mở tiếp trong Trình soạn đề" Click="OpenEditor_Click" Margin="0,0,8,0" IsEnabled="False"/>
                     <ui:Button Style="{StaticResource PrimaryButton}" x:Name="SaveButton" Icon="{ui:SymbolIcon Save24}" Content="Lưu thành đề mới" MinWidth="170" Click="Save_Click" IsEnabled="False"/>
+                    <Button Content="Hủy" IsCancel="True" Style="{StaticResource DialogButton}"/>
                 </StackPanel>
                 <ui:Button Icon="{ui:SymbolIcon ArrowReset24}" Content="Làm mới" Click="Reset_Click" ToolTip="Bỏ file và các câu đã nạp"/>
                 <TextBlock x:Name="StatusText" Style="{StaticResource HintText}" VerticalAlignment="Center" Margin="12,0" TextTrimming="CharacterEllipsis"/>
@@ -126,7 +126,7 @@
                                     </ContextMenu>
                                 </ui:Button.ContextMenu>
                             </ui:Button>
-                            <ui:Button Grid.Column="3" Content="?" Click="Help_Click" Margin="8,0,0,0" MinWidth="40" ToolTip="Cách soạn đề để nhận dạng đúng"/>
+                            <ui:Button Grid.Column="3" Icon="{ui:SymbolIcon QuestionCircle24}" AutomationProperties.Name="Cách soạn đề" Click="Help_Click" Margin="8,0,0,0" MinWidth="40" ToolTip="Cách soạn đề để nhận dạng đúng"/>
                         </Grid>
                     </StackPanel>
                 </Border>

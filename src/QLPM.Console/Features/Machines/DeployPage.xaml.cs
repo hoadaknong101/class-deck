@@ -6,6 +6,7 @@ using System.Windows;
 using Microsoft.Win32;
 using QLPM.Core.Admin;
 using QLPM.Core.Protocol;
+using QLPM.Console.Common;
 using QLPM.Console.Shell;
 
 namespace QLPM.Console.Features.Machines;
@@ -40,6 +41,7 @@ public partial class DeployPage : HostedPage
         CanaryCheck.IsChecked = machines.Count > 1;
         RolloutPanel.IsEnabled = machines.Count > 1;
         UpdateRolloutPreview();
+        InstallButton.Allow(false, "Chọn gói cài đặt trước.");
     }
 
     private RolloutOptions Rollout => new(
@@ -68,7 +70,7 @@ public partial class DeployPage : HostedPage
         _path = _hash = _signer = null;
         _update = null;
         ShowUpdateMode();
-        InstallButton.IsEnabled = false;
+        InstallButton.Allow(false, "Chọn gói cài đặt trước.");
         PathInput.Text = path;
         ErrorText.Text = "";
         InfoText.Text = "Đang tính SHA-256…";
@@ -88,7 +90,7 @@ public partial class DeployPage : HostedPage
             {
                 if (signer is not null && Authenticode.Inspect(path).SignerFingerprint is { } fp)
                     UpdateText.Text += $"\nVân tay khóa người ký (để điền updatePublishers nếu đổi chứng chỉ): {QLPM.Core.Security.Fingerprint.Pretty(fp)}";
-                InstallButton.IsEnabled = signer is not null;
+                InstallButton.Allow(signer is not null, "Bộ cài QLPM chưa ký.");
                 if (signer is null) ErrorText.Text = "Bộ cài QLPM chưa ký: máy học sinh sẽ từ chối. Build bằng installer\\build-installers.ps1 -CertThumbprint ….";
                 return;
             }
@@ -103,7 +105,7 @@ public partial class DeployPage : HostedPage
                         : $"\nBộ cài {guess.Name}: đã điền sẵn tham số cài im lặng.";
             }
             UpdateTimeoutDefault();
-            InstallButton.IsEnabled = true;
+            InstallButton.Allow(true, "Chọn gói cài đặt trước.");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

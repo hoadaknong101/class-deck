@@ -24,7 +24,7 @@
             <!-- Ollama -->
             <StackPanel x:Name="OllamaPanel" Margin="32,10,0,0" Visibility="Collapsed">
                 <TextBlock Text="Địa chỉ Ollama"/>
-                <TextBox x:Name="OllamaUrlInput" Margin="0,4,0,0" Width="320" HorizontalAlignment="Left"/>
+                <TextBox x:Name="OllamaUrlInput" AutomationProperties.Name="Địa chỉ Ollama" Margin="0,4,0,0" Width="320" HorizontalAlignment="Left"/>
                 <TextBlock Style="{StaticResource HintText}" TextWrapping="Wrap" Margin="0,4,12,0"
                            Text="Cài Ollama (ollama.com) trên máy giáo viên rồi tải mô hình, vd. ollama pull qwen2.5:7b. Chỉ nhận địa chỉ trên chính máy này. Máy không có GPU sẽ trả lời chậm."/>
             </StackPanel>
@@ -32,7 +32,7 @@
             <!-- Bedrock -->
             <StackPanel x:Name="BedrockPanel" Margin="32,10,0,0" Visibility="Collapsed">
                 <TextBlock Text="Vùng AWS"/>
-                <ComboBox x:Name="RegionBox" IsEditable="True" Width="220" HorizontalAlignment="Left" Margin="0,4,0,0">
+                <ComboBox x:Name="RegionBox" AutomationProperties.Name="Vùng AWS" IsEditable="True" Width="220" HorizontalAlignment="Left" Margin="0,4,0,0">
                     <ComboBoxItem Content="us-east-1"/>
                     <ComboBoxItem Content="us-west-2"/>
                     <ComboBoxItem Content="ap-southeast-1"/>
@@ -42,7 +42,7 @@
                 <TextBlock Text="API key Bedrock" Margin="0,10,0,0"/>
                 <DockPanel Margin="0,4,0,0" HorizontalAlignment="Left">
                     <ui:Button Style="{StaticResource DangerButton}" x:Name="ClearKeyButton" DockPanel.Dock="Right" Content="Xóa key" Click="ClearKey_Click" Margin="8,0,0,0"/>
-                    <PasswordBox x:Name="KeyInput" Width="420"/>
+                    <PasswordBox x:Name="KeyInput" AutomationProperties.Name="Khóa Bedrock" Width="420"/>
                 </DockPanel>
                 <TextBlock x:Name="KeyHint" Style="{StaticResource HintText}" TextWrapping="Wrap" Margin="0,4,12,0"/>
                 <TextBlock Style="{StaticResource HintText}" TextWrapping="Wrap" Margin="0,4,12,0" Foreground="{DynamicResource SystemFillColorCautionBrush}"
@@ -55,7 +55,7 @@
                 <DockPanel Margin="0,4,0,0" HorizontalAlignment="Left">
                     <ui:Button x:Name="LoadModelsButton" DockPanel.Dock="Right" Icon="{ui:SymbolIcon ArrowSync24}" Content="Tải danh sách mô hình"
                                Click="LoadModels_Click" Margin="8,0,0,0"/>
-                    <ComboBox x:Name="ModelBox" IsEditable="True" Width="420" ToolTip="Chọn từ danh sách, hoặc gõ tên/ID mô hình"/>
+                    <ComboBox x:Name="ModelBox" AutomationProperties.Name="Mô hình" IsEditable="True" Width="420" ToolTip="Chọn từ danh sách, hoặc gõ tên/ID mô hình"/>
                 </DockPanel>
             </StackPanel>
 

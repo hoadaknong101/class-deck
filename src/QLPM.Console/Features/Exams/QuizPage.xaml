@@ -272,7 +272,7 @@
                                    ToolTip="Cộng thêm 5 phút cho mọi học sinh đang làm bài"/>
                                 <ui:Button x:Name="LateButton" Icon="{ui:SymbolIcon PersonArrowRight24}" Content="Đưa HS vào thi" Click="Late_Click"
                                    ToolTip="Vào trễ, vào lại, đổi máy: chọn máy, gán tên (hoặc để HS tự chọn), đưa vào ca đang thi"/>
-                                <ui:Button x:Name="StopButton" Icon="{ui:SymbolIcon Stop24}" Content="Kết thúc &amp; thu bài" Click="Stop_Click"/>
+                                <ui:Button x:Name="StopButton" Style="{StaticResource PrimaryButton}" Icon="{ui:SymbolIcon Stop24}" Content="Kết thúc &amp; thu bài" Click="Stop_Click"/>
                                 <ui:Button x:Name="CancelButton" Icon="{ui:SymbolIcon Dismiss24}" Content="Đóng phòng chờ" Click="CancelSession_Click"
                                    ToolTip="Hủy ca chưa bắt đầu: đóng danh sách tên trên các máy, ca này không lưu"/>
                             </WrapPanel>
@@ -305,7 +305,7 @@
                                     <RadioButton x:Name="ViewRun" Content="Cả kỳ thi (mọi ca)" GroupName="QuizView" Checked="View_Changed" MinWidth="0"/>
                                 </StackPanel>
                                 <ui:SymbolIcon Symbol="TableSimple24" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                <TextBlock x:Name="TableTitle" Text="BẢNG GIÁM SÁT &amp; THỐNG KÊ THÍ SINH TRONG CA THI" FontWeight="Bold" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="TableTitle" Text="Giám sát thí sinh trong ca thi" FontWeight="Bold" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Center"/>
                             </DockPanel>
                             <DockPanel DockPanel.Dock="Top" Margin="0,10,0,8">
                                 <Border DockPanel.Dock="Right" CornerRadius="6" Padding="10,4" VerticalAlignment="Center" Margin="10,0,0,0"
@@ -316,7 +316,7 @@
                                             TextChanged="Search_Changed" AutomationProperties.Name="Tìm thí sinh"/>
                             </DockPanel>
                             <Grid>
-                                <DataGrid x:Name="Grid" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False"
+                                <DataGrid x:Name="Grid" AutomationProperties.Name="Bảng giám sát ca thi" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False"
                                           RowHeight="34"
                                           MouseDoubleClick="Grid_DoubleClick" SelectionMode="Single" HorizontalScrollBarVisibility="Auto" FrozenColumnCount="2">
                                     <DataGrid.Columns>
@@ -423,7 +423,7 @@
                         <TextBlock DockPanel.Dock="Top" Text="Các kỳ thi đã tổ chức" FontWeight="SemiBold" FontSize="15"/>
                         <TextBlock DockPanel.Dock="Top" Style="{StaticResource FieldHint}" Margin="0,4,0,10"
                                    Text="Mỗi kỳ thi gồm các ca của cùng một lớp, cùng đề. Bài thi / bình chọn mở theo cách cũ cũng có ở đây."/>
-                        <ListBox x:Name="HistoryList" SelectionChanged="History_Changed"/>
+                        <ListBox x:Name="HistoryList" AutomationProperties.Name="Các kỳ thi đã tổ chức" SelectionChanged="History_Changed"/>
                     </DockPanel>
                 </Border>
                 <Border Grid.Column="2" Style="{StaticResource SettingsCard}" Margin="0" Padding="14,12">
@@ -441,7 +441,7 @@
                         </DockPanel>
                         <TabControl x:Name="HistoryTabs" Margin="0,10,0,0">
                             <TabItem Header="Bảng điểm (gộp các ca)">
-                        <DataGrid x:Name="HistoryGrid" Margin="0,8,0,0" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False"
+                        <DataGrid x:Name="HistoryGrid" AutomationProperties.Name="Kết quả kỳ thi" Margin="0,8,0,0" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False"
                                   RowHeight="32">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="STT" Binding="{Binding Index}" Width="52"/>
@@ -471,7 +471,7 @@
                                 <DockPanel>
                                     <TextBlock DockPanel.Dock="Top" Style="{StaticResource FieldHint}" Margin="0,8,0,0" TextWrapping="Wrap"
                                                Text="Gộp bài đã nộp của mọi ca. Câu tỉ lệ đúng dưới 40% tô đỏ: nên chữa lại trên lớp; phương án sai nhiều nhất cho biết HS hay nhầm gì."/>
-                                    <DataGrid x:Name="QuestionGrid" Margin="0,8,0,0" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False"
+                                    <DataGrid x:Name="QuestionGrid" AutomationProperties.Name="Thống kê từng câu" Margin="0,8,0,0" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False"
                                               RowHeight="32">
                                         <DataGrid.Columns>
                                             <DataGridTextColumn Header="Câu" Binding="{Binding Number}" Width="52"/>
@@ -515,13 +515,13 @@
                         </StackPanel>
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="Lớp" VerticalAlignment="Center" Margin="0,0,8,0" FontWeight="SemiBold"/>
-                            <ComboBox x:Name="ProgressClassBox" MinWidth="240" SelectionChanged="ProgressClass_Changed"/>
+                            <ComboBox x:Name="ProgressClassBox" AutomationProperties.Name="Lớp" MinWidth="240" SelectionChanged="ProgressClass_Changed"/>
                             <TextBlock x:Name="ProgressInfo" Style="{StaticResource HintText}" VerticalAlignment="Center" Margin="14,0,0,0" TextWrapping="Wrap"/>
                         </StackPanel>
                     </DockPanel>
                     <TextBlock DockPanel.Dock="Top" Style="{StaticResource FieldHint}" Margin="0,8,0,0" TextWrapping="Wrap"
                                Text="Điểm thang 10 qua các kỳ thi của lớp (kỳ thi có tick &quot;Lưu vào hồ sơ tiến bộ&quot;). Xu hướng = TB 2 lần gần nhất trừ TB các lần trước: ▲ tiến bộ, ▼ sa sút (lệch từ 0,5 điểm). Ô trống: chưa thi."/>
-                    <DataGrid x:Name="ProgressGrid" Margin="0,10,0,0" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False"
+                    <DataGrid x:Name="ProgressGrid" AutomationProperties.Name="Tiến bộ học sinh" Margin="0,10,0,0" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False"
                               GridLinesVisibility="All" RowHeight="30" FrozenColumnCount="2"/>
                 </DockPanel>
             </Border>

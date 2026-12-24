@@ -144,17 +144,19 @@ public partial class ClassesPage : HostedPage
         var one = SelectedClassId is { } id ? _book.Get(id) : null;
         GridTitle.Text = one is not null ? $"{one.Describe()}: {rows.Count} học sinh" : $"Tất cả các lớp: {rows.Count} học sinh";
         bool hasClass = one is not null;
-        EditClassButton.IsEnabled = DeleteClassButton.IsEnabled = hasClass;
-        AddStudentButton.IsEnabled = QuickAddButton.IsEnabled = _book.Classes.Count > 0;
-        ExportButton.IsEnabled = hasClass;
+        EditClassButton.Allow(hasClass, "Chọn một lớp trong danh sách.");
+        DeleteClassButton.Allow(hasClass, "Chọn một lớp trong danh sách.");
+        AddStudentButton.Allow(_book.Classes.Count > 0, "Chưa có lớp nào. Thêm lớp trước.");
+        QuickAddButton.Allow(_book.Classes.Count > 0, "Chưa có lớp nào. Thêm lớp trước.");
+        ExportButton.Allow(hasClass, "Chọn một lớp trong danh sách.");
         UpdateRowButtons();
     }
 
     private void UpdateRowButtons()
     {
         int n = Grid.SelectedItems.Count;
-        EditStudentButton.IsEnabled = n == 1;
-        DeleteStudentButton.IsEnabled = n > 0;
+        EditStudentButton.Allow(n == 1, "Chọn đúng một học sinh trong bảng.");
+        DeleteStudentButton.Allow(n > 0, "Chọn học sinh cần xóa.");
     }
 
     private void Filter_Changed(object sender, SelectionChangedEventArgs e)

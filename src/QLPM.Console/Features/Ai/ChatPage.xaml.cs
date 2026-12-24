@@ -142,7 +142,7 @@ public partial class ChatPage : QLPM.Console.Shell.HostedPage
         bool user = role == ChatRole.User;
         var body = new TextBox
         {
-            Text = files.Count == 0 ? text : (text.Length > 0 ? text + "\n" : "") + "📎 " + string.Join(", ", files),
+            Text = files.Count == 0 ? text : (text.Length > 0 ? text + "\n" : "") + "Đính kèm: " + string.Join(", ", files),
             IsReadOnly = true, TextWrapping = TextWrapping.Wrap, BorderThickness = new Thickness(0), Background = Brushes.Transparent,
             Padding = new Thickness(0), FontSize = 15,
             // Kiểu trống: bỏ khung/nền của TextBox Fluent, chỉ giữ chữ chọn được để sao chép từng đoạn.

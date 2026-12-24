@@ -16,6 +16,7 @@ public partial class App : Application
         // Xuất Word: công thức $…$ vẽ thành ảnh (WpfMath)
         QLPM.Reports.ExamWord.MathRenderer = latex => QLPM.Maths.MathText.Png(latex);
         FixedSizeWindows.Register();
+        ButtonGate.ShowTipsOnDisabled();
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
         var main = new MainWindow();
         MainWindow = main;

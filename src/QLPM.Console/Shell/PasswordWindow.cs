@@ -32,6 +32,8 @@ public sealed class PasswordWindow : Wpf.Ui.Controls.FluentWindow
         panel.Children.Add(new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap });
         panel.Children.Add(new TextBlock { Text = "Mật khẩu", Margin = new Thickness(0, 12, 0, 0) });
         panel.Children.Add(_first);
+        System.Windows.Automation.AutomationProperties.SetName(_first, "Mật khẩu");
+        System.Windows.Automation.AutomationProperties.SetName(_second, "Nhập lại mật khẩu");
         if (confirm)
         {
             panel.Children.Add(new TextBlock { Text = "Nhập lại mật khẩu", Margin = new Thickness(0, 8, 0, 0) });

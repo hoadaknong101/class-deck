@@ -78,7 +78,7 @@
                         <TextBlock DockPanel.Dock="Right" Text="Nhấp đúp một bài để nộp" Style="{StaticResource HintText}" VerticalAlignment="Center"/>
                         <TextBlock Text="Bài được giao" Style="{StaticResource CardTitle}"/>
                     </DockPanel>
-                    <DataGrid x:Name="AssignmentGrid" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single"
+                    <DataGrid x:Name="AssignmentGrid" AutomationProperties.Name="Bài tập của em" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single"
                               HeadersVisibility="Column" CanUserAddRows="False" MouseDoubleClick="AssignmentGrid_DoubleClick"
                               ColumnHeaderStyle="{StaticResource TableHeader}" RowStyle="{StaticResource TableRow}" CellStyle="{StaticResource TableCell}" AlternationCount="2"
                               Background="White" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#E5E7EB" BorderBrush="#E5E7EB" BorderThickness="1">

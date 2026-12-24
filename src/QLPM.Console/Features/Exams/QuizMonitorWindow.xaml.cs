@@ -11,6 +11,7 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 using QLPM.Core.Classroom;
 using Wpf.Ui.Controls;
+using QLPM.Console.Common;
 
 namespace QLPM.Console.Features.Exams;
 
@@ -191,14 +192,14 @@ public partial class QuizMonitorWindow : FluentWindow
         ModeIcon.Symbol = poll ? SymbolRegular.PersonFeedback24 : SymbolRegular.ShieldCheckmark24;
         SubtitleText.Text = (poll ? "Bình chọn nhanh" : $"Bài thi · {total} câu · {record.Args.DurationMinutes} phút" + (record.ExtraMinutes > 0 ? $" (+{record.ExtraMinutes})" : "")) +
                             $" · {count} máy · mở lúc {record.StartedAt.ToLocalTime():HH:mm}" +
-                            (poll ? "" : (record.Args.Lockdown is not null ? " · 🔒 nghiêm ngặt" : "") + (record.Args.ShuffleQuestions ? " · xáo câu" : "") + (record.Args.ShowScore ? " · HS xem điểm" : " · HS không xem điểm"));
+                            (poll ? "" : (record.Args.Lockdown is not null ? " · nghiêm ngặt" : "") + (record.Args.ShuffleQuestions ? " · xáo câu" : "") + (record.Args.ShowScore ? " · HS xem điểm" : " · HS không xem điểm"));
         UpdateClock(record, poll, now);
 
         LiveText.Text = stopped ? (poll ? "ĐÃ ĐÓNG" : "ĐÃ THU BÀI") : poll ? "ĐANG BÌNH CHỌN" : "ĐANG THI";
         LiveDot.Fill = stopped ? Brushes.LightGray : new SolidColorBrush(Color.FromRgb(0xF8, 0x71, 0x71));
         LivePill.Background = new SolidColorBrush(stopped ? Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x40, 0xEF, 0x44, 0x44));
         if (stopped && LiveDot.HasAnimatedProperties) LiveDot.BeginAnimation(OpacityProperty, null); // hết nhấp nháy
-        StopButton.IsEnabled = !stopped;
+        StopButton.Allow(!stopped, "Đã kết thúc.");
         StopText.Text = stopped ? (poll ? "Đã đóng" : "Đã thu bài") : poll ? "Đóng bình chọn" : "Thu bài ngay";
 
         // ── Thống kê từng câu ──

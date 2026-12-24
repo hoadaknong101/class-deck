@@ -80,7 +80,7 @@ internal partial class NoticeWindow : Wpf.Ui.Controls.FluentWindow
         w.SetQuote(message.Text);
         if (MessageArgs.IsSafeUrl(message.Url))
         {
-            w.AddDetail("🔗 " + message.Url!);
+            w.AddDetail("Liên kết: " + message.Url!);
             w.AddButton("Mở liên kết", SymbolRegular.Open24, primary: true, () =>
             {
                 Process.Start(new ProcessStartInfo(message.Url!) { UseShellExecute = true });
@@ -133,7 +133,7 @@ internal partial class NoticeWindow : Wpf.Ui.Controls.FluentWindow
     /// <summary>GV gọi ngẫu nhiên trúng máy này: hộp nổi bật, tự đóng sau 30 giây.</summary>
     public static NoticeWindow ForSpotlight(QLPM.Core.Classroom.SpotlightArgs args)
     {
-        var w = new NoticeWindow("Giáo viên gọi bạn", SymbolRegular.Star24, MediaColor.FromRgb(0xF5, 0x9E, 0x0B), "Giáo viên gọi bạn!");
+        var w = new NoticeWindow("Giáo viên gọi bạn", SymbolRegular.Star24, MediaColor.FromRgb(0xD9, 0x77, 0x06), "Giáo viên gọi bạn!");
         w.SetBody(string.IsNullOrWhiteSpace(args.Text) ? "Bạn được chọn ngẫu nhiên. Hãy chuẩn bị trả lời câu hỏi của giáo viên." : args.Text);
         w.Heading.FontSize = 26;
         w.AddButton("Em sẵn sàng", SymbolRegular.HandWave24, primary: true, w.Close).IsCancel = true;

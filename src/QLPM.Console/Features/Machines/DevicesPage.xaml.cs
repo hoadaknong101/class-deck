@@ -5,6 +5,7 @@ using System.Text;
 using System.Windows;
 using QLPM.Core.Admin;
 using QLPM.Core.Ai;
+using QLPM.Console.Common;
 using QLPM.Console.Features.Ai;
 using QLPM.Reports;
 using QLPM.Console.Shell;
@@ -95,7 +96,7 @@ public partial class DevicesPage : HostedPage
         int important = _advice.Count(a => a.Level >= AdviceLevel.Warning);
         AdviceExpander.Header = _advice.Count == 0 ? "Gợi ý xử lý: không có" : $"Gợi ý xử lý: {_advice.Count} mục" + (important > 0 ? $" ({important} nên làm sớm)" : "");
         if (important > 0 && _store.All.Count > 0 && !_adviceShown) { AdviceExpander.IsExpanded = true; _adviceShown = true; }
-        ModelButton.IsEnabled = _ai.Enabled && _advice.Count > 0;
+        ModelButton.Allow(_ai.Enabled && _advice.Count > 0, _ai.Enabled ? "Chưa có gợi ý nào để viết." : "Bật Trợ lý AI trong Cài đặt trước.");
         ModelHint.Text = _ai.Enabled ? "AI: " + _ai.Describe() : "Muốn dùng: bật Trợ lý AI trong Cài đặt.";
     }
 
@@ -146,8 +147,8 @@ public partial class DevicesPage : HostedPage
             1 => sel[0].Details,
             _ => $"Đang chọn {sel.Count} máy.",
         };
-        RepairButton.IsEnabled = sel.Count > 0;
-        CheckSelectedButton.IsEnabled = sel.Count > 0;
+        RepairButton.Allow(sel.Count > 0, "Chọn máy trong bảng trước.");
+        CheckSelectedButton.Allow(sel.Count > 0, "Chọn máy trong bảng trước.");
     }
 
     private async Task RunAsync(IReadOnlyList<string>? machines)
@@ -163,7 +164,7 @@ public partial class DevicesPage : HostedPage
         finally
         {
             CheckAllButton.IsEnabled = true;
-            CheckSelectedButton.IsEnabled = Grid.SelectedItems.Count > 0;
+            CheckSelectedButton.Allow(Grid.SelectedItems.Count > 0, "Chọn máy trong bảng trước.");
         }
     }
 

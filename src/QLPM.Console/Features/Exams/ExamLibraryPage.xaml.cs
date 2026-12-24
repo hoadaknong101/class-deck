@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Microsoft.Win32;
+using QLPM.Console.Common;
 using QLPM.Console.Shell;
 using QLPM.Core.Classroom;
 using QLPM.Reports;
@@ -183,9 +184,9 @@ public partial class ExamLibraryPage : HostedPage
     private void UpdateButtons()
     {
         var sel = Selected;
-        PreviewButton.IsEnabled = EditButton.IsEnabled = DuplicateButton.IsEnabled = ExportButton.IsEnabled = CodesButton.IsEnabled = sel.Count == 1;
-        UseButton.IsEnabled = sel.Count == 1 && _useForExam is not null;
-        DeleteButton.IsEnabled = sel.Count > 0;
+        foreach (var b in new[] { PreviewButton, EditButton, DuplicateButton, ExportButton, CodesButton }) b.Allow(sel.Count == 1, "Chọn đúng một đề trong bảng.");
+        UseButton.Allow(sel.Count == 1 && _useForExam is not null, "Chọn đúng một đề trong bảng.");
+        DeleteButton.Allow(sel.Count > 0, "Chọn đề cần xóa.");
         var visible = Visible.ToList();
         CheckAll.IsChecked = visible.Count > 0 && visible.All(r => r.IsChecked) ? true : visible.Any(r => r.IsChecked) ? null : false;
         ShowQuick(sel.Count == 1 ? sel[0].Paper : Grid.SelectedItem is ExamRow r ? r.Paper : null);

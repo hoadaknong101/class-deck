@@ -14,10 +14,10 @@
             <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                 <RadioButton x:Name="ShowOpen" Content="Chưa sửa xong" GroupName="RepairFilter" IsChecked="True" Checked="Filter_Changed" Margin="0,0,16,0"/>
                 <RadioButton x:Name="ShowAll" Content="Tất cả" GroupName="RepairFilter" Checked="Filter_Changed" Margin="0,0,16,0"/>
-                <ui:TextBox x:Name="SearchBox" Width="200" PlaceholderText="Tìm máy, lỗi…" Icon="{ui:SymbolIcon Search24}" TextChanged="Filter_Changed"/>
+                <ui:TextBox x:Name="SearchBox" AutomationProperties.Name="Tìm trong sổ sửa chữa" Width="200" PlaceholderText="Tìm máy, lỗi…" Icon="{ui:SymbolIcon Search24}" TextChanged="Filter_Changed"/>
             </WrapPanel>
             <TextBlock x:Name="SummaryText" DockPanel.Dock="Top" Style="{StaticResource HintText}" Margin="0,0,0,8"/>
-            <DataGrid x:Name="Grid" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False"
+            <DataGrid x:Name="Grid" AutomationProperties.Name="Sổ sửa chữa" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False"
                       SelectionMode="Single" SelectionChanged="Grid_SelectionChanged">
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="Máy" Binding="{Binding Machine}" Width="90"/>
@@ -60,7 +60,7 @@
                 <TextBox x:Name="IssueInput" AcceptsReturn="True" TextWrapping="Wrap" Height="70" MaxLength="1000"
                          VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Mô tả lỗi"/>
                 <TextBlock Text="Người báo (không bắt buộc)" Margin="0,10,0,4"/>
-                <TextBox x:Name="ReporterInput" MaxLength="80"/>
+                <TextBox x:Name="ReporterInput" AutomationProperties.Name="Người báo" MaxLength="80"/>
                 <StackPanel x:Name="EditOnly" Visibility="Collapsed">
                     <TextBlock Text="Trạng thái" Margin="0,10,0,4"/>
                     <ComboBox x:Name="StatusBox" AutomationProperties.Name="Trạng thái"/>

@@ -2,6 +2,7 @@ using QLPM.Ui;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using QLPM.Console.Common;
 using QLPM.Core.Classroom;
 
 namespace QLPM.Console.Features.Exams;
@@ -100,8 +101,9 @@ public sealed class ExamTrashWindow : Wpf.Ui.Controls.FluentWindow
     {
         int n = _list.Items.Count;
         _empty.Visibility = n == 0 ? Visibility.Visible : Visibility.Collapsed;
-        _restore.IsEnabled = _purge.IsEnabled = _list.SelectedItems.Count > 0;
-        _purgeAll.IsEnabled = n > 0;
+        _restore.Allow(_list.SelectedItems.Count > 0, "Chọn đề trong danh sách trước.");
+        _purge.Allow(_list.SelectedItems.Count > 0, "Chọn đề trong danh sách trước.");
+        _purgeAll.Allow(n > 0, "Thùng rác đang trống.");
     }
 
     private void Restore()

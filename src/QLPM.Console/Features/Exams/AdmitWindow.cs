@@ -52,6 +52,7 @@ public sealed class AdmitWindow : Wpf.Ui.Controls.FluentWindow
             ItemsSource = _rows, AutoGenerateColumns = false, CanUserAddRows = false, CanUserDeleteRows = false, HeadersVisibility = DataGridHeadersVisibility.Column,
             SelectionUnit = DataGridSelectionUnit.FullRow, Margin = new Thickness(0, 10, 0, 0),
         };
+        System.Windows.Automation.AutomationProperties.SetName(_grid, "Máy học sinh");
         _grid.Columns.Add(new DataGridCheckBoxColumn
         {
             Header = "Chọn", Width = 60,
@@ -62,6 +63,7 @@ public sealed class AdmitWindow : Wpf.Ui.Controls.FluentWindow
         // ô tên: gõ hoặc chọn trong danh sách lớp (HS chưa thi kỳ này)
         var nameCell = new FrameworkElementFactory(typeof(ComboBox));
         nameCell.SetValue(ComboBox.IsEditableProperty, true);
+        nameCell.SetValue(System.Windows.Automation.AutomationProperties.NameProperty, "Tên học sinh");
         nameCell.SetValue(ComboBox.ItemsSourceProperty, names);
         nameCell.SetValue(ComboBox.IsEnabledProperty, new Binding(nameof(AdmitRow.CanEdit)));
         nameCell.SetBinding(ComboBox.TextProperty, new Binding(nameof(AdmitRow.AssignName)) { UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged, Mode = BindingMode.TwoWay });

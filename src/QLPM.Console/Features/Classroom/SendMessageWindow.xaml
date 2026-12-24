@@ -10,17 +10,17 @@
 
     <StackPanel Margin="20,8,20,20">
         <TextBlock Text="Nội dung"/>
-        <TextBox x:Name="BodyInput" AcceptsReturn="True" TextWrapping="Wrap" Height="110" MaxLength="2000"
+        <TextBox x:Name="BodyInput" AutomationProperties.Name="Nội dung tin nhắn" AcceptsReturn="True" TextWrapping="Wrap" Height="110" MaxLength="2000"
                  VerticalScrollBarVisibility="Auto" Margin="0,4,0,0"/>
         <TextBlock Text="Liên kết (không bắt buộc, chỉ http/https)" Margin="0,10,0,0"/>
-        <TextBox x:Name="UrlInput" Margin="0,4,0,0"/>
+        <TextBox x:Name="UrlInput" AutomationProperties.Name="Liên kết" Margin="0,4,0,0"/>
         <TextBlock Text="Học sinh phải tự bấm mới mở liên kết." Style="{StaticResource HintText}" Margin="0,2,0,0"/>
         <TextBlock Text="Gửi tới" Margin="0,10,0,0"/>
         <RadioButton x:Name="SelectedOnly" Margin="0,4,0,0"/>
         <RadioButton x:Name="AllMachines" Content="Cả phòng (mọi máy đang kết nối)" Margin="0,4,0,0"/>
         <TextBlock x:Name="ErrorText" Style="{StaticResource ErrorText}" Margin="0,8,0,0" TextWrapping="Wrap"/>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
-            <ui:Button Style="{StaticResource PrimaryButton}" MinWidth="96" Content="Gửi" IsDefault="True" Click="Send_Click"/>
+            <ui:Button Style="{StaticResource PrimaryButton}" MinWidth="96" Content="Gửi" Click="Send_Click"/>
             <Button Content="Hủy" IsCancel="True" Style="{StaticResource DialogButton}"/>
         </StackPanel>
     </StackPanel>

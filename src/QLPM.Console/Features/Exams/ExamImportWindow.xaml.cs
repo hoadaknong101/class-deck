@@ -97,7 +97,7 @@ public partial class ExamImportWindow : Wpf.Ui.Controls.FluentWindow
         _path = path;
         FileText.Text = Path.GetFileName(path);
         FileText.ToolTip = path;
-        RecognizeButton.IsEnabled = true;
+        RecognizeButton.Allow(true, "Chọn file đề trước.");
         if (error is not null || paper is null)
         {
             Warn(error ?? "Không đọc được file đề.");
@@ -190,7 +190,6 @@ public partial class ExamImportWindow : Wpf.Ui.Controls.FluentWindow
         _items.Clear();
         FileText.Text = "Chưa chọn file.";
         FileText.ToolTip = null;
-        RecognizeButton.IsEnabled = false;
         TitleBox.Text = "";
         GradeBox.Text = "";
         DurationBox.Text = "45";
@@ -275,9 +274,12 @@ public partial class ExamImportWindow : Wpf.Ui.Controls.FluentWindow
         StatMissing.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, ok == n ? "TextFillColorSecondaryBrush" : "SystemFillColorCriticalBrush");
         StatHint.Text = _path is null ? "Chờ nạp file đề" : $"Tổng {ExamText.FormatPoints(Math.Round(_items.Sum(i => i.Question.Points), 2))} điểm";
         EmptyPanel.Visibility = n == 0 ? Visibility.Visible : Visibility.Collapsed;
-        PreviewButton.IsEnabled = EditorButton.IsEnabled = n > 0;
+        RecognizeButton.Allow(_path is not null, "Chọn file đề trước.");
+        PreviewButton.Allow(n > 0, "Chưa nạp câu hỏi nào.");
+        EditorButton.Allow(n > 0, "Chưa nạp câu hỏi nào.");
         SaveButton.Content = AddToEditor ? $"Thêm {n} câu vào đề đang soạn" : $"Lưu thành đề mới ({n} câu)";
-        SaveButton.IsEnabled = n > 0 && (AddToEditor || ok == n && TitleBox.Text.Trim().Length > 0);
+        SaveButton.Allow(n > 0 && (AddToEditor || ok == n && TitleBox.Text.Trim().Length > 0),
+            n == 0 ? "Chưa nạp câu hỏi nào." : ok < n ? $"Còn {n - ok} câu cần sửa (đánh dấu đỏ)." : "Nhập tên đề trước.");
         EditorButton.Visibility = AddToEditor ? Visibility.Collapsed : Visibility.Visible;
         StatusText.Text = n == 0 ? "" : ok < n ? $"Còn {n - ok} câu chưa có đáp án hoặc chưa hợp lệ (đánh dấu đỏ)." :
             TitleBox.Text.Trim().Length == 0 ? "Nhập tên đề để lưu." : "Đã kiểm tra xong, có thể lưu.";

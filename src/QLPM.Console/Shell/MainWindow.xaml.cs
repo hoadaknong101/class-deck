@@ -803,34 +803,39 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         bool running = _server is not null;
         bool room = MainTabs.SelectedItem == RoomTab; // thanh công cụ chỉ thao tác được khi đang xem phòng máy
         int online = selected.Count(r => r.Online);
-        PingButton.IsEnabled = room && running && online > 0;
-        HelperButton.IsEnabled = room && running && online > 0;
-        LowerHandButton.IsEnabled = room && running && selected.Any(r => r.HandRaised);
-        MessageButton.IsEnabled = room && running && _rows.Any(r => r.Online);
-        BlankButton.IsEnabled = room && running && _rows.Any(r => r.Online);
-        WebButton.IsEnabled = running;
-        PowerButton.IsEnabled = room && running && _rows.Any(r => r.Online);
-        NetButton.IsEnabled = room && running && online > 0;
-        DeployButton.IsEnabled = room && running && online > 0 && !_deploying;
-        ApproveButton.IsEnabled = room && running && (selected.Any(r => r.Pending) || _rows.Any(r => r.Pending));
-        ScanButton.IsEnabled = room && running && _rows.Any(r => r.Online);
+        bool anyOnline = _rows.Any(r => r.Online);
+        string? blocked = !running ? "Chưa mở phòng." : !room ? "Mở trang Phòng máy để dùng." : null;
+        // nút trên thanh công cụ: khóa thì nói vì sao
+        void Gate(ButtonBase button, bool ok, string reason) => button.Allow(blocked is null && ok, blocked ?? reason);
+        const string NoneOnline = "Không có máy trực tuyến.", PickOnline = "Chọn ít nhất một máy đang trực tuyến.";
+        Gate(PingButton, online > 0, PickOnline);
+        Gate(HelperButton, online > 0, PickOnline);
+        Gate(LowerHandButton, selected.Any(r => r.HandRaised), "Chọn máy đang giơ tay.");
+        Gate(MessageButton, anyOnline, NoneOnline);
+        Gate(BlankButton, anyOnline, NoneOnline);
+        WebButton.Allow(running, "Chưa mở phòng.");
+        Gate(PowerButton, anyOnline, NoneOnline);
+        Gate(NetButton, online > 0, PickOnline);
+        Gate(DeployButton, online > 0 && !_deploying, _deploying ? "Đang cài một gói khác. Chờ xong hoặc bấm Dừng." : PickOnline);
+        Gate(ApproveButton, _rows.Any(r => r.Pending), "Không có máy nào chờ duyệt.");
+        Gate(ScanButton, anyOnline, NoneOnline);
         UpdateFilterCounts();
-        ControlButton.IsEnabled = room && running && selected.Count == 1 && selected[0].Online;
-        PresentToggle.IsEnabled = room && running && (_presentation is not null || _rows.Any(r => r.Online));
-        ProjectStudentToggle.IsEnabled = room && running && (_presentation is { RelaySource: not null } || ProjectionSource() is not null);
-        PresentLockCheck.IsEnabled = _presentation is null;
+        Gate(ControlButton, selected.Count == 1 && selected[0].Online, "Chọn đúng một máy đang trực tuyến.");
+        Gate(PresentToggle, _presentation is not null || anyOnline, NoneOnline);
+        Gate(ProjectStudentToggle, _presentation is { RelaySource: not null } || ProjectionSource() is not null, "Chọn đúng một máy đang trực tuyến.");
+        PresentLockCheck.Allow(_presentation is null, "Đang chiếu màn hình. Dừng chiếu rồi mới đổi được.");
         UpdatePresentLabel();
-        UnblankButton.IsEnabled = room && running && _rows.Any(r => r.Blanked);
-        WakeButton.IsEnabled = room && running && selected.Any(r => r.CanWake);
-        ForgetButton.IsEnabled = room && running && selected.Count > 0 && selected.All(r => !r.Online);
-        PushFilesButton.IsEnabled = room && running && _rows.Any(r => r.Online) && !_pushing;
-        CloseBrowserButton.IsEnabled = room && running && _rows.Any(r => r.Online);
-        SpotlightButton.IsEnabled = room && running && _rows.Any(r => r.Online);
-        MoveRoomButton.IsEnabled = room && running && online > 0;
+        Gate(UnblankButton, _rows.Any(r => r.Blanked), "Không có máy nào đang khóa màn hình.");
+        Gate(WakeButton, selected.Any(r => r.CanWake), "Chọn máy đang tắt và đã từng kết nối.");
+        Gate(ForgetButton, selected.Count > 0 && selected.All(r => !r.Online), "Chỉ xóa được máy đang tắt. Chọn máy đang tắt trước.");
+        Gate(PushFilesButton, anyOnline && !_pushing, _pushing ? "Đang gửi file. Chờ xong rồi gửi tiếp." : NoneOnline);
+        Gate(CloseBrowserButton, anyOnline, NoneOnline);
+        Gate(SpotlightButton, anyOnline, NoneOnline);
+        Gate(MoveRoomButton, online > 0, PickOnline);
         int hands = _rows.Count(r => r.HandRaised);
         SelectionText.Text = $"{_rows.Count(r => r.Online)}/{_rows.Count} máy trực tuyến" +
-                             (_webPolicy is null ? "" : " · 🌐 " + WebPolicyLabel(_webPolicy)) +
-                             (hands > 0 ? $" · ✋ {hands} giơ tay" : "") +
+                             (_webPolicy is null ? "" : " · " + WebPolicyLabel(_webPolicy)) +
+                             (hands > 0 ? $" · {hands} máy giơ tay" : "") +
                              (selected.Count > 0 ? $" · đang chọn {selected.Count}" : "");
     }
 
@@ -1694,19 +1699,19 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     {
         bool teacher = _presentation is { RelaySource: null };
         PresentToggleText.Text = teacher ? "Dừng chiếu GV" : "Chiếu màn hình GV";
-        PresentToggle.ToolTip = teacher ? "Dừng chiếu màn hình GV"
-            : "Chiếu màn hình máy GV cho mọi máy đang trực tuyến (khóa phím HS: xem Cài đặt)";
+        PresentToggle.SetTip(teacher ? "Dừng chiếu màn hình GV"
+            : "Chiếu màn hình máy GV cho mọi máy đang trực tuyến (khóa phím HS: xem Cài đặt)");
         if (_presentation?.RelaySource is { } src)
         {
             ProjectStudentText.Text = "Dừng chiếu HS";
-            ProjectStudentToggle.ToolTip = $"Dừng chiếu màn hình máy {src}";
+            ProjectStudentToggle.SetTip($"Dừng chiếu màn hình máy {src}");
         }
         else
         {
             ProjectStudentText.Text = "Chiếu máy HS";
-            ProjectStudentToggle.ToolTip = ProjectionSource() is { } row
+            ProjectStudentToggle.SetTip(ProjectionSource() is { } row
                 ? $"Chiếu màn hình máy {row.MachineName} cho các máy còn lại"
-                : "Chọn một máy HS rồi bấm để chiếu màn hình máy đó cho các máy còn lại";
+                : "Chiếu màn hình máy đang chọn cho các máy còn lại");
         }
     }
 
@@ -2313,7 +2318,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     {
         if (_presentation is not { } p) { PresentStatsText.Text = ""; return; }
         var (fps, mbps) = p.SampleStats();
-        PresentStatsText.Text = $"📽 Đang chiếu {p.RelaySource ?? "màn hình GV"} · {p.ViewerCount} máy · {p.Options.Preset.Name} · {fps:0.#} khung/s · {mbps:0} Mbps" +
+        PresentStatsText.Text = $"Đang chiếu {p.RelaySource ?? "màn hình GV"} · {p.ViewerCount} máy · {p.Options.Preset.Name} · {fps:0.#} khung/s · {mbps:0} Mbps" +
                                 $" (giới hạn {Bandwidth.FormatBps(p.Options.BudgetBps)})";
     }
 

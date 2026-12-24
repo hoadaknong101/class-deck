@@ -25,15 +25,15 @@
             <TextBlock Text="Tệp được lưu vào C:\QLPM\Tệp từ giáo viên trên máy học sinh (lối tắt &quot;QLPM - Bài tập&quot; trên Desktop)." Style="{StaticResource HintText}" Margin="0,12,0,0" TextWrapping="Wrap"/>
             <CheckBox x:Name="UseFolder" Content="Đặt trong một thư mục con" Margin="0,8,0,0" IsChecked="True"
                       Checked="UseFolder_Changed" Unchecked="UseFolder_Changed"/>
-            <TextBox x:Name="FolderInput" Text="Buổi học" Margin="28,4,0,0" MaxLength="80"/>
+            <TextBox x:Name="FolderInput" AutomationProperties.Name="Tên thư mục con" Text="Buổi học" Margin="28,4,0,0" MaxLength="80"/>
             <TextBlock Text="Lời nhắn kèm theo (không bắt buộc)" Margin="0,12,0,0"/>
-            <TextBox x:Name="NoteInput" Margin="0,4,0,0" MaxLength="300"/>
+            <TextBox x:Name="NoteInput" AutomationProperties.Name="Lời nhắn kèm theo" Margin="0,4,0,0" MaxLength="300"/>
             <TextBlock Text="Gửi tới" Margin="0,12,0,0"/>
             <RadioButton x:Name="SelectedOnly" Margin="0,4,0,0"/>
             <RadioButton x:Name="AllMachines" Content="Cả phòng (mọi máy đang kết nối)" Margin="0,4,0,0"/>
             <TextBlock x:Name="ErrorText" Style="{StaticResource ErrorText}" Margin="0,8,0,0" TextWrapping="Wrap"/>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
-                <ui:Button Style="{StaticResource PrimaryButton}" x:Name="SendButton" MinWidth="96" Content="Gửi" IsDefault="True" Click="Send_Click"/>
+                <ui:Button Style="{StaticResource PrimaryButton}" x:Name="SendButton" MinWidth="96" Content="Gửi" Click="Send_Click"/>
                 <Button Content="Hủy" IsCancel="True" Style="{StaticResource DialogButton}"/>
             </StackPanel>
         </StackPanel>

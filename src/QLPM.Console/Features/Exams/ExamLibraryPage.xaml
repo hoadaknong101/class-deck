@@ -114,7 +114,7 @@
                                 </ContextMenu>
                             </ui:Button.ContextMenu>
                         </ui:Button>
-                        <ui:Button Style="{StaticResource PrimaryButton}" Icon="{ui:SymbolIcon Archive24}" Content="Nạp gói đề…" Click="ImportPackage_Click" Margin="0,0,8,6"
+                        <ui:Button Icon="{ui:SymbolIcon Archive24}" Content="Nạp gói đề…" Click="ImportPackage_Click" Margin="0,0,8,6"
                                    ToolTip="Gói đề (.qlpmexam) xuất từ QLPM trên máy khác"/>
                         <ui:Button x:Name="MoreButton" Icon="{ui:SymbolIcon MoreHorizontal24}" Content="Khác" Click="More_Click" Margin="0,0,8,6">
                             <ui:Button.ContextMenu>

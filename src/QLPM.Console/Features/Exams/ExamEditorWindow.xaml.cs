@@ -133,7 +133,7 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
         }
         ListCount.Text = $"{_items.Count} câu";
         int sel = QuestionList.SelectedItems.Count;
-        UpButton.IsEnabled = DownButton.IsEnabled = CopyButton.IsEnabled = RemoveButton.IsEnabled = sel > 0;
+        foreach (var b in new[] { UpButton, DownButton, CopyButton, RemoveButton }) b.Allow(sel > 0, "Chọn câu hỏi trong danh sách trước.");
     }
 
     /// <summary>Gợi ý phần / chuyên đề theo những gì đề đang có.</summary>
@@ -303,7 +303,7 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
         var src = ExamImages.ToSource(q?.Image);
         ImageView.Source = src;
         ImageFrame.Visibility = src is null ? Visibility.Collapsed : Visibility.Visible;
-        RemoveImageButton.IsEnabled = q?.Image is not null;
+        RemoveImageButton.Allow(q?.Image is not null, "Câu này chưa có ảnh.");
         ImageInfo.Text = src is null ? "" : $"{src.PixelWidth} × {src.PixelHeight} px · {ExamImages.SizeText(q!.Image!.Length)}";
     }
 
@@ -345,7 +345,7 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
                 OptionsHint.Text = "Đánh dấu TẤT CẢ các đáp án đúng (học sinh phải chọn đủ và đúng mới được điểm)";
                 OptionTools.Visibility = Visibility.Visible;
                 AddOptionButton.Content = "Thêm phương án";
-                AddOptionButton.IsEnabled = q.Choices.Count < ExamPaper.MaxChoices;
+                AddOptionButton.Allow(q.Choices.Count < ExamPaper.MaxChoices, $"Mỗi câu tối đa {ExamPaper.MaxChoices} mục.");
                 MultiBox.Visibility = Visibility.Collapsed;
                 for (int i = 0; i < q.Choices.Count; i++) OptionsPanel.Children.Add(ChoiceRow(q, i, true));
                 break;
@@ -354,7 +354,7 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
                 OptionsHint.Text = "Ghi từng ý a), b), c)… và chọn Đúng hoặc Sai cho mỗi ý";
                 OptionTools.Visibility = Visibility.Visible;
                 AddOptionButton.Content = "Thêm ý";
-                AddOptionButton.IsEnabled = q.Choices.Count < ExamPaper.MaxChoices;
+                AddOptionButton.Allow(q.Choices.Count < ExamPaper.MaxChoices, $"Mỗi câu tối đa {ExamPaper.MaxChoices} mục.");
                 MultiBox.Visibility = Visibility.Collapsed;
                 for (int i = 0; i < q.Choices.Count; i++) OptionsPanel.Children.Add(StatementRow(q, i));
                 break;
@@ -365,7 +365,7 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
                 OptionsHint.Text = multi ? "Đánh dấu các đáp án đúng và nhập nội dung từng phương án" : "Chọn một đáp án đúng (bấm nút tròn) và nhập nội dung từng phương án";
                 OptionTools.Visibility = Visibility.Visible;
                 AddOptionButton.Content = "Thêm phương án";
-                AddOptionButton.IsEnabled = q.Choices.Count < ExamPaper.MaxChoices;
+                AddOptionButton.Allow(q.Choices.Count < ExamPaper.MaxChoices, $"Mỗi câu tối đa {ExamPaper.MaxChoices} mục.");
                 MultiBox.Visibility = Visibility.Visible;
                 MultiBox.IsChecked = multi;
                 for (int i = 0; i < q.Choices.Count; i++) OptionsPanel.Children.Add(ChoiceRow(q, i, multi));

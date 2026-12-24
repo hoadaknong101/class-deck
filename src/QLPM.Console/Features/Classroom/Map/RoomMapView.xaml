@@ -21,17 +21,18 @@
                         <Border BorderThickness="{Binding ScreenEdge}" BorderBrush="#475569" CornerRadius="5">
                             <DockPanel>
                                 <DockPanel DockPanel.Dock="Bottom" Margin="7,1,6,2">
-                                    <TextBlock x:Name="Hand" DockPanel.Dock="Right" Text="✋" FontSize="17" Visibility="Collapsed" Margin="2,0,0,0" VerticalAlignment="Center"/>
-                                    <ui:SymbolIcon x:Name="Lock" DockPanel.Dock="Right" Symbol="LockClosed24" FontSize="17" Visibility="Collapsed" Margin="2,0,0,0"/>
-                                    <ui:SymbolIcon x:Name="Repair" DockPanel.Dock="Right" Symbol="Wrench24" Filled="True" FontSize="17" Foreground="#EA580C"
+                                    <ui:SymbolIcon x:Name="Hand" DockPanel.Dock="Right" Symbol="HandRight24" Filled="True" FontSize="16" Visibility="Collapsed" Margin="2,0,0,0"
+                                                   Foreground="{DynamicResource SystemFillColorCautionBrush}" ToolTip="Đang giơ tay"/>
+                                    <ui:SymbolIcon x:Name="Lock" DockPanel.Dock="Right" Symbol="LockClosed24" FontSize="16" Visibility="Collapsed" Margin="2,0,0,0"/>
+                                    <ui:SymbolIcon x:Name="Repair" DockPanel.Dock="Right" Symbol="Wrench24" Filled="True" FontSize="16" Foreground="#EA580C"
                                                    Visibility="Collapsed" Margin="2,0,0,0" ToolTip="{Binding Row.RepairNote}"/>
                                     <Ellipse x:Name="Dot" DockPanel.Dock="Left" Width="11" Height="11" Margin="0,0,6,0" VerticalAlignment="Center"
                                              Fill="{DynamicResource SystemFillColorNeutralBrush}"/>
-                                    <TextBlock Text="{Binding MachineName}" FontSize="19" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding MachineName}" FontSize="20" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                                 </DockPanel>
                                 <Border Margin="5,5,5,0" CornerRadius="3" Background="#1C1C1C" ClipToBounds="True">
                                     <Grid>
-                                        <ui:SymbolIcon x:Name="NoImage" Symbol="Desktop24" FontSize="30" Foreground="#6B7280"/>
+                                        <ui:SymbolIcon x:Name="NoImage" Symbol="Desktop24" FontSize="30" Foreground="#64748B"/>
                                         <Image x:Name="Thumb" Source="{Binding Row.Thumbnail}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
                                         <Border x:Name="Student" VerticalAlignment="Bottom" Background="#B0000000" Padding="5,1" Visibility="Collapsed">
                                             <TextBlock Text="{Binding Row.StudentName}" Foreground="White" FontSize="14" TextTrimming="CharacterEllipsis"/>
@@ -187,7 +188,7 @@
         <DataTemplate x:Key="MapCabinet" DataType="{x:Type map:MapNode}">
             <Border Background="#A3B1C2" BorderBrush="#475569" BorderThickness="1.5" CornerRadius="3" ToolTip="{Binding Tooltip}">
                 <Border BorderThickness="{Binding FrontEdge}" BorderBrush="#334155">
-                    <TextBlock Text="{Binding DisplayText}" Foreground="#1E293B" FontSize="17" FontWeight="SemiBold"
+                    <TextBlock Text="{Binding DisplayText}" Foreground="#1E293B" FontSize="16" FontWeight="SemiBold"
                                HorizontalAlignment="Center" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
                         <TextBlock.LayoutTransform><RotateTransform Angle="{Binding TextAngle}"/></TextBlock.LayoutTransform>
                     </TextBlock>
@@ -265,7 +266,8 @@
                 <StackPanel Orientation="Horizontal">
                     <Ellipse x:Name="Dot" Width="7" Height="7" Margin="0,0,6,0" VerticalAlignment="Center" Fill="{DynamicResource SystemFillColorNeutralBrush}"/>
                     <TextBlock Text="{Binding MachineName}" FontSize="12" FontWeight="SemiBold"/>
-                    <TextBlock x:Name="Hand" Text=" ✋" FontSize="12" Visibility="Collapsed"/>
+                    <ui:SymbolIcon x:Name="Hand" Symbol="HandRight24" Filled="True" FontSize="14" Margin="4,0,0,0" Visibility="Collapsed"
+                                   Foreground="{DynamicResource SystemFillColorCautionBrush}"/>
                 </StackPanel>
             </Border>
             <DataTemplate.Triggers>
@@ -323,8 +325,8 @@
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                 <!-- Chú thích (xem) hoặc Hủy / Lưu (chỉnh) -->
                 <StackPanel x:Name="SaveBar" DockPanel.Dock="Right" Orientation="Horizontal" Visibility="Collapsed">
-                    <ui:Button Content="Hủy" Icon="{ui:SymbolIcon Dismiss24}" Click="Cancel_Click" Margin="0,0,6,0"/>
                     <ui:Button Style="{StaticResource PrimaryButton}" x:Name="SaveButton" Content="Lưu sơ đồ" Icon="{ui:SymbolIcon Save24}" Click="Save_Click"/>
+                    <Button Content="Hủy" Style="{StaticResource DialogButton}" Click="Cancel_Click"/>
                 </StackPanel>
                 <StackPanel x:Name="Legend" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                     <Ellipse Width="8" Height="8" Fill="{DynamicResource SystemFillColorSuccessBrush}" Margin="0,0,5,0"/>
@@ -355,7 +357,7 @@
                         <ui:Button x:Name="DeleteButton" Icon="{ui:SymbolIcon Delete24}" Click="Delete_Click"
                                    ToolTip="Gỡ khỏi sơ đồ (Delete). Máy bị gỡ về danh sách Máy chưa đặt" AutomationProperties.Name="Gỡ khỏi sơ đồ"/>
                         <Border Style="{StaticResource ToolSep}"/>
-                        <ui:ToggleSwitch x:Name="SnapCheck" Content="Bắt lưới" IsChecked="True" VerticalAlignment="Center"
+                        <ui:ToggleSwitch x:Name="SnapCheck" AutomationProperties.Name="Bắt lưới" Content="Bắt lưới" IsChecked="True" VerticalAlignment="Center"
                                          ToolTip="Vật di chuyển theo ô lưới 20 điểm. Giữ Alt khi kéo để đặt tự do"/>
                     </StackPanel>
                     <Border Style="{StaticResource ToolSep}"/>

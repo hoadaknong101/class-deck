@@ -21,9 +21,9 @@
             <TextBlock x:Name="EstimateText" Style="{StaticResource HintText}" Margin="0,10,0,0" TextWrapping="Wrap"/>
 
             <WrapPanel HorizontalAlignment="Right" Margin="0,16,0,0">
-                <Button Content="Hủy" IsCancel="True" Style="{StaticResource DialogButton}"/>
                 <ui:Button Style="{StaticResource PrimaryButton}" x:Name="StartButton" Icon="{ui:SymbolIcon ShareScreenStart24}" Content="Chiếu" IsDefault="True"
-                           Click="Start_Click" MinWidth="110" Margin="8,0,0,0"/>
+                           Click="Start_Click" MinWidth="110"/>
+                <Button Content="Hủy" IsCancel="True" Style="{StaticResource DialogButton}"/>
             </WrapPanel>
         </StackPanel>
     </DockPanel>

@@ -68,7 +68,7 @@ internal partial class QuizWindow : Wpf.Ui.Controls.FluentWindow
                 Bar.ShowMinimize = false;
                 Bar.ShowMaximize = false;
                 ResizeMode = System.Windows.ResizeMode.NoResize;
-                Title = "🔒 " + Title;
+                Title += " (nghiêm ngặt)";
                 var notice = new WBorder
                 {
                     Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xFE, 0xF3, 0xC7)),
@@ -79,7 +79,7 @@ internal partial class QuizWindow : Wpf.Ui.Controls.FluentWindow
                     {
                         TextWrapping = System.Windows.TextWrapping.Wrap,
                         Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x78, 0x35, 0x0F)),
-                        Text = "🔒 Chế độ thi nghiêm ngặt. Giáo viên được báo mỗi khi bạn rời cửa sổ này" +
+                        Text = "Chế độ thi nghiêm ngặt. Giáo viên được báo mỗi khi bạn rời cửa sổ này" +
                                (lockdown.CloseApps ? ", và các ứng dụng như trình duyệt, chat, Task Manager sẽ bị đóng" : "") +
                                (lockdown.BlockWeb ? ". Internet bị chặn trong giờ thi" : "") + ".",
                     },

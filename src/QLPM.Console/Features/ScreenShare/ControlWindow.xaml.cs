@@ -209,7 +209,7 @@ public partial class ControlWindow : Wpf.Ui.Controls.FluentWindow
                 if (!renew.Ok) _logger.LogWarning("{Machine}: gia hạn quyền SYSTEM lỗi: {Error}", _machine, renew.Error);
             }, Dispatcher);
             _elevateRenew.Start();
-            SetNotice("🛡 Quyền SYSTEM đang bật: chuột/phím học sinh bị khóa");
+            SetNotice("Quyền SYSTEM đang bật: chuột/phím học sinh bị khóa");
             _logger.LogWarning("{Machine}: bật quyền SYSTEM khi điều khiển.", _machine);
         }
         else

@@ -54,7 +54,7 @@
                     <ui:Button Icon="{ui:SymbolIcon TextNumberListLtr24}" Content="Dán chuỗi đáp án…" Click="AnswerString_Click" Margin="0,0,8,4"
                                ToolTip="Đặt đáp án cho nhiều câu một lần, ví dụ: 1B 2C 3ĐSĐS 4 2048"/>
                     <ui:Button Icon="{ui:SymbolIcon Eye24}" Content="Xem trước đề" Click="PreviewPaper_Click" Margin="0,0,8,4"/>
-                    <ui:Button Style="{StaticResource PrimaryButton}" Icon="{ui:SymbolIcon Archive24}" Content="Xuất gói đề…" Click="ExportPackage_Click" Margin="0,0,8,4"
+                    <ui:Button Icon="{ui:SymbolIcon Archive24}" Content="Xuất gói đề…" Click="ExportPackage_Click" Margin="0,0,8,4"
                                ToolTip="Lưu đề thành tệp .qlpmexam để chép sang máy khác"/>
                 </WrapPanel>
             </DockPanel>

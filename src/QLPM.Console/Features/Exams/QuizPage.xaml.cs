@@ -564,13 +564,13 @@ public partial class QuizPage : HostedPage
         {
             string? run = record?.RunId ?? RunId;
             fresh = run is null ? [] : RunRows(run);
-            TableTitle.Text = "KẾT QUẢ CẢ KỲ THI (GỘP MỌI CA)";
+            TableTitle.Text = "Kết quả cả kỳ thi (gộp mọi ca)";
             EmptyText.Text = run is null ? "Chọn một kỳ thi đã có ở ô Kỳ thi bên trái." : "Không có học sinh nào khớp từ khóa tìm kiếm.";
         }
         else
         {
             fresh = record is null ? [] : SessionRows(record, now);
-            TableTitle.Text = record is null ? "BẢNG GIÁM SÁT & THỐNG KÊ THÍ SINH TRONG CA THI" : $"BẢNG GIÁM SÁT THÍ SINH · CA {record.Session}";
+            TableTitle.Text = record is null ? "Giám sát thí sinh trong ca thi" : $"Giám sát thí sinh · Ca {record.Session}";
             EmptyText.Text = record is null ? "Chưa có thí sinh nào vào phòng thi hoặc không khớp từ khóa tìm kiếm." : "Chưa có máy nào trong ca hoặc không khớp từ khóa tìm kiếm.";
         }
         Sync(_rows, fresh);
@@ -593,7 +593,7 @@ public partial class QuizPage : HostedPage
         else
         {
             sub = $"{record.Args.Title}" + (record.ClassName is { Length: > 0 } c ? $" · Lớp {c}" : "") + $" · {record.Key.Count} câu · {record.Args.DurationMinutes} phút"
-                  + (record.ExtraMinutes > 0 ? $" (+{record.ExtraMinutes})" : "") + (record.Args.Lockdown is not null ? " · 🔒 nghiêm ngặt" : "");
+                  + (record.ExtraMinutes > 0 ? $" (+{record.ExtraMinutes})" : "") + (record.Args.Lockdown is not null ? " · nghiêm ngặt" : "");
             if (record.InLobby)
             {
                 int ready = record.Joined.Count;
@@ -662,24 +662,27 @@ public partial class QuizPage : HostedPage
         bool lobby = record is { InLobby: true, StoppedAt: null };
         bool running = record is { InLobby: false, StoppedAt: null };
         int late = record is null ? 0 : record.Joined.Keys.Count(m => !record.Machines.Contains(m, StringComparer.OrdinalIgnoreCase));
+        string noExam = record is null ? "Chưa có ca thi nào." : record.StoppedAt is not null ? "Ca thi đã kết thúc." : "Ca thi chưa bắt đầu tính giờ.";
         SetupPanel.IsEnabled = !active;
-        OpenSessionButton.IsEnabled = !active && Paper is not null;
+        OpenSessionButton.Allow(!active && Paper is not null, active ? "Đang có ca thi. Kết thúc ca này rồi mới mở ca khác." : "Chọn đề thi trước.");
         OpenSessionButton.Content = active ? $"Đang có ca {record!.Session}" : RunId is null ? "Mở ca thi" : $"Mở ca tiếp theo (ca {NextSession})";
-        BeginButton.IsEnabled = lobby && record!.Joined.Count > 0;
+        BeginButton.Allow(lobby && record!.Joined.Count > 0, lobby ? "Chưa có học sinh nào chọn tên." : running ? "Ca thi đang tính giờ." : "Mở ca thi trước.");
         BeginButton.Content = (_compact ? "Bắt đầu" : "Bắt đầu tính giờ") + (lobby ? $" ({record!.Joined.Count} HS)" : "");
-        ExtendButton.IsEnabled = running && record!.IsPaused == false;
-        PauseButton.IsEnabled = running;
+        ExtendButton.Allow(running && record!.IsPaused == false, running ? "Ca thi đang tạm dừng. Bấm Tiếp tục trước." : noExam);
+        PauseButton.Allow(running, noExam);
         PauseButton.Content = record is { IsPaused: true } ? "Tiếp tục" : _compact ? "Dừng" : "Tạm dừng";
         PauseButton.Icon = new SymbolIcon { Symbol = record is { IsPaused: true } ? SymbolRegular.Play24 : SymbolRegular.Pause24 };
-        LateButton.IsEnabled = active;
+        LateButton.Allow(active, record is null ? "Mở ca thi trước." : "Ca thi đã kết thúc.");
         LateButton.Content = (_compact ? "Đưa vào" : "Đưa HS vào thi") + (late > 0 ? $" ({late} chờ)" : "");
         bool anyFinal = record is not null && record.Results.Values.Any(r => r.Final);
-        PublishScoreButton.IsEnabled = PublishReviewButton.IsEnabled = anyFinal;
-        RankingButton.IsEnabled = (record?.RunId ?? RunId) is not null;
-        StopButton.IsEnabled = running;
-        CancelButton.IsEnabled = lobby;
-        MonitorButton.IsEnabled = record is { InLobby: false };
-        ExportButton.IsEnabled = (record?.RunId ?? RunId) is not null;
+        PublishScoreButton.Allow(anyFinal, "Chưa có học sinh nào nộp bài.");
+        PublishReviewButton.Allow(anyFinal, "Chưa có học sinh nào nộp bài.");
+        bool hasRun = (record?.RunId ?? RunId) is not null;
+        RankingButton.Allow(hasRun, "Chưa có kỳ thi nào.");
+        StopButton.Allow(running, noExam);
+        CancelButton.Allow(lobby, running ? "Ca thi đã bắt đầu. Muốn dừng thì bấm Kết thúc & thu bài." : "Không có phòng chờ nào đang mở.");
+        MonitorButton.Allow(record is { InLobby: false }, noExam);
+        ExportButton.Allow(hasRun, "Chưa có kỳ thi nào.");
     }
 
     // ── Bố cục theo bề rộng cửa sổ ──
@@ -727,8 +730,8 @@ public partial class QuizPage : HostedPage
         {
             button.Content = compact ? shortText : full;
             // nhãn ngắn: tooltip ghi lại tên đầy đủ trước lời giải thích
-            if (!_tips.ContainsKey(button)) _tips[button] = button.ToolTip as string;
-            button.ToolTip = compact ? full + (_tips[button] is { } tip ? "\n" + tip : "") : _tips[button];
+            if (!_tips.ContainsKey(button)) _tips[button] = button.Tip() as string;
+            button.SetTip(compact ? full + (_tips[button] is { } tip ? "\n" + tip : "") : _tips[button]);
         }
         foreach (var b in new[] { BeginButton, PauseButton, ExtendButton, LateButton, StopButton, CancelButton, PublishScoreButton, PublishReviewButton,
                      MonitorButton, ExportButton, RankingButton, PollButton })
@@ -979,10 +982,10 @@ public partial class QuizPage : HostedPage
         var old = HistoryList.SelectedItem as HistoryItem;
         HistoryList.Items.Clear();
         var items = _book.Runs.Select(g => (At: g[^1].StartedAt, Item: new HistoryItem(g[0].RunId, null,
-                $"📝 {g[0].Args.Title}\n     {(g[0].ClassName is { Length: > 0 } c ? "Lớp " + c + " · " : "")}{g.Count} ca · " +
+                $"{g[0].Args.Title}\n     {(g[0].ClassName is { Length: > 0 } c ? "Lớp " + c + " · " : "")}{g.Count} ca · " +
                 $"{g.Sum(r => r.Results.Values.Count(x => x.Final))} bài nộp · {g[0].StartedAt.ToLocalTime():dd/MM/yyyy}")))
             .Concat(_book.All.Where(r => !r.IsSession).Select(r => (At: r.StartedAt, Item: new HistoryItem(null, r.Args.Id,
-                $"{(r.Args.Mode == QuizModes.Poll ? "🗳" : "🧾")} {r.Args.Title}\n     {(r.Args.Mode == QuizModes.Poll ? "Bình chọn" : "Bài thi (không theo ca)")} · " +
+                $"{r.Args.Title}\n     {(r.Args.Mode == QuizModes.Poll ? "Bình chọn" : "Bài thi (không theo ca)")} · " +
                 $"{r.Results.Values.Count(x => x.Final)} bài nộp · {r.StartedAt.ToLocalTime():dd/MM/yyyy HH:mm}"))))
             .OrderByDescending(x => x.At).Select(x => x.Item);
         foreach (var item in items) HistoryList.Items.Add(item);
@@ -995,8 +998,9 @@ public partial class QuizPage : HostedPage
 
     private void ShowHistory(HistoryItem? item)
     {
-        HistoryExportButton.IsEnabled = HistoryMonitorButton.IsEnabled = item is not null;
-        HistoryRankingButton.IsEnabled = item?.RunId is not null;
+        HistoryExportButton.Allow(item is not null, "Chọn một kỳ thi trong danh sách.");
+        HistoryMonitorButton.Allow(item is not null, "Chọn một kỳ thi trong danh sách.");
+        HistoryRankingButton.Allow(item?.RunId is not null, item is null ? "Chọn một kỳ thi trong danh sách." : "Chỉ có với kỳ thi mở theo ca.");
         var analyzed = item?.RunId is { } r0 ? _book.SessionsOf(r0) : item?.QuizId is { } q0 && _book.Get(q0) is { Args.Mode: QuizModes.Exam } one ? [one] : [];
         QuestionGrid.ItemsSource = QLPM.Core.Classroom.QuestionStat.Analyze(analyzed).Select(q => new QuestionRow(q)).ToList();
         if (item is null)
@@ -1097,11 +1101,11 @@ public partial class QuizPage : HostedPage
         {
             ProgressInfo.Text = "Chưa có lớp nào: tạo lớp ở Quản lý lớp học.";
             ProgressGrid.ItemsSource = null;
-            ProgressExportButton.IsEnabled = false;
+            ProgressExportButton.Allow(false, "Chọn một lớp có kỳ thi được lưu vào hồ sơ tiến bộ.");
             return;
         }
         var m = _progress = QuizProgress.Build(_book, cls.Id, cls.Students.Select(s => s.FullName).ToList());
-        ProgressExportButton.IsEnabled = m.Columns.Count > 0;
+        ProgressExportButton.Allow(m.Columns.Count > 0, "Lớp này chưa có kỳ thi nào lưu vào hồ sơ tiến bộ.");
         int up = m.Rows.Count(r => r.Trend >= 0.5), down = m.Rows.Count(r => r.Trend <= -0.5);
         ProgressInfo.Text = m.Columns.Count == 0 ? "Lớp chưa có kỳ thi nào được lưu vào hồ sơ tiến bộ."
             : $"{m.Columns.Count} kỳ thi · {m.Rows.Count} HS · ▲ {up} tiến bộ · ▼ {down} sa sút";

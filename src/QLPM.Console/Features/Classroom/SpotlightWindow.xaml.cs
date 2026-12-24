@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Threading;
+using QLPM.Console.Common;
 using QLPM.Core.Classroom;
 
 namespace QLPM.Console.Features.Classroom;
@@ -37,6 +38,13 @@ public partial class SpotlightWindow : Wpf.Ui.Controls.FluentWindow
         _timer.Tick += Timer_Tick;
         Closed += (_, _) => _timer.Stop();
         UpdateRound();
+        AllowActions(false);
+    }
+
+    private void AllowActions(bool ok)
+    {
+        ProjectButton.Allow(ok, "Quay chọn một máy trước.");
+        ControlButton.Allow(ok, "Quay chọn một máy trước.");
     }
 
     /// <summary>Máy vừa được gọi (null khi chưa quay).</summary>
@@ -63,7 +71,8 @@ public partial class SpotlightWindow : Wpf.Ui.Controls.FluentWindow
         _spinList = list;
         _current = null;
         _ticks = 0;
-        SpinButton.IsEnabled = ProjectButton.IsEnabled = ControlButton.IsEnabled = false;
+        SpinButton.IsEnabled = false;
+        AllowActions(false);
         SubText.Text = "";
         if (list.Count == 1) { Finish(); return; }
         _timer.Interval = TimeSpan.FromMilliseconds(50);
@@ -85,7 +94,8 @@ public partial class SpotlightWindow : Wpf.Ui.Controls.FluentWindow
         NameText.Text = pick.Machine;
         SubText.Text = string.IsNullOrWhiteSpace(pick.User) ? "" : pick.User;
         SpinButton.Content = "Gọi tiếp";
-        SpinButton.IsEnabled = ProjectButton.IsEnabled = ControlButton.IsEnabled = true;
+        SpinButton.IsEnabled = true;
+        AllowActions(true);
         UpdateRound();
         System.Media.SystemSounds.Exclamation.Play();
         if (NotifyCheck.IsChecked != true) return;
