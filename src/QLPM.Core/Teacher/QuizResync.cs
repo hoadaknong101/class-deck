@@ -14,6 +14,8 @@ namespace QLPM.Core.Teacher;
 public sealed class QuizResync(QuizBook book, Func<TeacherServer?> server, AuditLog audit, ILogger log)
 {
     private const int MaxTries = 5;
+    /// <summary>Đề có ảnh nặng vài MB mỗi máy: cả phòng cùng nhận qua mạng 100 Mbit/s hoặc Wi-Fi mất hơn 15 giây mặc định.</summary>
+    public static readonly TimeSpan StartTimeout = TimeSpan.FromSeconds(60);
     // máy → phiên đã đồng bộ và số lần đã thử
     private readonly ConcurrentDictionary<string, (string Session, int Tries)> _synced = new(StringComparer.OrdinalIgnoreCase);
 
@@ -76,7 +78,7 @@ public sealed class QuizResync(QuizBook book, Func<TeacherServer?> server, Audit
     /// </summary>
     public static async Task<CommandResultMessage> StartLateAsync(TeacherServer server, QuizBook book, QuizRecord record, string machine)
     {
-        var result = await server.SendCommandAsync(machine, CommandTypes.QuizStart, CommandArgs.ToElement(book.ArgsFor(record, machine, late: true))).ConfigureAwait(false);
+        var result = await server.SendCommandAsync(machine, CommandTypes.QuizStart, CommandArgs.ToElement(book.ArgsFor(record, machine, late: true)), StartTimeout).ConfigureAwait(false);
         if (!result.Ok) return result;
         if (record.ExtraMinutes > 0)
             await server.SendCommandAsync(machine, CommandTypes.QuizExtend, CommandArgs.ToElement(new QuizExtendArgs(record.Args.Id, record.ExtraMinutes))).ConfigureAwait(false);

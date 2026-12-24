@@ -103,6 +103,30 @@ public class QuizReconnectTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Exam_With_Images_Reaches_The_Machine()
+    {
+        // Đề ở đúng giới hạn ảnh của thư viện đề: trước đây lệnh ký quá 256 KB bị máy HS từ chối ("malformed")
+        var png = new byte[QuizKinds.MaxImageChars / 4 * 3];
+        new Random(1).NextBytes(png);
+        byte[] magic = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+        magic.CopyTo(png, 0);
+        string image = Convert.ToBase64String(png);
+        int count = QuizKinds.MaxTotalImageChars / image.Length;
+        var questions = Enumerable.Range(1, 60).Select(i => new QuizQuestion("q" + i, new string('ế', 300), ["Đúng", "Sai"], Image: i <= count ? image : null)).ToList();
+        var args = new QuizStartArgs(StreamIds.New(), "Đề có ảnh", questions);
+        Assert.Null(args.Validate());
+        var started = new ConcurrentQueue<QuizSession>();
+        StartAgent("PC01", started: started);
+        await Online("PC01");
+        var result = await _server.SendCommandAsync("PC01", CommandTypes.QuizStart, CommandArgs.ToElement(args));
+        Assert.True(result.Ok, result.Error);
+        Assert.Equal(image, started.Single().Args.Questions[0].Image);
+        // nhật ký chỉ ghi dấu vân tay của đề, không chép cả ảnh
+        Assert.True(new FileInfo(_audit.FilePath).Length < 100_000);
+        Assert.Null(AuditLog.Verify(_audit.FilePath));
+    }
+
+    [Fact]
     public async Task Late_Machine_Joins_Paused_Exam_Paused()
     {
         var r = Session(("PC01", "Nguyễn Văn An"));

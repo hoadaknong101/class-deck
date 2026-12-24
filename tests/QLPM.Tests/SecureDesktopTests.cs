@@ -53,6 +53,33 @@ public sealed class SecureDesktopTests : IDisposable
     }
 
     [Fact]
+    public void Exam_Policy_Follows_Extra_Time_And_Pauses()
+    {
+        var policy = Policy();
+        Assert.Null(policy.Apply("quiz1", TimeSpan.FromMinutes(40)));
+        Assert.True(policy.Extend("quiz1", 15));
+        Assert.True(policy.Extend("quiz1", 15)); // gửi lại: không cộng dồn
+        Assert.False(policy.Extend("bai-khac", 15));
+        _time.Now += TimeSpan.FromMinutes(50);
+        policy.CheckExpiry();
+        Assert.True(policy.Active); // còn 5 phút
+
+        Assert.True(policy.SetPaused("quiz1", true));
+        Assert.True(policy.SetPaused("quiz1", true));
+        _time.Now += TimeSpan.FromMinutes(30);
+        policy.CheckExpiry();
+        Assert.True(policy.Active);
+        Assert.True(policy.SetPaused("quiz1", false));
+        _time.Now += TimeSpan.FromMinutes(4);
+        policy.CheckExpiry();
+        Assert.True(policy.Active);
+        _time.Now += TimeSpan.FromMinutes(2);
+        policy.CheckExpiry();
+        Assert.False(policy.Active);
+        Assert.Null(Value("DisableTaskMgr"));
+    }
+
+    [Fact]
     public void Exam_Policy_Expires_And_Survives_Reboot()
     {
         Assert.Null(Policy().Apply("quiz1", TimeSpan.FromMinutes(20)));

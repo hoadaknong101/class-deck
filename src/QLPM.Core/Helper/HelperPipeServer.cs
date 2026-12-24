@@ -60,16 +60,21 @@ public sealed class HelperPipeServer
         await Task.Yield();
         while (!ct.IsCancellationRequested)
         {
-            var pipe = CreatePipe();
+            NamedPipeServerStream? pipe = null;
             try
             {
+                pipe = CreatePipe();
                 await pipe.WaitForConnectionAsync(ct).ConfigureAwait(false);
             }
-            catch
+            catch (Exception ex)
             {
-                await pipe.DisposeAsync().ConfigureAwait(false);
+                if (pipe is not null) await pipe.DisposeAsync().ConfigureAwait(false);
                 if (ct.IsCancellationRequested) break;
-                throw;
+                // Khách nối rồi ngắt ngay, hoặc đã đủ MaxInstances kết nối: tiến trình của HS gây ra được, nên không được làm dừng Helper.
+                _log.LogDebug("Helper pipe: chưa mở được lượt nghe mới: {Message}", ex.Message);
+                try { await Task.Delay(TimeSpan.FromMilliseconds(200), ct).ConfigureAwait(false); }
+                catch (OperationCanceledException) { break; }
+                continue;
             }
             _ = Task.Run(() => HandleAsync(pipe, ct), CancellationToken.None);
         }

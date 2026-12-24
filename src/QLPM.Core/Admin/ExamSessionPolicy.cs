@@ -57,7 +57,7 @@ public sealed class ExamSessionPolicy
     public bool Active { get { lock (_lock) return _state is not null; } }
 
     /// <summary>Bật (hoặc gia hạn) cho bài thi <paramref name="quizId"/>. Trả mã lỗi, null nếu đã áp.</summary>
-    public string? Apply(string quizId, TimeSpan lease)
+    public string? Apply(string quizId, TimeSpan lease, int extraMinutes = 0)
     {
         if (lease <= TimeSpan.Zero) return "bad-lease";
         if (lease > MaxLease) lease = MaxLease;
@@ -79,13 +79,46 @@ public sealed class ExamSessionPolicy
                 previous.Add(new Saved(v.UserHive, v.Key, v.Name, old));
             }
             // Lưu giá trị cũ TRƯỚC khi đổi: tắt máy giữa chừng vẫn trả lại được.
-            _state = new State(sid, [quizId], until, previous);
+            _state = new State(sid, [quizId], until, previous, extraMinutes);
             Save();
             foreach (var v in Values) _registry.Set(v.UserHive ? sid : null, v, 1);
             _log.LogWarning("Thi nghiêm ngặt: bỏ khóa máy/đổi người dùng/đăng xuất/Task Manager trên màn hình Ctrl+Alt+Del tới {Until:u}.", until);
             return null;
         }
     }
+
+    /// <summary>
+    /// GV cộng giờ: <paramref name="totalExtraMinutes"/> là tổng phút cộng thêm, gửi lại không cộng dồn. False nếu bài này không khóa màn hình.
+    /// </summary>
+    public bool Extend(string quizId, int totalExtraMinutes)
+    {
+        lock (_lock)
+        {
+            if (_state is null || !_state.QuizIds.Contains(quizId)) return false;
+            int more = totalExtraMinutes - _state.ExtraMinutes;
+            if (more <= 0) return true;
+            _state = _state with { ExtraMinutes = totalExtraMinutes, Until = Cap(_state.Until.AddMinutes(more)), UntilBeforePause = _state.UntilBeforePause?.AddMinutes(more) };
+            Save();
+            return true;
+        }
+    }
+
+    /// <summary>GV tạm dừng thì hạn đứng lại (vẫn trong <see cref="MaxLease"/>), làm tiếp thì hạn lùi đúng bằng thời gian đã dừng.</summary>
+    public bool SetPaused(string quizId, bool paused)
+    {
+        lock (_lock)
+        {
+            if (_state is null || !_state.QuizIds.Contains(quizId)) return false;
+            var now = _time.GetUtcNow();
+            if (paused && _state.PausedAt is null) _state = _state with { PausedAt = now, Until = Cap(_state.Until + MaxLease), UntilBeforePause = _state.Until };
+            else if (!paused && _state is { PausedAt: { } from, UntilBeforePause: { } until }) _state = _state with { PausedAt = null, UntilBeforePause = null, Until = Cap(until + (now - from)) };
+            else return true;
+            Save();
+            return true;
+        }
+    }
+
+    private DateTimeOffset Cap(DateTimeOffset until) => until > _time.GetUtcNow() + MaxLease ? _time.GetUtcNow() + MaxLease : until;
 
     /// <summary>GV thu bài: bỏ bài thi khỏi danh sách; hết bài thi thì trả lại như cũ.</summary>
     public void Release(string quizId)
@@ -148,5 +181,6 @@ public sealed class ExamSessionPolicy
     }
 
     private sealed record Saved(bool UserHive, string Key, string Name, int? Old);
-    private sealed record State(string Sid, List<string> QuizIds, DateTimeOffset Until, List<Saved> Previous);
+    private sealed record State(string Sid, List<string> QuizIds, DateTimeOffset Until, List<Saved> Previous,
+        int ExtraMinutes = 0, DateTimeOffset? PausedAt = null, DateTimeOffset? UntilBeforePause = null);
 }

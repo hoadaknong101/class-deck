@@ -130,6 +130,12 @@ public sealed partial class AgentClient
         ReportExamEvent(new ExamEventMessage(quizId, ExamEventKinds.LockdownFailed, "màn hình Ctrl+Alt+Del: " + result.Error, 1, _time.GetUtcNow()));
     }
 
+    /// <summary>Cộng giờ / tạm dừng: báo Helper lùi hạn khóa màn hình Ctrl+Alt+Del, nếu không khóa hết hạn trước khi thi xong. Helper bản cũ trả unknown-command.</summary>
+    private void KeepSecureOptionsLocked(QuizSession session, CommandBody body, SignedCommand signed)
+    {
+        if (session is { Submitted: false, Args.Lockdown: { LockSecureOptions: true } }) _ = ForwardToHelperAsync(body, signed, CancellationToken.None);
+    }
+
     private CommandResultMessage StopQuiz(CommandBody body, SignedCommand signed)
     {
         var args = CommandArgs.Read<QuizStopArgs>(body.Args);
@@ -281,12 +287,13 @@ public sealed partial class AgentClient
     /// <summary>GV công bố điểm / mở bài chữa.</summary>
     public event Action<QuizReviewMessage>? QuizReviewReceived;
 
-    private CommandResultMessage PauseQuiz(CommandBody body)
+    private CommandResultMessage PauseQuiz(CommandBody body, SignedCommand signed)
     {
         var args = CommandArgs.Read<QuizPauseArgs>(body.Args);
         string? error = args is null ? "bad-args" : args.Validate();
         if (error is not null) return new CommandResultMessage(body.Id, false, error);
         if (!_quizzes.TryGetValue(args!.Id, out var session)) return new CommandResultMessage(body.Id, false, "unknown-quiz");
+        KeepSecureOptionsLocked(session, body, signed);
         session.PausedSeconds = args.PausedSeconds;
         if (args.Paused) session.PausedAt ??= _time.GetUtcNow();
         else session.PausedAt = null;
@@ -347,12 +354,13 @@ public sealed partial class AgentClient
         QuizLobbyUpdated?.Invoke(lobby);
     }
 
-    private CommandResultMessage ExtendQuiz(CommandBody body)
+    private CommandResultMessage ExtendQuiz(CommandBody body, SignedCommand signed)
     {
         var args = CommandArgs.Read<QuizExtendArgs>(body.Args);
         string? error = args is null ? "bad-args" : args.Validate();
         if (error is not null) return new CommandResultMessage(body.Id, false, error);
         if (!_quizzes.TryGetValue(args!.Id, out var session)) return new CommandResultMessage(body.Id, false, "unknown-quiz");
+        KeepSecureOptionsLocked(session, body, signed);
         session.ExtraMinutes = args.ExtraMinutes;
         QuizExtended?.Invoke(session);
         return Ok(body, new { extended = args.ExtraMinutes, endsAt = session.EndsAt });

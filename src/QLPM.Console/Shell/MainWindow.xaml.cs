@@ -983,7 +983,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         if (_server is null) return 0;
         var record = _quizzes.Start(args, key, machines);
         _audit.Append("quiz.start", new { id = args.Id, title = args.Title, mode = args.Mode, questions = args.Questions.Count, args.DurationMinutes, machines });
-        var results = await _server.SendCommandToManyAsync(machines, CommandTypes.QuizStart, CommandArgs.ToElement(args));
+        var results = await _server.SendCommandToManyAsync(machines, CommandTypes.QuizStart, CommandArgs.ToElement(args), QuizResync.StartTimeout);
         foreach (var (machine, result) in results)
         {
             if (_rowsByMachine.TryGetValue(machine, out var row))
@@ -1097,7 +1097,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
             record.Args.DurationMinutes, machines, session = record.Session, late, variant = record.VariantMode });
         var results = await Task.WhenAll(machines.Select(async m =>
             (Machine: m, Result: late ? await QuizResync.StartLateAsync(server, _quizzes, record, m)
-                : await server.SendCommandAsync(m, CommandTypes.QuizStart, CommandArgs.ToElement(_quizzes.ArgsFor(record, m, late: false))))));
+                : await server.SendCommandAsync(m, CommandTypes.QuizStart, CommandArgs.ToElement(_quizzes.ArgsFor(record, m, late: false)), QuizResync.StartTimeout))));
         foreach (var (machine, result) in results)
         {
             if (_rowsByMachine.TryGetValue(machine, out var row))
