@@ -203,7 +203,7 @@
                                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     </Border>
                                     <!-- Thanh tỉ lệ, chữ đáp án nằm trên thanh -->
-                                    <Grid Grid.Column="1" Height="26">
+                                    <Grid Grid.Column="1" MinHeight="26">
                                         <Border CornerRadius="5" Background="{DynamicResource ControlFillColorSecondaryBrush}"
                                                 BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1"/>
                                         <Grid Margin="1">
@@ -213,7 +213,7 @@
                                             </Grid.ColumnDefinitions>
                                             <Border Padding="0" CornerRadius="4" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Style="{StaticResource StatusTag}"/>
                                         </Grid>
-                                        <TextBlock common:MathBlock.Text="{Binding Text}" FontSize="13" Margin="8,0,6,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock common:MathBlock.Text="{Binding Text}" FontSize="13" Margin="8,2,6,2" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                                     </Grid>
                                     <TextBlock Grid.Column="2" Text="{Binding CountText}" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Right"
                                                VerticalAlignment="Center"/>

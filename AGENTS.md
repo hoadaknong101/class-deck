@@ -44,7 +44,7 @@ Trên Linux, phần lớn `EndToEndTests` và vài test về tên file, đườn
 | Màn hình học sinh | `src/QLPM.Agent/Ui/`, nối sự kiện ở `src/QLPM.Agent/AgentTray.cs` |
 | Hộp thoại dùng chung | `src/Shared/FluentMessageBox.cs` |
 | Xuất nhập Excel, Word | `src/QLPM.Reports` |
-| Test | `tests/QLPM.Tests` (xUnit) |
+| Test | `tests/QLPM.Tests` (xUnit); phần dựng phần tử WPF thật ở `tests/QLPM.UiTests`, chỉ chạy trên Windows |
 
 ## Quy ước hay bị quên
 

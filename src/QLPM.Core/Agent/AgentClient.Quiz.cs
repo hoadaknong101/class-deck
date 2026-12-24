@@ -218,6 +218,7 @@ public sealed partial class AgentClient
             await connection.SendAsync(message, ct).ConfigureAwait(false);
             var ack = await tcs.Task.WaitAsync(_options.QuizAckTimeout, ct).ConfigureAwait(false);
             _pendingFinals.TryRemove(id, out _);
+            _quizAcks.TryRemove(new(id, tcs));
             session.Accepted = ack.Ok;
             _log.LogInformation("Nộp bài thi {Id}: {Result} {Score}/{Max}", id, ack.Ok ? "OK" : ack.Error, ack.Score, ack.MaxScore);
             return new QuizOutcome(session, ack.Ok, ack.Error, ack.Score, ack.MaxScore);
@@ -265,9 +266,13 @@ public sealed partial class AgentClient
             if (_quizzes.TryGetValue(id, out var session)) _ = Task.Run(() => FlushFinalAsync(session));
     }
 
+    /// <summary>
+    /// Phản hồi tới sau khi lần gửi đã hết hạn chờ vẫn được giữ cho lần thử kế tiếp lấy. Bỏ đi thì máy GV trả lời chậm hơn hạn chờ sẽ làm
+    /// máy HS gửi lại mãi và đứng ở "đang chờ gửi" dù bài đã được nhận.
+    /// </summary>
     private void ReceiveQuizAck(QuizAckMessage ack)
     {
-        if (_quizAcks.TryRemove(ack.QuizId ?? "", out var tcs)) tcs.TrySetResult(ack);
+        if (_quizAcks.TryGetValue(ack.QuizId ?? "", out var tcs)) tcs.TrySetResult(ack);
     }
 
     // ───────────── Phòng chờ ca thi ─────────────

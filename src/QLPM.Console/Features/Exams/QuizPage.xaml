@@ -331,7 +331,7 @@
                                         <DataGridTextColumn x:Name="CodeColumn" Header="Mã đề" Binding="{Binding Code}" Width="Auto" MinWidth="64"/>
                                         <DataGridTextColumn x:Name="ClassColumn" Header="Lớp" Binding="{Binding ClassName}" Width="Auto" MinWidth="60"/>
                                         <DataGridTextColumn x:Name="SessionColumn" Header="Ca" Binding="{Binding Session}" Width="Auto" MinWidth="44"/>
-                                        <DataGridTextColumn Header="Máy tính" Binding="{Binding Machine}" Width="2*" MinWidth="126" MaxWidth="180" ElementStyle="{StaticResource TrimCell}"/>
+                                        <DataGridTextColumn Header="Máy tính" Binding="{Binding Machine}" Width="2*" MinWidth="100" MaxWidth="180" ElementStyle="{StaticResource TrimCell}"/>
                                         <DataGridTextColumn Header="TG làm" Binding="{Binding Duration}" Width="Auto" MinWidth="68"/>
                                         <DataGridTextColumn x:Name="SubmittedColumn" Header="Nộp lúc" Binding="{Binding SubmittedAt}" Width="Auto" MinWidth="72"/>
                                         <DataGridTextColumn x:Name="ChoiceColumn" Header="TN" Binding="{Binding Choice}" Width="Auto" MinWidth="56"/>
@@ -481,13 +481,14 @@
                                     <TextBlock DockPanel.Dock="Top" Style="{StaticResource FieldHint}" Margin="0,8,0,0" TextWrapping="Wrap"
                                                Text="Gộp bài đã nộp của mọi ca. Câu tỉ lệ đúng dưới 40% tô đỏ: nên chữa lại trên lớp; phương án sai nhiều nhất cho biết HS hay nhầm gì."/>
                                     <DataGrid x:Name="QuestionGrid" AutomationProperties.Name="Thống kê từng câu" Margin="0,8,0,0" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False"
-                                              RowHeight="32">
+                                              MinRowHeight="32">
                                         <DataGrid.Columns>
                                             <DataGridTextColumn Header="Câu" Binding="{Binding Number}" Width="Auto" MinWidth="52"/>
                                             <DataGridTemplateColumn Header="Nội dung" Width="*" MinWidth="220" SortMemberPath="Text">
                                                 <DataGridTemplateColumn.CellTemplate>
                                                     <DataTemplate>
-                                                        <TextBlock common:MathBlock.Text="{Binding Text}" ToolTip="{Binding Text}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                                        <!-- xuống dòng: công thức dài không bị cắt giữa chừng -->
+                                                        <TextBlock common:MathBlock.Text="{Binding Text}" ToolTip="{Binding Text}" TextWrapping="Wrap" MaxHeight="200" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,4"/>
                                                     </DataTemplate>
                                                 </DataGridTemplateColumn.CellTemplate>
                                             </DataGridTemplateColumn>

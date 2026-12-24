@@ -166,7 +166,7 @@ Cần cửa sổ riêng thì theo khung này:
 - Mỗi cột có `Width` và `MinWidth`. Đúng một cột chính dùng `Width="*"`. Tổng `MinWidth` lớn hơn chỗ trống thì cho cuộn ngang và đặt `FrozenColumnCount` cho các cột nhận diện.
 - Cột ngắn (số, giờ, trạng thái, tên dạng) dùng `Width="Auto"` kèm `MinWidth`, để cỡ chữ hoặc tiêu đề dài hơn không bị cắt. Cột chữ dài dùng `ElementStyle="{StaticResource TrimCell}"` (ba chấm, rê chuột xem đủ).
 - `TableFit.KeepAuto` (gắn sẵn cho mọi `DataGrid` trong `App.xaml`) giữ cột `Auto` đủ rộng khi bảng có cột `*`; cột cố định phải đặt `MinWidth` bằng `Width`, nếu không WPF ép về 20 px. Cột có nội dung giãn theo cột (thanh tỉ lệ) phải đặt `Width` cố định, không dùng `Auto`.
-- Chữ có thể chứa công thức (`$…$`) gắn `common:MathBlock.Text` thay cho `Text`.
+- Chữ có thể chứa công thức (`$…$`) gắn `common:MathBlock.Text` thay cho `Text`. Câu có công thức tự xuống dòng, không rút gọn bằng "…" (WPF vẽ các công thức bị rút gọn đè lên nhau), nên ô chứa nó dùng `MinHeight`, không dùng `Height`.
 - Ô tích trong bảng dùng `TableCheck` (chỉ xem) và `TableCheckEdit` (bấm được). Ô mặc định của `DataGridCheckBoxColumn` trắng ở giao diện tối.
 - Không dùng `ListView` với `GridView`: tiêu đề và nền không theo giao diện tối.
 - Trang có bảng chiếm phần còn lại: bọc `ScrollViewer` và gọi `PageFit.Attach` (`Common/PageFit.cs`), để cửa sổ 1100 × 660 vẫn thấy bảng và hàng nút dưới bảng.

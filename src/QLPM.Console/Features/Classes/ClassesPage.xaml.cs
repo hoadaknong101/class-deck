@@ -36,7 +36,8 @@ public partial class ClassesPage : HostedPage
     public ClassesPage(ClassBook book)
     {
         InitializeComponent();
-        PageFit.Attach(PageScroll, PageBody, StatsRow, width => width < 900 ? 700 : 440);
+        PageFit.Attach(PageScroll, PageBody, StatsRow, _ => 400);
+        SizeChanged += (_, e) => Compact(e.NewSize.Width < 900, e.NewSize.Height < 500);
         _book = book;
         GenderFilter.Items.Add(All);
         GenderFilter.Items.Add(Genders.Male);
@@ -45,6 +46,37 @@ public partial class ClassesPage : HostedPage
         _book.Changed += OnBookChanged;
         Closed += (_, _) => _book.Changed -= OnBookChanged;
         Reload(null);
+    }
+
+    /// <summary>
+    /// Cửa sổ nhỏ (1100 × 660): nhãn nút ngắn, ô lọc hẹp, bỏ tiêu đề danh sách lớp, để cả trang vừa một màn hình
+    /// và chỉ còn bảng cuộn. Nút rút nhãn vẫn đủ tên khi rê chuột và với trình đọc màn hình.
+    /// </summary>
+    private void Compact(bool narrow, bool low)
+    {
+        ClassColumn.Width = new GridLength(narrow ? 280 : 300);
+        AddClassColumn.Width = new GridLength(narrow ? 1.2 : 1.4, GridUnitType.Star);
+        ClassListTitle.Visibility = low ? Visibility.Collapsed : Visibility.Visible;
+        foreach (var (box, wide, small) in new[]
+                 { (SubjectFilter, 170, 124), (YearFilter, 150, 124), (GradeFilter, 160, 124), (ClassFilter, 200, 150), (GenderFilter, 120, 100) })
+        {
+            box.Width = narrow ? small : wide;
+            box.Margin = new Thickness(0, 0, narrow ? 6 : 20, 8);
+        }
+        foreach (var (button, full, brief) in new[]
+                 {
+                     (AddGradeButton, "Thêm khối", "Khối"), (ResetFilterButton, "Đặt lại lọc", "Đặt lại"),
+                     (AddClassButton, "Thêm lớp", "Thêm"),
+                     (AddStudentButton, "Thêm học sinh", "Thêm"), (QuickAddButton, "Thêm nhanh nhiều HS", "Thêm nhiều"),
+                     (EditStudentButton, "Sửa thông tin", "Sửa"), (DeleteStudentButton, "Xóa học sinh", "Xóa"), (ExportButton, "Xuất Excel…", "Excel…"),
+                 })
+        {
+            if (button.Tip() is null) button.SetTip(full);
+            button.Content = narrow ? brief : full;
+            System.Windows.Automation.AutomationProperties.SetName(button, full);
+            var margin = button.Margin;
+            button.Margin = new Thickness(margin.Left, margin.Top, button == ResetFilterButton ? 0 : narrow || button == AddClassButton ? 4 : button == DeleteStudentButton ? 16 : 8, margin.Bottom);
+        }
     }
 
     private void OnBookChanged() => Dispatcher.BeginInvoke(() => Reload(SelectedClassId));
@@ -75,7 +107,7 @@ public partial class ClassesPage : HostedPage
             var classes = _book.Classes;
             var visible = classes.Where(Matches).ToList();
 
-            var grades = new[] { new GradeItem(null, $"Tất cả khối ({classes.Count(c => MatchesExceptGrade(c))})") }
+            var grades = new[] { new GradeItem(null, $"Tất cả ({classes.Count(c => MatchesExceptGrade(c))})") }
                 .Concat(_book.Grades.Select(g => new GradeItem(g, $"Khối {g} ({classes.Count(c => MatchesExceptGrade(c) && c.Grade == g)})")))
                 .ToList();
             GradeFilter.ItemsSource = grades;
@@ -83,7 +115,7 @@ public partial class ClassesPage : HostedPage
 
             var items = new List<ClassItem>
             {
-                new(null, $"Tất cả các lớp ({visible.Count} lớp)", "Học sinh của mọi lớp theo bộ lọc hiện tại", visible.Sum(c => c.Students.Count) + " HS"),
+                new(null, $"Tất cả ({visible.Count} lớp)", "Học sinh của mọi lớp theo bộ lọc hiện tại", visible.Sum(c => c.Students.Count) + " HS"),
             };
             items.AddRange(visible.Select(c => new ClassItem(c.Id, "Lớp " + c.Name,
                 string.Join(" • ", new[] { "Khối " + c.Grade, c.Subject, c.SchoolYear, c.Teacher is { } t ? "GV: " + t : null }.Where(s => !string.IsNullOrEmpty(s))),
