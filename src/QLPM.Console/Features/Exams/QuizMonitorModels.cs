@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows;
-using System.Windows.Media;
+using QLPM.Console.Common;
 using Wpf.Ui.Controls;
 using QLPM.Console.Features.Classroom;
 
@@ -9,45 +9,6 @@ namespace QLPM.Console.Features.Exams;
 
 /// <summary>Trạng thái làm bài của một máy trong cửa sổ theo dõi.</summary>
 public enum MonitorState { Waiting, Working, Submitted, Offline, Missed }
-
-/// <summary>Màu và icon dùng chung cho cửa sổ theo dõi bài thi (đọc rõ cả giao diện sáng lẫn tối).</summary>
-public static class MonitorPalette
-{
-    public static readonly Brush Green = Frozen(0x16, 0xA3, 0x4A);
-    public static readonly Brush Blue = Frozen(0x25, 0x63, 0xEB);
-    public static readonly Brush Gray = Frozen(0x94, 0xA3, 0xB8);
-    public static readonly Brush Red = Frozen(0xDC, 0x26, 0x26);
-    public static readonly Brush Amber = Frozen(0xD9, 0x77, 0x06);
-    public static readonly Brush Purple = Frozen(0x7C, 0x3A, 0xED);
-
-    private static Brush Frozen(byte r, byte g, byte b)
-    {
-        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
-        brush.Freeze();
-        return brush;
-    }
-
-    public static Brush For(MonitorState s) => s switch
-    {
-        MonitorState.Working => Blue,
-        MonitorState.Submitted => Green,
-        MonitorState.Offline or MonitorState.Missed => Red,
-        _ => Gray,
-    };
-
-    // Nền nhãn có chữ trắng: đậm hơn màu thanh tiến độ để chữ đạt tương phản 4,5:1
-    private static readonly Brush PillGreen = Frozen(0x15, 0x80, 0x3D), PillGray = Frozen(0x64, 0x74, 0x8B);
-
-    public static Brush Pill(MonitorState s) => s switch
-    {
-        MonitorState.Submitted => PillGreen,
-        MonitorState.Waiting => PillGray,
-        _ => For(s),
-    };
-
-    /// <summary>Màu theo tỉ lệ đúng: xanh từ 70%, cam từ 40%, đỏ dưới 40%.</summary>
-    public static Brush ForRate(double rate) => rate >= 0.7 ? Green : rate >= 0.4 ? Amber : Red;
-}
 
 /// <summary>Một máy trong lưới theo dõi. Giữ nguyên đối tượng giữa các lần cập nhật để ảnh màn hình không nháy.</summary>
 public sealed class MonitorCard(string machine, StudentRow? row) : INotifyPropertyChanged
@@ -93,12 +54,17 @@ public sealed class MonitorCard(string machine, StudentRow? row) : INotifyProper
         {
             if (_state == value) return;
             _state = value;
-            Raise(); Raise(nameof(StatusBrush)); Raise(nameof(PillBrush)); Raise(nameof(StatusIcon)); Raise(nameof(NeedsAttention));
+            Raise(); Raise(nameof(Tone)); Raise(nameof(StatusIcon)); Raise(nameof(NeedsAttention));
         }
     }
 
-    public Brush StatusBrush => MonitorPalette.For(_state);
-    public Brush PillBrush => MonitorPalette.Pill(_state);
+    public StatusTone Tone => _state switch
+    {
+        MonitorState.Working => StatusTone.Busy,
+        MonitorState.Submitted => StatusTone.Good,
+        MonitorState.Offline or MonitorState.Missed => StatusTone.Error,
+        _ => StatusTone.Neutral,
+    };
     public SymbolRegular StatusIcon => _state switch
     {
         MonitorState.Working => SymbolRegular.Edit24,
@@ -127,7 +93,8 @@ public sealed class MonitorCard(string machine, StudentRow? row) : INotifyProper
 public sealed record QuestionStat(string Label, string Text, bool Scored, double CorrectRate, int Answered, IReadOnlyList<ChoiceStat> Choices)
 {
     public string RateText => Scored ? (Answered == 0 ? "chưa có ai" : $"{CorrectRate:0%} đúng") : $"{Answered} lượt";
-    public Brush RateBrush => !Scored || Answered == 0 ? MonitorPalette.Gray : MonitorPalette.ForRate(CorrectRate);
+    /// <summary>Theo tỉ lệ đúng: tốt từ 70%, cần để ý từ 40%, kém dưới 40%.</summary>
+    public StatusTone Tone => !Scored || Answered == 0 ? StatusTone.Neutral : CorrectRate >= 0.7 ? StatusTone.Good : CorrectRate >= 0.4 ? StatusTone.Warn : StatusTone.Error;
 }
 
 public sealed record ChoiceStat(string Letter, string Text, int Count, int Total, bool IsCorrect, bool Scored, bool Leading)
@@ -136,7 +103,6 @@ public sealed record ChoiceStat(string Letter, string Text, int Count, int Total
     public GridLength FillWidth => new(Math.Max(0, Count), GridUnitType.Star);
     public GridLength RestWidth => new(Math.Max(Total == 0 ? 1 : 0, Total - Count), GridUnitType.Star);
     public string CountText => Total == 0 ? "0" : $"{Count} · {Share:0%}";
-    /// <summary>Bài thi: đáp án đúng xanh lá, sai được chọn nhiều thì cam. Bình chọn: lựa chọn dẫn đầu màu tím, còn lại xanh dương.</summary>
-    public Brush BarBrush => Scored ? (IsCorrect ? MonitorPalette.Green : MonitorPalette.Amber) : (Leading ? MonitorPalette.Purple : MonitorPalette.Blue);
-    public Brush LetterBrush => Scored ? (IsCorrect ? MonitorPalette.Green : MonitorPalette.Gray) : (Leading ? MonitorPalette.Purple : MonitorPalette.Gray);
+    /// <summary>Bài thi: đáp án đúng xanh lá, đáp án sai vàng. Bình chọn: lựa chọn dẫn đầu xanh dương, còn lại xám.</summary>
+    public StatusTone Tone => Scored ? (IsCorrect ? StatusTone.Good : StatusTone.Warn) : Leading ? StatusTone.Busy : StatusTone.Neutral;
 }

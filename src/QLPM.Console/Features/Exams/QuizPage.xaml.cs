@@ -14,6 +14,7 @@ using QLPM.Core.Protocol;
 using QLPM.Console.Features.Classroom;
 using QLPM.Console.Shell;
 using Wpf.Ui.Controls;
+using QLPM.Console.Common;
 using MessageBoxButton = System.Windows.MessageBoxButton;
 using MessageBoxResult = System.Windows.MessageBoxResult;
 using TextBlock = System.Windows.Controls.TextBlock;
@@ -344,9 +345,10 @@ public partial class QuizPage : HostedPage
                 ShowError("Các máy cần cài lại bản Học sinh mới.");
                 return;
             }
-            if (FluentMessageBox.Show(OwnerWindow!, $"{old.Count} máy dùng bản QLPM Học sinh cũ, không thi theo ca được: {list}.\n\n" +
-                    "Cài lại bộ cài QLPM Học sinh mới trên các máy đó. Vẫn mở ca thi trên các máy còn lại?", "Cần cài lại máy học sinh",
-                    MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+            if (!FluentMessageBox.Confirm(OwnerWindow!, "Cần cài lại máy học sinh",
+                $"{old.Count} máy dùng bản QLPM Học sinh cũ, không thi theo ca được: {list}.\n\n" +
+                    "Cài lại bộ cài QLPM Học sinh mới trên các máy đó. Vẫn mở ca thi trên các máy còn lại?",
+                "Mở trên máy còn lại", image: MessageBoxImage.Warning, enterConfirms: false)) return;
             machines = machines.Except(old, StringComparer.OrdinalIgnoreCase).ToList();
         }
 
@@ -359,9 +361,10 @@ public partial class QuizPage : HostedPage
         if (args.NoCapture) strict += "\n• Chống quay/chụp màn hình: ảnh màn hình GV xem từ máy HS cũng đen phần đề thi";
         strict += "\n• Mã đề: " + ((ComboBoxItem)VariantBox.SelectedItem).Content;
         string notes = warnings.Count > 0 ? "\n\nLưu ý:\n• " + string.Join("\n• ", warnings) : "";
-        if (FluentMessageBox.Show(OwnerWindow!, $"Mở ca {session}: \"{title}\" ({key.Count} câu, {duration} phút) trên {machines.Count} máy?\n\n" +
+        if (!FluentMessageBox.Confirm(OwnerWindow!, "Mở ca thi",
+                $"Mở ca {session}: \"{title}\" ({key.Count} câu, {duration} phút) trên {machines.Count} máy?\n\n" +
                 $"• Màn hình học sinh hiện {who} để chọn.\n• Chưa tính giờ: bấm [Bắt đầu tính giờ] khi các em đã chọn tên.{strict}{notes}",
-                "Mở ca thi", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+                "Mở ca thi", enterConfirms: false)) return;
 
         OpenSessionButton.IsEnabled = false;
         try
@@ -394,8 +397,9 @@ public partial class QuizPage : HostedPage
         int ready = record.Joined.Count, all = record.LobbyMachines.Count;
         if (ready == 0) { ShowError("Chưa có học sinh nào chọn tên."); return; }
         string rest = ready < all ? $"\n\n{all - ready} máy chưa chọn tên sẽ chưa vào thi; các em chọn tên sau thì bấm [Đưa HS vào thi]." : "";
-        if (FluentMessageBox.Show(OwnerWindow!, $"Bắt đầu tính giờ cho {ready} học sinh đã chọn tên ({record.Args.DurationMinutes} phút)?{rest}",
-                "Bắt đầu ca thi", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        if (!FluentMessageBox.Confirm(OwnerWindow!, "Bắt đầu ca thi",
+                $"Bắt đầu tính giờ cho {ready} học sinh đã chọn tên ({record.Args.DurationMinutes} phút)?{rest}",
+                "Bắt đầu tính giờ", enterConfirms: false)) return;
         BeginButton.IsEnabled = false;
         int ok = await _host.BeginQuizAsync(record);
         Log($"Bắt đầu tính giờ: {ok}/{ready} máy nhận đề, hết giờ lúc {record.Deadline.ToLocalTime():HH:mm}");
@@ -426,7 +430,7 @@ public partial class QuizPage : HostedPage
         if (Current is not { InLobby: false, StoppedAt: null } record) return;
         int working = record.Machines.Count(m => !(record.Results.TryGetValue(m, out var r) && r.Final));
         string text = working > 0 ? $"Kết thúc ca {record.Session} và thu bài? {working} học sinh chưa nộp sẽ nộp ngay phần đã làm." : $"Kết thúc ca {record.Session}?";
-        if (FluentMessageBox.Show(OwnerWindow!, text, "Kết thúc & thu bài", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        if (!FluentMessageBox.Confirm(OwnerWindow!, "Kết thúc & thu bài", text, working > 0 ? "Kết thúc và thu bài" : "Kết thúc ca", enterConfirms: false)) return;
         StopButton.IsEnabled = false;
         await _host.StopQuizAsync(record);
         Log($"Thu bài ca {record.Session}. Kết quả đã lưu.");
@@ -438,8 +442,7 @@ public partial class QuizPage : HostedPage
     private async void CancelSession_Click(object sender, RoutedEventArgs e)
     {
         if (Current is not { InLobby: true } record) return;
-        if (FluentMessageBox.Show(OwnerWindow!, $"Hủy ca {record.Session}? Danh sách tên trên các máy sẽ đóng, ca này không lưu.", "Hủy ca thi",
-                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        if (!FluentMessageBox.Confirm(OwnerWindow!, "Hủy ca thi", $"Hủy ca {record.Session}? Danh sách tên trên các máy sẽ đóng, ca này không lưu.", "Hủy ca thi", FluentMessageBox.Kind.Danger, cancelText: "Không hủy")) return;
         await _host.CancelSessionAsync(record);
         _currentId = null;
         _log.Clear();
@@ -474,8 +477,7 @@ public partial class QuizPage : HostedPage
         if (Current is not { } record) return;
         int submitted = record.Results.Values.Count(r => r.Final);
         if (submitted == 0) { ShowError("Chưa có học sinh nào nộp bài."); return; }
-        if (FluentMessageBox.Show(OwnerWindow!, $"Gửi điểm tới máy của {submitted} học sinh đã nộp bài ca {record.Session}?", "Công bố điểm",
-                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        if (!FluentMessageBox.Confirm(OwnerWindow!, "Công bố điểm", $"Gửi điểm tới máy của {submitted} học sinh đã nộp bài ca {record.Session}?", "Gửi điểm", enterConfirms: false)) return;
         int ok = await _host.PublishQuizAsync(record, ReviewModes.Score);
         Log($"Công bố điểm tới {ok}/{submitted} máy");
     }
@@ -493,8 +495,7 @@ public partial class QuizPage : HostedPage
             _ => "câu đúng / sai, đáp án đúng và lời giải",
         };
         string warn = record.StoppedAt is null ? "\n\nCa thi CHƯA thu bài: học sinh đã nộp có thể nhắc đáp án cho bạn đang làm." : "";
-        if (FluentMessageBox.Show(OwnerWindow!, $"Mở bài chữa cho {submitted} học sinh đã nộp ca {record.Session}: {what}?{warn}", "Mở bài chữa",
-                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        if (!FluentMessageBox.Confirm(OwnerWindow!, "Mở bài chữa", $"Mở bài chữa cho {submitted} học sinh đã nộp ca {record.Session}: {what}?{warn}", "Mở bài chữa", enterConfirms: false)) return;
         int ok = await _host.PublishQuizAsync(record, mode);
         Log($"Mở bài chữa tới {ok}/{submitted} máy");
     }
@@ -514,7 +515,7 @@ public partial class QuizPage : HostedPage
         [
             ("Vào thi / Sẵn sàng", SymbolRegular.PeopleQueue24, "#2563EB"),
             ("Đã nộp bài", SymbolRegular.DocumentCheckmark24, "#4F46E5"),
-            ("Điểm TB", SymbolRegular.DataBarVertical24, "#059669"),
+            ("Điểm TB", SymbolRegular.DataBarVertical24, "#16A34A"),
             ("Điểm cao nhất", SymbolRegular.Trophy24, "#7C3AED"),
             ("Đạt (≥ 5 điểm)", SymbolRegular.CheckmarkCircle24, "#D97706"),
             ("Mất kết nối", SymbolRegular.PlugDisconnected24, "#DC2626"),
@@ -529,7 +530,7 @@ public partial class QuizPage : HostedPage
             var tile = new Border
             {
                 Width = 34, Height = 34, CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center,
-                Background = new SolidColorBrush(Color.FromArgb(0x26, color.R, color.G, color.B)),
+                Background = new SolidColorBrush(Color.FromArgb(0x38, color.R, color.G, color.B)),
                 Child = new SymbolIcon { Symbol = specs[i].Icon, Filled = true, FontSize = 18, Foreground = brush, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
             };
             _statTiles[i] = tile;
@@ -581,11 +582,11 @@ public partial class QuizPage : HostedPage
     private void UpdateHeader(QuizRecord? record, DateTimeOffset now)
     {
         string pill, text, sub = "";
-        string color;
+        string tag; // nhóm bút Tag* của nhãn trạng thái ca
         bool hurry = false; // còn dưới 5 phút
         if (record is null)
         {
-            (pill, color, text) = ("CHƯA MỞ CA THI", "#64748B", "Chọn đề kiểm tra, lớp ở bên trái rồi bấm [Mở ca thi]");
+            (pill, tag, text) = ("CHƯA MỞ CA THI", "TagNeutral", "Chọn đề kiểm tra, lớp ở bên trái rồi bấm [Mở ca thi]");
             ClockLabel.Text = "THỜI GIAN LÀM BÀI";
             ClockText.Text = int.TryParse(DurationInput.Text, out int d) ? $"{d:00}:00" : "00:00";
         }
@@ -596,14 +597,14 @@ public partial class QuizPage : HostedPage
             if (record.InLobby)
             {
                 int ready = record.Joined.Count;
-                (pill, color) = ($"PHÒNG CHỜ · CA {record.Session}", "#B45309");
+                (pill, tag) = ($"PHÒNG CHỜ · CA {record.Session}", "TagWarn");
                 text = $"Học sinh đang chọn tên: {ready}/{record.LobbyMachines.Count} máy sẵn sàng. Đủ thì bấm [Bắt đầu tính giờ].";
                 ClockLabel.Text = "CHƯA TÍNH GIỜ";
                 ClockText.Text = $"{record.Args.DurationMinutes:00}:00";
             }
             else if (record.StoppedAt is { } stopped)
             {
-                (pill, color) = ($"ĐÃ THU BÀI · CA {record.Session}", "#475569");
+                (pill, tag) = ($"ĐÃ THU BÀI · CA {record.Session}", "TagNeutral");
                 text = "Kết quả ca này đã lưu. Bấm [Mở ca tiếp theo] cho nhóm học sinh tiếp theo của lớp.";
                 ClockLabel.Text = $"ĐÃ THU LÚC {stopped.ToLocalTime():HH:mm}";
                 ClockText.Text = Format(stopped - record.StartedAt);
@@ -611,7 +612,7 @@ public partial class QuizPage : HostedPage
             else
             {
                 var deadline = record.DeadlineAt(now);
-                (pill, color) = record.IsPaused ? ($"TẠM DỪNG · CA {record.Session}", "#B45309") : ($"ĐANG THI · CA {record.Session}", "#DC2626");
+                (pill, tag) = record.IsPaused ? ($"TẠM DỪNG · CA {record.Session}", "TagWarn") : ($"ĐANG THI · CA {record.Session}", "TagClass");
                 text = record.IsPaused ? $"Đã tạm dừng lúc {record.PausedAt!.Value.ToLocalTime():HH:mm}: đồng hồ trên các máy đứng yên. Bấm [Tiếp tục] để làm tiếp."
                     : $"Đang làm bài từ {record.StartedAt.ToLocalTime():HH:mm}, hết giờ lúc {deadline.ToLocalTime():HH:mm}."
                       + (record.LateLimitMinutes > 0 && now - record.StartedAt < TimeSpan.FromMinutes(record.LateLimitMinutes)
@@ -625,7 +626,8 @@ public partial class QuizPage : HostedPage
         }
         ClockText.SetResourceReference(TextBlock.ForegroundProperty, hurry ? "SystemFillColorCriticalBrush" : "AccentTextFillColorPrimaryBrush");
         StatusPillText.Text = pill;
-        StatusPill.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(color));
+        StatusPill.SetResourceReference(Border.BackgroundProperty, tag + "Brush");
+        StatusPillText.SetResourceReference(TextBlock.ForegroundProperty, tag + "TextBrush");
         StatusText.Text = text;
         StatusSub.Text = sub;
         StatusSub.Visibility = sub.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -683,7 +685,7 @@ public partial class QuizPage : HostedPage
     // ── Bố cục theo bề rộng cửa sổ ──
 
     /// <summary>Cửa sổ hẹp: nút ghi nhãn ngắn (rê chuột xem đủ), ẩn cột phụ của bảng, cột trái hẹp lại.</summary>
-    private bool _compact, _minorHidden, _codeHidden;
+    private bool _compact, _sized, _minorHidden, _codeHidden;
     private readonly Dictionary<Wpf.Ui.Controls.Button, string?> _tips = [];
 
     /// <summary>Hẹp: ẩn điểm từng phần, giờ nộp, lớp (rê chuột vào Tổng điểm xem điểm từng phần). Cột Ca chỉ có số khi xem cả kỳ thi.</summary>
@@ -713,8 +715,8 @@ public partial class QuizPage : HostedPage
         _minorHidden = right < 1000;
         _codeHidden = right < 720;
         UpdateColumns();
-        if (compact == _compact) return;
-        _compact = compact;
+        if (_sized && compact == _compact) return;
+        (_sized, _compact) = (true, compact);
         (Wpf.Ui.Controls.Button Button, string Full, string Short)[] labels =
         [
             (ExtendButton, "+5 phút", "+5′"), (StopButton, "Kết thúc & thu bài", "Thu bài"), (CancelButton, "Đóng phòng chờ", "Đóng chờ"),
@@ -731,33 +733,22 @@ public partial class QuizPage : HostedPage
         foreach (var b in new[] { BeginButton, PauseButton, ExtendButton, LateButton, StopButton, CancelButton, PublishScoreButton, PublishReviewButton,
                      MonitorButton, ExportButton, RankingButton, PollButton })
         {
-            b.Padding = compact ? new Thickness(8, 6, 8, 6) : new Thickness(12, 7, 12, 7);
-            b.Margin = compact ? new Thickness(0, 0, 5, 8) : new Thickness(0, 0, 8, 8);
+            b.Padding = compact ? new Thickness(8, 6, 8, 6) : new Thickness(12, 6, 12, 6);
+            b.Margin = compact ? new Thickness(0, 0, 6, 8) : new Thickness(0, 0, 8, 8);
         }
         UpdateButtons(Current);
     }
 
     private enum RowKind { NoName, Ready, Late, Working, Submitted, Offline, Missed, NotYet }
 
-    // Nền nhãn trạng thái, chữ trắng: mọi màu đạt tương phản từ 4,5:1
-    private static readonly Dictionary<RowKind, Brush> KindBrush = new()
+    private static StatusTone ToneOf(RowKind kind) => kind switch
     {
-        [RowKind.NoName] = Frozen(0x64, 0x74, 0x8B),
-        [RowKind.Ready] = Frozen(0x04, 0x78, 0x57),
-        [RowKind.Late] = Frozen(0xB4, 0x53, 0x09),
-        [RowKind.Working] = Frozen(0x25, 0x63, 0xEB),
-        [RowKind.Submitted] = Frozen(0x15, 0x80, 0x3D),
-        [RowKind.Offline] = Frozen(0xDC, 0x26, 0x26),
-        [RowKind.Missed] = Frozen(0xB9, 0x1C, 0x1C),
-        [RowKind.NotYet] = Frozen(0x64, 0x74, 0x8B),
+        RowKind.Ready or RowKind.Submitted => StatusTone.Good,
+        RowKind.Working => StatusTone.Busy,
+        RowKind.Late => StatusTone.Warn,
+        RowKind.Offline or RowKind.Missed => StatusTone.Error,
+        _ => StatusTone.Neutral,
     };
-
-    private static SolidColorBrush Frozen(byte r, byte g, byte b)
-    {
-        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
-        brush.Freeze();
-        return brush;
-    }
 
     /// <summary>Dòng của ca đang mở: mọi máy đã nhận danh sách tên / đề.</summary>
     private List<ExamRow> SessionRows(QuizRecord record, DateTimeOffset now)
@@ -818,7 +809,6 @@ public partial class QuizPage : HostedPage
     /// <summary>Thời gian làm, giờ nộp, điểm từng phần, vi phạm.</summary>
     private static ExamRow Fill(ExamRow row, QuizRecord record, QuizResult? r, string? machine, DateTimeOffset now)
     {
-        row.Brush = KindBrush[row.Kind];
         row.ClassName = record.ClassName ?? "";
         if (machine is not null) row.Code = record.Codes.GetValueOrDefault(machine) ?? (record.VariantMode == VariantModes.None && record.Machines.Contains(machine, StringComparer.OrdinalIgnoreCase) ? "Chung" : "");
         if (!record.InLobby && machine is not null && record.Machines.Contains(machine, StringComparer.OrdinalIgnoreCase))
@@ -1070,7 +1060,7 @@ public partial class QuizPage : HostedPage
         public string Key => q.Key;
         public double Rate => Math.Round(q.RightRate * 100, 1);
         public string RateText => q.Answered == 0 ? "—" : $"{q.Right}/{q.Answered} ({q.RightRate:0%})";
-        public Brush RateBrush => q.RightRate < 0.4 ? Brushes.IndianRed : q.RightRate < 0.7 ? Brushes.Goldenrod : Brushes.SeaGreen;
+        public StatusTone Tone => q.RightRate < 0.4 ? StatusTone.Error : q.RightRate < 0.7 ? StatusTone.Warn : StatusTone.Good;
         public string Average => $"{q.AverageScore:0.##}/{q.Points:0.##}";
         public string CommonWrong => q.CommonWrong ?? "";
     }
@@ -1161,11 +1151,12 @@ public partial class QuizPage : HostedPage
         private string _code = "", _className = "";
         private string _name = "", _session = "", _machine = "", _duration = "", _submittedAt = "", _choice = "", _trueFalse = "", _short = "",
             _total = "", _status = "", _warning = "";
-        private Brush _brush = Brushes.Gray;
+        private RowKind _kind;
         private bool _canControl, _canUnjoin;
 
         public required string Key { get; init; }
-        public RowKind Kind { get; set; }
+        public RowKind Kind { get => _kind; set { if (_kind != value) { _kind = value; Changed(nameof(Kind)); Changed(nameof(Tone)); } } }
+        public StatusTone Tone => ToneOf(_kind);
         public int Index { get => _index; set => Set(ref _index, value); }
         public string Name { get => _name; set => Set(ref _name, value); }
         public string Session { get => _session; set => Set(ref _session, value); }
@@ -1184,8 +1175,6 @@ public partial class QuizPage : HostedPage
               is { Length: > 0 } parts ? parts : null;
         public string Status { get => _status; set => Set(ref _status, value); }
         public string Warning { get => _warning; set => Set(ref _warning, value); }
-        public Brush StatusBrush => _brush;
-        public Brush Brush { set { if (!ReferenceEquals(_brush, value)) { _brush = value; Changed(nameof(StatusBrush)); } } }
         public bool CanControl { get => _canControl; set => Set(ref _canControl, value); }
         public bool CanUnjoin { get => _canUnjoin; set => Set(ref _canUnjoin, value); }
 
@@ -1194,7 +1183,7 @@ public partial class QuizPage : HostedPage
             Kind = o.Kind;
             Index = o.Index; Name = o.Name; Session = o.Session; Code = o.Code; ClassName = o.ClassName; Machine = o.Machine; Duration = o.Duration; SubmittedAt = o.SubmittedAt;
             Choice = o.Choice; TrueFalse = o.TrueFalse; Short = o.Short; Total = o.Total; Status = o.Status; Warning = o.Warning;
-            Brush = o._brush; CanControl = o.CanControl; CanUnjoin = o.CanUnjoin;
+            CanControl = o.CanControl; CanUnjoin = o.CanUnjoin;
         }
 
         public event PropertyChangedEventHandler? PropertyChanged;

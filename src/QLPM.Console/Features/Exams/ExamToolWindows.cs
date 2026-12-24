@@ -397,8 +397,9 @@ public sealed class RandomExamWindow : ExamToolWindow
         var result = ExamVariants.Random(_pool, slots, template, Environment.TickCount);
         if (result.Paper.Questions.Count == 0) { Warn("Thư viện không có câu nào khớp yêu cầu."); return; }
         if (result.Shortages.Count > 0 &&
-            FluentMessageBox.Show(this, "Thư viện không đủ câu:\n\n" + string.Join("\n", result.Shortages) + $"\n\nVẫn tạo đề với {result.Paper.Questions.Count} câu?",
-                Title, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            !FluentMessageBox.Confirm(this, Title,
+                "Thư viện không đủ câu:\n\n" + string.Join("\n", result.Shortages) + $"\n\nVẫn tạo đề với {result.Paper.Questions.Count} câu?",
+                $"Tạo đề {result.Paper.Questions.Count} câu")) return;
         Warnings.AddRange(result.Shortages.Select(s => "Thiếu câu – " + s));
         Result = result.Paper;
         DialogResult = true;
@@ -574,7 +575,7 @@ public sealed class AiExamWindow : ExamToolWindow
     {
         if (!_ai.Enabled || _images.Count == 0) return;
         if (_ai.Current.Provider == AiProviders.Bedrock &&
-            FluentMessageBox.Show(this, $"Gửi {_images.Count} ảnh đề tới Amazon Bedrock (AWS) để nhận dạng?", Title, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            !FluentMessageBox.Confirm(this, Title, $"Gửi {_images.Count} ảnh đề tới Amazon Bedrock (AWS) để nhận dạng?", "Gửi ảnh", enterConfirms: false))
             return;
         _cts = new CancellationTokenSource();
         _ring.Visibility = Visibility.Visible;

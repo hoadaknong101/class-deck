@@ -419,8 +419,8 @@ public partial class ExamLibraryPage : HostedPage
         string text = $"Kết quả nhập {files.Count} tệp:\n\n" + string.Join("\n", report);
         if (needCheck.Count > 0)
         {
-            if (FluentMessageBox.Show(OwnerWindow!, text + $"\n\nMở lần lượt {needCheck.Count} file cần sửa để kiểm tra và chọn đáp án?", "Nhập đề",
-                    MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
+            if (FluentMessageBox.Confirm(OwnerWindow!, "Nhập đề", text + $"\n\nMở lần lượt {needCheck.Count} file cần sửa để kiểm tra và chọn đáp án?",
+                    $"Mở {needCheck.Count} file", image: MessageBoxImage.Information, cancelText: "Để sau"))
                 foreach (var f in needCheck) OpenImport(f);
         }
         else FluentMessageBox.Show(OwnerWindow!, text, "Nhập đề", MessageBoxButton.OK, MessageBoxImage.Information);

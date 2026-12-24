@@ -214,12 +214,14 @@ public partial class DeployPage : HostedPage
             return;
         }
         if (Interactive && LockLocalCheck.IsChecked != true &&
-            FluentMessageBox.Show(OwnerWindow!, "Không khóa chuột/bàn phím học sinh: học sinh tự bấm được cửa sổ bộ cài, và có thể dùng hộp thoại của nó để mở chương trình quyền SYSTEM. Vẫn tiếp tục?",
-                "Cài phần mềm", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            !FluentMessageBox.Confirm(OwnerWindow!, "Cài phần mềm",
+                "Không khóa chuột/bàn phím học sinh: học sinh tự bấm được cửa sổ bộ cài, và có thể dùng hộp thoại của nó để mở chương trình quyền SYSTEM. Vẫn tiếp tục?",
+                "Vẫn cài", image: MessageBoxImage.Warning, enterConfirms: false))
             return;
         if (!Interactive && kind == PackageKinds.Exe && arguments is null &&
-            FluentMessageBox.Show(OwnerWindow!, "Chưa có tham số cài im lặng cho .exe.\n\nBộ cài chạy ngầm, không ai thấy để bấm Next. Nếu đây là bộ cài nhiều bước, nó sẽ treo tới khi hết giờ rồi bị dừng. Vẫn tiếp tục?",
-                "Cài phần mềm", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            !FluentMessageBox.Confirm(OwnerWindow!, "Cài phần mềm",
+                "Chưa có tham số cài im lặng cho .exe.\n\nBộ cài chạy ngầm, không ai thấy để bấm Next. Nếu đây là bộ cài nhiều bước, nó sẽ treo tới khi hết giờ rồi bị dừng. Vẫn tiếp tục?",
+                "Vẫn cài", image: MessageBoxImage.Warning, enterConfirms: false))
             return;
         Result = new DeployRequest(_path, args, Rollout, _signer);
         Finish(true);

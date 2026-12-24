@@ -513,8 +513,7 @@ public partial class RoomMapView : UserControl
     private void Cancel_Click(object sender, RoutedEventArgs e)
     {
         if (_historyIndex > 0 &&
-            FluentMessageBox.Show(Window.GetWindow(this), "Bỏ các thay đổi trên sơ đồ?", "Sơ đồ phòng",
-                MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+            !FluentMessageBox.Confirm(Window.GetWindow(this), "Sơ đồ phòng", "Bỏ các thay đổi trên sơ đồ?", "Bỏ thay đổi", FluentMessageBox.Kind.Danger)) return;
         if (_history.Count > 0 && RoomLayout.Parse(_history[0]) is { } original) _layout = original;
         SetEditing(false);
         Rebuild();

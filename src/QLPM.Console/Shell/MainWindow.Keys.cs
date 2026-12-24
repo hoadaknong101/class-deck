@@ -71,13 +71,13 @@ public partial class MainWindow
     private void RotateKey_Click(object sender, RoutedEventArgs e)
     {
         if (_identity is null || _rotation is not null) return;
-        if (FluentMessageBox.Show(this,
+        if (!FluentMessageBox.Confirm(this, "Đổi khóa giáo viên",
                 "Tạo khóa giáo viên mới và chuyển các máy học sinh sang khóa mới qua mạng.\n\n"
                 + "1. Mỗi máy học sinh đang bật nhận khóa mới (lệnh ký bằng khóa hiện tại). Trong lúc đổi, máy tin cả hai khóa.\n"
                 + "2. Mở lần lượt từng phòng để các máy nhận khóa mới.\n"
                 + "3. Bấm \"Hoàn tất đổi khóa\": Console dùng khóa mới. Máy nhận lệnh đầu tiên ký bằng khóa mới sẽ thôi tin khóa cũ.\n\n"
                 + "Máy tắt trong suốt quá trình (hoặc ở phòng không mở) sẽ không nhận được, phải cài lại student.json mới. Tiếp tục?",
-                "Đổi khóa giáo viên", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+                "Tạo khóa mới", enterConfirms: false)) return;
         try
         {
             var next = TeacherIdentity.CreateNew();
@@ -154,8 +154,9 @@ public partial class MainWindow
             ? $"Đã có {_rotation.Confirmed.Count} máy nhận khóa mới."
             : $"{missing.Count} máy của phòng {_settings.RoomId} CHƯA nhận khóa mới ({string.Join(", ", missing.Take(10))}{(missing.Count > 10 ? ", …" : "")}). "
               + "Sau khi hoàn tất, các máy này không nhận lệnh nữa tới khi được cài lại student.json mới.";
-        if (FluentMessageBox.Show(this, warn + "\n\nCác phòng khác: chỉ những máy đã nhận khóa mới mới vào được.\n\nConsole sẽ dùng khóa mới và mở lại phòng. Khóa cũ được cất vào file sao lưu trên máy này. Hoàn tất?",
-                "Hoàn tất đổi khóa", MessageBoxButton.OKCancel, missing.Count == 0 ? MessageBoxImage.Question : MessageBoxImage.Warning) != MessageBoxResult.OK) return;
+        if (!FluentMessageBox.Confirm(this, "Hoàn tất đổi khóa",
+                warn + "\n\nCác phòng khác: chỉ những máy đã nhận khóa mới mới vào được.\n\nConsole sẽ dùng khóa mới và mở lại phòng. Khóa cũ được cất vào file sao lưu trên máy này. Hoàn tất?",
+                "Hoàn tất đổi khóa", image: missing.Count == 0 ? MessageBoxImage.Question : MessageBoxImage.Warning, enterConfirms: false)) return;
 
         var old = _identity;
         try
@@ -181,8 +182,9 @@ public partial class MainWindow
     private void RotationCancel_Click(object sender, RoutedEventArgs e)
     {
         if (_rotation is null) return;
-        if (FluentMessageBox.Show(this, $"Hủy đổi khóa? Khóa mới sẽ bị xóa. {_rotation.Confirmed.Count} máy đã nhận vẫn giữ nó trong danh sách tin tới khi đổi khóa lần sau, nhưng không ai còn giữ khóa riêng đó.",
-                "Hủy đổi khóa", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+        if (!FluentMessageBox.Confirm(this, "Hủy đổi khóa",
+                $"Hủy đổi khóa? Khóa mới sẽ bị xóa. {_rotation.Confirmed.Count} máy đã nhận vẫn giữ nó trong danh sách tin tới khi đổi khóa lần sau, nhưng không ai còn giữ khóa riêng đó.",
+                "Hủy đổi khóa", FluentMessageBox.Kind.Danger, cancelText: "Không hủy")) return;
         _audit.Append("identity.rotation.cancelled", new { next = _rotation.NextFingerprint, confirmed = _rotation.Confirmed.Count });
         _nextIdentity?.Dispose();
         _nextIdentity = null;
@@ -233,9 +235,10 @@ public partial class MainWindow
             FluentMessageBox.Show(this, "Console đang dùng đúng khóa này rồi.", "Nhập khóa giáo viên", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
-        if (FluentMessageBox.Show(this, $"Dùng khóa {Fingerprint.Pretty(imported.Fingerprint)[..23]}… thay cho khóa hiện tại?\n\n"
+        if (!FluentMessageBox.Confirm(this, "Nhập khóa giáo viên",
+                $"Dùng khóa {Fingerprint.Pretty(imported.Fingerprint)[..23]}… thay cho khóa hiện tại?\n\n"
                 + "Chỉ máy học sinh đã cài student.json có vân tay này mới nhận lệnh. Khóa hiện tại được cất vào file sao lưu trên máy này.",
-                "Nhập khóa giáo viên", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK)
+                "Dùng khóa này", image: MessageBoxImage.Warning, enterConfirms: false))
         {
             imported.Dispose();
             return;

@@ -261,8 +261,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
 
     private async void ChangeRoom_Click(object sender, RoutedEventArgs e)
     {
-        if (FluentMessageBox.Show(this, $"Dừng phòng {_settings.RoomId}? Mọi máy học sinh của phòng sẽ mất kết nối tới khi anh/chị mở lại phòng.",
-                "Đổi phòng", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+        if (!FluentMessageBox.Confirm(this, "Đổi phòng",
+                $"Dừng phòng {_settings.RoomId}? Mọi máy học sinh của phòng sẽ mất kết nối tới khi anh/chị mở lại phòng.",
+                "Dừng phòng", enterConfirms: false)) return;
         foreach (var w in _controlWindows.Values.ToList()) w.Close();
         await StopServerAsync();
         MainTabs.SelectedItem = RoomTab;
@@ -658,9 +659,10 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
                     "Chỉ duyệt nếu máy đó vừa cài lại Windows/QLPM. Nếu không, đây có thể là máy giả mạo tên.";
         if (unverified.Count > 0)
             warn += $"\n\n{unverified.Count} máy chưa xác thực được khóa máy (Helper không chạy hoặc Agent cũ): chỉ được duyệt TẠM cho lần kết nối này.";
-        if (FluentMessageBox.Show(this, $"Duyệt {rows.Count} máy vào phòng {_settings.RoomId}?\n\n{list}{warn}\n\n" +
+        if (!FluentMessageBox.Confirm(this, "Duyệt máy",
+                $"Duyệt {rows.Count} máy vào phòng {_settings.RoomId}?\n\n{list}{warn}\n\n" +
                 "So vân tay khóa máy với cửa sổ QLPM trên máy HS (mục Thông tin máy). Chỉ duyệt máy đúng là của phòng này.",
-                "Duyệt máy", MessageBoxButton.YesNo, mismatch.Count > 0 ? MessageBoxImage.Warning : MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+                $"Duyệt {rows.Count} máy", image: mismatch.Count > 0 ? MessageBoxImage.Warning : MessageBoxImage.Question, enterConfirms: false)) return;
         var approved = new List<StudentRow>();
         foreach (var row in rows)
         {
@@ -1344,8 +1346,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     private async void DeployCancel_Click(object sender, RoutedEventArgs e)
     {
         if (_server is null || _deployCts is null) return;
-        if (FluentMessageBox.Show(this, "Dừng bộ cài đang chạy trên các máy và bỏ qua các máy chưa cài?", "Dừng cài",
-                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        if (!FluentMessageBox.Confirm(this, "Dừng cài", "Dừng bộ cài đang chạy trên các máy và bỏ qua các máy chưa cài?", "Dừng cài", FluentMessageBox.Kind.Danger)) return;
         DeployCancelButton.IsEnabled = false;
         _deployCts.Cancel();
         _audit.Append("deploy.cancel", new { machines = _installing.Keys.ToList() });
@@ -1579,9 +1580,10 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         if (targets.Count == 0) return;
         string scope = selected.Count > 0 ? $"{targets.Count} máy đang chọn" : $"CẢ PHÒNG ({targets.Count} máy)";
         if (action != PowerActions.Cancel &&
-            FluentMessageBox.Show(this, $"{item.Header} cho {scope}?" + Environment.NewLine + Environment.NewLine +
-                "Học sinh chưa lưu bài có thể mất dữ liệu.", "QLPM",
-                MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) != MessageBoxResult.OK) return;
+            !FluentMessageBox.Confirm(this, "Nguồn máy học sinh",
+                $"{item.Header} cho {scope}?" + Environment.NewLine + Environment.NewLine +
+                "Học sinh chưa lưu bài có thể mất dữ liệu.",
+                item.Header?.ToString() ?? "Thực hiện", FluentMessageBox.Kind.Danger, image: MessageBoxImage.Warning)) return;
         int delay = action is PowerActions.Shutdown or PowerActions.Restart ? 30 : 0;
         _audit.Append("power", new { action, machines = targets.Select(r => r.MachineName) });
         await RunOnRowsAsync(targets, CommandTypes.HelperPower, CommandArgs.ToElement(new PowerArgs(action, delay)));
@@ -1754,8 +1756,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         if (targets.Count == 0)
         {
             targets = _rows.Where(r => r.Online).ToList();
-            if (FluentMessageBox.Show(this, $"Khóa màn hình cả phòng ({targets.Count} máy)?", "QLPM",
-                    MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+            if (!FluentMessageBox.Confirm(this, "Khóa màn hình", $"Khóa màn hình cả phòng ({targets.Count} máy)?", "Khóa cả phòng", enterConfirms: false)) return;
         }
         await RunOnRowsAsync(targets, CommandTypes.ScreenBlank, CommandArgs.ToElement(new BlankArgs()));
     }
@@ -1950,9 +1951,10 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         var targets = SelectedOrAllOnline();
         if (targets.Count == 0) return;
         bool all = SelectedRows().All(r => !r.Online);
-        if (FluentMessageBox.Show(this, (all ? $"Đóng trình duyệt trên cả phòng ({targets.Count} máy)?" : $"Đóng trình duyệt trên {targets.Count} máy đang chọn?") +
-                "\n\nTrình duyệt được xin đóng trước (tự lưu các tab), sau 3 giây vẫn mở thì buộc tắt.", "QLPM",
-                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        if (!FluentMessageBox.Confirm(this, "Đóng trình duyệt",
+                (all ? $"Đóng trình duyệt trên cả phòng ({targets.Count} máy)?" : $"Đóng trình duyệt trên {targets.Count} máy đang chọn?") +
+                "\n\nTrình duyệt được xin đóng trước (tự lưu các tab), sau 3 giây vẫn mở thì buộc tắt.",
+                "Đóng trình duyệt", enterConfirms: false)) return;
         _audit.Append("browser.close", new { machines = targets.Select(r => r.MachineName) });
         await RunOnRowsAsync(targets, CommandTypes.BrowserClose, CommandArgs.ToElement(new QLPM.Core.Classroom.BrowserCloseArgs()));
     }

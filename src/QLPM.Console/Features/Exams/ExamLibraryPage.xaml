@@ -4,27 +4,12 @@
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         xmlns:local="clr-namespace:QLPM.Console.Shell">
     <!-- Thư viện đề thi: thống kê, bộ lọc (môn, khối, chuyên đề, mức độ, dạng câu), danh sách đề + xem nhanh, nhập/soạn/xuất/xóa, đưa sang trang Thi -->
-    <local:HostedPage.Resources>
-        <Style x:Key="StatValue" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="22"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-        </Style>
-        <Style x:Key="FilterLabel" TargetType="TextBlock">
-            <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="Margin" Value="0,0,8,8"/>
-        </Style>
-        <Style x:Key="FilterBox" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
-            <Setter Property="Width" Value="160"/>
-            <Setter Property="Margin" Value="0,0,12,8"/>
-        </Style>
-    </local:HostedPage.Resources>
-
     <DockPanel>
         <!-- ═════ Thống kê ═════ -->
         <UniformGrid DockPanel.Dock="Top" Columns="4" Margin="0,0,0,10">
             <Border Style="{StaticResource SettingsCard}" Margin="0,0,10,0">
                 <DockPanel>
-                    <Border Style="{StaticResource ToolIconTile}" Background="#E0F2FE" Width="44" Height="44" Margin="0,0,14,0">
+                    <Border Style="{StaticResource ToolIconTile}" Background="#380284C7" Width="44" Height="44" Margin="0,0,14,0">
                         <ui:SymbolIcon Symbol="Library24" Filled="True" FontSize="24" Foreground="#0284C7"/>
                     </Border>
                     <StackPanel VerticalAlignment="Center">
@@ -35,7 +20,7 @@
             </Border>
             <Border Style="{StaticResource SettingsCard}" Margin="0,0,10,0">
                 <DockPanel>
-                    <Border Style="{StaticResource ToolIconTile}" Background="#EDE9FE" Width="44" Height="44" Margin="0,0,14,0">
+                    <Border Style="{StaticResource ToolIconTile}" Background="#387C3AED" Width="44" Height="44" Margin="0,0,14,0">
                         <ui:SymbolIcon Symbol="QuestionCircle24" Filled="True" FontSize="24" Foreground="#7C3AED"/>
                     </Border>
                     <StackPanel VerticalAlignment="Center">
@@ -46,7 +31,7 @@
             </Border>
             <Border Style="{StaticResource SettingsCard}" Margin="0,0,10,0">
                 <DockPanel>
-                    <Border Style="{StaticResource ToolIconTile}" Background="#DCFCE7" Width="44" Height="44" Margin="0,0,14,0">
+                    <Border Style="{StaticResource ToolIconTile}" Background="#3816A34A" Width="44" Height="44" Margin="0,0,14,0">
                         <ui:SymbolIcon Symbol="BookOpen24" Filled="True" FontSize="24" Foreground="#16A34A"/>
                     </Border>
                     <StackPanel VerticalAlignment="Center">
@@ -57,12 +42,12 @@
             </Border>
             <Border Style="{StaticResource SettingsCard}" Margin="0">
                 <DockPanel>
-                    <Border Style="{StaticResource ToolIconTile}" Background="#FEF3C7" Width="44" Height="44" Margin="0,0,14,0">
+                    <Border Style="{StaticResource ToolIconTile}" Background="#38D97706" Width="44" Height="44" Margin="0,0,14,0">
                         <ui:SymbolIcon Symbol="ChartMultiple24" Filled="True" FontSize="24" Foreground="#D97706"/>
                     </Border>
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock Text="Câu theo mức độ (NB • TH • VD • VDC)" Style="{StaticResource HintText}"/>
-                        <TextBlock x:Name="StatLevels" Text="0 • 0 • 0 • 0" FontSize="18" FontWeight="SemiBold" Margin="0,3,0,0"/>
+                        <TextBlock x:Name="StatLevels" Text="0 • 0 • 0 • 0" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,0"/>
                     </StackPanel>
                 </DockPanel>
             </Border>

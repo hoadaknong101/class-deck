@@ -301,11 +301,6 @@
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="Margin" Value="0,0,0,10"/>
         </Style>
-        <Style x:Key="FieldLabel" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
-            <Setter Property="FontSize" Value="12"/>
-            <Setter Property="Margin" Value="0,0,0,4"/>
-        </Style>
         <Style x:Key="MapCard" TargetType="Border" BasedOn="{StaticResource SettingsCard}">
             <Setter Property="Padding" Value="16,14"/>
             <Setter Property="Margin" Value="0,0,0,10"/>
@@ -497,7 +492,7 @@
                         <TextBlock x:Name="PropsNone" Text="Bấm một vật trên sơ đồ để chỉnh." Style="{StaticResource HintText}" FontSize="12"/>
                         <StackPanel x:Name="PropsPanel">
                             <StackPanel x:Name="TextField" Margin="0,0,0,12">
-                                <TextBlock Text="Chữ hiển thị" Style="{StaticResource FieldLabel}"/>
+                                <TextBlock Text="Chữ hiển thị" Style="{StaticResource FieldLabel}" FontSize="13" Margin="0,0,0,4"/>
                                 <ui:TextBox x:Name="PropText" MaxLength="60" TextChanged="PropText_Changed" AutomationProperties.Name="Chữ hiển thị"/>
                             </StackPanel>
                             <Grid x:Name="SizeFields" Margin="0,0,0,12">
@@ -507,16 +502,16 @@
                                     <ColumnDefinition/>
                                 </Grid.ColumnDefinitions>
                                 <StackPanel>
-                                    <TextBlock Text="Rộng" Style="{StaticResource FieldLabel}"/>
+                                    <TextBlock Text="Rộng" Style="{StaticResource FieldLabel}" FontSize="13" Margin="0,0,0,4"/>
                                     <ui:TextBox x:Name="PropW" MaxLength="4" LostFocus="PropSize_Commit" KeyDown="PropSize_KeyDown" AutomationProperties.Name="Rộng"/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
-                                    <TextBlock Text="Cao" Style="{StaticResource FieldLabel}"/>
+                                    <TextBlock Text="Cao" Style="{StaticResource FieldLabel}" FontSize="13" Margin="0,0,0,4"/>
                                     <ui:TextBox x:Name="PropH" MaxLength="4" LostFocus="PropSize_Commit" KeyDown="PropSize_KeyDown" AutomationProperties.Name="Cao"/>
                                 </StackPanel>
                             </Grid>
                             <StackPanel x:Name="DirectionField" Margin="0,0,0,12">
-                                <TextBlock x:Name="DirectionLabel" Text="Hướng" Style="{StaticResource FieldLabel}"/>
+                                <TextBlock x:Name="DirectionLabel" Text="Hướng" Style="{StaticResource FieldLabel}" FontSize="13" Margin="0,0,0,4"/>
                                 <UniformGrid Columns="4" Margin="0,0,-4,0">
                                     <ui:Button x:Name="DirUp" Tag="0" Click="Direction_Click" Margin="0,0,4,0" HorizontalAlignment="Stretch" Content="↑" FontSize="16"
                                                ToolTip="Màn hình / mặt trước quay lên trên" AutomationProperties.Name="Hướng lên"/>
@@ -529,7 +524,7 @@
                                 </UniformGrid>
                             </StackPanel>
                             <StackPanel x:Name="AlignField">
-                                <TextBlock Text="Căn chỉnh" Style="{StaticResource FieldLabel}"/>
+                                <TextBlock Text="Căn chỉnh" Style="{StaticResource FieldLabel}" FontSize="13" Margin="0,0,0,4"/>
                                 <UniformGrid Columns="2" Margin="0,0,-6,-6">
                                     <ui:Button Content="Căn mép trái" Click="AlignLeft_Click" Margin="0,0,6,6" HorizontalAlignment="Stretch"/>
                                     <ui:Button Content="Căn mép trên" Click="AlignTop_Click" Margin="0,0,6,6" HorizontalAlignment="Stretch"/>
@@ -555,23 +550,23 @@
                                 <ColumnDefinition/>
                             </Grid.ColumnDefinitions>
                             <StackPanel>
-                                <TextBlock Text="Số máy mỗi hàng" Style="{StaticResource FieldLabel}"/>
+                                <TextBlock Text="Số máy mỗi hàng" Style="{StaticResource FieldLabel}" FontSize="13" Margin="0,0,0,4"/>
                                 <ui:TextBox x:Name="ArrangeCols" Text="6" MaxLength="2" AutomationProperties.Name="Số máy mỗi hàng"/>
                             </StackPanel>
                             <StackPanel Grid.Column="2">
-                                <TextBlock Text="Lối đi sau mỗi" Style="{StaticResource FieldLabel}"/>
+                                <TextBlock Text="Lối đi sau mỗi" Style="{StaticResource FieldLabel}" FontSize="13" Margin="0,0,0,4"/>
                                 <ui:TextBox x:Name="ArrangeAisle" Text="3" MaxLength="2" AutomationProperties.Name="Lối đi sau mỗi bao nhiêu máy"
                                             ToolTip="Chừa lối đi sau mỗi bao nhiêu máy trong một hàng (0 = không chừa)"/>
                             </StackPanel>
                         </Grid>
-                        <TextBlock Text="Hướng màn hình" Style="{StaticResource FieldLabel}"/>
+                        <TextBlock Text="Hướng màn hình" Style="{StaticResource FieldLabel}" FontSize="13" Margin="0,0,0,4"/>
                         <ComboBox x:Name="ArrangeFacing" SelectedIndex="0" Margin="0,0,0,12" AutomationProperties.Name="Hướng màn hình">
                             <ComboBoxItem Tag="0" Content="Lên trên (học sinh nhìn về bảng)"/>
                             <ComboBoxItem Tag="180" Content="Xuống dưới"/>
                             <ComboBoxItem Tag="270" Content="Sang trái"/>
                             <ComboBoxItem Tag="90" Content="Sang phải"/>
                         </ComboBox>
-                        <TextBlock Text="Thứ tự" Style="{StaticResource FieldLabel}"/>
+                        <TextBlock Text="Thứ tự" Style="{StaticResource FieldLabel}" FontSize="13" Margin="0,0,0,4"/>
                         <ComboBox x:Name="ArrangeOrder" SelectedIndex="0" Margin="0,0,0,14" AutomationProperties.Name="Thứ tự xếp">
                             <ComboBoxItem Content="Từng hàng, trái sang phải"/>
                             <ComboBoxItem Content="Zíc-zắc (hàng sau đi ngược lại)"/>
@@ -593,11 +588,11 @@
                                 <ColumnDefinition/>
                             </Grid.ColumnDefinitions>
                             <StackPanel>
-                                <TextBlock Text="Rộng" Style="{StaticResource FieldLabel}"/>
+                                <TextBlock Text="Rộng" Style="{StaticResource FieldLabel}" FontSize="13" Margin="0,0,0,4"/>
                                 <ui:TextBox x:Name="RoomW" MaxLength="4" LostFocus="RoomSize_Commit" KeyDown="RoomSize_KeyDown" AutomationProperties.Name="Chiều rộng phòng"/>
                             </StackPanel>
                             <StackPanel Grid.Column="2">
-                                <TextBlock Text="Cao" Style="{StaticResource FieldLabel}"/>
+                                <TextBlock Text="Cao" Style="{StaticResource FieldLabel}" FontSize="13" Margin="0,0,0,4"/>
                                 <ui:TextBox x:Name="RoomH" MaxLength="4" LostFocus="RoomSize_Commit" KeyDown="RoomSize_KeyDown" AutomationProperties.Name="Chiều cao phòng"/>
                             </StackPanel>
                         </Grid>

@@ -4,28 +4,12 @@
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         xmlns:local="clr-namespace:QLPM.Console.Shell">
     <!-- Quản lý lớp học: thống kê, bộ lọc (môn, năm học, khối, lớp, giới tính), danh sách lớp bên trái, học sinh của lớp bên phải -->
-    <local:HostedPage.Resources>
-        <Style x:Key="StatValue" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="22"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-        </Style>
-        <Style x:Key="FilterLabel" TargetType="TextBlock">
-            <Setter Property="VerticalAlignment" Value="Center"/>
-            <!-- cùng lề dưới với ô chọn (FilterBox) để chữ nằm giữa ô chọn, không lệch xuống -->
-            <Setter Property="Margin" Value="0,0,8,8"/>
-        </Style>
-        <Style x:Key="FilterBox" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
-            <Setter Property="Width" Value="170"/>
-            <Setter Property="Margin" Value="0,0,20,8"/>
-        </Style>
-    </local:HostedPage.Resources>
-
     <DockPanel>
         <!-- ═════ Thống kê ═════ -->
         <UniformGrid DockPanel.Dock="Top" Columns="5" Margin="0,0,0,10">
             <Border Style="{StaticResource SettingsCard}" Margin="0,0,10,0">
                 <DockPanel>
-                    <Border Style="{StaticResource ToolIconTile}" Background="#E0F2FE" Width="44" Height="44" Margin="0,0,14,0">
+                    <Border Style="{StaticResource ToolIconTile}" Background="#380284C7" Width="44" Height="44" Margin="0,0,14,0">
                         <ui:SymbolIcon Symbol="Building24" Filled="True" FontSize="24" Foreground="#0284C7"/>
                     </Border>
                     <StackPanel VerticalAlignment="Center">
@@ -36,7 +20,7 @@
             </Border>
             <Border Style="{StaticResource SettingsCard}" Margin="0,0,10,0">
                 <DockPanel>
-                    <Border Style="{StaticResource ToolIconTile}" Background="#EDE9FE" Width="44" Height="44" Margin="0,0,14,0">
+                    <Border Style="{StaticResource ToolIconTile}" Background="#387C3AED" Width="44" Height="44" Margin="0,0,14,0">
                         <ui:SymbolIcon Symbol="Layer24" Filled="True" FontSize="24" Foreground="#7C3AED"/>
                     </Border>
                     <StackPanel VerticalAlignment="Center">
@@ -47,7 +31,7 @@
             </Border>
             <Border Style="{StaticResource SettingsCard}" Margin="0,0,10,0">
                 <DockPanel>
-                    <Border Style="{StaticResource ToolIconTile}" Background="#DCFCE7" Width="44" Height="44" Margin="0,0,14,0">
+                    <Border Style="{StaticResource ToolIconTile}" Background="#3816A34A" Width="44" Height="44" Margin="0,0,14,0">
                         <ui:SymbolIcon Symbol="People24" Filled="True" FontSize="24" Foreground="#16A34A"/>
                     </Border>
                     <StackPanel VerticalAlignment="Center">
@@ -58,7 +42,7 @@
             </Border>
             <Border Style="{StaticResource SettingsCard}" Margin="0,0,10,0">
                 <DockPanel>
-                    <Border Style="{StaticResource ToolIconTile}" Background="#DBEAFE" Width="44" Height="44" Margin="0,0,14,0">
+                    <Border Style="{StaticResource ToolIconTile}" Background="#382563EB" Width="44" Height="44" Margin="0,0,14,0">
                         <ui:SymbolIcon Symbol="Person24" Filled="True" FontSize="24" Foreground="#2563EB"/>
                     </Border>
                     <StackPanel VerticalAlignment="Center">
@@ -72,7 +56,7 @@
             </Border>
             <Border Style="{StaticResource SettingsCard}" Margin="0">
                 <DockPanel>
-                    <Border Style="{StaticResource ToolIconTile}" Background="#FCE7F3" Width="44" Height="44" Margin="0,0,14,0">
+                    <Border Style="{StaticResource ToolIconTile}" Background="#38DB2777" Width="44" Height="44" Margin="0,0,14,0">
                         <ui:SymbolIcon Symbol="Person24" Filled="True" FontSize="24" Foreground="#DB2777"/>
                     </Border>
                     <StackPanel VerticalAlignment="Center">

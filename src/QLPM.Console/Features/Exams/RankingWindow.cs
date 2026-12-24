@@ -423,8 +423,9 @@ public sealed class RankingWindow : Wpf.Ui.Controls.FluentWindow
         var sessions = ScopeRuns().SelectMany(_book.SessionsOf).Where(s => s.Results.Values.Any(r => r.Final)).ToList();
         int submitted = sessions.Sum(s => s.Results.Values.Count(r => r.Final));
         if (submitted == 0) { FluentMessageBox.Show(this, "Chưa có bài nộp.", Title, MessageBoxButton.OK, MessageBoxImage.Information); return; }
-        if (FluentMessageBox.Show(this, $"Gửi điểm tới máy của {submitted} HS đã nộp ({sessions.Count} ca)? Máy đã tắt hoặc HS đã rời ca trước sẽ không nhận được.",
-                "Công bố điểm", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        if (!FluentMessageBox.Confirm(this, "Công bố điểm",
+                $"Gửi điểm tới máy của {submitted} HS đã nộp ({sessions.Count} ca)? Máy đã tắt hoặc HS đã rời ca trước sẽ không nhận được.",
+                "Gửi điểm", enterConfirms: false)) return;
         int ok = 0;
         foreach (var s in sessions) ok += await _host.PublishQuizAsync(s, ReviewModes.Score);
         FluentMessageBox.Show(this, $"Đã gửi điểm tới {ok}/{submitted} máy.", "Công bố điểm", MessageBoxButton.OK, MessageBoxImage.Information);

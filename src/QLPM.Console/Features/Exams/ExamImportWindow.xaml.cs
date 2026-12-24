@@ -84,7 +84,7 @@ public partial class ExamImportWindow : Wpf.Ui.Controls.FluentWindow
             return;
         }
         if (_items.Count > 0 && _items.Any(i => i.Touched) &&
-            FluentMessageBox.Show(this, "Nạp lại file sẽ bỏ các chỉnh sửa đã làm ở danh sách bên dưới. Tiếp tục?", Title, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            !FluentMessageBox.Confirm(this, Title, "Nạp lại file sẽ bỏ các chỉnh sửa đã làm ở danh sách bên dưới. Tiếp tục?", "Nạp lại", FluentMessageBox.Kind.Danger))
             return;
         var cursor = System.Windows.Input.Mouse.OverrideCursor;
         System.Windows.Input.Mouse.OverrideCursor = System.Windows.Input.Cursors.Wait;

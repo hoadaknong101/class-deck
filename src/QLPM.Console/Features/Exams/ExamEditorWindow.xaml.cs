@@ -85,9 +85,6 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
     /// <summary>Một dòng ở danh sách câu (bọc câu đang soạn).</summary>
     public sealed class QuestionItem(ExamQuestion q) : INotifyPropertyChanged
     {
-        private static readonly Brush Ok = Frozen(0x15, 0x80, 0x3D), Missing = Frozen(0xB4, 0x53, 0x09), Bad = Frozen(0xDC, 0x26, 0x26);
-        private static Brush Frozen(byte r, byte g, byte b) { var br = new SolidColorBrush(Color.FromRgb(r, g, b)); br.Freeze(); return br; }
-
         public ExamQuestion Q { get; } = q;
         public int Number { get; set; }
         public bool ShowPart { get; set; }
@@ -112,7 +109,7 @@ public partial class ExamEditorWindow : Wpf.Ui.Controls.FluentWindow
             ExamQuestionKinds.Choice or ExamQuestionKinds.Multi => string.Concat(Q.Correct.Select(i => (char)('A' + i))),
             _ => ExamQuestionKinds.Short(Q.Kind) + " ✓",
         }) : MissingAnswer ? "Thiếu đáp án" : "Cần sửa";
-        public Brush BadgeBrush => Error is null ? Ok : MissingAnswer ? Missing : Bad;
+        public StatusTone Tone => Error is null ? StatusTone.Good : MissingAnswer ? StatusTone.Warn : StatusTone.Error;
 
         private static string Shorten(string s)
         {

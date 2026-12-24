@@ -309,7 +309,7 @@ public partial class QuizMonitorWindow : FluentWindow
         bool poll = record.Args.Mode == QuizModes.Poll;
         int pending = _cards.Count(c => c.State != MonitorState.Submitted);
         string text = poll ? "Đóng bình chọn?" : $"Thu bài ngay? {pending} máy chưa nộp sẽ nộp luôn phần đã làm.";
-        if (FluentMessageBox.Show(this, text, Title, System.Windows.MessageBoxButton.YesNo, MessageBoxImage.Question) != System.Windows.MessageBoxResult.Yes) return;
+        if (!FluentMessageBox.Confirm(this, Title, text, poll ? "Đóng bình chọn" : "Thu bài", enterConfirms: false)) return;
         StopButton.IsEnabled = false;
         await _host.StopQuizAsync(record);
         Refresh();

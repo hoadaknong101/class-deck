@@ -337,12 +337,11 @@ public partial class ClassesPage : HostedPage
                 bool replace = true;
                 if (existing is not null && existing.Students.Count > 0)
                 {
-                    var answer = FluentMessageBox.Show(f,
-                        $"Đã có {existing.Describe()} với {existing.Students.Count} học sinh.\n\n" +
-                        "Có = THAY bằng danh sách mới.\nKhông = GỘP: cập nhật HS trùng mã (hoặc trùng họ tên + ngày sinh), thêm HS mới.",
-                        "Lớp đã có", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
-                    if (answer == MessageBoxResult.Cancel) return "Đã hủy.";
-                    replace = answer == MessageBoxResult.Yes;
+                    if (FluentMessageBox.Choose(f, "Lớp đã có",
+                            $"Đã có {existing.Describe()} với {existing.Students.Count} học sinh. Làm gì với danh sách mới?\n\n" +
+                            "Thay danh sách: bỏ danh sách cũ, dùng danh sách mới.\nGộp danh sách: cập nhật học sinh trùng mã (hoặc trùng họ tên và ngày sinh), thêm học sinh mới.",
+                            "Thay danh sách", "Gộp danh sách") is not { } answer) return "Đã hủy.";
+                    replace = answer;
                 }
                 ClassBook.Merge(cls, imported.Students, replace);
                 saved = cls;
@@ -483,10 +482,11 @@ public partial class ClassesPage : HostedPage
         var found = classes.Select(c => (Class: c, Groups: ClassBook.FindDuplicates(c))).Where(x => x.Groups.Count > 0).ToList();
         if (found.Count == 0) { FluentMessageBox.Show(OwnerWindow!, "Không có hồ sơ trùng.", "Gộp hồ sơ trùng", MessageBoxButton.OK, MessageBoxImage.Information); return; }
         var lines = found.SelectMany(x => x.Groups.Select(g => $"Lớp {x.Class.Name}: " + string.Join(" = ", g.Select(s => s.FullName + (s.Code is { } code ? $" ({code})" : "")))));
-        if (FluentMessageBox.Show(OwnerWindow!, "Các nhóm hồ sơ trùng (cùng mã, hoặc cùng họ tên + ngày sinh):\n\n" + string.Join("\n", lines.Take(15)) +
+        if (!FluentMessageBox.Confirm(OwnerWindow!, "Gộp hồ sơ trùng",
+                "Các nhóm hồ sơ trùng (cùng mã, hoặc cùng họ tên + ngày sinh):\n\n" + string.Join("\n", lines.Take(15)) +
                 (lines.Count() > 15 ? $"\n… và {lines.Count() - 15} nhóm khác" : "") +
                 "\n\nGộp mỗi nhóm thành một hồ sơ (giữ hồ sơ đầu, điền thông tin còn thiếu từ hồ sơ sau)?",
-                "Gộp hồ sơ trùng", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+                "Gộp hồ sơ", enterConfirms: false)) return;
         int removed = 0;
         foreach (var (c, _) in found)
         {

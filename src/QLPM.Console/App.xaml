@@ -612,6 +612,32 @@
                 <Setter Property="GridLinesVisibility" Value="Horizontal"/>
                 <Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource TableLineBrush}"/>
             </Style>
+            <!-- Nhãn trạng thái: dữ liệu có thuộc tính Tone (StatusTone), chữ luôn đủ nghĩa khi bỏ màu -->
+            <Style x:Key="StatusTag" TargetType="Border">
+                <Setter Property="CornerRadius" Value="10"/>
+                <Setter Property="Padding" Value="8,2"/>
+                <Setter Property="HorizontalAlignment" Value="Left"/>
+                <Setter Property="VerticalAlignment" Value="Center"/>
+                <Setter Property="Background" Value="{DynamicResource TagNeutralBrush}"/>
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding Tone}" Value="Good"><Setter Property="Background" Value="{DynamicResource TagSubjectBrush}"/></DataTrigger>
+                    <DataTrigger Binding="{Binding Tone}" Value="Busy"><Setter Property="Background" Value="{DynamicResource TagClassBrush}"/></DataTrigger>
+                    <DataTrigger Binding="{Binding Tone}" Value="Warn"><Setter Property="Background" Value="{DynamicResource TagWarnBrush}"/></DataTrigger>
+                    <DataTrigger Binding="{Binding Tone}" Value="Error"><Setter Property="Background" Value="{DynamicResource TagErrorBrush}"/></DataTrigger>
+                </Style.Triggers>
+            </Style>
+            <Style x:Key="StatusTagText" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="12"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+                <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                <Setter Property="Foreground" Value="{DynamicResource TagNeutralTextBrush}"/>
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding Tone}" Value="Good"><Setter Property="Foreground" Value="{DynamicResource TagSubjectTextBrush}"/></DataTrigger>
+                    <DataTrigger Binding="{Binding Tone}" Value="Busy"><Setter Property="Foreground" Value="{DynamicResource TagClassTextBrush}"/></DataTrigger>
+                    <DataTrigger Binding="{Binding Tone}" Value="Warn"><Setter Property="Foreground" Value="{DynamicResource TagWarnTextBrush}"/></DataTrigger>
+                    <DataTrigger Binding="{Binding Tone}" Value="Error"><Setter Property="Foreground" Value="{DynamicResource TagErrorTextBrush}"/></DataTrigger>
+                </Style.Triggers>
+            </Style>
             <Style x:Key="DialogButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                 <Setter Property="MinWidth" Value="96"/>
                 <Setter Property="Margin" Value="8,0,0,0"/>
