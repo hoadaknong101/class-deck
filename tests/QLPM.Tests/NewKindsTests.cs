@@ -159,6 +159,36 @@ public class NewKindsTests
     }
 
     [Fact]
+    public void Printed_Match_And_Group_Draw_Formulas()
+    {
+        const string formula = "\\frac{41}{43}"; // chỉ đề này dùng, để không ảnh hưởng test xuất Word chạy song song
+        byte[] png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
+        var old = ExamWord.MathRenderer;
+        ExamWord.MathRenderer = latex => latex == formula ? png : old?.Invoke(latex);
+        try
+        {
+            using var dir = new TempDir();
+            string f = "$" + formula + "$";
+            var paper = new ExamPaper
+            {
+                Title = "Công thức",
+                Questions =
+                [
+                    new() { Kind = ExamQuestionKinds.Match, Text = "Nối", Choices = [f, "2"], Options = ["một", f], Correct = [0, 1] },
+                    new() { Kind = ExamQuestionKinds.Group, Text = "Xếp", Choices = ["x", "y"], Options = [f, "khác"], Correct = [0, 1] },
+                ],
+            };
+            string path = dir.File("de.docx");
+            ExamWord.Export(path, paper, markAnswers: false);
+            using var d = WordprocessingDocument.Open(path, false);
+            var body = d.MainDocumentPart!.Document!.Body!;
+            Assert.DoesNotContain("frac", body.InnerText);
+            Assert.Equal(3, body.Descendants<DocumentFormat.OpenXml.Wordprocessing.Drawing>().Count());
+        }
+        finally { ExamWord.MathRenderer = old; }
+    }
+
+    [Fact]
     public void Random_And_Codes_Handle_New_Kinds()
     {
         var paper = new ExamPaper { Title = "Đề", Subject = "Tin", Questions = Parse() };

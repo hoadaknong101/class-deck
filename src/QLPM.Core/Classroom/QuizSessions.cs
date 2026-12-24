@@ -721,7 +721,7 @@ public sealed partial class QuizBook
     {
         var q = k.Question;
         if (q.IsShort) return (k.Answer ?? "").Replace(";", " hoặc ");
-        if (q.IsFill) return (k.Answer ?? "").Replace("\n", " | ");
+        if (q.IsFill) return (k.Answer ?? "").Replace(";", " hoặc ").Replace("\n", " | ");
         if (q.IsTrueFalse) return string.Concat(q.Choices.Select((_, i) => k.Correct.Contains(i) ? 'Đ' : 'S'));
         if (q.IsOrder) return string.Join(" → ", k.Correct.Select(i => i >= 0 && i < q.Choices.Count ? q.Choices[i] : "?"));
         if (q.IsMapping) return string.Join(", ", k.Correct.Select((v, i) => $"{i + 1}–{(v < 0 ? "?" : ((char)('a' + v)).ToString())}"));

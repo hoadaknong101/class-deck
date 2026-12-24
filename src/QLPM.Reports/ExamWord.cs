@@ -514,13 +514,21 @@ public static partial class ExamWord
                 int rows = Math.Max(q.Choices.Count, q.Options.Count);
                 var right = ExamPrint.Options(q, n);
                 for (int i = 0; i < rows; i++)
-                    table.Append(new TableRow(Cell(i < q.Choices.Count ? $"{i + 1}. {q.Choices[i]}" : "", false), Cell(i < q.Options.Count ? $"{(char)('a' + i)}. {q.Options[right[i]]}" : "", false)));
+                    {
+                    var leftCell = new Paragraph();
+                    var rightCell = new Paragraph();
+                    AppendRich(leftCell, main, i < q.Choices.Count ? $"{i + 1}. {q.Choices[i]}" : "", ref drawingId);
+                    AppendRich(rightCell, main, i < q.Options.Count ? $"{(char)('a' + i)}. {q.Options[right[i]]}" : "", ref drawingId);
+                    table.Append(new TableRow(new TableCell(leftCell), new TableCell(rightCell)));
+                }
                 body.Append(table);
                 body.Append(Para("Trả lời: " + string.Join("   ", q.Choices.Select((_, i) => $"{i + 1} – …"))));
                 break;
             }
             default:
-                body.Append(Para("Các nhóm: " + string.Join(";   ", q.Options.Select((o, j) => $"({j + 1}) {o}"))));
+                var groups = new Paragraph();
+                AppendRich(groups, main, "Các nhóm: " + string.Join(";   ", q.Options.Select((o, j) => $"({j + 1}) {o}")), ref drawingId);
+                body.Append(groups);
                 for (int i = 0; i < q.Choices.Count; i++) Line($"{i + 1}. {q.Choices[i]}  → nhóm: ……");
                 break;
         }
