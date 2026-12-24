@@ -29,6 +29,10 @@ public class ExamVariantsTests
         var a = ExamVariants.Make(paper, 4, 101);
         var b = ExamVariants.Make(paper, 4, 101);
         Assert.Equal(["101", "102", "103", "104"], a.Select(v => v.Code));
+        // cố định qua các lần mở chương trình (in lại hôm sau vẫn khớp bảng đáp án đã phát)
+        var fixedPaper = new ExamPaper { Id = "0123456789ab", Title = "Đề", Questions = Enumerable.Range(0, 8).Select(i => new ExamQuestion { Text = i.ToString() }).ToList() };
+        Assert.Equal("24657031", string.Concat(ExamVariants.Make(fixedPaper, 1, 101)[0].Paper.Questions.Select(q => q.Text)));
+
         Assert.Equal(a.Select(v => string.Join("|", v.Paper.Questions.Select(q => q.Text + ExamVariants.Key(q)))),
                      b.Select(v => string.Join("|", v.Paper.Questions.Select(q => q.Text + ExamVariants.Key(q)))));
         Assert.True(a.Select(v => string.Join("|", v.Paper.Questions.Select(q => q.Text))).Distinct().Count() > 1);

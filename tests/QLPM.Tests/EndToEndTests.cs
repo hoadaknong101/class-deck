@@ -1060,6 +1060,31 @@ public class EndToEndTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Helper_Survives_Clients_That_Connect_And_Vanish()
+    {
+        StartHelper();
+        // HS mở hết các lượt kết nối rồi bỏ: Helper phải còn trả lời sau đó
+        for (int round = 0; round < 3; round++)
+        {
+            var open = new List<System.IO.Pipes.NamedPipeClientStream>();
+            for (int i = 0; i < 12; i++)
+            {
+                var c = new System.IO.Pipes.NamedPipeClientStream(".", _pipe, System.IO.Pipes.PipeDirection.InOut);
+                try { c.Connect(300); open.Add(c); }
+                catch (Exception ex) when (ex is TimeoutException or IOException) { c.Dispose(); }
+            }
+            foreach (var c in open) c.Dispose();
+        }
+        var client = new HelperPipeClient(_pipe);
+        for (int i = 0; i < 20; i++)
+        {
+            if (await client.PingAsync(TimeSpan.FromSeconds(1), default) == HelperStatuses.Ok) return;
+            await Task.Delay(200);
+        }
+        Assert.Fail("Helper không còn trả lời");
+    }
+
+    [Fact]
     public async Task Wrong_Room_Is_Refused_By_Console()
     {
         var cfg = Config();

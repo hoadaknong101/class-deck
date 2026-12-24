@@ -162,13 +162,25 @@ public sealed class TransferStore : IDisposable
                 if (offset != 0) return "bad-offset";
                 if (_open.Count >= _maxOpen) DropIdle();
                 if (_open.Count >= _maxOpen) return "too-many-transfers";
-                entry = new Entry(new FileStream(PathOf(transferId), FileMode.Create, FileAccess.Write, FileShare.Read), total);
+                try { entry = new Entry(new FileStream(PathOf(transferId), FileMode.Create, FileAccess.Write, FileShare.Read), total); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return "io-error"; }
                 _open[transferId] = entry;
             }
             if (entry.Total != total || offset != entry.Stream.Position || offset + data.Length > total) return "bad-offset";
             entry.LastWrite = _time.GetUtcNow();
-            entry.Stream.Write(data);
-            if (entry.Stream.Position == total) entry.Stream.Flush();
+            try
+            {
+                entry.Stream.Write(data);
+                if (entry.Stream.Position == total) entry.Stream.Flush();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Đĩa đầy: chỉ hỏng file này (lệnh đi kèm sẽ báo thiếu file), không để lỗi làm đứt kết nối giữa hai máy
+                _open.Remove(transferId);
+                try { entry.Stream.Dispose(); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+                TryDelete(PathOf(transferId));
+                return "io-error";
+            }
             return null;
         }
     }

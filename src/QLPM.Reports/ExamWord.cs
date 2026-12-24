@@ -503,7 +503,7 @@ public static partial class ExamWord
         {
             case ExamQuestionKinds.Order:
             {
-                var order = PrintOrder(q, n);
+                var order = ExamPrint.Items(q, n);
                 for (int k = 0; k < order.Count; k++) Line($"{(char)('a' + k)}) {q.Choices[order[k]]}");
                 body.Append(Para("Thứ tự đúng: ……………………"));
                 break;
@@ -512,27 +512,27 @@ public static partial class ExamWord
             {
                 var table = new Table(new TableProperties(new TableWidth { Type = TableWidthUnitValues.Pct, Width = "5000" }));
                 int rows = Math.Max(q.Choices.Count, q.Options.Count);
+                var right = ExamPrint.Options(q, n);
                 for (int i = 0; i < rows; i++)
-                    table.Append(new TableRow(Cell(i < q.Choices.Count ? $"{i + 1}. {q.Choices[i]}" : "", false), Cell(i < q.Options.Count ? $"{(char)('a' + i)}. {q.Options[i]}" : "", false)));
+                    {
+                    var leftCell = new Paragraph();
+                    var rightCell = new Paragraph();
+                    AppendRich(leftCell, main, i < q.Choices.Count ? $"{i + 1}. {q.Choices[i]}" : "", ref drawingId);
+                    AppendRich(rightCell, main, i < q.Options.Count ? $"{(char)('a' + i)}. {q.Options[right[i]]}" : "", ref drawingId);
+                    table.Append(new TableRow(new TableCell(leftCell), new TableCell(rightCell)));
+                }
                 body.Append(table);
                 body.Append(Para("Trả lời: " + string.Join("   ", q.Choices.Select((_, i) => $"{i + 1} – …"))));
                 break;
             }
             default:
-                body.Append(Para("Các nhóm: " + string.Join(";   ", q.Options.Select((o, j) => $"({j + 1}) {o}"))));
+                var groups = new Paragraph();
+                AppendRich(groups, main, "Các nhóm: " + string.Join(";   ", q.Options.Select((o, j) => $"({j + 1}) {o}")), ref drawingId);
+                body.Append(groups);
                 for (int i = 0; i < q.Choices.Count; i++) Line($"{i + 1}. {q.Choices[i]}  → nhóm: ……");
                 break;
         }
         }
-    }
-
-    /// <summary>Thứ tự in các mục câu sắp xếp trên đề HS (cố định theo câu để bảng đáp án khớp).</summary>
-    private static List<int> PrintOrder(ExamQuestion q, int n)
-    {
-        var rng = new Random(n * 7919 + q.Choices.Count);
-        var order = Enumerable.Range(0, q.Choices.Count).OrderBy(_ => rng.Next()).ToList();
-        if (order.Count > 1 && order.Select((v, i) => v == i).All(x => x)) order.Reverse();
-        return order;
     }
 
     /// <summary>Đáp án ngắn trong bảng đáp án (khớp với đề in cho HS).</summary>
@@ -541,8 +541,8 @@ public static partial class ExamWord
         ExamQuestionKinds.TrueFalse => string.Concat(q.Choices.Select((_, k) => q.Correct.Contains(k) ? "Đ" : "S")),
         ExamQuestionKinds.ShortAnswer => q.Answer ?? "",
         ExamQuestionKinds.Fill => string.Join(" | ", ExamText.Blanks(q.Text)),
-        ExamQuestionKinds.Order => PrintOrder(q, n) is var order ? string.Concat(Enumerable.Range(0, q.Choices.Count).Select(j => (char)('a' + order.IndexOf(j)))) : "",
-        ExamQuestionKinds.Match => string.Join(" ", q.Correct.Select((c, i) => $"{i + 1}{(char)('a' + c)}")),
+        ExamQuestionKinds.Order => ExamPrint.Items(q, n) is var order ? string.Concat(Enumerable.Range(0, q.Choices.Count).Select(j => (char)('a' + order.IndexOf(j)))) : "",
+        ExamQuestionKinds.Match => ExamPrint.Options(q, n) is var right ? string.Join(" ", q.Correct.Select((c, i) => $"{i + 1}{(char)('a' + right.IndexOf(c))}")) : "",
         ExamQuestionKinds.Group => string.Join(" ", q.Correct.Select((c, i) => $"{i + 1}→{c + 1}")),
         _ => string.Concat(q.Correct.Order().Select(k => (char)('A' + k))),
     };

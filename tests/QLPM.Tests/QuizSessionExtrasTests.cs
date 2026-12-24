@@ -147,7 +147,8 @@ public class QuizSessionExtrasTests : IDisposable
     public void Review_Hides_Answers_Unless_Allowed()
     {
         var book = new QuizBook(_dir.File("q"), _time);
-        var r = Started(book, null, null, ("PC01", "Nguyễn Văn An"));
+        // không trộn đề, để so thẳng với thứ tự gốc (đề có trộn: Review_Uses_The_Order_The_Student_Saw)
+        var r = Started(book, new QuizSessionOptions(VariantModes.None), null, ("PC01", "Nguyễn Văn An"));
         Assert.Null(QuizBook.BuildReview(r, "PC01", ReviewModes.Marks)); // chưa nộp
         book.Accept("PC01", Final(r.Args.Id, 1, 1));
         var marks = QuizBook.BuildReview(r, "PC01", ReviewModes.Marks)!;
@@ -160,6 +161,46 @@ public class QuizSessionExtrasTests : IDisposable
         Assert.Equal(1, score.Score);
         book.MarkPublished(r.Args.Id, review: true);
         Assert.NotNull(r.ReviewPublishedAt);
+    }
+
+    [Fact]
+    public void Review_Uses_The_Order_The_Student_Saw()
+    {
+        var book = new QuizBook(_dir.File("q"), _time);
+        var questions = Enumerable.Range(1, 8).Select(i => new QuizQuestion("q" + i, "Câu gốc " + i, ["w", "x", "y", "z"])).ToList();
+        questions.Add(new QuizQuestion("q9", "Xếp nhóm", ["Lợn", "Ngô", "Gà"], false, 1, QuizKinds.Group, "aW1n", null, ["Động vật", "Thực vật"]));
+        var key = questions.Select(q => new QuizKeyQuestion(q, q.Kind is null ? [2] : [0, 1, 0])).ToList();
+        var args = new QuizStartArgs(StreamIds.New(), "Đề", questions, ShuffleQuestions: true, ShuffleChoices: true);
+        var r = book.OpenSession(args, key, null, null, "7A", null, ["Nguyễn Văn An"], false, ["PC01"]);
+        Assert.Null(book.Join("PC01", new QuizJoinMessage(args.Id, "Nguyễn Văn An")).Error);
+        book.Begin(args.Id);
+        var sent = book.ArgsFor(r, "PC01", late: false);
+        Assert.NotNull(sent.Seed);
+        Assert.Equal(sent.Seed, book.ArgsFor(r, "PC01", late: true).Seed); // nối lại không bị trộn lại
+        var seen = QuizOrder.Build(sent.Questions, sent.Seed, sent.ShuffleQuestions, sent.ShuffleChoices);
+
+        var answers = questions.ToDictionary(q => q.Id, q => q.Kind is null ? new List<int> { 1 } : [0, 0, -1]);
+        book.Accept("PC01", new QuizAnswerMessage(args.Id, "Nguyễn Văn An", answers, true));
+        var review = QuizBook.BuildReview(r, "PC01", ReviewModes.Answers)!;
+        Assert.Equal(seen.Select(s => s.Question.Text), review.Items.Select(i => i.Text));
+        Assert.NotEqual(questions.Select(q => q.Text), review.Items.Select(i => i.Text));
+        foreach (var item in review.Items.Where(i => i.Kind is null))
+        {
+            Assert.Equal("x", item.Choices[item.Given[0] - 'A']);
+            Assert.Equal("y", item.Choices[item.Answer![0] - 'A']);
+        }
+        var group = review.Items.Single(i => i.Kind == QuizKinds.Group);
+        Assert.Contains("Ngô → Động vật", group.Given);
+        Assert.Contains("Gà → (bỏ trống)", group.Given);
+        Assert.Contains("Ngô → Thực vật", group.Answer);
+        Assert.Equal("aW1n", group.Image);
+    }
+
+    [Fact]
+    public void Same_Displayed_Time_Shares_The_Rank()
+    {
+        var ranking = QuizStatsResult.Compute([new("An", "7A", 10, TimeSpan.FromSeconds(1200.2)), new("Bình", "7A", 10, TimeSpan.FromSeconds(1200.9))]).Ranking;
+        Assert.All(ranking, r => Assert.Equal(1, r.Rank));
     }
 
     [Fact]

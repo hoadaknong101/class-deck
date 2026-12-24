@@ -17,13 +17,32 @@ public static class RoomFiles
     /// <summary>rooms\{phòng}.{loại}.json trong thư mục dữ liệu GV.</summary>
     public static string PathFor(string roomId, string kind) => Path.Combine(QlpmPaths.UserDataDir, "rooms", $"{roomId}.{kind}.json");
 
+    /// <summary>
+    /// Null: chưa có file hoặc không đọc được. File hỏng được chép sang "….hong-(giờ)" trước, vì lần lưu sau sẽ ghi đè file chính và mất hẳn dữ liệu cũ.
+    /// </summary>
     public static T? Load<T>(string path) where T : class
     {
-        try
+        for (int attempt = 1; ; attempt++)
         {
-            return File.Exists(path) ? JsonSerializer.Deserialize<T>(File.ReadAllText(path), Json) : null;
+            try
+            {
+                return File.Exists(path) ? JsonSerializer.Deserialize<T>(File.ReadAllText(path), Json) : null;
+            }
+            // phần mềm diệt virus hay chương trình đồng bộ giữ file trong chốc lát: thử lại
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && attempt < 5) { Thread.Sleep(100); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            {
+                KeepCopy(path);
+                return null;
+            }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return null; }
+    }
+
+    /// <summary>Chép file dữ liệu sang tên khác cạnh nó để còn lấy lại được.</summary>
+    public static void KeepCopy(string path)
+    {
+        try { File.Copy(path, $"{path}.hong-{DateTime.Now:yyyyMMdd-HHmmss}", overwrite: true); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
     public static void Save<T>(string path, T value)

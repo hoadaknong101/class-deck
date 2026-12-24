@@ -88,7 +88,9 @@ public sealed class RoomLayout
         try
         {
             if (!File.Exists(path)) return null;
-            return Parse(File.ReadAllText(path));
+            var layout = Parse(File.ReadAllText(path));
+            if (layout is null) Admin.RoomFiles.KeepCopy(path); // lần lưu sau sẽ ghi đè
+            return layout;
         }
         catch (IOException) { return null; }
         catch (UnauthorizedAccessException) { return null; }

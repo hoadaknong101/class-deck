@@ -92,9 +92,12 @@ public sealed class ClassBook
         _path = path;
         _time = time ?? TimeProvider.System;
         _data = RoomFiles.Load<Data>(path) ?? new Data();
-        _data.Grades = _data.Grades.Select(NormalizeGrade).Where(g => g.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        _data.Grades = (_data.Grades ?? []).Select(NormalizeGrade).Where(g => g.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        _data.Classes ??= [];
         foreach (var c in _data.Classes) c.Grade = NormalizeGrade(c.Grade);
+        int before = _data.Classes.Count;
         _data.Classes = _data.Classes.Where(c => c.Validate() is null).ToList();
+        if (_data.Classes.Count < before) RoomFiles.KeepCopy(path); // lớp bị loại sẽ mất ở lần lưu sau
     }
 
     public static string DefaultPath => Path.Combine(QlpmPaths.UserDataDir, "classes", "classes.json");

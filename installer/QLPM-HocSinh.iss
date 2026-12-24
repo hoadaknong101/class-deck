@@ -285,7 +285,14 @@ begin
   if not WizardSilent() then
   begin
     CfgRoom := Trim(RoomEdit.Text);
-    if CompareText(CfgRoom, KnownRoom) = 0 then CfgFp := KnownFp else CfgFp := '';
+    if CompareText(CfgRoom, KnownRoom) = 0 then
+      CfgFp := KnownFp
+    else
+    begin
+      { Phòng khác: vân tay và địa chỉ cố định của máy GV phòng cũ đều không dùng nữa }
+      CfgFp := '';
+      CfgHost := '';
+    end;
   end;
   Result := '';
   if CfgRoom = '' then

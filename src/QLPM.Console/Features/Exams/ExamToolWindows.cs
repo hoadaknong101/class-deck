@@ -196,7 +196,7 @@ public sealed class ExamCodesWindow : ExamToolWindow
     private void UpdatePreview()
     {
         var variants = Variants();
-        _preview.ItemsSource = variants?.Select(v => new { v.Code, Keys = string.Join(" ", v.Paper.Questions.Select((q, i) => $"{i + 1}.{ExamVariants.Key(q)}")) }).ToList();
+        _preview.ItemsSource = variants?.Select(v => new { v.Code, Keys = string.Join(" ", v.Paper.Questions.Select((q, i) => $"{i + 1}.{ExamWord.KeyText(q, i + 1)}")) }).ToList();
         Status.Text = variants is null ? $"Số mã đề phải từ 1 đến {ExamVariants.MaxCodes}, mã đề là số." : "";
     }
 

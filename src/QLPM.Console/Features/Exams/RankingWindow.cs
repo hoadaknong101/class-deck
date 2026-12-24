@@ -149,7 +149,7 @@ public sealed class RankingWindow : Wpf.Ui.Controls.FluentWindow
             if (list.Count == 0) continue;
             sessions.AddRange(list);
             var cls = classes.FirstOrDefault(c => c.Id == list[0].ClassId);
-            foreach (var e in _book.RunResults(run, cls?.Students.Select(s => s.FullName).ToList()))
+            foreach (var e in _book.RunResults(run, cls is null ? null : QuizNames.Roster(cls.Students.Select(s => s.FullName))))
             {
                 double? s10 = null;
                 TimeSpan? time = null;

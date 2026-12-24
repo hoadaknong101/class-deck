@@ -91,7 +91,18 @@ public sealed record QuizStartArgs(
     /// <summary>Cửa sổ thi chặn phần mềm quay / chụp màn hình (ảnh chụp ra màu đen, kể cả ảnh GV xem).</summary>
     bool NoCapture = false,
     /// <summary>Mã đề hiện trên cửa sổ thi (vd. "101").</summary>
-    string? Code = null)
+    string? Code = null,
+    /// <summary>Phút GV đã cộng thêm trước khi máy này nhận đề. Phải đi cùng đề: tính giờ mà thiếu thì máy vào trễ tự nộp bài trắng.</summary>
+    int ExtraMinutes = 0,
+    /// <summary>Tổng giây ca đã tạm dừng tới lúc gửi đề, gồm cả lần đang dừng.</summary>
+    int PausedSeconds = 0,
+    /// <summary>Ca đang tạm dừng: máy HS mở bài ở trạng thái dừng.</summary>
+    bool Paused = false,
+    /// <summary>Vào lại: họ tên GV đang giữ cho máy này.</summary>
+    string? StudentName = null,
+    /// <summary>Vào lại: câu trả lời lưu tạm trên máy GV, để HS làm tiếp thay vì làm lại từ đầu.</summary>
+    Dictionary<string, List<int>>? Answers = null,
+    Dictionary<string, string>? Texts = null)
 {
     public const int MaxQuestions = 200, MaxChoices = 8;
 
@@ -104,6 +115,10 @@ public sealed record QuizStartArgs(
         if (Mode == QuizModes.Poll && Questions.Count != 1) return "bad-questions";
         if (Mode == QuizModes.Exam && DurationMinutes is < 1 or > 300) return "bad-duration";
         if (ElapsedSeconds is < 0 or > 12 * 3600) return "bad-elapsed";
+        if (ExtraMinutes is < 0 or > QuizExtendArgs.MaxMinutes) return "bad-minutes";
+        if (PausedSeconds is < 0 or > QuizPauseArgs.MaxSeconds) return "bad-seconds";
+        if ((StudentName?.Length ?? 0) > QuizLobbyArgs.MaxName) return "bad-name";
+        if ((Answers?.Count ?? 0) > MaxQuestions || (Texts?.Count ?? 0) > MaxQuestions) return "bad-answers";
         if ((Code?.Length ?? 0) > 10) return "bad-code";
         if (Lockdown is not null && (Mode != QuizModes.Exam || Lockdown.Validate() is not null)) return "bad-lockdown";
         var ids = new HashSet<string>(StringComparer.Ordinal);
@@ -156,6 +171,19 @@ public sealed record QuizAnswerMessage(string QuizId, string StudentName, Dictio
 
 /// <summary>Console → Agent sau bài nộp cuối: đã nhận, kèm điểm nếu GV cho xem.</summary>
 public sealed record QuizAckMessage(string QuizId, bool Ok, string? Error = null, double? Score = null, double? MaxScore = null) : Message;
+
+/// <summary>Lời báo cho HS khi máy GV không nhận bài nộp (<see cref="QuizAckMessage.Error"/>).</summary>
+public static class QuizErrors
+{
+    public static string SubmitText(string? error) => error switch
+    {
+        "transferred" => "Em đã được chuyển sang máy khác, bài ở máy này không tính.",
+        "unknown-quiz" => "Bài thi này không còn trên máy giáo viên. Em giơ tay báo giáo viên.",
+        "not-started" => "Ca thi chưa bắt đầu nên chưa nhận bài. Em giơ tay báo giáo viên.",
+        "not-invited" => "Máy này không có trong ca thi. Em giơ tay báo giáo viên.",
+        _ => $"Máy giáo viên chưa nhận bài ({error}). Em giơ tay báo giáo viên.",
+    };
+}
 
 /// <summary>
 /// Soạn đề bằng văn bản thường, dán từ Word được:
@@ -416,15 +444,30 @@ public sealed record QuizResult(string Machine, string StudentName, Dictionary<s
     public int AnsweredCount => QuizScoring.Answered(Answers, Texts);
 }
 
+/// <summary>
+/// Một bài thi / bình chọn. Các danh sách và bảng ở đây chỉ được <see cref="QuizBook"/> đổi, bằng cách gán bản sao mới (không sửa tại chỗ):
+/// giao diện duyệt chúng mỗi giây trong lúc luồng mạng ghi bài nộp, sửa tại chỗ thì hỏng giữa chừng ("Collection was modified").
+/// </summary>
 public sealed class QuizRecord
 {
+    private Dictionary<string, string> _joined = ByMachine<string>(), _codes = ByMachine<string>(), _notes = ByMachine<string>(), _transferred = ByMachine<string>();
+    private Dictionary<string, QuizResult> _results = ByMachine<QuizResult>();
+
+    /// <summary>Bảng theo tên máy, không phân biệt hoa thường (đọc lại từ JSON cũng vậy).</summary>
+    private static Dictionary<string, T> ByMachine<T>(IReadOnlyDictionary<string, T>? from = null)
+    {
+        var d = new Dictionary<string, T>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (k, v) in from ?? new Dictionary<string, T>()) d[k] = v;
+        return d;
+    }
+
     public required QuizStartArgs Args { get; init; }
     public required List<QuizKeyQuestion> Key { get; init; }
     /// <summary>Lúc bắt đầu tính giờ. Ca thi còn ở phòng chờ: lúc mở ca (đổi khi GV bấm Bắt đầu).</summary>
     public DateTimeOffset StartedAt { get; set; }
     public DateTimeOffset? StoppedAt { get; set; }
     /// <summary>Máy đã nhận đề (quiz.start).</summary>
-    public List<string> Machines { get; init; } = [];
+    public List<string> Machines { get; set; } = [];
 
     // ── Ca thi (null/rỗng với bài thi / bình chọn mở thẳng như bản cũ) ──
     /// <summary>Kỳ thi chứa ca này: các ca cùng kỳ thi dùng chung đề, lớp; kết quả gộp theo kỳ thi.</summary>
@@ -439,9 +482,9 @@ public sealed class QuizRecord
     /// <summary>Cho HS không có trong danh sách tự gõ tên.</summary>
     public bool AllowOther { get; init; }
     /// <summary>Máy đã nhận phòng chờ (quiz.lobby).</summary>
-    public List<string> LobbyMachines { get; init; } = [];
+    public List<string> LobbyMachines { get; set; } = [];
     /// <summary>Máy → tên HS đã chọn ở phòng chờ.</summary>
-    public Dictionary<string, string> Joined { get; init; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, string> Joined { get => _joined; set => _joined = ByMachine(value); }
     /// <summary>Ca thi đang ở phòng chờ (chưa bấm Bắt đầu).</summary>
     public bool InLobby { get; set; }
     public DateTimeOffset? OpenedAt { get; init; }
@@ -454,10 +497,12 @@ public sealed class QuizRecord
     public DateTimeOffset? PausedAt { get; set; }
     /// <summary>Cách trộn đề: <see cref="VariantModes"/>.</summary>
     public string VariantMode { get; init; } = VariantModes.PerStudent;
+    /// <summary>Mỗi HS một đề trộn: hạt giống tính được từ tên HS. False ở ca của bản cũ, khi máy HS tự trộn nên máy GV không biết thứ tự.</summary>
+    public bool SeedPerStudent { get; init; }
     /// <summary>Số mã đề khi trộn theo mã đề.</summary>
     public int CodeCount { get; init; }
     /// <summary>Máy → mã đề đã phát.</summary>
-    public Dictionary<string, string> Codes { get; init; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, string> Codes { get => _codes; set => _codes = ByMachine(value); }
     /// <summary>HS xem lại bài: <see cref="ReviewModes"/>; lúc nào: <see cref="ReviewTimes"/>.</summary>
     public string ReviewMode { get; init; } = ReviewModes.None;
     public string ReviewTime { get; init; } = ReviewTimes.OnPublish;
@@ -470,9 +515,9 @@ public sealed class QuizRecord
     /// <summary>HS chọn tên sau khi bắt đầu được tự vào thi trong số phút này; quá thì GV phải đưa vào.</summary>
     public int LateLimitMinutes { get; init; } = 10;
     /// <summary>Máy → nhãn cho GV: "Vào muộn", "Vào lại", "Đổi từ máy …", "GV đưa vào".</summary>
-    public Dictionary<string, string> Notes { get; init; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, string> Notes { get => _notes; set => _notes = ByMachine(value); }
     /// <summary>Máy HS bỏ (hỏng / mất kết nối) → máy HS chuyển sang: bài từ máy cũ không nhận nữa.</summary>
-    public Dictionary<string, string> Transferred { get; init; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, string> Transferred { get => _transferred; set => _transferred = ByMachine(value); }
     /// <summary>Lúc đã công bố điểm / mở bài chữa (null: chưa).</summary>
     public DateTimeOffset? ScoresPublishedAt { get; set; }
     public DateTimeOffset? ReviewPublishedAt { get; set; }
@@ -489,9 +534,22 @@ public sealed class QuizRecord
         var t = end - StartedAt - TimeSpan.FromSeconds(PausedSeconds) - (PausedAt is { } p && end > p ? end - p : TimeSpan.Zero);
         return t < TimeSpan.Zero ? TimeSpan.Zero : t;
     }
-    public Dictionary<string, QuizResult> Results { get; init; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, QuizResult> Results { get => _results; set => _results = ByMachine(value); }
     /// <summary>Sự kiện thi nghiêm ngặt (rời cửa sổ, đóng ứng dụng cấm, mất kết nối…), theo thời gian.</summary>
-    public List<ExamEventRecord> Events { get; init; } = [];
+    public List<ExamEventRecord> Events { get; set; } = [];
+
+    /// <summary>
+    /// Bài mở từ lần chạy trước mà không ai thu: tạm dừng quá 12 giờ, bình chọn quá 12 giờ, bài thi đã quá giờ hơn 5 phút.
+    /// </summary>
+    public bool IsAbandoned(DateTimeOffset now) => StoppedAt is null && !InLobby
+        && (IsPaused ? now - PausedAt > TimeSpan.FromHours(12)
+            : Args.Mode == QuizModes.Exam ? now - Deadline > TimeSpan.FromMinutes(5) : now - StartedAt > TimeSpan.FromHours(12));
+
+    /// <summary>Máy này đã nộp bài.</summary>
+    public bool Submitted(string machine) => Results.TryGetValue(machine, out var r) && r.Final;
+
+    /// <summary>Máy đã nhận đề (hoặc phải nhận đề), chưa nộp, HS chưa chuyển sang máy khác.</summary>
+    public bool IsWorking(string machine) => Machines.Contains(machine, StringComparer.OrdinalIgnoreCase) && !Submitted(machine) && !Transferred.ContainsKey(machine);
 
     /// <summary>Số lần vi phạm của một máy (cộng dồn Count).</summary>
     public int Violations(string machine) => Events.Where(e => string.Equals(e.Machine, machine, StringComparison.OrdinalIgnoreCase)
@@ -545,7 +603,8 @@ public sealed partial class QuizBook
         lock (_lock)
         {
             if (!_records.TryGetValue(id, out var r) || r.StoppedAt is not null) return;
-            r.StoppedAt = _time.GetUtcNow();
+            // bài bỏ dở từ lần chạy trước: giờ thu là lúc hết giờ, không phải lúc mở lại Console
+            r.StoppedAt = r.IsAbandoned(_time.GetUtcNow()) ? (r.IsPaused ? r.PausedAt : r.Args.Mode == QuizModes.Exam ? r.Deadline : r.StartedAt) : _time.GetUtcNow();
             Save(r);
         }
     }
@@ -554,8 +613,8 @@ public sealed partial class QuizBook
     public QuizAckMessage? Accept(string machine, QuizAnswerMessage message)
     {
         QuizRecord? record;
-        lock (_lock) record = _records.GetValueOrDefault(message.QuizId);
-        if (record is null) return message.Final ? new QuizAckMessage(message.QuizId, false, "unknown-quiz") : null;
+        lock (_lock) record = _records.GetValueOrDefault(message.QuizId ?? "");
+        if (record is null) return message.Final ? new QuizAckMessage(message.QuizId ?? "", false, "unknown-quiz") : null;
         var questions = record.Key.Select(k => k.Question).ToList();
         var answers = QuizScoring.Sanitize(questions, message.Answers);
         var texts = QuizScoring.SanitizeTexts(questions, message.Texts);
@@ -565,24 +624,26 @@ public sealed partial class QuizBook
         lock (_lock)
         {
             // ca thi: chưa bấm Bắt đầu thì chưa nhận bài; tên là tên HS đã chọn ở phòng chờ (không tin tên máy HS gửi)
-            if (record.InLobby) return message.Final ? new QuizAckMessage(message.QuizId, false, "not-started") : null;
+            if (record.InLobby) return message.Final ? new QuizAckMessage(message.QuizId!, false, "not-started") : null;
             // máy đã chuyển bài sang máy khác (HS đổi máy): không nhận bài từ máy cũ
-            if (record.Transferred.ContainsKey(machine)) return message.Final ? new QuizAckMessage(message.QuizId, false, "transferred") : null;
+            if (record.Transferred.ContainsKey(machine)) return message.Final ? new QuizAckMessage(message.QuizId!, false, "transferred") : null;
+            // máy không được phát đề: không ghi bài (tránh hiện thêm HS lạ trong bảng điểm)
+            if (!record.Machines.Contains(machine, StringComparer.OrdinalIgnoreCase)) return message.Final ? new QuizAckMessage(message.QuizId!, false, "not-invited") : null;
             if (record.Joined.TryGetValue(machine, out var joined)) name = joined;
             if (record.Results.TryGetValue(machine, out var previous) && previous.Final)
-                return message.Final ? new QuizAckMessage(message.QuizId, true, null, previous.Score, previous.Max) : null; // đã nộp: không sửa được
+                return message.Final ? new QuizAckMessage(message.QuizId!, true, null, previous.Score, previous.Max) : null; // đã nộp: không sửa được
             // GV đã kết thúc: chỉ nhận bản nộp cuối (máy HS tự nộp khi nhận quiz.stop), không nhận lưu tạm
             if (record.StoppedAt is { } stopped && !message.Final && _time.GetUtcNow() > stopped) return null;
             bool scored = record.Args.Mode == QuizModes.Exam;
             var (score, max, correct) = scored ? QuizScoring.Score(record.Key, answers, texts) : (0, 0, 0);
             result = new QuizResult(machine, name, answers, message.Final, _time.GetUtcNow(), scored ? score : null, max, correct, texts.Count > 0 ? texts : null);
-            record.Results[machine] = result;
-            if (message.Final) Save(record);
+            record.Results = new(record.Results) { [machine] = result };
+            if (message.Final) Save(record); else _dirty.Add(record.Args.Id);
         }
         ResultChanged?.Invoke(record, result);
         if (!message.Final) return null;
         bool show = record.Args.ShowScore && record.Args.Mode == QuizModes.Exam;
-        return new QuizAckMessage(message.QuizId, true, null, show ? result.Score : null, show ? result.Max : null);
+        return new QuizAckMessage(message.QuizId!, true, null, show ? result.Score : null, show ? result.Max : null);
     }
 
     /// <summary>Giới hạn theo từng máy: một máy gửi dồn không đẩy được sự kiện của máy khác ra ngoài.</summary>
@@ -596,7 +657,7 @@ public sealed partial class QuizBook
     {
         if (message.Validate() is not null) return null;
         QuizRecord? record;
-        lock (_lock) record = _records.GetValueOrDefault(message.QuizId);
+        lock (_lock) record = _records.GetValueOrDefault(message.QuizId ?? "");
         if (record is null || !record.Machines.Contains(machine, StringComparer.OrdinalIgnoreCase)) return null;
         var now = _time.GetUtcNow();
         // Đồng hồ máy HS có thể lệch: chỉ tin trong ±5 phút, không thì lấy giờ máy GV.
@@ -605,7 +666,7 @@ public sealed partial class QuizBook
         lock (_lock)
         {
             if (record.Events.Count(e => string.Equals(e.Machine, machine, StringComparison.OrdinalIgnoreCase)) >= MaxEventsPerMachine) return null;
-            record.Events.Add(ev);
+            record.Events = [.. record.Events, ev];
             Save(record);
         }
         EventAdded?.Invoke(record, ev);
@@ -649,10 +710,45 @@ public sealed partial class QuizBook
         return sb.ToString();
     }
 
+    // Bản lưu tạm chưa ghi đĩa, hoặc lần ghi trước lỗi: chờ Flush
+    private readonly HashSet<string> _dirty = new(StringComparer.Ordinal);
+    private string? _saveError;
+
+    /// <summary>Không ghi được kết quả xuống đĩa (đầy đĩa, phần mềm diệt virus đang giữ file). Bài vẫn còn trong bộ nhớ và được ghi lại sau. Luồng bất kỳ.</summary>
+    public event Action<QuizRecord, string>? SaveFailed;
+
+    /// <summary>
+    /// Ghi những gì chưa xuống đĩa: câu trả lời lưu tạm (Console tắt giữa giờ vẫn còn) và bản lần trước ghi lỗi. Gọi định kỳ.
+    /// </summary>
+    public void Flush()
+    {
+        List<string> ids;
+        lock (_lock) ids = [.. _dirty];
+        foreach (var id in ids)
+            lock (_lock)
+                if (_records.TryGetValue(id, out var r)) Save(r); else _dirty.Remove(id);
+    }
+
+    /// <summary>
+    /// Ghi file .tmp rồi đổi tên. Lỗi ghi không ném ra ngoài: hàm này chạy trên luồng nhận của máy HS, ném lỗi là ngắt kết nối máy đó
+    /// ngay lúc nộp bài.
+    /// </summary>
     private void Save(QuizRecord record)
     {
         string path = Path.Combine(_stateDir, record.Args.Id + ".json");
-        File.WriteAllText(path + ".tmp", JsonSerializer.Serialize(record, QlpmJson.Options));
-        File.Move(path + ".tmp", path, overwrite: true);
+        try
+        {
+            File.WriteAllText(path + ".tmp", JsonSerializer.Serialize(record, QlpmJson.Options));
+            File.Move(path + ".tmp", path, overwrite: true);
+            _dirty.Remove(record.Args.Id);
+            _saveError = null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _dirty.Add(record.Args.Id);
+            if (_saveError == ex.Message) return; // đã báo, Flush còn thử lại
+            _saveError = ex.Message;
+            SaveFailed?.Invoke(record, ex.Message);
+        }
     }
 }

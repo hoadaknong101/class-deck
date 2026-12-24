@@ -48,13 +48,17 @@ public sealed record QuizLobbyArgs(
 /// <summary>quiz.extend: tổng số phút cộng thêm (không phải phần cộng thêm lần này: gửi lại nhiều lần không cộng dồn).</summary>
 public sealed record QuizExtendArgs(string Id, int ExtraMinutes)
 {
-    public string? Validate() => !StreamIds.IsValid(Id) ? "bad-id" : ExtraMinutes is < 0 or > 120 ? "bad-minutes" : null;
+    public const int MaxMinutes = 120;
+
+    public string? Validate() => !StreamIds.IsValid(Id) ? "bad-id" : ExtraMinutes is < 0 or > MaxMinutes ? "bad-minutes" : null;
 }
 
 /// <summary>quiz.pause: tạm dừng (<see cref="Paused"/> true) / tiếp tục. <see cref="PausedSeconds"/>: tổng giây đã dừng các lần trước (tính trên máy GV).</summary>
 public sealed record QuizPauseArgs(string Id, bool Paused, int PausedSeconds)
 {
-    public string? Validate() => !StreamIds.IsValid(Id) ? "bad-id" : PausedSeconds is < 0 or > 12 * 3600 ? "bad-seconds" : null;
+    public const int MaxSeconds = 12 * 3600;
+
+    public string? Validate() => !StreamIds.IsValid(Id) ? "bad-id" : PausedSeconds is < 0 or > MaxSeconds ? "bad-seconds" : null;
 }
 
 public static class VariantModes
@@ -111,9 +115,9 @@ public static class RetakePolicies
     public static bool IsValid(string? p) => p is Best or Last or First;
 }
 
-/// <summary>Một câu trong bài chữa gửi HS. Trường đáp án / lời giải chỉ có khi chế độ xem lại cho phép.</summary>
+/// <summary>Một câu trong bài chữa gửi HS (Kind, Image: thêm 24/12/2026, máy HS bản cũ bỏ qua). Trường đáp án / lời giải chỉ có khi chế độ xem lại cho phép.</summary>
 public sealed record QuizReviewItem(int Number, string Text, string? Part, List<string> Choices, string Given, bool? Correct, double Got, double Points,
-    string? Answer = null, string? Explanation = null);
+    string? Answer = null, string? Explanation = null, string? Kind = null, string? Image = null);
 
 /// <summary>Console → Agent: điểm (công bố điểm) và/hoặc bài chữa của chính HS đó.</summary>
 public sealed record QuizReviewMessage(string QuizId, string Title, string Mode, double? Score, double? MaxScore, List<QuizReviewItem> Items) : Message;
@@ -165,6 +169,11 @@ public sealed record QuizBreakdown(double Choice, double TrueFalse, double Short
     }
 }
 
+public enum QuizSyncKind { Lobby, Start, Stop }
+
+/// <summary>Một việc cần gửi lại cho máy vừa kết nối (<see cref="QuizBook.SyncActions"/>). <see cref="Record"/> null: ca đã hủy.</summary>
+public sealed record QuizSyncAction(string QuizId, QuizRecord? Record, QuizSyncKind Kind);
+
 public static class QuizNames
 {
     /// <summary>Bỏ khoảng trắng thừa, dựng lại dấu tiếng Việt về một dạng (gõ Unicode tổ hợp / dựng sẵn đều khớp).</summary>
@@ -174,6 +183,21 @@ public static class QuizNames
     public static string Key(string? name) => Clean(name).ToLower(CultureInfo.GetCultureInfo("vi-VN"));
 
     public static bool Same(string? a, string? b) => Key(a) == Key(b);
+
+    /// <summary>
+    /// Danh sách tên để HS bấm chọn, cũng là khóa ghép kết quả với danh sách lớp nên mỗi dòng phải khác nhau. HS trùng họ tên được thêm số
+    /// thứ tự trong lớp ("Nguyễn Văn An (STT 12)"); không thêm mã HS hay ngày sinh vì tên này hiện trên máy mọi HS. Tên quá dài thì cắt.
+    /// </summary>
+    public static List<string> Roster(IEnumerable<string> fullNames)
+    {
+        var names = fullNames.Select(Clean).ToList();
+        var twice = names.Where(n => n.Length > 0).GroupBy(Key).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(StringComparer.Ordinal);
+        const int room = 10; // chỗ cho " (STT 123)"
+        return names.Select((n, i) => twice.Contains(Key(n)) ? $"{Cut(n, QuizLobbyArgs.MaxName - room)} (STT {i + 1})" : Cut(n, QuizLobbyArgs.MaxName))
+            .Where(n => n.Length > 0).ToList();
+    }
+
+    private static string Cut(string s, int max) => s.Length <= max ? s : s[..max].TrimEnd();
 }
 
 public sealed partial class QuizBook
@@ -200,6 +224,7 @@ public sealed partial class QuizBook
                 Roster = roster.Select(QuizNames.Clean).Where(n => n.Length > 0).ToList(), AllowOther = allowOther,
                 LobbyMachines = machines.Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
                 VariantMode = VariantModes.IsValid(options.VariantMode) ? options.VariantMode : VariantModes.PerStudent,
+                SeedPerStudent = true,
                 CodeCount = Math.Clamp(options.CodeCount, 1, VariantModes.MaxCodes),
                 ReviewMode = ReviewModes.IsValid(options.ReviewMode) ? options.ReviewMode : ReviewModes.None,
                 ReviewTime = options.ReviewTime == ReviewTimes.OnSubmit ? ReviewTimes.OnSubmit : ReviewTimes.OnPublish,
@@ -240,10 +265,15 @@ public sealed partial class QuizBook
                 .Where(n => n.Length > 0).ToHashSet(StringComparer.Ordinal);
     }
 
+    /// <summary>Lệnh mở phòng chờ của ca, kèm tên đã có máy chọn.</summary>
+    public QuizLobbyArgs LobbyArgs(QuizRecord record) =>
+        new(record.Args.Id, record.Args.Title, record.ClassName, record.Roster, record.AllowOther, record.Args.DurationMinutes, record.Key.Count,
+            record.Session, TakenNames(record));
+
     /// <summary>Tên đã có máy chọn trong ca.</summary>
     public List<string> TakenNames(QuizRecord record)
     {
-        lock (_lock) return record.Joined.Values.ToList();
+        return record.Joined.Values.ToList();
     }
 
     /// <summary>HS chọn / bỏ chọn tên. Trả trạng thái phòng chờ gửi lại cho máy đó.</summary>
@@ -265,7 +295,8 @@ public sealed partial class QuizBook
             if (record.Machines.Contains(machine, StringComparer.OrdinalIgnoreCase)) return Reply(QuizJoinErrors.Started);
             if (message.StudentName is null)
             {
-                changed = record.Joined.Remove(machine);
+                changed = record.Joined.ContainsKey(machine);
+                if (changed) record.Joined = Without(record.Joined, machine);
             }
             else
             {
@@ -277,7 +308,7 @@ public sealed partial class QuizBook
                 if (record.Joined.Any(kv => !string.Equals(kv.Key, machine, StringComparison.OrdinalIgnoreCase) && QuizNames.Same(kv.Value, name)))
                     return Reply(QuizJoinErrors.Taken);
                 changed = record.Joined.GetValueOrDefault(machine) != name;
-                record.Joined[machine] = name;
+                record.Joined = new(record.Joined) { [machine] = name };
             }
             if (changed) Save(record);
         }
@@ -297,7 +328,8 @@ public sealed partial class QuizBook
         {
             record = _records.GetValueOrDefault(quizId);
             if (record is null || record.StoppedAt is not null || record.Machines.Contains(machine, StringComparer.OrdinalIgnoreCase)
-                || !record.Joined.Remove(machine)) return false;
+                || !record.Joined.ContainsKey(machine)) return false;
+            record.Joined = Without(record.Joined, machine);
             Save(record);
         }
         LobbyChanged?.Invoke(record);
@@ -324,10 +356,14 @@ public sealed partial class QuizBook
             bool first = record.Machines.Count == 0;
             added = record.Joined.Keys.Where(m => !record.Machines.Contains(m, StringComparer.OrdinalIgnoreCase))
                 .Order(StringComparer.OrdinalIgnoreCase).ToList();
-            record.Machines.AddRange(added);
+            record.Machines = [.. record.Machines, .. added];
             AssignCodes(record, added);
             if (!first || _time.GetUtcNow() - record.StartedAt > TimeSpan.FromSeconds(30))
-                foreach (var m in added) record.Notes.TryAdd(m, "Vào muộn");
+            {
+                var notes = new Dictionary<string, string>(record.Notes, StringComparer.OrdinalIgnoreCase);
+                foreach (var m in added) notes.TryAdd(m, "Vào muộn");
+                record.Notes = notes;
+            }
             Save(record);
         }
         LobbyChanged?.Invoke(record);
@@ -365,7 +401,7 @@ public sealed partial class QuizBook
         lock (_lock)
         {
             if (!_records.TryGetValue(quizId, out var r) || r.StoppedAt is not null || r.LobbyMachines.Contains(machine, StringComparer.OrdinalIgnoreCase)) return false;
-            r.LobbyMachines.Add(machine);
+            r.LobbyMachines = [.. r.LobbyMachines, machine];
             Save(r);
             return true;
         }
@@ -394,17 +430,26 @@ public sealed partial class QuizBook
             if (other is not null)
             {
                 if (record.Results.TryGetValue(other, out var r) && r.Final) return QuizJoinErrors.Taken; // HS đã nộp ở máy kia
-                record.Joined.Remove(other);
+                record.Joined = Without(record.Joined, other);
                 if (record.Machines.Contains(other, StringComparer.OrdinalIgnoreCase))
                 {
-                    record.Transferred[other] = machine;
-                    record.Notes[machine] = "Đổi từ máy " + other;
+                    record.Transferred = new(record.Transferred) { [other] = machine };
+                    record.Notes = new(record.Notes) { [machine] = "Đổi từ máy " + other };
+                    // mang theo phần đã làm và mã đề: HS làm tiếp ở máy mới
+                    var results = new Dictionary<string, QuizResult>(record.Results, StringComparer.OrdinalIgnoreCase);
+                    results.Remove(machine);
+                    if (results.Remove(other, out var draft)) results[machine] = draft with { Machine = machine };
+                    record.Results = results;
+                    if (record.Codes.TryGetValue(other, out var code)) record.Codes = new(record.Codes) { [machine] = code };
                     movedFrom = other;
                 }
             }
-            if (!record.LobbyMachines.Contains(machine, StringComparer.OrdinalIgnoreCase)) record.LobbyMachines.Add(machine);
-            record.Transferred.Remove(machine);
-            record.Joined[machine] = name;
+            // máy này trước đó là của HS đã chuyển đi: bài làm dở của em ấy (nếu còn) không phải của em mới
+            if (movedFrom is null && record.Results.TryGetValue(machine, out var stale) && !QuizNames.Same(stale.StudentName, name))
+                record.Results = Without(record.Results, machine);
+            if (!record.LobbyMachines.Contains(machine, StringComparer.OrdinalIgnoreCase)) record.LobbyMachines = [.. record.LobbyMachines, machine];
+            record.Transferred = Without(record.Transferred, machine);
+            record.Joined = new(record.Joined) { [machine] = name };
             Save(record);
         }
         LobbyChanged?.Invoke(record);
@@ -416,7 +461,7 @@ public sealed partial class QuizBook
         lock (_lock)
         {
             if (!_records.TryGetValue(quizId, out var r)) return;
-            r.Notes[machine] = note;
+            r.Notes = new(r.Notes) { [machine] = note };
             Save(r);
         }
     }
@@ -428,7 +473,7 @@ public sealed partial class QuizBook
         {
             if (!_records.TryGetValue(quizId, out var r) || r.StoppedAt is not null || !r.Machines.Contains(machine, StringComparer.OrdinalIgnoreCase)
                 || (r.Results.TryGetValue(machine, out var x) && x.Final)) return false;
-            r.Notes[machine] = "Vào lại";
+            r.Notes = new(r.Notes) { [machine] = "Vào lại" };
             Save(r);
             return true;
         }
@@ -438,37 +483,69 @@ public sealed partial class QuizBook
     private void AssignCodes(QuizRecord record, IReadOnlyList<string> machines)
     {
         if (record.VariantMode == VariantModes.None) return;
+        var codes = new Dictionary<string, string>(record.Codes, StringComparer.OrdinalIgnoreCase);
         if (record.VariantMode == VariantModes.PerStudent)
         {
-            foreach (var m in machines) record.Codes.TryAdd(m, "Riêng");
+            foreach (var m in machines) codes.TryAdd(m, "Riêng");
+            record.Codes = codes;
             return;
         }
         int count = Math.Clamp(record.CodeCount, 1, VariantModes.MaxCodes);
-        int next = record.Codes.Count;
+        int next = codes.Count;
         foreach (var m in machines)
-            if (!record.Codes.ContainsKey(m)) record.Codes[m] = (VariantModes.FirstCode + next++ % count).ToString(CultureInfo.InvariantCulture);
+            if (!codes.ContainsKey(m)) codes[m] = (VariantModes.FirstCode + next++ % count).ToString(CultureInfo.InvariantCulture);
+        record.Codes = codes;
     }
 
-    /// <summary>Đề gửi cho một máy: mã đề / hạt giống trộn, thời gian đã chạy nếu vào trễ.</summary>
+    private static Dictionary<string, T> Without<T>(Dictionary<string, T> from, string machine)
+    {
+        var d = new Dictionary<string, T>(from, StringComparer.OrdinalIgnoreCase);
+        d.Remove(machine);
+        return d;
+    }
+
+    /// <summary>Tổng giây đã tạm dừng tới lúc này, gồm cả lần đang dừng.</summary>
+    public int PausedSecondsNow(QuizRecord record)
+    {
+        int now = record.PausedAt is { } p ? Math.Max(0, (int)Math.Round((_time.GetUtcNow() - p).TotalSeconds)) : 0;
+        return Math.Min(record.PausedSeconds + now, QuizPauseArgs.MaxSeconds);
+    }
+
+    /// <summary>
+    /// Đề gửi cho một máy: mã đề / hạt giống trộn. <paramref name="late"/> (vào trễ, vào lại, đổi máy): kèm thời gian đã chạy, phút cộng thêm,
+    /// trạng thái tạm dừng, tên và phần HS đã làm.
+    /// </summary>
     public QuizStartArgs ArgsFor(QuizRecord record, string machine, bool late)
     {
         var a = record.Args;
-        string? code;
-        lock (_lock) code = record.Codes.GetValueOrDefault(machine);
-        int? seed = record.VariantMode switch
-        {
-            VariantModes.Codes when code is not null => VariantModes.SeedFor(record.RunId ?? a.Id, code),
-            _ => null,
-        };
+        string? code = record.Codes.GetValueOrDefault(machine);
+        var draft = late && record.Results.TryGetValue(machine, out var saved) && !saved.Final ? saved : null;
         return a with
         {
-            Seed = seed,
+            Seed = SeedOf(record, machine),
             Code = record.VariantMode == VariantModes.Codes ? code : null,
             ShuffleQuestions = record.VariantMode != VariantModes.None && a.ShuffleQuestions,
             ShuffleChoices = record.VariantMode != VariantModes.None && a.ShuffleChoices,
             ElapsedSeconds = late ? ElapsedSeconds(record) : 0,
+            ExtraMinutes = late ? record.ExtraMinutes : 0,
+            PausedSeconds = late ? PausedSecondsNow(record) : 0,
+            Paused = late && record.IsPaused,
+            StudentName = late ? record.Joined.GetValueOrDefault(machine) ?? (draft?.StudentName is { Length: > 0 } n ? n : null) : null,
+            Answers = draft?.Answers,
+            Texts = draft?.Texts,
         };
     }
+
+    /// <summary>
+    /// Hạt giống trộn đề của một máy. Theo tên HS nên máy nối lại hoặc HS đổi máy vẫn thấy đúng thứ tự cũ. Null: không trộn, hoặc máy HS tự trộn.
+    /// </summary>
+    private static int? SeedOf(QuizRecord record, string machine) => record.VariantMode switch
+    {
+        VariantModes.Codes when record.Codes.GetValueOrDefault(machine) is { } code => VariantModes.SeedFor(record.RunId ?? record.Args.Id, code),
+        VariantModes.PerStudent when record.SeedPerStudent =>
+            VariantModes.SeedFor(record.Args.Id, QuizNames.Key(record.Joined.GetValueOrDefault(machine) ?? machine)),
+        _ => null,
+    };
 
     /// <summary>Cộng thêm giờ (tổng tối đa 120 phút). Trả tổng phút cộng thêm hoặc null nếu không được.</summary>
     public int? Extend(string quizId, int minutes)
@@ -477,12 +554,51 @@ public sealed partial class QuizBook
         {
             if (!_records.TryGetValue(quizId, out var record) || record.StoppedAt is not null || record.InLobby
                 || record.Args.Mode != QuizModes.Exam) return null;
-            int total = Math.Clamp(record.ExtraMinutes + minutes, 0, 120);
+            int total = Math.Clamp(record.ExtraMinutes + minutes, 0, QuizExtendArgs.MaxMinutes);
             if (total == record.ExtraMinutes) return null;
             record.ExtraMinutes = total;
             Save(record);
             return total;
         }
+    }
+
+    // Ca đã hủy trong lần chạy này: máy lúc đó mất kết nối còn mở phòng chờ, nối lại thì phải đóng
+    private readonly Dictionary<string, List<string>> _canceled = new(StringComparer.Ordinal);
+
+    /// <summary>Quá hạn này sau khi hết giờ / thu bài thì không còn đồng bộ lại cho máy vừa kết nối.</summary>
+    private static readonly TimeSpan SyncAfterStop = TimeSpan.FromHours(6), PollLife = TimeSpan.FromMinutes(45);
+
+    /// <summary>
+    /// Việc phải gửi lại cho một máy vừa kết nối (rớt mạng, khởi động lại, Console mở lại) để nó đúng trạng thái các bài đang mở:
+    /// mở phòng chờ, phát đề (kèm cộng giờ / tạm dừng / bài làm dở), hoặc thu bài. Agent nhận trùng thì chỉ cập nhật, không mở thêm.
+    /// </summary>
+    public IReadOnlyList<QuizSyncAction> SyncActions(string machine)
+    {
+        var now = _time.GetUtcNow();
+        var list = new List<QuizSyncAction>();
+        bool In(List<string> machines) => machines.Contains(machine, StringComparer.OrdinalIgnoreCase);
+        lock (_lock)
+        {
+            foreach (var (id, machines) in _canceled)
+                if (In(machines)) list.Add(new(id, null, QuizSyncKind.Stop));
+            foreach (var r in _records.Values.OrderBy(r => r.StartedAt))
+            {
+                bool started = In(r.Machines), waiting = !started && In(r.LobbyMachines);
+                if (!started && !waiting || started && r.Submitted(machine)) continue;
+                if (r.StoppedAt is { } stopped)
+                {
+                    if (now - stopped < SyncAfterStop) list.Add(new(r.Args.Id, r, QuizSyncKind.Stop));
+                }
+                else if (r.Transferred.ContainsKey(machine)) list.Add(new(r.Args.Id, r, QuizSyncKind.Stop));
+                else if (waiting)
+                {
+                    if (now - r.StartedAt < SyncAfterStop) list.Add(new(r.Args.Id, r, QuizSyncKind.Lobby));
+                }
+                else if (r.Args.Mode == QuizModes.Exam ? r.IsPaused || r.DeadlineAt(now) > now : now - r.StartedAt < PollLife)
+                    list.Add(new(r.Args.Id, r, QuizSyncKind.Start));
+            }
+        }
+        return list;
     }
 
     /// <summary>Hủy ca còn ở phòng chờ (chưa ai làm bài): xóa hẳn khỏi lịch sử.</summary>
@@ -492,6 +608,7 @@ public sealed partial class QuizBook
         {
             if (!_records.TryGetValue(quizId, out var record) || !record.InLobby || record.Results.Count > 0) return false;
             _records.Remove(quizId);
+            _canceled[quizId] = record.LobbyMachines;
             try { File.Delete(Path.Combine(_stateDir, quizId + ".json")); }
             catch (IOException) { }
             return true;
@@ -560,7 +677,7 @@ public sealed partial class QuizBook
 
     /// <summary>
     /// Bài chữa của một máy theo <paramref name="mode"/>: Score = chỉ điểm; Marks = câu đúng/sai; Answers = thêm đáp án; Full = thêm lời giải.
-    /// Null nếu máy chưa nộp.
+    /// Số câu và chữ A, B, C theo đúng đề máy đó đã hiện. Null nếu máy chưa nộp.
     /// </summary>
     public static QuizReviewMessage? BuildReview(QuizRecord record, string machine, string mode)
     {
@@ -569,17 +686,34 @@ public sealed partial class QuizBook
         if (mode is ReviewModes.Marks or ReviewModes.Answers or ReviewModes.Full)
         {
             int n = 0;
-            foreach (var k in record.Key)
+            int? seed = SeedOf(record, machine);
+            var keys = record.Key.ToDictionary(k => k.Question.Id);
+            foreach (var (q, order) in QuizOrder.Build(record.Key.Select(k => k.Question).ToList(), seed,
+                         seed is not null && record.Args.ShuffleQuestions, seed is not null && record.Args.ShuffleChoices))
             {
                 n++;
+                var k = keys[q.Id];
                 var (got, full) = QuizScoring.ScoreOne(k, r.Answers, r.Texts);
                 bool reveal = mode is ReviewModes.Answers or ReviewModes.Full;
-                items.Add(new QuizReviewItem(n, k.Question.Text.Replace(QuizKinds.BlankToken, "____"), k.Question.Part, k.Question.Choices,
-                    QuizScoring.AnswerText(k.Question, r.Answers, r.Texts), full, got, k.Question.Points,
-                    reveal ? KeyText(k) : null, mode == ReviewModes.Full ? k.Explanation : null));
+                items.Add(new QuizReviewItem(n, k.Question.Text.Replace(QuizKinds.BlankToken, "____"), k.Question.Part, order.Select(i => q.Choices[i]).ToList(),
+                    ReviewText(q, order, r.Answers.GetValueOrDefault(q.Id)) ?? QuizScoring.AnswerText(q, r.Answers, r.Texts), full, got, q.Points,
+                    reveal ? ReviewText(q, order, k.Correct) ?? KeyText(k) : null, mode == ReviewModes.Full ? k.Explanation : null, q.Kind, q.Image));
             }
         }
         return new QuizReviewMessage(record.Args.Id, record.Args.Title, mode, r.Score, r.Max, items);
+    }
+
+    /// <summary>
+    /// Câu chọn phương án: chữ cái theo thứ tự HS đã thấy. Nối cột / phân loại: mỗi dòng một cặp có đủ chữ, vì bài chữa không vẽ lại cột phải.
+    /// Null: dạng khác, hoặc chưa trả lời.
+    /// </summary>
+    private static string? ReviewText(QuizQuestion q, List<int> order, List<int>? picked)
+    {
+        if (picked is null) return null;
+        if (q.IsMapping)
+            return string.Join("\n", order.Select((row, at) => $"{at + 1}. {q.Choices[row]} → " +
+                (row < picked.Count && picked[row] >= 0 && picked[row] < (q.Options?.Count ?? 0) ? q.Options![picked[row]] : "(bỏ trống)")));
+        return q.Kind is null or QuizKinds.Choice ? string.Concat(picked.Select(i => order.IndexOf(i)).Where(i => i >= 0).Order().Select(i => (char)('A' + i))) : null;
     }
 
     /// <summary>Đáp án đúng dạng chữ: "B", "AC", "ĐSĐS", câu trả lời chấp nhận, thứ tự đúng…</summary>
@@ -587,7 +721,7 @@ public sealed partial class QuizBook
     {
         var q = k.Question;
         if (q.IsShort) return (k.Answer ?? "").Replace(";", " hoặc ");
-        if (q.IsFill) return (k.Answer ?? "").Replace("\n", " | ");
+        if (q.IsFill) return (k.Answer ?? "").Replace(";", " hoặc ").Replace("\n", " | ");
         if (q.IsTrueFalse) return string.Concat(q.Choices.Select((_, i) => k.Correct.Contains(i) ? 'Đ' : 'S'));
         if (q.IsOrder) return string.Join(" → ", k.Correct.Select(i => i >= 0 && i < q.Choices.Count ? q.Choices[i] : "?"));
         if (q.IsMapping) return string.Join(", ", k.Correct.Select((v, i) => $"{i + 1}–{(v < 0 ? "?" : ((char)('a' + v)).ToString())}"));

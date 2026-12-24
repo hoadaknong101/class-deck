@@ -73,7 +73,7 @@ public sealed class PresentationController : IAsyncDisposable
         var now = DateTime.UtcNow;
         long bytes = _fanout.BytesSent + (_video?.BytesSent ?? 0), frames = RelaySource is null ? 0 : Interlocked.Read(ref _relayFrames);
         double seconds = (now - _statsAt).TotalSeconds;
-        double mbps = seconds > 0 ? (bytes - _statsBytes) * 8 / seconds / 1e6 : 0;
+        double mbps = seconds > 0 ? Math.Max(0, bytes - _statsBytes) * 8 / seconds / 1e6 : 0;
         double fps = RelaySource is null ? (_video is { ViewerCount: > 0 } v ? v.SentFps : _streamer?.SentFps ?? 0) : seconds > 0 ? (frames - _statsFrames) / seconds : 0;
         (_statsAt, _statsBytes, _statsFrames) = (now, bytes, frames);
         return (fps, mbps);
@@ -90,6 +90,8 @@ public sealed class PresentationController : IAsyncDisposable
             string? d = Options.Display;
             _video = new VideoPresentation(_server, _capturer, VideoSettings.From(preset), _lockInput, Options.Multicast, _log,
                 () => TeacherRegion(d), multicastTtl: Options.MulticastTtl);
+            var video = _video;
+            video.Stopped += () => _ = Task.Run(() => FallBackToJpegAsync(video));
             _video.Start();
         }
         await AddViewersAsync(machines);
@@ -101,6 +103,21 @@ public sealed class PresentationController : IAsyncDisposable
         if (_video is not null)
             _log.LogInformation("Chiếu màn hình GV bằng H.264 tới {Video} máy ({Mode}), JPEG tới {Jpeg} máy cũ.",
                 _video.ViewerCount, Options.Multicast is { } g ? $"multicast {g}" : "qua TLS", _fanout.Count);
+    }
+
+    /// <summary>Bộ nén H.264 hỏng giữa buổi chiếu: chuyển các máy đang xem sang JPEG thay vì để đứng hình.</summary>
+    private async Task FallBackToJpegAsync(VideoPresentation video)
+    {
+        try
+        {
+            if (Interlocked.CompareExchange(ref _video, null, video) != video) return; // đã dừng chiếu
+            var viewers = video.Viewers;
+            await video.DisposeAsync();
+            if (_cts is not { IsCancellationRequested: false }) return;
+            _log.LogWarning("Chuyển {Count} máy sang chiếu bằng JPEG.", viewers.Count);
+            await AddViewersAsync(viewers);
+        }
+        catch (Exception ex) { _log.LogError(ex, "Không chuyển được sang chiếu bằng JPEG."); }
     }
 
     /// <summary>Luồng JPEG cho máy chưa hỗ trợ H.264 (hoặc khi tắt H.264): chỉ chạy khi có máy cần.</summary>
@@ -142,11 +159,11 @@ public sealed class PresentationController : IAsyncDisposable
         var targets = machines.Where(m => !_fanout.Contains(m) && _video?.Contains(m) != true &&
                                           !string.Equals(m, RelaySource, StringComparison.OrdinalIgnoreCase)).ToList();
         if (targets.Count == 0) return;
-        if (_video is not null)
+        if (_video is { } video)
         {
             var capable = _server.Students.Where(s => s.Supports(AgentCaps.H264)).Select(s => s.MachineName).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var videoTargets = targets.Where(capable.Contains).ToList();
-            if (videoTargets.Count > 0) await _video.AddViewersAsync(videoTargets);
+            if (videoTargets.Count > 0) await video.AddViewersAsync(videoTargets);
             targets = targets.Except(videoTargets, StringComparer.OrdinalIgnoreCase).ToList();
             if (targets.Count == 0) return;
         }
@@ -215,7 +232,7 @@ public sealed class PresentationController : IAsyncDisposable
     {
         _cts?.Cancel();
         if (_loop is not null) { try { await _loop; } catch { } }
-        if (_video is not null) await _video.DisposeAsync();
+        if (Interlocked.Exchange(ref _video, null) is { } video) await video.DisposeAsync();
         var viewers = _fanout.Viewers;
         _fanout.Dispose();
         if (viewers.Count > 0) await _server.SendCommandToManyAsync(viewers, CommandTypes.PresentStop);

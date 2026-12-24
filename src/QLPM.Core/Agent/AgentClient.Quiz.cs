@@ -27,6 +27,10 @@ public sealed class QuizSession(QuizStartArgs args, DateTimeOffset startedAt)
     /// <summary>Câu trả lời ngắn HS đã gõ, theo mã câu.</summary>
     public Dictionary<string, string> Texts { get; set; } = new(StringComparer.Ordinal);
     public bool Submitted { get; set; }
+    /// <summary>Máy GV đã trả lời bản nộp cuối: true đã nhận, false từ chối, null chưa trả lời.</summary>
+    public bool? Accepted { get; set; }
+    /// <summary>Đã báo kết quả nộp cho giao diện (mỗi bài một lần, trừ khi lần đầu mới là "đang chờ gửi").</summary>
+    internal int Reported;
 }
 
 public sealed record QuizOutcome(QuizSession Session, bool Ok, string? Error, double? Score, double? MaxScore);
@@ -68,26 +72,50 @@ public sealed partial class AgentClient
         var args = CommandArgs.Read<QuizStartArgs>(body.Args);
         string? error = args is null ? "bad-args" : args.Validate();
         if (error is not null) return new CommandResultMessage(body.Id, false, error);
-        if (_quizzes.TryGetValue(args!.Id, out var existing)) return Ok(body, new { already = true, submitted = existing.Submitted });
+        if (_quizzes.TryGetValue(args!.Id, out var existing) && !(existing.Submitted && existing.Accepted == false))
+        {
+            // GV gửi lại đề (máy vừa kết nối lại): không mở thêm, chỉ lấy theo giờ và trạng thái dừng của máy GV
+            if (existing.Submitted) _ = FlushFinalAsync(existing);
+            else ApplyTiming(existing, args);
+            return Ok(body, new { already = true, submitted = existing.Submitted });
+        }
         // ca thi: tên HS đã chọn ở phòng chờ
         string? fixedName = _lobbies.TryRemove(args.Id, out var lobby) ? lobby.Joined : null;
+        fixedName ??= args.StudentName; // vào lại: tên máy GV đang giữ
         if (fixedName is not null) StudentName = fixedName;
         // vào trễ / vào lại: tính giờ từ lúc ca bắt đầu
-        var session = new QuizSession(args, _time.GetUtcNow().AddSeconds(-args.ElapsedSeconds)) { FixedName = fixedName };
+        var session = new QuizSession(args, _time.GetUtcNow().AddSeconds(-args.ElapsedSeconds))
+        {
+            FixedName = fixedName,
+            // phải có trước khi vòng tính giờ bên dưới chạy: thiếu phút cộng thêm thì máy vào trễ nộp ngay bài trắng
+            ExtraMinutes = args.ExtraMinutes, PausedSeconds = args.PausedSeconds, PausedAt = args.Paused ? _time.GetUtcNow() : null,
+            Answers = QuizScoring.Sanitize(args.Questions, args.Answers), Texts = QuizScoring.SanitizeTexts(args.Questions, args.Texts),
+        };
         if (lobby is not null) QuizLobbyClosed?.Invoke(args.Id);
         _quizzes[args.Id] = session;
         _log.LogInformation("Mở {Mode} \"{Title}\" ({Count} câu).", args.Mode, args.Title, args.Questions.Count);
         QuizStarted?.Invoke(session);
         if (args.Lockdown is { LockSecureOptions: true }) _ = LockSecureOptionsAsync(args.Id, body, signed);
-        if (session.EndsAt is { } ends)
+        if (session.EndsAt is not null)
             _ = Task.Run(async () =>
             {
-                // Hết giờ trên máy HS: tự nộp (GV cũng gửi quiz.stop khi kết thúc). GV cộng giờ thì chờ tiếp.
+                // Hết giờ trên máy HS: tự nộp (GV cũng gửi quiz.stop khi kết thúc). Xem lại mỗi giây vì GV có thể cộng giờ, tạm dừng.
                 while (!session.Submitted && (session.IsPaused || session.EndsAt is { } end && end > _time.GetUtcNow()))
-                    await Task.Delay(session.IsPaused ? TimeSpan.FromSeconds(2) : session.EndsAt!.Value - _time.GetUtcNow() + TimeSpan.FromSeconds(1)).ConfigureAwait(false);
+                    await Task.Delay(TimeSpan.FromSeconds(1)).ConfigureAwait(false);
                 if (!session.Submitted) await SubmitQuizAsync(args.Id, StudentName, null, CancellationToken.None).ConfigureAwait(false);
             });
         return Ok(body, new { started = args.Id });
+    }
+
+    private void ApplyTiming(QuizSession session, QuizStartArgs args)
+    {
+        if (args.Mode != QuizModes.Exam || args.ElapsedSeconds == 0) return; // gửi trùng lúc bắt đầu: giữ nguyên
+        bool extended = session.ExtraMinutes != args.ExtraMinutes, paused = session.IsPaused != args.Paused;
+        session.ExtraMinutes = args.ExtraMinutes;
+        session.PausedSeconds = args.PausedSeconds;
+        session.PausedAt = args.Paused ? _time.GetUtcNow() : null;
+        if (extended) QuizExtended?.Invoke(session);
+        if (paused) QuizPauseChanged?.Invoke(session);
     }
 
     /// <summary>
@@ -100,6 +128,12 @@ public sealed partial class AgentClient
         if (result.Ok) return;
         _log.LogWarning("Không bỏ được các lựa chọn Ctrl+Alt+Del cho bài thi {Id}: {Error}", quizId, result.Error);
         ReportExamEvent(new ExamEventMessage(quizId, ExamEventKinds.LockdownFailed, "màn hình Ctrl+Alt+Del: " + result.Error, 1, _time.GetUtcNow()));
+    }
+
+    /// <summary>Cộng giờ / tạm dừng: báo Helper lùi hạn khóa màn hình Ctrl+Alt+Del, nếu không khóa hết hạn trước khi thi xong. Helper bản cũ trả unknown-command.</summary>
+    private void KeepSecureOptionsLocked(QuizSession session, CommandBody body, SignedCommand signed)
+    {
+        if (session is { Submitted: false, Args.Lockdown: { LockSecureOptions: true } }) _ = ForwardToHelperAsync(body, signed, CancellationToken.None);
     }
 
     private CommandResultMessage StopQuiz(CommandBody body, SignedCommand signed)
@@ -145,39 +179,74 @@ public sealed partial class AgentClient
             if (texts is not null) session.Texts = texts;
         }
         if (!string.IsNullOrWhiteSpace(studentName)) StudentName = studentName.Trim();
-        var message = new QuizAnswerMessage(quizId, StudentName, session.Answers, Final: true, TextsOrNull(session));
-        var outcome = await SendFinalAsync(session, message, ct).ConfigureAwait(false);
-        QuizFinished?.Invoke(outcome);
+        // Giữ bản nộp tới khi máy GV trả lời. Cất TRƯỚC khi gửi: rớt mạng giữa chừng thì lần kết nối lại đã thấy nó trong hàng chờ.
+        _pendingFinals[quizId] = new QuizAnswerMessage(quizId, StudentName, session.Answers, Final: true, TextsOrNull(session));
+        var outcome = await SendFinalAsync(session, ct).ConfigureAwait(false);
+        Report(outcome);
+        if (outcome.Error == Queued) _ = RetryFinalAsync(session);
         return outcome;
     }
 
+    private const string Queued = "queued";
+
     private static Dictionary<string, string>? TextsOrNull(QuizSession s) => s.Texts.Count > 0 ? s.Texts : null;
 
-    private async Task<QuizOutcome> SendFinalAsync(QuizSession session, QuizAnswerMessage message, CancellationToken ct)
+    /// <summary>Báo giao diện: một lần khi nộp, và thêm một lần khi bài đang chờ cuối cùng được trả lời.</summary>
+    private void Report(QuizOutcome outcome)
     {
+        int level = outcome.Error == Queued ? 1 : 2;
+        int before = outcome.Session.Reported;
+        if (before >= level || Interlocked.CompareExchange(ref outcome.Session.Reported, level, before) != before) return;
+        QuizFinished?.Invoke(outcome);
+    }
+
+    private async Task<QuizOutcome> SendFinalAsync(QuizSession session, CancellationToken ct)
+    {
+        string id = session.Args.Id;
+        var queued = new QuizOutcome(session, true, Queued, null, null);
+        if (!_pendingFinals.TryGetValue(id, out var message)) return queued; // lần gửi khác vừa được trả lời và đã báo
         var connection = _connection;
         if (connection is null)
         {
-            _pendingFinals[message.QuizId] = message;
             _log.LogWarning("Nộp bài thi khi mất kết nối: giữ lại, gửi khi kết nối lại.");
-            return new QuizOutcome(session, true, "queued", null, null);
+            return queued;
         }
-        var tcs = new TaskCompletionSource<QuizAckMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _quizAcks[message.QuizId] = tcs;
+        // Hai lần gửi có thể chồng nhau (gửi lại khi vừa kết nối): cùng chờ một phản hồi, máy GV nhận trùng vẫn trả lời như nhau
+        var tcs = _quizAcks.GetOrAdd(id, _ => new TaskCompletionSource<QuizAckMessage>(TaskCreationOptions.RunContinuationsAsynchronously));
         try
         {
             await connection.SendAsync(message, ct).ConfigureAwait(false);
-            var ack = await tcs.Task.WaitAsync(TimeSpan.FromSeconds(30), ct).ConfigureAwait(false);
-            _pendingFinals.TryRemove(message.QuizId, out _);
-            _log.LogInformation("Nộp bài thi {Id}: {Result} {Score}/{Max}", message.QuizId, ack.Ok ? "OK" : ack.Error, ack.Score, ack.MaxScore);
+            var ack = await tcs.Task.WaitAsync(_options.QuizAckTimeout, ct).ConfigureAwait(false);
+            _pendingFinals.TryRemove(id, out _);
+            session.Accepted = ack.Ok;
+            _log.LogInformation("Nộp bài thi {Id}: {Result} {Score}/{Max}", id, ack.Ok ? "OK" : ack.Error, ack.Score, ack.MaxScore);
             return new QuizOutcome(session, ack.Ok, ack.Error, ack.Score, ack.MaxScore);
         }
-        catch (Exception ex) when (ex is IOException or ObjectDisposedException or TimeoutException)
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException or TimeoutException) { return queued; }
+    }
+
+    /// <summary>
+    /// Bài đã nộp mà chưa có phản hồi: thử lại tới khi máy GV trả lời. Kết nối lại cũng gửi ngay (<see cref="ResendPendingQuizzes"/>); vòng này
+    /// lo trường hợp kết nối vẫn còn mà phản hồi bị mất, hoặc máy đang chờ GV duyệt.
+    /// </summary>
+    private async Task RetryFinalAsync(QuizSession session)
+    {
+        for (var wait = _options.QuizAckTimeout / 3; _pendingFinals.ContainsKey(session.Args.Id); wait = wait * 2 < _options.QuizAckTimeout * 2 ? wait * 2 : _options.QuizAckTimeout * 2)
         {
-            _pendingFinals[message.QuizId] = message;
-            return new QuizOutcome(session, true, "queued", null, null);
+            await Task.Delay(wait).ConfigureAwait(false);
+            await FlushFinalAsync(session).ConfigureAwait(false);
         }
-        finally { _quizAcks.TryRemove(message.QuizId, out _); }
+    }
+
+    private async Task FlushFinalAsync(QuizSession session)
+    {
+        if (_connection is null || !_pendingFinals.ContainsKey(session.Args.Id)) return;
+        try
+        {
+            var outcome = await SendFinalAsync(session, CancellationToken.None).ConfigureAwait(false);
+            if (outcome.Error != Queued) Report(outcome);
+        }
+        catch (Exception ex) { _log.LogWarning("Gửi lại bài thi {Id} lỗi: {Error}", session.Args.Id, ex.Message); }
     }
 
     /// <summary>Gọi ngay sau khi kết nối lại: gửi các bài thi đã nộp lúc mất mạng.</summary>
@@ -192,15 +261,8 @@ public sealed partial class AgentClient
                     catch (Exception ex) when (ex is IOException or ObjectDisposedException or OperationCanceledException) { QueueExamEvent(ev); return; }
                 }
             });
-        foreach (var (id, message) in _pendingFinals)
-        {
-            if (!_quizzes.TryGetValue(id, out var session)) continue;
-            _ = Task.Run(async () =>
-            {
-                var outcome = await SendFinalAsync(session, message, CancellationToken.None).ConfigureAwait(false);
-                if (outcome.Error != "queued") QuizFinished?.Invoke(outcome);
-            });
-        }
+        foreach (var id in _pendingFinals.Keys)
+            if (_quizzes.TryGetValue(id, out var session)) _ = Task.Run(() => FlushFinalAsync(session));
     }
 
     private void ReceiveQuizAck(QuizAckMessage ack)
@@ -225,12 +287,13 @@ public sealed partial class AgentClient
     /// <summary>GV công bố điểm / mở bài chữa.</summary>
     public event Action<QuizReviewMessage>? QuizReviewReceived;
 
-    private CommandResultMessage PauseQuiz(CommandBody body)
+    private CommandResultMessage PauseQuiz(CommandBody body, SignedCommand signed)
     {
         var args = CommandArgs.Read<QuizPauseArgs>(body.Args);
         string? error = args is null ? "bad-args" : args.Validate();
         if (error is not null) return new CommandResultMessage(body.Id, false, error);
         if (!_quizzes.TryGetValue(args!.Id, out var session)) return new CommandResultMessage(body.Id, false, "unknown-quiz");
+        KeepSecureOptionsLocked(session, body, signed);
         session.PausedSeconds = args.PausedSeconds;
         if (args.Paused) session.PausedAt ??= _time.GetUtcNow();
         else session.PausedAt = null;
@@ -250,7 +313,8 @@ public sealed partial class AgentClient
         var args = CommandArgs.Read<QuizLobbyArgs>(body.Args);
         string? error = args is null ? "bad-args" : args.Validate();
         if (error is not null) return new CommandResultMessage(body.Id, false, error);
-        if (_quizzes.ContainsKey(args!.Id)) return Ok(body, new { already = true });
+        // bài ở máy này đã bị từ chối (HS đổi sang máy khác) thì máy được dùng lại cho HS mới
+        if (_quizzes.TryGetValue(args!.Id, out var existing) && existing.Accepted != false) return Ok(body, new { already = true });
         var lobby = _lobbies.GetOrAdd(args.Id, _ => new QuizLobby(args));
         lobby.Taken = args.Taken ?? [];
         _log.LogInformation("Phòng chờ ca thi \"{Title}\" ({Count} tên).", args.Title, args.Roster.Count);
@@ -290,12 +354,13 @@ public sealed partial class AgentClient
         QuizLobbyUpdated?.Invoke(lobby);
     }
 
-    private CommandResultMessage ExtendQuiz(CommandBody body)
+    private CommandResultMessage ExtendQuiz(CommandBody body, SignedCommand signed)
     {
         var args = CommandArgs.Read<QuizExtendArgs>(body.Args);
         string? error = args is null ? "bad-args" : args.Validate();
         if (error is not null) return new CommandResultMessage(body.Id, false, error);
         if (!_quizzes.TryGetValue(args!.Id, out var session)) return new CommandResultMessage(body.Id, false, "unknown-quiz");
+        KeepSecureOptionsLocked(session, body, signed);
         session.ExtraMinutes = args.ExtraMinutes;
         QuizExtended?.Invoke(session);
         return Ok(body, new { extended = args.ExtraMinutes, endsAt = session.EndsAt });

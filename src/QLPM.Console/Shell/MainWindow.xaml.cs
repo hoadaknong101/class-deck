@@ -69,6 +69,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     /// <summary>Báo hết giờ nộp bài, chạy dù đang mở trang nào.</summary>
     private readonly DispatcherTimer _dueTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     private readonly QLPM.Core.Classroom.QuizBook _quizzes;
+    private readonly QuizResync _quizResync;
+    /// <summary>Ghi câu trả lời lưu tạm xuống đĩa, để Console tắt giữa giờ thi vẫn còn bài.</summary>
+    private readonly DispatcherTimer _quizFlush = new() { Interval = TimeSpan.FromSeconds(15) };
     private readonly QLPM.Core.Classroom.LessonBoard _lessons = new();
     /// <summary>Lớp học, học sinh (dùng chung mọi phòng) và thư viện đề thi.</summary>
     private readonly QLPM.Core.Classroom.ClassBook _classBook = new(QLPM.Core.Classroom.ClassBook.DefaultPath);
@@ -159,6 +162,11 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         _dueTimer.Tick += DueTimer_Tick;
         _quizzes = new QLPM.Core.Classroom.QuizBook(Path.Combine(QlpmPaths.UserDataDir, "quizzes"));
         _quizzes.LobbyChanged += record => _ = BroadcastLobbyAsync(record);
+        _quizResync = new QuizResync(_quizzes, () => _server, _audit, _logger);
+        _quizFlush.Tick += (_, _) => Task.Run(_quizzes.Flush).Forget();
+        _quizzes.SaveFailed += (record, error) => _logger.LogError(
+            "CHƯA ghi được kết quả \"{Title}\" xuống ổ đĩa: {Error}. Bài vẫn còn trong bộ nhớ và được ghi lại sau mỗi 15 giây; đừng tắt QLPM trước khi hết lỗi (kiểm tra ổ đĩa còn chỗ không).",
+            record.Args.Title, error);
         // HS chọn tên sau khi đã bắt đầu, còn trong giới hạn vào trễ: tự vào thi
         _quizzes.JoinAttempted += (record, machine, name, error) =>
         {
@@ -194,8 +202,28 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         };
         _ticker.Start();
         _dueTimer.Start();
+        _quizFlush.Start();
         _webRenew.Tick += async (_, _) => await PushWebPolicyAsync(_rows.Where(r => r.Online).ToList(), quiet: true);
 
+    }
+
+    private bool _reportingError;
+    private DateTime _lastErrorShown;
+
+    /// <summary>
+    /// Lỗi chưa được xử lý ở giao diện. Chỉ hiện một hộp thoại mỗi phút: lỗi lặp trong bộ đếm giây sẽ chồng hộp thoại lên nhau.
+    /// </summary>
+    public void ReportUnexpected(Exception ex)
+    {
+        _logger.LogError(ex, "Lỗi không mong đợi ở giao diện.");
+        if (_reportingError || DateTime.UtcNow - _lastErrorShown < TimeSpan.FromMinutes(1)) return;
+        _reportingError = true;
+        try
+        {
+            FluentMessageBox.Show(IsVisible ? this : null, "Thao tác vừa rồi gặp lỗi và có thể chưa xong. QLPM vẫn chạy tiếp; anh/chị kiểm tra lại rồi thử lần nữa.\n\n"
+                + $"Chi tiết: {ex.Message}\n\nLỗi đã được ghi ở trang Nhật ký.", "QLPM gặp lỗi", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally { _reportingError = false; _lastErrorShown = DateTime.UtcNow; }
     }
 
     private static string? ArgValue(string name)
@@ -245,7 +273,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         if (_server is null) return;
         await StopPresentationAsync();
         _webRenew.Stop();
-        _webPolicy = null;
+        _webPolicy = _webBeforeExam = null;
+        _examWebBlocked = false; // mở lại phòng khi còn bài đang chạy thì ResumeExamsAsync chặn lại
         await _server.DisposeAsync();
         _server = null;
         _roster = null;
@@ -312,6 +341,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
                 Upsert(info);
                 row.Trust = trust;
                 OnMachineReadyForKeys(info, trust);
+                if (trust == MachineTrust.Trusted) _quizResync.OnMachineAsync(info).Forget();
                 if (info.Online && !wasPending && row.Pending)
                 {
                     if (trust == MachineTrust.KeyMismatch)
@@ -330,11 +360,16 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         server.StudentDisconnected += info =>
         {
             // Mất kết nối giữa giờ thi nghiêm ngặt (rút dây mạng, tắt Agent) là vi phạm: ghi vào bài thi.
-            foreach (var q in _quizzes.All.Where(q => q.StoppedAt is null && q.Args.Lockdown is not null
+            foreach (var q in _quizzes.All.Where(q => q.StoppedAt is null && !q.InLobby && q.Args.Lockdown is not null
                                                       && q.Machines.Contains(info.MachineName, StringComparer.OrdinalIgnoreCase)
-                                                      && !(q.Results.TryGetValue(info.MachineName, out var r) && r.Final)))
+                                                      && q.IsWorking(info.MachineName)))
                 _quizzes.AddLocalEvent(q.Args.Id, info.MachineName, QLPM.Core.Classroom.ExamEventKinds.Disconnected);
-            Dispatcher.BeginInvoke(() => Upsert(info));
+            Dispatcher.BeginInvoke(() =>
+            {
+                // Phiên cũ đóng sau khi máy đã nối phiên mới: máy vẫn trực tuyến, đừng hiện "mất kết nối"
+                if (_server?.Students.Any(s => s.SessionId != info.SessionId && string.Equals(s.MachineName, info.MachineName, StringComparison.OrdinalIgnoreCase)) == true) return;
+                Upsert(info);
+            });
         };
         server.ThumbnailReceived += OnThumbnail;
         server.QuizHandler = _quizzes.Accept;
@@ -381,6 +416,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         UpdateCommandButtons();
         UpdateRotationUi();
         _ = WarnDuplicateRoomAsync(room, server.DiscoveryPort);
+        ResumeExamsAsync().Forget();
         return null;
     }
 
@@ -424,12 +460,15 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     {
         var row = GetOrAddRow(info.MachineName);
         bool handWasRaised = row.HandRaised, wasOnline = row.Online;
+        string? oldSession = row.SessionId;
         row.Update(info);
-        if (!wasOnline && row.Online && _webPolicy is not null) PushWebPolicyAsync([row], quiet: false).Forget();
+        // Phiên mới (kể cả khi chưa kịp thấy phiên cũ đứt) chưa có chính sách web và chưa nhận chiếu
+        bool newSession = row.Online && (!wasOnline || oldSession != row.SessionId);
+        if (newSession && _webPolicy is not null) PushWebPolicyAsync([row], quiet: false).Forget();
         if (_presentation is not null)
         {
-            if (!wasOnline && row.Online) _presentation.AddViewersAsync([row.MachineName]).Forget();
-            if (wasOnline && !row.Online) _presentation.RemoveViewer(row.MachineName);
+            if (wasOnline && (newSession || !row.Online)) _presentation.RemoveViewer(row.MachineName);
+            if (newSession) _presentation.AddViewersAsync([row.MachineName]).Forget();
         }
         if (!handWasRaised && row.HandRaised) System.Media.SystemSounds.Asterisk.Play();
         UpdateCommandButtons();
@@ -951,7 +990,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         if (_server is null) return 0;
         var record = _quizzes.Start(args, key, machines);
         _audit.Append("quiz.start", new { id = args.Id, title = args.Title, mode = args.Mode, questions = args.Questions.Count, args.DurationMinutes, machines });
-        var results = await _server.SendCommandToManyAsync(machines, CommandTypes.QuizStart, CommandArgs.ToElement(args));
+        var results = await _server.SendCommandToManyAsync(machines, CommandTypes.QuizStart, CommandArgs.ToElement(args), QuizResync.StartTimeout);
         foreach (var (machine, result) in results)
         {
             if (_rowsByMachine.TryGetValue(machine, out var row))
@@ -961,16 +1000,37 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         int ok = results.Count(r => r.Value.Ok);
         _logger.LogInformation("Mở {Mode} \"{Title}\" trên {Ok}/{Total} máy.", args.Mode == "poll" ? "bình chọn" : "bài thi", args.Title, ok, machines.Count);
         if (args.Mode == QLPM.Core.Classroom.QuizModes.Exam)
-            _ = AutoStopAsync(record); // hết giờ (+30s cho máy chậm) thì tự thu
+            ArmAutoStop(record); // hết giờ (+30s cho máy chậm) thì tự thu
         if (args.Lockdown is { BlockWeb: true } && ok > 0) await BlockWebForExamAsync();
         return ok;
+    }
+
+    private readonly HashSet<string> _autoStop = new(StringComparer.Ordinal);
+
+    private void ArmAutoStop(QLPM.Core.Classroom.QuizRecord record)
+    {
+        if (_autoStop.Add(record.Args.Id)) AutoStopAsync(record).Forget();
+    }
+
+    /// <summary>
+    /// Mở phòng khi còn bài thi chưa thu (Console bị tắt hoặc đổi phòng giữa giờ): đặt lại giờ tự thu bài và chặn Internet. Bài đã quá giờ
+    /// thì đóng ngay, nếu không nó giữ Internet bị chặn và máy vẫn bị coi là đang thi.
+    /// </summary>
+    private async Task ResumeExamsAsync()
+    {
+        var open = _quizzes.All.Where(q => q.StoppedAt is null && !q.InLobby).ToList();
+        foreach (var q in open.Where(q => q.IsAbandoned(DateTimeOffset.UtcNow))) _quizzes.Stop(q.Args.Id);
+        var running = open.Where(q => q.StoppedAt is null && q.Args.Mode == QLPM.Core.Classroom.QuizModes.Exam).ToList();
+        foreach (var q in running) ArmAutoStop(q);
+        if (running.Any(q => q.Args.Lockdown is { BlockWeb: true } && (q.IsPaused || q.DeadlineAt(DateTimeOffset.UtcNow) > DateTimeOffset.UtcNow))) await BlockWebForExamAsync();
     }
 
     private async Task AutoStopAsync(QLPM.Core.Classroom.QuizRecord record)
     {
         // GV cộng giờ / tạm dừng thì hạn nộp lùi lại: chờ tiếp
         while (record.StoppedAt is null && (record.IsPaused || record.DeadlineAt(DateTimeOffset.UtcNow).AddSeconds(30) > DateTimeOffset.UtcNow))
-            await Task.Delay(record.IsPaused ? TimeSpan.FromSeconds(2) : record.DeadlineAt(DateTimeOffset.UtcNow).AddSeconds(30) - DateTimeOffset.UtcNow);
+            await Task.Delay(TimeSpan.FromSeconds(1));
+        _autoStop.Remove(record.Args.Id);
         if (record.StoppedAt is null) await StopQuizAsync(record);
     }
 
@@ -1022,6 +1082,12 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         if (_server is null || record.StoppedAt is not null) return 0;
         bool first = record.InLobby;
         var machines = _quizzes.Begin(record.Args.Id);
+        if (first)
+        {
+            // đã tính giờ thì phải tự thu và chặn Internet, kể cả khi chưa máy nào nhận được đề (máy nối lại sẽ được gửi lại)
+            ArmAutoStop(record);
+            if (record.Args.Lockdown is { BlockWeb: true }) await BlockWebForExamAsync();
+        }
         if (machines.Count == 0) return 0;
         return await SendQuizStartAsync(record, machines, late: !first);
     }
@@ -1037,7 +1103,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         _audit.Append("quiz.start", new { id = record.Args.Id, title, mode = record.Args.Mode, questions = record.Args.Questions.Count,
             record.Args.DurationMinutes, machines, session = record.Session, late, variant = record.VariantMode });
         var results = await Task.WhenAll(machines.Select(async m =>
-            (Machine: m, Result: await server.SendCommandAsync(m, CommandTypes.QuizStart, CommandArgs.ToElement(_quizzes.ArgsFor(record, m, late))))));
+            (Machine: m, Result: late ? await QuizResync.StartLateAsync(server, _quizzes, record, m)
+                : await server.SendCommandAsync(m, CommandTypes.QuizStart, CommandArgs.ToElement(_quizzes.ArgsFor(record, m, late: false)), QuizResync.StartTimeout))));
         foreach (var (machine, result) in results)
         {
             if (_rowsByMachine.TryGetValue(machine, out var row))
@@ -1045,22 +1112,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
             if (!result.Ok) _logger.LogWarning("{Machine}: mở bài thi lỗi: {Error}", machine, result.Error);
         }
         var ok = results.Where(r => r.Result.Ok).Select(r => r.Machine).ToList();
-        if (late && ok.Count > 0)
-        {
-            if (record.ExtraMinutes > 0)
-                await server.SendCommandToManyAsync(ok, CommandTypes.QuizExtend,
-                    CommandArgs.ToElement(new QLPM.Core.Classroom.QuizExtendArgs(record.Args.Id, record.ExtraMinutes)));
-            if (record.PausedSeconds > 0 || record.IsPaused)
-                await server.SendCommandToManyAsync(ok, CommandTypes.QuizPause,
-                    CommandArgs.ToElement(new QLPM.Core.Classroom.QuizPauseArgs(record.Args.Id, record.IsPaused, record.PausedSeconds)));
-        }
         _logger.LogInformation("{What} ca {Session} \"{Title}\": {Ok}/{Total} máy nhận đề.", late ? "Đưa thêm HS vào" : "Bắt đầu", record.Session,
             title, ok.Count, machines.Count);
-        if (!late)
-        {
-            _ = AutoStopAsync(record);
-            if (record.Args.Lockdown is { BlockWeb: true } && ok.Count > 0) await BlockWebForExamAsync();
-        }
         return ok.Count;
     }
 
@@ -1083,7 +1136,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         {
             // không gán tên: máy hiện danh sách tên để HS tự chọn
             _quizzes.AddLobbyMachine(record.Args.Id, machine);
-            var r = await server.SendCommandAsync(machine, CommandTypes.QuizLobby, CommandArgs.ToElement(LobbyArgs(record)));
+            var r = await server.SendCommandAsync(machine, CommandTypes.QuizLobby, CommandArgs.ToElement(_quizzes.LobbyArgs(record)));
             return r.Ok ? null : "Không mở được danh sách tên: " + r.Error;
         }
         if (record.InLobby) return null; // chưa bắt đầu: máy đã sẵn sàng, vào thi khi GV bấm Bắt đầu
@@ -1098,16 +1151,11 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         return added.Count == 0 || await SendQuizStartAsync(record, added, late: true) > 0 ? null : "Máy không nhận được đề.";
     }
 
-    /// <summary>Lệnh mở phòng chờ của ca (cho máy thêm vào sau, với tên đã có máy chọn).</summary>
-    public QLPM.Core.Classroom.QuizLobbyArgs LobbyArgs(QLPM.Core.Classroom.QuizRecord record) =>
-        new(record.Args.Id, record.Args.Title, record.ClassName, record.Roster, record.AllowOther, record.Args.DurationMinutes, record.Key.Count,
-            record.Session, _quizzes.TakenNames(record));
-
     public async Task<bool> PauseQuizAsync(QLPM.Core.Classroom.QuizRecord record, bool paused)
     {
         if (_server is null || !_quizzes.SetPaused(record.Args.Id, paused)) return false;
         _audit.Append("quiz.pause", new { id = record.Args.Id, paused, record.PausedSeconds });
-        var pending = record.Machines.Where(m => !(record.Results.TryGetValue(m, out var r) && r.Final) && !record.Transferred.ContainsKey(m)).ToList();
+        var pending = record.Machines.Where(record.IsWorking).ToList();
         await _server.SendCommandToManyAsync(pending, CommandTypes.QuizPause,
             CommandArgs.ToElement(new QLPM.Core.Classroom.QuizPauseArgs(record.Args.Id, paused, record.PausedSeconds)));
         _logger.LogInformation("Ca {Session} \"{Title}\": {State}.", record.Session, record.Args.Title, paused ? "tạm dừng" : "làm tiếp");
@@ -1133,7 +1181,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     {
         if (_server is null || _quizzes.Extend(record.Args.Id, minutes) is not { } total) return false;
         _audit.Append("quiz.extend", new { id = record.Args.Id, extra = total });
-        var pending = record.Machines.Where(m => !(record.Results.TryGetValue(m, out var r) && r.Final) && !record.Transferred.ContainsKey(m)).ToList();
+        var pending = record.Machines.Where(record.IsWorking).ToList();
         await _server.SendCommandToManyAsync(pending, CommandTypes.QuizExtend, CommandArgs.ToElement(new QLPM.Core.Classroom.QuizExtendArgs(record.Args.Id, total)));
         _logger.LogInformation("Cộng giờ \"{Title}\" ca {Session}: thêm {Total} phút, hết giờ lúc {End:HH:mm}.", record.Args.Title, record.Session, total,
             record.Deadline.ToLocalTime());
@@ -1183,16 +1231,17 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
 
     public async Task StopQuizAsync(QLPM.Core.Classroom.QuizRecord record)
     {
-        if (_server is null || record.StoppedAt is not null) return;
+        // phòng đang đóng vẫn phải đóng bài: không thì bài mở mãi (máy HS tự nộp khi hết giờ, nối lại thì gửi)
+        if (record.StoppedAt is not null) return;
         if (record.IsPaused) _quizzes.SetPaused(record.Args.Id, false); // thời gian làm bài tính đến lúc dừng
         _quizzes.Stop(record.Args.Id);
         _audit.Append("quiz.stop", new { id = record.Args.Id });
-        int submitted = record.Machines.Count(m => record.Results.TryGetValue(m, out var r) && r.Final);
-        var pending = record.Machines.Where(m => !(record.Results.TryGetValue(m, out var r) && r.Final) && !record.Transferred.ContainsKey(m))
+        int submitted = record.Machines.Count(record.Submitted);
+        var pending = record.Machines.Where(record.IsWorking)
             .Concat(record.LobbyMachines.Except(record.Machines, StringComparer.OrdinalIgnoreCase)) // máy còn ở phòng chờ: đóng phòng chờ
             .ToList();
-        if (pending.Count > 0)
-            await _server.SendCommandToManyAsync(pending, CommandTypes.QuizStop, CommandArgs.ToElement(new QLPM.Core.Classroom.QuizStopArgs(record.Args.Id)));
+        if (pending.Count > 0 && _server is { } server)
+            await server.SendCommandToManyAsync(pending, CommandTypes.QuizStop, CommandArgs.ToElement(new QLPM.Core.Classroom.QuizStopArgs(record.Args.Id)));
         _logger.LogInformation("Kết thúc \"{Title}\": {Submitted}/{Total} máy đã nộp trước khi thu.", record.Args.Title,
             submitted, record.Machines.Count);
         if (record.Args.Lockdown is { BlockWeb: true }) await RestoreWebAfterExamAsync();
@@ -1220,7 +1269,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     private async Task RestoreWebAfterExamAsync()
     {
         if (!_examWebBlocked) return;
-        if (_quizzes.All.Any(q => q.StoppedAt is null && q.Args.Lockdown is { BlockWeb: true })) return; // còn bài thi khác đang chặn
+        if (_quizzes.All.Any(q => q.StoppedAt is null && !q.InLobby && q.Args.Lockdown is { BlockWeb: true })) return; // còn bài thi khác đang chặn
         _examWebBlocked = false;
         var restore = _webBeforeExam ?? new WebPolicyArgs(WebModes.Off);
         _webBeforeExam = null;
@@ -1291,7 +1340,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     public string DefaultTitle => string.IsNullOrWhiteSpace(_settings.AssignmentCode) ? $"Bài {DateTime.Now:dd/MM HH'h'mm}" : _settings.AssignmentCode.Trim();
 
     public bool IsInExam(string machine) => _quizzes.All.Any(q => q.StoppedAt is null && !q.InLobby
-        && q.Machines.Contains(machine, StringComparer.OrdinalIgnoreCase) && !(q.Results.TryGetValue(machine, out var r) && r.Final));
+        && q.Args.Mode == QLPM.Core.Classroom.QuizModes.Exam && q.IsWorking(machine));
 
     /// <summary>Báo hết giờ cho máy chưa nộp. Bỏ máy đang thi: thông báo sẽ che đề và bị tính là rời màn hình thi.</summary>
     private async void DueTimer_Tick(object? sender, EventArgs e)
@@ -2574,6 +2623,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
             _exitConfirmed = true;
         }
         _ticker.Stop();
+        _quizFlush.Stop();
+        _quizzes.Flush();
         if (_server is not null)
         {
             await StopPresentationAsync();

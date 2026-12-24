@@ -108,6 +108,7 @@ Mọi Console → unicast     {"t":"teacher","v":1,"room":"<phòng của nó>","
 - Chu kỳ mặc định là 5s và được báo trong `welcome`. Mỗi bên ngắt kết nối nếu không nhận được thông điệp nào trong 3 chu kỳ.
 - Khi mất kết nối, Agent gọi hook `OnConnectionLost`, rồi kết nối lại với backoff 1s, 2s, 4s… tối đa 30s, cộng thêm jitter. Ở M0 hook này chỉ ghi log; từ M3 nó sẽ mở lại Internet và hủy chính sách đang áp dở.
 - Cùng tên máy kết nối lại thì phiên cũ bị đóng (`replaced`).
+- Máy chưa xác thực được mà trùng tên một máy đã duyệt đang kết nối từ địa chỉ khác thì bị từ chối (`bye` với `name-in-use`, nhật ký ghi `student.reject`), để máy lạ không đẩy được máy thật ra khỏi phòng.
 
 ## 4. Lệnh ký
 
@@ -130,6 +131,8 @@ Chữ ký phủ đúng các byte của `body`, nên không cần chuẩn hóa JS
 4. `0 < expiresAt − issuedAt ≤ 10 phút`, nếu không thì `bad-lifetime`. Mặc định Console cho lệnh sống 2 phút.
 5. Thời điểm hiện tại nằm trong `[issuedAt − 5', expiresAt + 5']` (cho phép lệch giờ ±5 phút), nếu không thì `not-yet-valid` hoặc `expired`.
 6. `id` chưa từng gặp, nếu đã gặp thì `replay`. Id được nhớ tới khi lệnh hết hạn; bộ nhớ đầy thì từ chối (fail-closed).
+
+`body` tối đa 2.900.000 byte (đủ cho đề có ảnh ở mức trần, mã base64 rồi vẫn vừa một frame 4 MB), quá mức là `malformed`. Bản Học sinh build trước ngày 24/12/2026 chỉ nhận 256 KB nên đề nhiều ảnh cần cài lại máy HS.
 
 Lệnh M0:
 
@@ -154,6 +157,8 @@ Lệnh M0:
 `%LocalAppData%\QLPM\audit\console-audit.jsonl` là file JSON Lines. Mỗi dòng có dạng `{seq, ts, action, data, prev, hash}`, trong đó `hash = SHA-256(seq|ts|action|data|prev)`. Hàm `AuditLog.Verify` phát hiện khi có dòng bị sửa, bị xóa hoặc bị chèn ở giữa.
 
 Các sự kiện được ghi: `console.start/stop`, `identity.created`, `config.exported`, `student.connect/disconnect`, `command.issued`, `command.result`.
+
+Tham số lệnh dài hơn 32.000 ký tự (đề có ảnh) chỉ ghi `id`, độ dài và SHA-256.
 
 ## 7. Giới hạn đã biết của M0 (làm ở các mốc sau)
 
@@ -308,12 +313,15 @@ Mọi lệnh vẫn là lệnh ký (mục 4). File đi theo gói `blob` như M3, 
 
 **Phòng thi đầy đủ (thêm ngày 2026-12-21, cùng PR):**
 - **Vào trễ**: HS chọn tên trong `lateLimitMinutes` (mặc định 10) phút đầu thì tự vào thi; quá giới hạn thì chờ GV bấm **Đưa HS vào thi**. Hộp thoại này liệt kê máy trực tuyến và máy đã ở trong ca; GV tick máy, gán tên (tùy chọn). Có tên: máy vào thi ngay với tên đó (gửi `quiz.lobby` nếu cần rồi `quiz.start`). Trống: máy hiện danh sách tên. GV đưa vào thì không giới hạn thời gian. Bảng giám sát ghi nhãn "Vào trễ", "GV đưa vào", "Vào lại", "Đổi từ máy …".
-- **Đổi máy**: gán tên của HS đang làm ở máy khác (máy hỏng, mất mạng) → Console ghi `transferred[máy cũ] = máy mới`, gửi `quiz.stop` tới máy cũ, từ chối bài từ máy cũ (`transferred`), bỏ máy cũ khỏi bảng điểm. Máy mới làm lại từ đầu (đề không mang theo câu đã chọn ở máy cũ). HS đã nộp thì không đổi được.
-- **Vào lại**: máy đã nhận đề mà chưa nộp (Agent khởi động lại, mất bài) → gửi lại `quiz.start` với `elapsedSeconds`.
+- **Đổi máy**: gán tên của HS đang làm ở máy khác (máy hỏng, mất mạng) → Console ghi `transferred[máy cũ] = máy mới`, gửi `quiz.stop` tới máy cũ, từ chối bài từ máy cũ (`transferred`), bỏ máy cũ khỏi bảng điểm. Máy mới nhận lại các câu đã lưu tạm từ máy cũ (`answers`, `texts` trong `quiz.start`) và giữ nguyên mã đề. HS đã nộp thì không đổi được.
+- **Vào lại**: máy đã nhận đề mà chưa nộp (Agent khởi động lại, mất bài) → gửi lại `quiz.start` với `elapsedSeconds` và các câu đã lưu tạm.
+- **Nối lại**: mỗi lần máy có phiên mới đã duyệt, Console đối chiếu với các ca đang mở và tự gửi lại: `quiz.lobby` nếu còn ở phòng chờ, `quiz.start` nếu đang thi mà chưa nộp, `quiz.stop` nếu ca đã thu bài, đã hủy hoặc HS đã chuyển sang máy khác. Console mở lại giữa giờ thi cũng làm như vậy.
+- **Trường tùy chọn của `quiz.start`** cho máy vào sau: `extraMinutes` (0–120), `pausedSeconds` (0–43200), `paused`, `studentName`, `answers`, `texts`. Agent bản cũ bỏ qua, nên Console vẫn gửi kèm `quiz.extend` và `quiz.pause`.
+- **Bài từ máy ngoài ca** bị từ chối bằng `not-invited`.
 - **Tạm dừng**: lệnh ký `quiz.pause { id, paused, pausedSeconds }` (`pausedSeconds` = tổng giây đã dừng trước đó, 0–43200). Máy HS che đề, dừng đồng hồ, không tự nộp khi đang dừng. Hết giờ = bắt đầu + thời lượng + cộng thêm + tổng thời gian dừng. Thu bài khi đang dừng thì Console bỏ dừng trước rồi mới `quiz.stop`.
-- **Mã đề**: `variantMode` = `student` (mỗi HS một đề trộn riêng), `codes` (2–8 mã 101, 102, … chia vòng theo thứ tự máy; `quiz.start` có `code` và `seed` = băm(runId, mã) để cùng mã cùng cách trộn giữa các ca) hoặc `none` (không trộn). Đảo câu / đảo phương án vẫn theo hai ô tick; điểm chấm theo chỉ số gốc nên không phụ thuộc mã.
+- **Mã đề**: `variantMode` = `student` (mỗi HS một đề trộn riêng, `seed` = băm(id ca, tên HS) nên nối lại hay đổi máy vẫn đúng thứ tự cũ), `codes` (2–8 mã 101, 102, … chia vòng theo thứ tự máy; `quiz.start` có `code` và `seed` = băm(runId, mã) để cùng mã cùng cách trộn giữa các ca) hoặc `none` (không trộn). Đảo câu / đảo phương án vẫn theo hai ô tick; điểm chấm theo chỉ số gốc nên không phụ thuộc mã.
 - **Chống quay/chụp màn hình**: `quiz.start.noCapture` → máy HS gọi `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` cho cửa sổ thi. Ảnh màn hình gửi về GV cũng thấy cửa sổ thi màu đen (giới hạn của Windows). Khóa phím / đóng trình duyệt / ngắt Internet dùng chế độ thi nghiêm ngặt sẵn có: tick ô nào cũng bật cả gói.
-- **Điểm và bài chữa**: gói `quiz-review { quizId, title, mode, score, maxScore, items[{number, text, part, choices, given, correct, got, points, answer?, explanation?}] }` (Console → Agent, không ký, chỉ chứa bài của chính HS đó). `mode`: `score` (chỉ điểm), `marks` (đúng/sai, không lộ đáp án), `answers` (thêm đáp án), `full` (thêm lời giải từ Thư viện đề). Gửi ngay sau khi nộp (`reviewTime = submit`) hoặc khi GV bấm **Công bố điểm** / **Mở bài chữa** (`publish`). Nút Mở bài chữa khi ca chưa thu bài có cảnh báo nhắc đáp án.
+- **Điểm và bài chữa**: gói `quiz-review { quizId, title, mode, score, maxScore, items[{number, text, part, choices, given, correct, got, points, answer?, explanation?, kind?, image?}] }` (Console → Agent, không ký, chỉ chứa bài của chính HS đó). Câu, phương án và chữ A, B, C theo đúng thứ tự máy HS đã hiện (tính lại từ `seed`); ca của bản cũ không có `seed` thì theo đề gốc. `mode`: `score` (chỉ điểm), `marks` (đúng/sai, không lộ đáp án), `answers` (thêm đáp án), `full` (thêm lời giải từ Thư viện đề). Gửi ngay sau khi nộp (`reviewTime = submit`) hoặc khi GV bấm **Công bố điểm** / **Mở bài chữa** (`publish`). Nút Mở bài chữa khi ca chưa thu bài có cảnh báo nhắc đáp án.
 - **Thi lại** (`allowRetake`): HS đã nộp vẫn có tên ở ca sau. Điểm kỳ thi lấy theo `retakePolicy`: `best` (cao nhất), `last` (lần cuối), `first` (lần đầu).
 - **Thống kê & xếp hạng**: gộp mọi ca (tùy chọn gộp các lớp thi cùng đề), thang 10. Xếp hạng: điểm giảm dần, cùng điểm thì làm nhanh hơn (thời gian làm trừ lúc tạm dừng) xếp trên, cùng cả hai thì đồng hạng. Hạng 1–3 có danh hiệu nếu ≥ 5 điểm; ≥ mức tuyên dương (mặc định 8) có ⭐. Xếp loại: Xuất sắc ≥ 9, Giỏi 8–9, Khá 6,5–8, Đạt 5–6,5, Cần cố gắng < 5. Chiếu toàn màn hình (F11, ẩn điểm), lưu PNG, xuất Excel, in.
 - **Phân tích câu**: tỉ lệ đúng từng câu, điểm TB, phương án sai nhiều nhất, gộp các ca. Có trong tab Lịch sử và trang "Phân tích câu" của file Excel.
@@ -484,7 +492,7 @@ Agent chụp như sau:
   - `NoLogoff` trong `HKU\<SID HS>\…\Policies\Explorer`;
   - `HideFastUserSwitching` trong `HKLM\…\Policies\System`.
 - Màn hình Ctrl+Alt+Del khi đó chỉ còn Hủy (và nút nguồn). Win+L không khóa máy được.
-- Giá trị cũ được ghi vào `state\exam-policy.json` trước khi đổi. `quiz.stop` (cũng được chuyển cho Helper) trả lại đúng giá trị cũ. Hạn thuê là thời gian làm bài + 10 phút; hết hạn, hoặc Helper khởi động lại sau khi đã hết hạn, cũng trả lại.
+- Giá trị cũ được ghi vào `state\exam-policy.json` trước khi đổi. `quiz.stop` (cũng được chuyển cho Helper) trả lại đúng giá trị cũ. Hạn thuê là thời gian làm bài + 10 phút, lùi theo `quiz.extend` và thời gian `quiz.pause` (Agent chuyển hai lệnh này cho Helper; Helper bản cũ trả `unknown-command`, vô hại), không quá mức trần của Helper; hết hạn, hoặc Helper khởi động lại sau khi đã hết hạn, cũng trả lại.
 - Không bật được thì GV nhận `lockdown-failed`.
 - ExamGuard báo `secure-desktop` (vi phạm) mỗi lần máy chuyển sang desktop bảo mật.
 

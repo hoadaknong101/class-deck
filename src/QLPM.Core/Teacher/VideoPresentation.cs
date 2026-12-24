@@ -72,7 +72,11 @@ public sealed class VideoPresentation : IAsyncDisposable
         try { await _streamer.RunAsync(_cts.Token).ConfigureAwait(false); }
         catch (OperationCanceledException) { }
         catch (Exception ex) { _log.LogError(ex, "Luồng chiếu H.264 lỗi."); }
+        if (!_cts.IsCancellationRequested) Stopped?.Invoke();
     }, CancellationToken.None);
+
+    /// <summary>Luồng H.264 tự dừng giữa buổi chiếu (bộ nén hỏng): bên gọi chuyển các máy sang JPEG. Gọi từ luồng nền.</summary>
+    public event Action? Stopped;
 
     /// <summary>Gửi present.start (codec h264 + khóa multicast) tới các máy. Trả máy đã nhận.</summary>
     public async Task<IReadOnlyList<string>> AddViewersAsync(IEnumerable<string> machines)

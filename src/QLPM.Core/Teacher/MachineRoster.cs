@@ -36,16 +36,9 @@ public sealed class MachineRoster
     public MachineRoster(string path)
     {
         _path = path;
-        try
-        {
-            if (File.Exists(path))
-                foreach (var e in JsonSerializer.Deserialize<List<RosterEntry>>(File.ReadAllText(path), QlpmJson.Options) ?? [])
-                    if (!string.IsNullOrWhiteSpace(e.MachineName)) _entries[e.MachineName] = e;
-        }
-        catch (JsonException)
-        {
-            // file hỏng: bắt đầu lại danh sách trống
-        }
+        // file hỏng: bắt đầu lại danh sách trống, bản hỏng được chép ra cạnh đó
+        foreach (var e in Admin.RoomFiles.Load<List<RosterEntry>>(path) ?? [])
+            if (!string.IsNullOrWhiteSpace(e?.MachineName)) _entries[e.MachineName] = e;
     }
 
     public static string PathForRoom(string roomId) => Path.Combine(QlpmPaths.UserDataDir, "rooms", roomId + ".json");

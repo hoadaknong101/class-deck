@@ -439,15 +439,13 @@ public partial class ClassesPage : HostedPage
             if (classBox.SelectedItem is not ClassFilterItem target || _book.Get(target.Id!) is not { } dest) return "Chưa chọn lớp.";
             if (dest.Students.Any(s => s.Id != student.Id && ClassBook.SameStudent(s, student) && !string.IsNullOrEmpty(s.Code) && s.Code == student.Code))
                 return $"Lớp {dest.Name} đã có học sinh mã {student.Code}.";
-            // chuyển lớp: bỏ khỏi lớp cũ
-            if (cls is not null && row is not null && cls.Id != dest.Id)
-            {
-                cls.Students.RemoveAll(s => s.Id == student.Id);
-                if (_book.SaveClass(cls) is { } e1) return e1;
-            }
             int index = dest.Students.FindIndex(s => s.Id == student.Id);
             if (index >= 0) dest.Students[index] = student; else dest.Students.Add(student);
-            return _book.SaveClass(dest);
+            if (_book.SaveClass(dest) is { } destError) return destError;
+            // chuyển lớp: vào lớp mới xong mới bỏ khỏi lớp cũ, để lớp mới từ chối (vd. đã đủ sĩ số tối đa) thì không mất học sinh
+            if (cls is null || row is null || cls.Id == dest.Id) return null;
+            cls.Students.RemoveAll(s => s.Id == student.Id);
+            return _book.SaveClass(cls);
         };
         f.ShowDialog();
     }

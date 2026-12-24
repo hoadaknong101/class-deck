@@ -22,7 +22,9 @@ public sealed class MonitorCard(string machine, StudentRow? row) : INotifyProper
 
     public string Machine { get; } = machine;
     /// <summary>Hàng máy trên Phòng máy: cho ảnh màn hình trực tiếp (null nếu máy không còn trong phòng).</summary>
-    public StudentRow? Row { get; } = row;
+    private StudentRow? _row = row;
+    /// <summary>Đổi khi phòng được mở lại (mỗi lần mở phòng tạo dòng máy mới).</summary>
+    public StudentRow? Row { get => _row; set => Set(ref _row, value); }
 
     public string Student { get => _student; set => Set(ref _student, value); }
     public string ScoreText { get => _scoreText; set => Set(ref _scoreText, value, nameof(HasScore)); }

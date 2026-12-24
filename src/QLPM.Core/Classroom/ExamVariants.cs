@@ -19,7 +19,8 @@ public static class ExamVariants
         for (int i = 0; i < count; i++)
         {
             int code = firstCode + i;
-            var rng = new Random(HashCode.Combine(seed, code, paper.Id.GetHashCode(StringComparison.Ordinal) & 0x7fffffff) & 0x7fffffff);
+            // không dùng GetHashCode/HashCode.Combine: .NET đổi chúng mỗi lần mở chương trình, in lại hôm sau sẽ ra đề khác với bảng đáp án cũ
+            var rng = new Random(VariantModes.SeedFor(paper.Id, FormattableString.Invariant($"{seed}:{code}")));
             list.Add(new Variant(code.ToString(System.Globalization.CultureInfo.InvariantCulture), Shuffle(paper, rng, shuffleQuestions, shuffleChoices)));
         }
         return list;
