@@ -67,7 +67,8 @@ public partial class QuizMonitorWindow : FluentWindow
         var now = DateTimeOffset.UtcNow;
 
         // ── Thẻ từng máy ──
-        var machines = record.Machines.Concat(record.Results.Keys).Distinct(StringComparer.OrdinalIgnoreCase)
+        // máy HS đã bỏ để sang máy khác thì không theo dõi nữa
+        var machines = record.Machines.Concat(record.Results.Keys).Where(m => !record.Transferred.ContainsKey(m)).Distinct(StringComparer.OrdinalIgnoreCase)
             .Order(StringComparer.OrdinalIgnoreCase).ToList();
         bool regroup = false;
         foreach (var m in machines)
@@ -79,7 +80,7 @@ public partial class QuizMonitorWindow : FluentWindow
                 _cards.Add(card);
                 regroup = true;
             }
-            var row = card.Row;
+            var row = card.Row = _host.RowFor(m);
             bool online = row?.Online == true;
             record.Results.TryGetValue(m, out var r);
             var old = (card.State, card.HandRaised, card.Violations);
@@ -89,7 +90,7 @@ public partial class QuizMonitorWindow : FluentWindow
                 card.ViolationText = string.Join("\n", record.Events
                     .Where(e => string.Equals(e.Machine, m, StringComparison.OrdinalIgnoreCase) && ExamEventKinds.IsViolation(e.Kind))
                     .TakeLast(8).Select(e => $"{e.At.ToLocalTime():HH:mm:ss}  {e.Text}"));
-            card.Student = r is { StudentName.Length: > 0 } ? r.StudentName : row?.StudentName ?? (row?.UserName is { Length: > 0 } u ? u : "—");
+            card.Student = record.Joined.GetValueOrDefault(m) ?? (r is { StudentName.Length: > 0 } ? r.StudentName : null) ?? row?.StudentName ?? (row?.UserName is { Length: > 0 } u ? u : "—");
             int answered = r?.AnsweredCount ?? 0;
             card.Progress = total == 0 ? 0 : (double)answered / total;
             card.AnsweredText = poll ? (answered > 0 ? "đã chọn" : "") : $"{answered}/{total} câu";
@@ -224,8 +225,8 @@ public partial class QuizMonitorWindow : FluentWindow
             return;
         }
         var duration = TimeSpan.FromMinutes(record.Args.DurationMinutes + record.ExtraMinutes);
-        var deadline = record.StartedAt + duration;
-        var used = (record.StoppedAt ?? now) - record.StartedAt;
+        var deadline = record.DeadlineAt(now); // lùi theo thời gian tạm dừng, như đồng hồ trên máy HS
+        var used = record.WorkTime(record.StoppedAt ?? now);
         var left = record.StoppedAt is null ? deadline - now : TimeSpan.Zero;
         if (left < TimeSpan.Zero) left = TimeSpan.Zero;
         ClockLabel.Text = record.StoppedAt is { } st ? $"ĐÃ THU LÚC {st.ToLocalTime():HH:mm}" : $"CÒN LẠI · HẾT GIỜ {deadline.ToLocalTime():HH:mm}";
@@ -324,7 +325,11 @@ public partial class QuizMonitorWindow : FluentWindow
             FileName = AssignmentLimits.SafeFolderName(record.Args.Title, "ket-qua") + $" {record.StartedAt.ToLocalTime():yyyyMMdd-HHmm}.csv",
         };
         if (dialog.ShowDialog(this) != true) return;
-        File.WriteAllText(dialog.FileName, QuizBook.ToCsv(record), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+        try { File.WriteAllText(dialog.FileName, QuizBook.ToCsv(record), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            QLPM.Ui.FluentMessageBox.Show(this, "Không ghi được file (đang mở trong Excel?): " + ex.Message, "Xuất kết quả", System.Windows.MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     private void Pin_Click(object sender, RoutedEventArgs e)

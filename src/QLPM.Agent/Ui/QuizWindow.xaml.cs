@@ -466,11 +466,12 @@ internal partial class QuizWindow : Wpf.Ui.Controls.FluentWindow
         if (outcome.Session != _session) return;
         Dispatcher.BeginInvoke(async () =>
         {
+            if (_done) return; // bài đang chờ gửi nay đã tới máy GV: cửa sổ đã báo và đang đóng
             _done = true;
             _tick.Stop();
             string text = outcome.Error == "queued"
                 ? "Đã nộp. Bài sẽ được gửi tới giáo viên khi có kết nối lại."
-                : !outcome.Ok ? "Nộp không thành công: " + outcome.Error
+                : !outcome.Ok ? QuizErrors.SubmitText(outcome.Error)
                 : IsPoll ? "Đã gửi bình chọn. Cảm ơn!"
                 : outcome.Score is { } s ? $"Đã nộp bài. Điểm: {s:0.##}/{outcome.MaxScore:0.##}" : "Đã nộp bài.";
             await AskAsync(Title, text, null);

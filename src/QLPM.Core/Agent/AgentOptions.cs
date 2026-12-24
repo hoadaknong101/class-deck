@@ -18,6 +18,8 @@ public sealed class AgentOptions
     public string HelperPipeName { get; init; } = QlpmPaths.HelperPipeName;
     public TimeSpan DiscoveryTimeout { get; init; } = TimeSpan.FromSeconds(3);
     public TimeSpan MaxBackoff { get; init; } = TimeSpan.FromSeconds(30);
+    /// <summary>Chờ máy GV trả lời bài thi đã nộp bao lâu thì coi là thất lạc và gửi lại.</summary>
+    public TimeSpan QuizAckTimeout { get; init; } = TimeSpan.FromSeconds(30);
     /// <summary>Chỉ dùng cho test: đích gửi gói dò thay cho broadcast.</summary>
     public IEnumerable<IPEndPoint>? DiscoveryTargets { get; init; }
     public IPAddress? DiscoveryBindAddress { get; init; }

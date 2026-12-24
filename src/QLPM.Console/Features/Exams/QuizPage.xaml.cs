@@ -187,7 +187,7 @@ public partial class QuizPage : HostedPage
                                                     (total > 0 ? $"/{total}" : "") + " HS đã thi");
                 RunBox.Items.Add(item);
                 // gợi ý tiếp tục: kỳ thi gần nhất trong 30 ngày còn HS chưa thi
-                bool remaining = Class is null || Class.Students.Any(s => !done.Contains(QuizNames.Key(s.FullName)));
+                bool remaining = Class is null || QuizNames.Roster(Class.Students.Select(s => s.FullName)).Any(n => !done.Contains(QuizNames.Key(n)));
                 if (best is null && remaining && run[^1].StartedAt > DateTimeOffset.UtcNow.AddDays(-30)) best = item;
             }
         _filling = false;
@@ -200,8 +200,7 @@ public partial class QuizPage : HostedPage
     {
         if (Class is not { } cls) return [];
         var done = RunId is { } run && AllowRetakeCheck.IsChecked != true ? _book.DoneNames(run) : [];
-        return cls.Students.Select(s => QuizNames.Clean(s.FullName)).Where(n => n.Length > 0 && !done.Contains(QuizNames.Key(n)))
-            .Distinct(StringComparer.CurrentCultureIgnoreCase).ToList();
+        return QuizNames.Roster(cls.Students.Select(s => s.FullName)).Where(n => !done.Contains(QuizNames.Key(n))).ToList();
     }
 
     private int NextSession => RunId is { } run ? _book.SessionsOf(run).Select(r => r.Session).DefaultIfEmpty(0).Max() + 1 : 1;
@@ -424,7 +423,7 @@ public partial class QuizPage : HostedPage
     private async void Stop_Click(object sender, RoutedEventArgs e)
     {
         if (Current is not { InLobby: false, StoppedAt: null } record) return;
-        int working = record.Machines.Count(m => !(record.Results.TryGetValue(m, out var r) && r.Final));
+        int working = record.Machines.Count(record.IsWorking);
         string text = working > 0 ? $"Kết thúc ca {record.Session} và thu bài? {working} học sinh chưa nộp sẽ nộp ngay phần đã làm." : $"Kết thúc ca {record.Session}?";
         if (FluentMessageBox.Show(OwnerWindow!, text, "Kết thúc & thu bài", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         StopButton.IsEnabled = false;
@@ -644,7 +643,7 @@ public partial class QuizPage : HostedPage
         double max = record.Key.Sum(k => k.Question.Points);
         var finals = record.Results.Values.Where(r => r.Final && r.Score is not null).ToList();
         int offline = record.LobbyMachines.Union(record.Machines, StringComparer.OrdinalIgnoreCase)
-            .Count(m => _host.RowFor(m)?.Online != true && !(record.Results.TryGetValue(m, out var r) && r.Final));
+            .Count(m => _host.RowFor(m)?.Online != true && !record.Submitted(m) && !record.Transferred.ContainsKey(m));
         _statValues[0].Text = $"{record.Machines.Count} / {record.Joined.Count}";
         _statValues[1].Text = $"{finals.Count}" + (record.Machines.Count > 0 ? $" / {record.Machines.Count}" : "");
         _statValues[2].Text = finals.Count == 0 ? "—" : $"{finals.Average(r => r.Score!.Value):0.##}";
@@ -801,7 +800,7 @@ public partial class QuizPage : HostedPage
         if (sessions.Count == 0) return [];
         var cls = _host.Classes().FirstOrDefault(c => c.Id == sessions[0].ClassId);
         var now = DateTimeOffset.UtcNow;
-        return _book.RunResults(runId, cls?.Students.Select(s => s.FullName).ToList()).Select(e =>
+        return _book.RunResults(runId, cls is null ? null : QuizNames.Roster(cls.Students.Select(s => s.FullName))).Select(e =>
         {
             if (e.Record is not { } rec) return new ExamRow { Key = "#" + e.StudentName, Index = e.Index, Name = e.StudentName, Kind = RowKind.NotYet, Status = "Chưa thi" };
             var (kind, status) = e.Result is { Final: true } ? (RowKind.Submitted, "Đã nộp")
@@ -921,7 +920,7 @@ public partial class QuizPage : HostedPage
         _eventsSeen[record.Args.Id] = events.Count;
         foreach (var m in record.LobbyMachines.Union(record.Machines, StringComparer.OrdinalIgnoreCase))
         {
-            if (record.Results.TryGetValue(m, out var r) && r.Final) continue;
+            if (record.Submitted(m) || record.Transferred.ContainsKey(m)) continue;
             bool online = _host.RowFor(m)?.Online == true;
             if (!online && _offline.Add(m)) Log($"⚠ {m} ({record.Joined.GetValueOrDefault(m) ?? "chưa chọn tên"}): mất kết nối");
             else if (online && _offline.Remove(m)) Log($"{m}: kết nối lại");
@@ -967,7 +966,7 @@ public partial class QuizPage : HostedPage
         };
         if (dialog.ShowDialog(OwnerWindow) != true) return;
         var cls = _host.Classes().FirstOrDefault(x => x.Id == first.ClassId);
-        try { QLPM.Reports.QuizExcel.ExportRun(dialog.FileName, sessions, _book.RunResults(runId, cls?.Students.Select(s => s.FullName).ToList())); }
+        try { QLPM.Reports.QuizExcel.ExportRun(dialog.FileName, sessions, _book.RunResults(runId, cls is null ? null : QuizNames.Roster(cls.Students.Select(s => s.FullName)))); }
         catch (IOException ex) { FluentMessageBox.Show(OwnerWindow!, "Không ghi được file (đang mở trong Excel?): " + ex.Message, "Xuất bảng điểm", MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
 
@@ -1110,7 +1109,7 @@ public partial class QuizPage : HostedPage
             ProgressExportButton.IsEnabled = false;
             return;
         }
-        var m = _progress = QuizProgress.Build(_book, cls.Id, cls.Students.Select(s => s.FullName).ToList());
+        var m = _progress = QuizProgress.Build(_book, cls.Id, QuizNames.Roster(cls.Students.Select(s => s.FullName)));
         ProgressExportButton.IsEnabled = m.Columns.Count > 0;
         int up = m.Rows.Count(r => r.Trend >= 0.5), down = m.Rows.Count(r => r.Trend <= -0.5);
         ProgressInfo.Text = m.Columns.Count == 0 ? "Lớp chưa có kỳ thi nào được lưu vào hồ sơ tiến bộ."

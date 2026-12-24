@@ -13,6 +13,12 @@ public partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        // Lỗi ở một nút bấm hay một lần vẽ không được làm tắt Console giữa giờ học: ghi nhật ký, báo giáo viên, chạy tiếp
+        DispatcherUnhandledException += (_, args) =>
+        {
+            args.Handled = true;
+            (MainWindow as MainWindow)?.ReportUnexpected(args.Exception);
+        };
         // Xuất Word: công thức $…$ vẽ thành ảnh (WpfMath)
         QLPM.Reports.ExamWord.MathRenderer = latex => QLPM.Maths.MathText.Png(latex);
         FixedSizeWindows.Register();
