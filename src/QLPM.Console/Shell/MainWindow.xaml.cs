@@ -64,6 +64,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     private readonly QLPM.Core.Classroom.AssignmentBook _assignments;
     private readonly AssignmentDispatcher _assignmentSender;
     private readonly ReturnDispatcher _assignmentReturns;
+    private readonly QLPM.Core.Classroom.AssignmentDraftStore _assignmentDrafts;
+    private readonly QLPM.Core.Classroom.AssignmentTemplateLibrary _assignmentTemplates = new(QlpmPaths.TemplatesDir);
     /// <summary>Báo hết giờ nộp bài, chạy dù đang mở trang nào.</summary>
     private readonly DispatcherTimer _dueTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     private readonly QLPM.Core.Classroom.QuizBook _quizzes;
@@ -147,6 +149,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
             Dispatcher.BeginInvoke(() => _logger.LogWarning("Không đọc được {Count} file bài đã giao, danh sách Giao bài thiếu các bài này: {Files}",
                 _assignments.BrokenFiles.Count, string.Join(", ", _assignments.BrokenFiles)));
         _assignmentSender = new AssignmentDispatcher(_assignments, () => _server, _audit, _logger);
+        _assignmentDrafts = new QLPM.Core.Classroom.AssignmentDraftStore(Path.Combine(QlpmPaths.UserDataDir, "assignments", "drafts"));
+        if (_assignmentDrafts.BrokenFiles.Count > 0) _logger.LogWarning("Không đọc được {Count} bản nháp giao bài: {Files}", _assignmentDrafts.BrokenFiles.Count, string.Join(", ", _assignmentDrafts.BrokenFiles));
         _assignmentReturns = new ReturnDispatcher(_assignments, () => _server, _audit, _logger);
         _assignmentSender.MachineReport += (machine, text) => Dispatcher.BeginInvoke(() =>
         {
@@ -1270,7 +1274,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     private void Give_Click(object sender, RoutedEventArgs e)
     {
         if (SelectPage("give")) return;
-        OpenPage("give", "Giao bài", Wpf.Ui.Controls.SymbolRegular.BookOpen24, new AssignmentsPage(_assignments, _assignmentSender, _assignmentReturns, this, _logger));
+        OpenPage("give", "Giao bài", Wpf.Ui.Controls.SymbolRegular.BookOpen24, new AssignmentsPage(_assignments, _assignmentSender, _assignmentReturns, _assignmentDrafts, _assignmentTemplates, this, _logger));
     }
 
     public string? CurrentRoomId => _server is null ? null : _settings.RoomId;

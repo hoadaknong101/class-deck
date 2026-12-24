@@ -44,6 +44,15 @@ public sealed class AssignmentItem(string id) : LiveItem
         Set(ref _data, new Data(record.Args.Title, info, progress, state, tone));
     }
 
+    public const string NoTitle = "(chưa đặt tên)";
+
+    /// <summary>Bản nháp đứng chung danh sách với bài đã giao khi lọc "Bản nháp".</summary>
+    public bool IsDraft { get; init; }
+
+    public void Update(AssignmentDraft draft) => Set(ref _data, new Data(draft.Title.Length > 0 ? draft.Title : NoTitle,
+        string.Join(" · ", new[] { draft.ClassName, $"Lưu lúc {draft.SavedAt.ToLocalTime():HH:mm dd/MM}" }.Where(t => !string.IsNullOrEmpty(t))),
+        draft.Files.Count == 0 ? "không có file kèm" : $"{draft.Files.Count} file kèm", "Bản nháp", StatusTone.Neutral));
+
     /// <summary>"08:45", khác ngày thì "08:45 23/12".</summary>
     public static string When(DateTimeOffset time, DateTimeOffset now)
     {

@@ -25,6 +25,24 @@ public partial class DueEditor : UserControl
         TimeInput.Text = d.ToLocalTime().ToString("HH:mm");
     }
 
+    public string Kind => NoneOption.IsChecked == true ? DueKinds.None : AfterOption.IsChecked == true ? DueKinds.After : DueKinds.At;
+
+    /// <summary>Số phút đang gõ, null khi chưa hợp lệ.</summary>
+    public int? Minutes => AssignmentDue.After(MinutesInput.Text, DateTimeOffset.Now).Error is null ? int.Parse(MinutesInput.Text.Trim()) : null;
+
+    /// <summary>Điền lại từ bản nháp hoặc bài mẫu. False: giờ hết hạn đã qua, ô giờ để trống.</summary>
+    public bool Load(string kind, int? minutes, DateTimeOffset? at)
+    {
+        if (minutes is { } m) MinutesInput.Text = m.ToString();
+        if (kind == DueKinds.After) AfterOption.IsChecked = true;
+        if (kind != DueKinds.At) return true;
+        AtOption.IsChecked = true;
+        if (at is null) return true;
+        if (at <= DateTimeOffset.Now) return false;
+        TimeInput.Text = at.Value.ToLocalTime().ToString("HH:mm");
+        return true;
+    }
+
     /// <summary>Tính hạn từ lúc gọi. Lỗi trả bằng chữ để hiện dưới ô.</summary>
     public (DateTimeOffset? Due, string? Error) Read()
     {

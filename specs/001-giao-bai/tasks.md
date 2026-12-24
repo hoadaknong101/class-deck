@@ -180,13 +180,13 @@ Trước khi bắt đầu: hỏi 2 đến 3 GV đã dùng đợt A xem họ ch�
 
 # Đợt E. Bản nháp và kho bài mẫu (chỉ cập nhật Console)
 
-- [ ] **T080** **Test** rồi code `AssignmentDrafts.cs`. (FR-120, FR-121, FR-123)
+- [x] **T080** **Test** rồi code `AssignmentDrafts.cs`. (FR-120, FR-121, FR-123)
   - Ca test: lưu và đọc lại; file nháp hỏng không làm hỏng danh sách; bản thứ 101 bị từ chối; giá trị chưa hợp lệ vẫn lưu được; đang ghi mà tắt ngang thì bản trước còn.
 - [ ] **T081** Nối vào `AssignmentComposer`: chờ 1 giây sau thay đổi cuối rồi lưu, và lưu ngay khi rời trang hoặc đóng Console. (FR-120, FR-122, FR-123, SC-011)
   - Đang gõ liên tục thì vẫn lưu mỗi 3 giây.
 - [ ] **T082** Danh sách: bộ lọc Bản nháp, mở, xóa. Giao xong xóa nháp. Hộp Hủy mới. (FR-121, FR-124, FR-125)
   - Xong khi: lỗi đầy đĩa lúc tạo bài thì bản nháp còn. Hộp Hủy cần ba nút, dùng `FluentMessageBox.Choose` của T017.
-- [ ] **T083** **Test** rồi code `AssignmentTemplates.cs`. (FR-130, FR-131, FR-134 đến FR-136)
+- [x] **T083** **Test** rồi code `AssignmentTemplates.cs`. (FR-130, FR-131, FR-134 đến FR-136)
   - Ca test: tạo từ bài đã giao có bài nộp và điểm, JSON mẫu không chứa tên máy, lớp, HS; trùng tên; thay bản cũ; xóa rồi lấy lại; thiếu file; sai SHA-256; lỗi chép giữa chừng không để lại thư mục dở; tên bài có ký tự cấm của Windows.
 - [ ] **T084** `TemplatesPanel`: danh sách, tìm, lọc, sửa, xóa, mục đã xóa. (FR-132, FR-134, FR-136)
 - [ ] **T085** Cất thành bài mẫu từ form và từ chi tiết bài. Dùng bài mẫu mở form. (FR-130, FR-133, FR-135)

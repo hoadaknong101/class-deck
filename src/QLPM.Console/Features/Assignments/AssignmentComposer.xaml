@@ -13,8 +13,10 @@
                 <ui:Button x:Name="GiveButton" Style="{StaticResource PrimaryButton}" Icon="{ui:SymbolIcon Send24}" Content="Giao bài" MinWidth="150" Click="Give_Click"
                            ToolTipService.ShowOnDisabled="True" Margin="0,0,0,6"/>
                 <Button x:Name="CancelButton" Content="Hủy" Style="{StaticResource DialogButton}" Click="Cancel_Click" Margin="8,0,8,6"/>
+                <ui:Button x:Name="TemplateButton" Content="Cất thành bài mẫu…" Click="SaveTemplate_Click" Margin="0,0,8,6" ToolTip="Giữ tên, hướng dẫn, file kèm trong kho để dùng lại cho lớp khác"/>
                 <TextBlock x:Name="BlockedText" Style="{StaticResource HintText}" VerticalAlignment="Center" Margin="4,0,0,6"/>
             </WrapPanel>
+            <TextBlock x:Name="DraftText" Style="{StaticResource HintText}" AutomationProperties.LiveSetting="Off"/>
         </StackPanel>
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel x:Name="Fields" MaxWidth="760" HorizontalAlignment="Stretch" Margin="0,0,18,0">
@@ -57,6 +59,7 @@
                         </ListBox.ItemTemplate>
                     </ListBox>
                 </Border>
+                <StackPanel x:Name="MissingRows"/>
                 <WrapPanel>
                     <ui:Button x:Name="AddFilesButton" Icon="{ui:SymbolIcon Attach24}" Content="Thêm file…" Click="AddFiles_Click" Margin="0,0,8,6"/>
                     <ui:Button x:Name="RemoveFilesButton" Icon="{ui:SymbolIcon Dismiss24}" Content="Bỏ file đã chọn" Click="RemoveFiles_Click" Margin="0,0,8,6" IsEnabled="False"/>

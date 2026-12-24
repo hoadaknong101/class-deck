@@ -220,13 +220,17 @@ public sealed class FluentMessageBox : Wpf.Ui.Controls.FluentWindow
         return box.Run() == MessageBoxResult.OK;
     }
 
-    /// <summary>Hỏi với hai lựa chọn có tên riêng và Hủy. True: lựa chọn đầu, false: lựa chọn sau, null: Hủy.</summary>
-    public static bool? Choose(Window? owner, string caption, string text, string firstText, string secondText, IReadOnlyList<string>? details = null)
+    /// <summary>
+    /// Hỏi với hai lựa chọn có tên riêng và Hủy. True: lựa chọn đầu, false: lựa chọn sau, null: Hủy. Enter là Hủy,
+    /// trừ khi <paramref name="enterFirst"/> (lựa chọn đầu không mất gì và không gửi đi đâu).
+    /// </summary>
+    public static bool? Choose(Window? owner, string caption, string text, string firstText, string secondText, IReadOnlyList<string>? details = null,
+        string cancelText = "Hủy", bool enterFirst = false)
     {
         var box = new FluentMessageBox(owner, caption, text, MessageBoxImage.Question, details, MessageBoxResult.Cancel);
-        box.AddButton(firstText, MessageBoxResult.Yes, Kind.Primary, false, false);
+        box.AddButton(firstText, MessageBoxResult.Yes, Kind.Primary, enterFirst, false);
         box.AddButton(secondText, MessageBoxResult.No, null, false, false);
-        box.AddButton("Hủy", MessageBoxResult.Cancel, null, true, true);
+        box.AddButton(cancelText, MessageBoxResult.Cancel, null, !enterFirst, true);
         return box.Run() switch { MessageBoxResult.Yes => true, MessageBoxResult.No => false, _ => null };
     }
 

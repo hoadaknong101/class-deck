@@ -61,6 +61,8 @@
                 <StackPanel DockPanel.Dock="Top">
                     <ui:Button x:Name="ComposeButton" Style="{StaticResource SuccessButton}" Icon="{ui:SymbolIcon Add24}" Content="Soạn bài mới" Click="Compose_Click"
                                HorizontalAlignment="Stretch" Margin="0,0,0,8" ToolTip="Soạn bài và giao cho máy học sinh (Ctrl+N)"/>
+                    <ui:Button x:Name="TemplatesButton" Icon="{ui:SymbolIcon Library24}" Content="Bài mẫu" Click="Templates_Click" HorizontalAlignment="Stretch" Margin="0,0,0,8"
+                               ToolTip="Kho bài mẫu: soạn một lần, dùng lại cho nhiều lớp"/>
                     <ui:TextBox x:Name="SearchInput" PlaceholderText="Tìm tên bài, lớp" Icon="{ui:SymbolIcon Search24}" TextChanged="Filter_Changed" Margin="0,0,0,8"
                                 AutomationProperties.Name="Tìm tên bài, lớp"/>
                     <!-- Trang hẹp thì hai ô lọc xếp dọc để không cắt chữ -->
@@ -69,16 +71,25 @@
                             <ComboBoxItem Content="Tất cả"/>
                             <ComboBoxItem Content="Đang nhận bài"/>
                             <ComboBoxItem Content="Đã đóng"/>
+                            <ComboBoxItem x:Name="DraftFilter" Content="Bản nháp" Visibility="Collapsed"/>
                         </ComboBox>
                         <ComboBox x:Name="RoomFilter" SelectedIndex="0" Margin="4,0,4,8" SelectionChanged="Filter_Changed" AutomationProperties.Name="Lọc theo phòng">
                             <ComboBoxItem Content="Phòng này"/>
                             <ComboBoxItem Content="Mọi phòng"/>
                         </ComboBox>
                     </UniformGrid>
+                    <ui:Button x:Name="DraftsButton" Icon="{ui:SymbolIcon Drafts24}" Click="Drafts_Click" HorizontalAlignment="Stretch" Margin="0,0,0,8" Visibility="Collapsed"
+                               ToolTip="Mở danh sách bài đang soạn dở"/>
                 </StackPanel>
                 <Grid>
                     <ListBox x:Name="AssignmentList" SelectionChanged="AssignmentList_SelectionChanged" BorderThickness="0" IsSynchronizedWithCurrentItem="False"
-                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Danh sách bài đã giao">
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Danh sách bài" ContextMenuOpening="AssignmentList_ContextMenuOpening"
+                             KeyDown="AssignmentList_KeyDown">
+                        <ListBox.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Xóa bản nháp…" Click="DeleteDraft_Click"/>
+                            </ContextMenu>
+                        </ListBox.ContextMenu>
                         <ListBox.ItemContainerStyle>
                             <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
                                 <Setter Property="Margin" Value="0,0,14,4"/>
@@ -115,6 +126,9 @@
 
                 <!-- ═════ Form soạn bài ═════ -->
                 <ContentControl x:Name="ComposerHost" Visibility="Collapsed" Focusable="False"/>
+
+                <!-- ═════ Kho bài mẫu ═════ -->
+                <ContentControl x:Name="TemplatesHost" Visibility="Collapsed" Focusable="False"/>
 
                 <!-- ═════ Chi tiết bài ═════ -->
                 <DockPanel x:Name="DetailPanel" Visibility="Collapsed">
@@ -161,12 +175,13 @@
                             <ui:Button Style="{StaticResource ActionButton}" Content="Mở thư mục" Click="OpenFolder_Click"
                                        ToolTip="Thư mục chứa bài nộp của cả bài"/>
                             <ui:Button x:Name="MoreButton" Style="{StaticResource ActionButton}" Icon="{ui:SymbolIcon ChevronDown24}" Content="Thêm" Click="More_Click"
-                                       ToolTip="Đặt lại hạn nộp, nhân bản, xuất bảng điểm, xem hướng dẫn, xóa bài">
+                                       ToolTip="Đặt lại hạn nộp, nhân bản, xuất bảng điểm, cất thành bài mẫu, xem hướng dẫn, xóa bài">
                                 <ui:Button.ContextMenu>
                                     <ContextMenu Opened="More_Opened">
                                         <MenuItem x:Name="DueItem" Header="Đặt lại hạn nộp…" Click="Due_Click" ToolTipService.ShowOnDisabled="True"/>
                                         <MenuItem Header="Nhân bản…" Click="Duplicate_Click"/>
                                         <MenuItem Header="Xuất bảng điểm…" Click="ExportGrades_Click"/>
+                                        <MenuItem Header="Cất thành bài mẫu…" Click="SaveTemplate_Click"/>
                                         <MenuItem Header="Xem hướng dẫn và file kèm" Click="ShowInstructions_Click"/>
                                         <Separator/>
                                         <MenuItem Header="Xóa bài…" Click="Delete_Click"/>

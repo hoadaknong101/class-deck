@@ -225,8 +225,10 @@ Lỗi chọn tên: `taken`: `Tên này đang được xem ở máy khác. Nếu 
 
 | Chỗ | Chữ |
 | --- | --- |
+| Dưới ô lọc danh sách | nút `<n> bản nháp chưa giao`, không tính bản đang mở, ẩn khi không có. Bấm thì lọc Bản nháp. Có nút này để GV thấy ngay bài soạn dở sau khi Console bị tắt |
+| Mở form khác khi đang soạn dở (nhân bản, bản nháp khác, bài mẫu) | không hỏi, form cũ được lưu thành bản nháp. Không lưu được thì ở lại form cũ |
 | Dưới form | `Đã lưu nháp HH:mm:ss`, lỗi thì `Chưa lưu được bản nháp: <lý do>.` |
-| Hủy form | `Giữ bản nháp "<tên>" để soạn tiếp sau?`, nút `Giữ bản nháp`, `Bỏ bản nháp`, `Soạn tiếp` |
+| Hủy form | chưa đổi gì so với lúc mở thì đóng luôn. Đã đổi thì hỏi `Giữ bản nháp "<tên>" để soạn tiếp sau?`, nút `Giữ bản nháp`, `Bỏ bản nháp`, `Soạn tiếp` |
 | Xóa nháp | `Xóa bản nháp "<tên>"?`, nút `Xóa` (đỏ), `Hủy` |
 | File không còn | `Không tìm thấy "<đường dẫn>". Cắm lại USB hoặc bỏ file này.`, nút `Tìm lại` cạnh file |
 | Hạn đã qua | `Giờ hết hạn trong bản nháp đã qua, hãy chọn lại.` |

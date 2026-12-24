@@ -242,7 +242,9 @@ Cờ `có bài mới sau khi chấm` hiện thêm khi lần nộp mới nhất c
 
 ```csharp
 public sealed record AssignmentDraft(string Id, DateTimeOffset SavedAt, string Title, string? ClassName, string? ClassId, string Instructions,
-    List<string> FilePaths, string DueKind, int? DueMinutes, DateTimeOffset? DueAt, bool CloseAtDue, int MaxSubmitMB, string? FromTemplate);
+    List<DraftFile> Files, string DueKind, int? DueMinutes, DateTimeOffset? DueAt, bool CloseAtDue, int MaxSubmitMB, string? FromTemplate);
+
+public sealed record DraftFile(string Path, string Name); // tên gửi cho HS có thể khác tên trên đĩa khi nhân bản
 
 public sealed record AssignmentTemplate(string Id, string Title, string Instructions, List<AssignmentFile> Files, int MaxSubmitMB,
     int? DueMinutes, string? Grade, string? Subject, DateTimeOffset UpdatedAt, int Version = 1);
@@ -253,5 +255,7 @@ public sealed record AssignmentTemplate(string Id, string Title, string Instruct
 - `AssignmentDraftStore`: `All`, `Save`, `Delete`. Ghi qua file `.tmp`. File hỏng thì bỏ qua và ghi cảnh báo.
 - Nhân bản hoặc dùng bài mẫu: đường dẫn file trong bản nháp trỏ vào kho của bài gốc hoặc bài mẫu. Bài gốc bị xóa thì xử lý như file không còn (FR-123).
 - `AssignmentTemplateLibrary`: `All`, `Save`, `SaveFrom(record)`, `Update`, `Delete`, `Restore`. Ghi vào thư mục tạm cạnh đó rồi đổi tên, lỗi thì xóa thư mục tạm.
-- Bài mẫu thiếu file hoặc sai SHA-256 vẫn hiện, có cờ `Broken`, không dùng được cho tới khi sửa.
+- Bài mẫu thiếu file, sai cỡ hoặc sai SHA-256 vẫn hiện, có `Problem` ghi lý do, không dùng được cho tới khi sửa. Mở kho chỉ kiểm file còn và đúng cỡ; SHA-256 kiểm lúc bấm Dùng, vì kho có thể tới hàng trăm GB.
+- `bai-mau.json` không đọc được thì mục đó mang tên thư mục, chỉ xóa được.
+- Sửa bài mẫu giữ nguyên id và không để bản cũ vào "Đã xóa". Chỉ thay bản trùng tên mới làm vậy.
 - Tạo mẫu từ bài đã giao: `DueMinutes` là số phút từ `GivenAt` tới hạn, làm tròn, chỉ lấy khi từ 1 đến 1440.

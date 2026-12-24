@@ -48,6 +48,8 @@ public partial class AssignmentsPage : HostedPage
     private readonly AssignmentBook _book;
     private readonly AssignmentDispatcher _dispatcher;
     private readonly ReturnDispatcher _returns;
+    private readonly AssignmentDraftStore _drafts;
+    private readonly AssignmentTemplateLibrary _templates;
     private readonly IHost _host;
     private readonly ILogger _log;
     private readonly ObservableCollection<AssignmentItem> _items = [];
@@ -63,10 +65,10 @@ public partial class AssignmentsPage : HostedPage
     private AssignmentGroups _group;
     private int _queued;
 
-    public AssignmentsPage(AssignmentBook book, AssignmentDispatcher dispatcher, ReturnDispatcher returns, IHost host, ILogger log)
+    public AssignmentsPage(AssignmentBook book, AssignmentDispatcher dispatcher, ReturnDispatcher returns, AssignmentDraftStore drafts, AssignmentTemplateLibrary templates, IHost host, ILogger log)
     {
         InitializeComponent();
-        (_book, _dispatcher, _returns, _host, _log) = (book, dispatcher, returns, host, log);
+        (_book, _dispatcher, _returns, _drafts, _templates, _host, _log) = (book, dispatcher, returns, drafts, templates, host, log);
         _grading = new GradePanel(book, dispatcher);
         _grading.Navigate += GoToRow;
         _grading.CloseRequested += () => ShowGrading(false);
@@ -87,9 +89,9 @@ public partial class AssignmentsPage : HostedPage
         returns.SessionChanged += QueueRefresh;
         host.MachinesChanged += QueueRefresh;
         _timer.Tick += (_, _) => { if (IsVisible) RefreshAll(); };
-        IsVisibleChanged += (_, _) => { if (IsVisible) RefreshAll(); else _grading.Save(); };
+        IsVisibleChanged += (_, _) => { if (IsVisible) RefreshAll(); else SaveAll(); };
         RoutedEventHandler? first = null;
-        first = (_, _) => { Loaded -= first; if (OwnerWindow is { } window) window.Closing += (_, _) => _grading.Save(); }; // tắt Console khi đang gõ điểm
+        first = (_, _) => { Loaded -= first; if (OwnerWindow is { } window) window.Closing += (_, _) => SaveAll(); }; // tắt Console khi đang gõ điểm hoặc soạn bài
         Loaded += first;
         _timer.Start();
         Closed += (_, _) =>
@@ -99,7 +101,8 @@ public partial class AssignmentsPage : HostedPage
             book.SubmissionAdded -= Book_SubmissionAdded;
             dispatcher.Changed -= Book_Changed;
             returns.SessionChanged -= QueueRefresh;
-            _grading.Save();
+            SaveAll();
+            _composer?.Detach();
             host.MachinesChanged -= QueueRefresh;
         };
     }
@@ -156,6 +159,7 @@ public partial class AssignmentsPage : HostedPage
         _syncing = true;
         try
         {
+            if (ShowsDrafts) { RefreshDrafts(); return; }
             if (!records.Select(r => r.Args.Id).SequenceEqual(_items.Select(i => i.Id)))
             {
                 var old = _items.ToDictionary(i => i.Id);
@@ -166,21 +170,28 @@ public partial class AssignmentsPage : HostedPage
             // Đang soạn thì không tô bài nào, để bấm lại đúng bài đang xem vẫn mở được nó
             AssignmentList.SelectedItem = _composing ? null : _items.FirstOrDefault(i => i.Id == _currentId);
         }
-        finally { _syncing = false; }
+        finally { _syncing = false; ShowListState(); }
+    }
+
+    private void ShowListState()
+    {
+        UpdateDraftCount();
         bool filtered = SearchInput.Text.Trim().Length > 0 || StateFilter.SelectedIndex > 0 || RoomFilter.SelectedIndex == 0;
         NoMatchPanel.Visibility = _items.Count == 0 && filtered && _book.All.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         ComposeButton.Content = _composer is not null && !_composing ? "Tiếp tục soạn" : "Soạn bài mới";
         ComposeButton.IsEnabled = !_composing;
+        TemplatesButton.IsEnabled = _composing || !_browsing;
     }
 
     private AssignmentRecord? Current => _currentId is { } id ? _book.Get(id) : null;
 
     private void RefreshDetail()
     {
-        var record = _composing ? null : Current;
+        var record = _composing || _browsing ? null : Current;
+        TemplatesHost.Visibility = _browsing && !_composing ? Visibility.Visible : Visibility.Collapsed;
         ComposerHost.Visibility = _composing ? Visibility.Visible : Visibility.Collapsed;
         DetailPanel.Visibility = record is not null ? Visibility.Visible : Visibility.Collapsed;
-        EmptyText.Visibility = record is null && !_composing ? Visibility.Visible : Visibility.Collapsed;
+        EmptyText.Visibility = record is null && !_composing && !_browsing ? Visibility.Visible : Visibility.Collapsed;
         EmptyText.Text = _book.All.Count == 0 ? "Chưa giao bài nào. Bấm Soạn bài mới để bắt đầu." : "Chọn một bài ở danh sách bên trái.";
         if (record is null) return;
 
@@ -382,7 +393,9 @@ public partial class AssignmentsPage : HostedPage
     private void AssignmentList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         e.Handled = true;
-        if (!_syncing && AssignmentList.SelectedItem is AssignmentItem item) ShowAssignment(item.Id);
+        if (_syncing || AssignmentList.SelectedItem is not AssignmentItem item) return;
+        if (item.IsDraft) OpenDraft(item.Id);
+        else ShowAssignment(item.Id);
     }
 
     private void ShowAssignment(string? id)
@@ -402,7 +415,7 @@ public partial class AssignmentsPage : HostedPage
             _ready = true;
             if (byStudent != _byStudent) SetView(byStudent);
         }
-        _composing = false;
+        _composing = _browsing = false;
         RefreshAll();
     }
 
@@ -425,15 +438,17 @@ public partial class AssignmentsPage : HostedPage
 
     private void Compose_Click(object sender, RoutedEventArgs e)
     {
-        if (_composer is null) OpenComposer(null);
+        if (_composer is null) OpenComposer(new AssignmentComposer(_book, _drafts, _templates, _host));
         else { _composing = true; RefreshAll(); }
     }
 
-    private void OpenComposer(AssignmentRecord? source)
+    private void OpenComposer(AssignmentComposer composer)
     {
-        _composer = new AssignmentComposer(_book, _host, source);
+        _composer?.Detach();
+        _composer = composer;
         _composer.Submitted += Composer_Submitted;
-        _composer.Cancelled += () => { _composer = null; ComposerHost.Content = null; ShowAssignment(_currentId); };
+        _composer.Cancelled += () => { CloseComposer(); ShowAssignment(_currentId); };
+        _composer.DraftCreated += RefreshList;
         ComposerHost.Content = _composer;
         _composing = true;
         RefreshAll();
@@ -455,8 +470,10 @@ public partial class AssignmentsPage : HostedPage
             _composer?.ShowGeneralError("Không lưu được bài: " + ex.Message);
             return;
         }
-        _composer = null;
-        ComposerHost.Content = null;
+        if (_composer?.DraftId is { } draft) // bài đã nằm trong sổ, bản nháp không còn cần
+            try { _drafts.Delete(draft); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _log.LogWarning("Không xóa được bản nháp đã giao: {Error}", ex.Message); }
+        CloseComposer();
         if (SearchInput.Text.Length > 0 || StateFilter.SelectedIndex > 0) // bài vừa giao phải thấy được trong danh sách
         {
             _ready = false;
@@ -613,8 +630,12 @@ public partial class AssignmentsPage : HostedPage
     private void Duplicate_Click(object sender, RoutedEventArgs e)
     {
         if (Current is not { } record) return;
-        if (_composer?.IsDirty == true && !FluentMessageBox.Confirm(OwnerWindow, "Nhân bản", "Bỏ bài đang soạn?\n\nĐang có một bài soạn dở. Nhân bản sẽ thay bài đó.", "Bỏ", FluentMessageBox.Kind.Danger)) return;
-        OpenComposer(record);
+        if (!PutAside()) return;
+        var paths = _book.FilePaths(record);
+        var content = new AssignmentDraft(StreamIds.New(), DateTimeOffset.UtcNow, record.Args.Title, null, null, record.Args.Instructions ?? "",
+            paths?.Zip(record.Args.Files, (p, f) => new DraftFile(p, f.Name)).ToList() ?? [], DueKinds.None, null, null, false, record.Args.MaxSubmitMB);
+        OpenComposer(new AssignmentComposer(_book, _drafts, _templates, _host, content, "Nhân bản bài"));
+        if (paths is null) _composer!.ShowGeneralError("Không còn bản chép file kèm của bài này. Hãy thêm lại file.");
     }
 
     private void ShowInstructions_Click(object sender, RoutedEventArgs e)

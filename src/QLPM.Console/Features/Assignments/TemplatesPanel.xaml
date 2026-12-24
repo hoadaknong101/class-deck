@@ -1,0 +1,57 @@
+<UserControl x:Class="QLPM.Console.Features.Assignments.TemplatesPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <!-- Kho bài mẫu, mở ở phần bên phải của trang Giao bài -->
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Top">
+            <DockPanel Margin="0,0,0,8">
+                <ui:Button DockPanel.Dock="Right" Icon="{ui:SymbolIcon Dismiss24}" Click="Close_Click" ToolTip="Đóng kho bài mẫu" AutomationProperties.Name="Đóng kho bài mẫu"/>
+                <TextBlock x:Name="HeadingText" Text="Bài mẫu" Style="{StaticResource CardTitle}" Margin="0" VerticalAlignment="Center"/>
+            </DockPanel>
+            <WrapPanel>
+                <ui:TextBox x:Name="SearchInput" Width="240" PlaceholderText="Tìm tên bài mẫu" Icon="{ui:SymbolIcon Search24}" Margin="0,0,8,8" TextChanged="Filter_Changed" AutomationProperties.Name="Tìm tên bài mẫu"/>
+                <ComboBox x:Name="GradeFilter" Width="140" Margin="0,0,8,8" SelectionChanged="Filter_Changed" AutomationProperties.Name="Lọc theo khối"/>
+                <ComboBox x:Name="SubjectFilter" Width="180" Margin="0,0,8,8" SelectionChanged="Filter_Changed" AutomationProperties.Name="Lọc theo môn"/>
+            </WrapPanel>
+            <WrapPanel Margin="0,0,0,2">
+                <ui:Button x:Name="UseButton" Style="{StaticResource PrimaryButton}" Icon="{ui:SymbolIcon DocumentAdd24}" Content="Dùng bài mẫu" Click="Use_Click" Margin="0,0,8,6" ToolTipService.ShowOnDisabled="True"/>
+                <ui:Button x:Name="EditButton" Icon="{ui:SymbolIcon Edit24}" Content="Sửa…" Click="Edit_Click" Margin="0,0,8,6"/>
+                <ui:Button x:Name="DeleteButton" Style="{StaticResource DangerButton}" Icon="{ui:SymbolIcon Delete24}" Content="Xóa" Click="Delete_Click" Margin="0,0,8,6"/>
+                <ui:Button x:Name="RestoreButton" Style="{StaticResource PrimaryButton}" Icon="{ui:SymbolIcon ArrowReset24}" Content="Lấy lại" Click="Restore_Click" Margin="0,0,8,6" Visibility="Collapsed"/>
+                <ui:Button x:Name="DeletedButton" Content="Xem mục đã xóa" Click="Deleted_Click" Margin="0,0,8,6"/>
+            </WrapPanel>
+        </StackPanel>
+        <Grid>
+            <DataGrid x:Name="Table" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False" SelectionMode="Single" SelectionUnit="FullRow"
+                      SelectionChanged="Table_SelectionChanged" MouseDoubleClick="Table_MouseDoubleClick" PreviewKeyDown="Table_PreviewKeyDown" AutomationProperties.Name="Kho bài mẫu">
+                <DataGrid.Columns>
+                    <DataGridTemplateColumn Header="Tên" Width="*" MinWidth="200" SortMemberPath="Title">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="{Binding Problem}" ToolTip="{Binding Problem}" FontSize="13" Foreground="{DynamicResource TagErrorTextBrush}" TextTrimming="CharacterEllipsis">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Problem}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="Khối" Binding="{Binding Grade}" Width="70" MinWidth="60"/>
+                    <DataGridTextColumn Header="Môn" Binding="{Binding Subject}" Width="130" MinWidth="90"/>
+                    <DataGridTextColumn Header="File" Binding="{Binding FileCount}" Width="60" MinWidth="50"/>
+                    <DataGridTextColumn Header="Dung lượng" Binding="{Binding SizeText}" Width="110" MinWidth="90" SortMemberPath="Size"/>
+                    <DataGridTextColumn Header="Sửa lúc" Binding="{Binding UpdatedText}" Width="140" MinWidth="120" SortMemberPath="UpdatedAt"/>
+                </DataGrid.Columns>
+            </DataGrid>
+            <TextBlock x:Name="EmptyText" Style="{StaticResource HintText}" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="False"/>
+        </Grid>
+    </DockPanel>
+</UserControl>
