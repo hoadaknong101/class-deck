@@ -33,6 +33,8 @@ Làm theo thứ tự. Xong thì đổi `[ ]` thành `[x]` trong cùng commit.
   - Xong khi: không còn `MessageBoxButton.YesNo` trong `src/QLPM.Console`, trừ chỗ có ghi lý do.
 - [x] **T010** Thay emoji trên nút bằng `SymbolIcon`, sửa thứ tự nút ở Nhập đề, Sơ đồ phòng, Chọn máy chiếu, chỉ giữ một nút xanh dương mỗi hàng. (FR-041, FR-048)
 - [x] **T011** Sửa các chỗ ghi T011 trong bảng "Luật cố ý khác giao diện hiện tại" ở `research.md` và màu icon ngoài bảng. Rà mọi trang bằng `quickstart.md` mục 2, sửa chỗ lệch nhỏ, chỗ lớn ghi thành việc mới. (FR-021 đến FR-023, FR-030 đến FR-033, FR-040, FR-042, FR-043, FR-046, FR-047, FR-052, FR-060 đến FR-063)
+- [x] **T013** Đặt `MinHeight="0"` cho mọi cửa sổ cao theo nội dung, thêm test. (FR-034)
+  - Xong khi: test FR-034 xanh với nợ bằng 0, hộp ngắn trên Windows không còn khoảng trống dưới hàng nút.
 
 ## Đợt D. Câu chữ
 

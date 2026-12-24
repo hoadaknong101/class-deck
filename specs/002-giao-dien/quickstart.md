@@ -21,6 +21,7 @@ Mỗi dòng in ra là một chỗ nghi sai. Sửa, hoặc ghi lý do trong PR. L
 - [ ] Enter không kích hoạt việc xóa hay gửi tới máy học sinh (FR-042)
 - [ ] Trạng thái có chữ, bảng trống có câu hướng dẫn, nút bị khóa có lý do (FR-015, FR-046, FR-047)
 - [ ] Từ dùng đúng bảng ở `contracts/cau-chu.md` (FR-051)
+- [ ] Hộp thoại với nội dung ngắn nhất không thừa khoảng trống dưới hàng nút (FR-034)
 - [ ] Đi hết màn hình bằng Tab, Enter, Esc, luôn thấy đang ở đâu (FR-060 đến FR-063)
 
 ## 3. Chụp trên Windows

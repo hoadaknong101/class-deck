@@ -19,6 +19,7 @@ public sealed class FormDialog : Wpf.Ui.Controls.FluentWindow
         Owner = owner;
         Title = title;
         Width = width;
+        MinHeight = 0;
         SizeToContent = SizeToContent.Height;
         WindowStartupLocation = owner is null ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner;
         ResizeMode = ResizeMode.NoResize;

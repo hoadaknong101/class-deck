@@ -56,6 +56,8 @@ public class UiStyleTests
     [InlineData("FR-045", "a.cs", """FluentMessageBox.Show(this, "Xóa?", "QLPM", MessageBoxButton.YesNo);""")]
     [InlineData("FR-048", "a.xaml", """<Button Content="📂 Mở"/>""")]
     [InlineData("FR-063", "a.xaml", """<ui:TextBox x:Name="NameBox"/>""")]
+    [InlineData("FR-034", "a.xaml", """<ui:FluentWindow Width="520" SizeToContent="Height" ResizeMode="NoResize">""")]
+    [InlineData("FR-034", "a.cs", "SizeToContent = SizeToContent.Height;")]
     public void Rule_Catches_Violation(string rule, string file, string line) => Assert.Equal(1, Check(file, line, []).GetValueOrDefault(rule));
 
     [Theory]
@@ -65,6 +67,8 @@ public class UiStyleTests
     [InlineData("a.xaml", """<ComboBox x:Name="ClassBox" AutomationProperties.Name="Lớp"/>""")]
     [InlineData("a.xaml", """<TextBlock Text="✔ đã nộp" Foreground="{DynamicResource TagWarnTextBrush}"/>""")]
     [InlineData("a.cs", """FluentMessageBox.Show(this, "x"); x.Background = Brushes.Transparent; // Brushes.Red""")]
+    [InlineData("a.xaml", """<ui:FluentWindow Width="520" SizeToContent="Height" MinHeight="0">""")]
+    [InlineData("a.cs", "MinHeight = 0; SizeToContent = System.Windows.SizeToContent.Height;")]
     public void Rule_Allows_Correct_Code(string file, string line) => Assert.Empty(Check(file, line, []));
 
     [Fact]
@@ -145,6 +149,10 @@ public class UiStyleTests
         else Add("FR-044", Regex.Count(text, @"(?<!Fluent)\bMessageBox\.Show\("));
         // hộp hỏi: nút mang tên việc sẽ làm, không dùng cặp Có / Không
         if (!xaml && file != "src/Shared/FluentMessageBox.cs") Add("FR-045", Regex.Count(text, @"MessageBoxButton\.(?:YesNo|OKCancel)"));
+        // cửa sổ cao theo nội dung: WPF-UI đặt sẵn MinHeight 320, không gỡ thì thừa một khúc trống dưới hàng nút
+        Add("FR-034", xaml
+            ? Regex.Matches(text, "<[^>]+SizeToContent=\"(?:Height|WidthAndHeight)\"[^>]*>").Count(m => !m.Value.Contains("MinHeight=\"0\""))
+            : Math.Max(0, Regex.Count(text, @"\bSizeToContent\s*=(?!=)") - Regex.Count(text, @"\bMinHeight\s*=\s*0\b")));
         // ô nhập, bảng: trình đọc màn hình cần tên
         if (xaml && !home) Add("FR-063", Regex.Matches(text, @"<(?:ui:)?(?:TextBox|PasswordBox|ComboBox|DataGrid|DatePicker|ListBox)\s[^>]*>").Count(m => !m.Value.Contains("AutomationProperties.Name")));
         Add("FR-048", Regex.Count(text, $"(?:Content|Text|Header)\\s*=\\s*\\$?\"[^\"]*(?:{Glyphs})"));

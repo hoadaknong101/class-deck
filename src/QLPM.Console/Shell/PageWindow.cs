@@ -14,6 +14,7 @@ public sealed class PageWindow : FluentWindow
     {
         Title = title;
         Width = width;
+        MinHeight = 0;
         SizeToContent = SizeToContent.Height;
         MaxHeight = SystemParameters.WorkArea.Height - 40;
         ResizeMode = ResizeMode.NoResize;
