@@ -484,7 +484,7 @@
                                               MinRowHeight="32">
                                         <DataGrid.Columns>
                                             <DataGridTextColumn Header="Câu" Binding="{Binding Number}" Width="Auto" MinWidth="52"/>
-                                            <DataGridTemplateColumn Header="Nội dung" Width="*" MinWidth="320" SortMemberPath="Text">
+                                            <DataGridTemplateColumn Header="Nội dung" Width="*" MinWidth="220" SortMemberPath="Text">
                                                 <DataGridTemplateColumn.CellTemplate>
                                                     <DataTemplate>
                                                         <!-- xuống dòng: công thức dài không bị cắt giữa chừng -->

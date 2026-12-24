@@ -75,4 +75,30 @@ public class MathBlockTests
         Assert.Equal(full, formula.ActualWidth, 1.0);
         Assert.Null(formula.ToolTip);
     });
+
+    [Fact]
+    public void Formulas_Do_Not_Overlap_In_A_Trimmed_List_Cell() => OnSta(() =>
+    {
+        // như danh sách câu ở Trình soạn đề: một dòng, rút gọn bằng "…"
+        var block = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis };
+        var host = new Border { Child = block };
+        MathBlock.SetText(block, @"Cho $x > 3$ và $\frac{1}{2}$ cùng với $y < 5$ rồi $z^2 = 4$ và $\sqrt{2}$ thì $a + b$ bằng bao nhiêu?");
+        Layout(host, 160);
+        var areas = Formulas(block).Select(f => f.TransformToAncestor(block).TransformBounds(new Rect(f.RenderSize))).ToList();
+        Assert.Equal(6, areas.Count);
+        foreach (var area in areas)
+            Assert.True(area.Bottom <= block.ActualHeight + 1, $"công thức ở {area} tràn khỏi ô cao {block.ActualHeight}");
+        for (int i = 0; i < areas.Count; i++)
+            for (int j = i + 1; j < areas.Count; j++)
+            {
+                var common = Rect.Intersect(areas[i], areas[j]);
+                Assert.True(common.IsEmpty || common.Width < 1 || common.Height < 1, $"công thức {i} đè công thức {j}: {common}");
+            }
+
+        // ô được dùng lại cho câu chỉ có chữ: trở về một dòng, rút gọn
+        MathBlock.SetText(block, "Câu chỉ có chữ");
+        Assert.Equal(TextTrimming.CharacterEllipsis, block.TextTrimming);
+        Assert.Equal(TextWrapping.NoWrap, block.TextWrapping);
+        Assert.False(block.ClipToBounds);
+    });
 }
