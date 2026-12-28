@@ -9,7 +9,7 @@ Ngay trước thẻ Sao lưu dữ liệu. Kiểu `SettingsCard`, icon `FolderOpe
 | Đường dẫn | `D:\QLPM\Bài nộp`, chữ chọn được, xuống dòng khi dài |
 | Trạng thái | `Ghi được · còn 120 GB trống`, `Đang kiểm tra…`, hoặc lý do lỗi bằng `ErrorText` |
 | Mô tả | `Bài học sinh nộp được lưu ở đây, dùng chung cho mọi tài khoản trên máy này. Điểm và danh sách bài vẫn lưu trong hồ sơ Windows của giáo viên: hãy sao lưu riêng.` |
-| Nút | `Đổi thư mục…` (`PrimaryButton`), `Mở thư mục`, `Dùng mặc định` (khóa khi đang là mặc định) |
+| Nút | `Đổi thư mục…` (`PrimaryButton`), `Mở thư mục`, `Dùng mặc định…` (khóa khi đang là mặc định) |
 | Bài cũ (đợt C) | `Còn bài ở 1 thư mục cũ: C:\QLPM\Bài nộp`, nút `Chuyển sang thư mục này…` |
 
 `Đổi thư mục…` mở hộp chọn thư mục của Windows. Chọn gốc ổ thì hộp hỏi dưới đây hiện đường dẫn đã thêm `\QLPM\Bài nộp`.
@@ -25,8 +25,9 @@ Có cảnh báo thì thêm vào đoạn sau. Nút: `Đổi thư mục`, `Hủy`.
 | `not-absolute` | `Đường dẫn không hợp lệ. Hãy chọn một thư mục trên máy, ví dụ D:\QLPM\Bài nộp.` |
 | `too-long` | `Đường dẫn dài quá 100 ký tự. Hãy chọn thư mục gần gốc ổ hơn.` |
 | `system-folder` | `Đây là thư mục của Windows hoặc của phần mềm. Hãy chọn thư mục khác.` |
-| `cannot-create` | `Không tạo được thư mục "…". Hãy chọn ổ hoặc thư mục khác.` |
-| `cannot-write` | `Không ghi được vào "…". Windows hoặc phần mềm diệt virus có thể đang chặn. Hãy chọn thư mục khác.` |
+| `nested` | `Thư mục này nằm trong, hoặc chứa, một thư mục bài nộp khác. Hãy chọn thư mục tách riêng.` |
+| `cannot-create` | `Không tạo được thư mục "…": <lý do>. Hãy chọn ổ hoặc thư mục khác.` |
+| `cannot-write` | `Không ghi được vào "…": <lý do>. Hãy chọn thư mục khác.` |
 | `personal-folder` | `Windows hay chặn ghi vào Documents, Desktop và OneDrive. Nên chọn thư mục khác, ví dụ D:\QLPM\Bài nộp.` |
 | `removable` | `Đây là ổ tháo được. Rút ra giữa giờ thì bài mới được lưu tạm trên máy này.` |
 | `network` | `Đây là ổ mạng. Mất mạng thì bài mới được lưu tạm trên máy này. Người khác mở được ổ này sẽ thấy tên và bài của học sinh.` |
@@ -41,7 +42,7 @@ Một dải ngang ở trên cùng trang, phía trên bộ lọc. Viền và ch�
 | Lỗi, chưa có bài lưu tạm | `Không ghi được vào "D:\QLPM\Bài nộp": ổ đĩa đầy. Bài nộp mới sẽ được lưu tạm trên máy này.` | `Kiểm tra lại`, `Đổi thư mục` |
 | Lỗi, có bài lưu tạm | `Không ghi được vào "…": …. 12 lần nộp đang lưu tạm trên máy này, không mất bài.` | như trên |
 | Hết lỗi, còn bài lưu tạm | `Thư mục bài nộp đã ghi được. Còn 12 lần nộp đang lưu tạm.` | `Chuyển vào thư mục bài nộp` |
-| Nơi lưu tạm cũng lỗi | `Không lưu được bài của MAY-05, MAY-09. Hãy đổi thư mục hoặc dọn ổ đĩa, rồi cho học sinh nộp lại.` | `Đổi thư mục` |
+| Nơi lưu tạm cũng lỗi | `Không lưu được bài của MAY-05, MAY-09. Hãy đổi thư mục hoặc dọn ổ đĩa, rồi cho học sinh nộp lại.` | `Kiểm tra lại`, `Đổi thư mục` |
 
 `Đổi thư mục` mở Cài đặt tại thẻ ở mục 1. Mục menu Giao bài có dấu cảnh báo kèm tooltip khi dải này đang hiện, để thấy được từ trang khác.
 
@@ -55,9 +56,9 @@ Chỉ một nơi có bài thì mở luôn. Nhiều nơi thì bấm ra danh sách
 
 > Chuyển 240 file (1,3 GB) từ "C:\QLPM\Bài nộp" sang "D:\QLPM\Bài nộp"?
 >
-> Mỗi file được chép và kiểm tra trước khi xóa bản cũ. Phòng máy vẫn dùng được trong lúc chuyển.
+> Mỗi bài được chép và kiểm tra trước khi xóa bản cũ. Phòng máy vẫn dùng được trong lúc chuyển.
 
-Nút `Chuyển`, `Hủy`. Đang chạy: thanh tiến độ, `Đang chuyển 120/240 file…`, nút `Hủy`. Xong: `Đã chuyển 238 file. 2 file để nguyên vì thư mục mới có file trùng tên khác nội dung.` File đang mở trong Word thì để nguyên và liệt kê tên.
+Nút `Chuyển`, `Hủy`. Đang chạy: thanh tiến độ, `Đang chuyển 120/240 file…`, nút `Hủy`. Xong: `Đã chuyển 238 file vào "D:\QLPM\Bài nộp".` Bài để nguyên vì trùng tên khác nội dung, hoặc vì có file đang mở, được đếm và liệt kê.
 
 ## 5. Trình cài giáo viên
 

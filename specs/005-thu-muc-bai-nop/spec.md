@@ -1,6 +1,6 @@
 # Đặc tả: Chọn thư mục lưu bài nộp
 
-**Số**: 005 · **Trạng thái**: Bản nháp, chờ Andy duyệt · **Ngày**: 2026-12-28 · **Dựa trên code**: `main` tại `16c5470` (bản 0.3.2)
+**Số**: 005 · **Trạng thái**: Đang làm. Andy duyệt ngày 2026-12-28 · **Ngày**: 2026-12-28 · **Dựa trên code**: `main` tại `16c5470` (bản 0.3.2)
 
 **Yêu cầu gốc** (Andy, 2026-12-28): "Hiện tại tôi thấy ổ đĩa này thường sẽ chặn quyền ghi, nên sẽ gặp lỗi khi học sinh nộp bài […] tôi mong muốn có thể đặt đường dẫn trên trình cài đặt ứng dụng ở máy giáo viên và trong phần setting của ứng dụng."
 
@@ -51,7 +51,7 @@ Chỉ cho đổi đường dẫn thì chưa hết: ổ mới cũng có thể đ�
 ### Kiểm thư mục
 
 - **FR-020** Trước khi nhận thư mục mới, hệ thống PHẢI thử tạo thư mục, ghi, đọc lại, đổi tên và xóa một file thử, bằng tài khoản Windows của giáo viên. Bước nào hỏng thì không nhận.
-- **FR-021** Hệ thống PHẢI từ chối: đường dẫn không đầy đủ, dài quá 100 ký tự, thư mục Windows, Program Files, thư mục dữ liệu riêng của QLPM và mọi thư mục con của chúng, thư mục đi qua liên kết (junction) trỏ tới các nơi đó.
+- **FR-021** Hệ thống PHẢI từ chối: đường dẫn không đầy đủ, dài quá 100 ký tự, thư mục Windows, Program Files, thư mục dữ liệu riêng của QLPM và mọi thư mục con của chúng, thư mục nằm trong hoặc chứa một thư mục bài nộp khác, thư mục đi qua liên kết (junction) trỏ tới các nơi đó.
 - **FR-022** Hệ thống PHẢI cảnh báo và để giáo viên quyết định khi thư mục nằm ở Documents, Desktop, OneDrive hoặc thư mục cá nhân khác mà Windows hay chặn; ở ổ tháo được; ở ổ mạng; hoặc ổ còn dưới 2 GB trống.
 - **FR-023** Trình cài PHẢI từ chối ổ mạng và ổ tháo được. Hai loại này chỉ chọn được trong Cài đặt.
 - **FR-024** Trình cài chỉ được cấp quyền ghi cho mọi tài khoản trên thư mục mặc định và thư mục do chính nó vừa tạo. KHÔNG ĐƯỢC đổi quyền của thư mục đã có sẵn do người dùng chọn.
@@ -74,7 +74,7 @@ Chỉ cho đổi đường dẫn thì chưa hết: ổ mới cũng có thể đ�
 - **FR-041** Bài nộp ở thư mục cũ PHẢI vẫn mở và chấm được.
 - **FR-042** Bài không còn ở chỗ đã ghi thì hệ thống PHẢI tìm theo cùng tên thư mục con trong thư mục đang dùng, các thư mục từng dùng và nơi lưu tạm, rồi mới báo không tìm thấy.
 - **FR-043** Một bài có lần nộp ở nhiều thư mục thì nút Mở thư mục PHẢI cho chọn thư mục nào.
-- **FR-044** Giáo viên PHẢI chuyển được toàn bộ bài ở các thư mục từng dùng sang thư mục đang dùng. Mỗi file được chép, đối chiếu SHA-256 rồi mới xóa bản cũ. File trùng tên khác nội dung thì giữ cả hai bản ở nguyên chỗ và báo số lượng.
+- **FR-044** Giáo viên PHẢI chuyển được toàn bộ bài ở các thư mục từng dùng sang thư mục đang dùng. Mỗi lần nộp được chuyển trọn: chép, đối chiếu SHA-256 từng file rồi mới xóa bản cũ. Trùng tên khác nội dung, hoặc có file đang mở, thì cả lần nộp ở nguyên chỗ và được báo tên.
 - **FR-045** Chuyển bài PHẢI hỏi trước, hiện tiến độ, hủy được, và chạy lại được sau khi dừng giữa chừng.
 
 ### Liên quan tới chức năng khác
@@ -101,7 +101,7 @@ Chỉ cho đổi đường dẫn thì chưa hết: ổ mới cũng có thể đ�
 
 ## Giả định
 
-Người viết đặc tả chọn, Andy chưa xác nhận:
+Andy duyệt cùng đặc tả ngày 2026-12-28:
 
 1. Bài vẫn được nhận vào nơi lưu tạm khi thư mục hỏng, thay vì từ chối. Lý do: học sinh hết giờ là rời máy, từ chối thì dễ mất bài.
 2. Bài cũ ở nguyên chỗ khi đổi thư mục, chỉ chuyển khi giáo viên bấm.
@@ -112,5 +112,6 @@ Người viết đặc tả chọn, Andy chưa xác nhận:
 
 | Ngày | Câu hỏi | Trả lời |
 | --- | --- | --- |
+| 2026-12-28 | Duyệt đặc tả? | Andy: "Tôi duyệt, hãy bắt đầu cả 3 đợt". |
 | | `[CẦN LÀM RÕ: lỗi Andy từng gặp hiện ở máy giáo viên hay máy học sinh, chữ báo lỗi là gì, bản QLPM nào?]` Lỗi ngày 2026-12-07 là ở máy học sinh (ghi vào Documents). Nếu là lỗi đó thì tính năng này không liên quan. | |
-| | `[CẦN LÀM RÕ: có trường nào cần lưu lên ổ mạng hoặc USB không?]` Nếu không, FR-022 đổi thành từ chối hẳn hai loại ổ này, đơn giản hơn. | |
+| | `[CẦN LÀM RÕ: có trường nào cần lưu lên ổ mạng hoặc USB không?]` Chưa trả lời, nên giữ như FR-022: cảnh báo rồi cho chọn. | |

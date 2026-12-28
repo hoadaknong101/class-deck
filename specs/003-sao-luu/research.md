@@ -10,7 +10,7 @@
 | Danh sách máy, sơ đồ, sổ sửa chữa | `%LocalAppData%\QLPM\rooms` | có |
 | Thiết lập | `%LocalAppData%\QLPM\teacher.json` | có |
 | Đề thi, bài mẫu, bài giảng AI | `C:\QLPM\Đề thi`, `Bài mẫu`, `Bài giảng AI` | có |
-| Bài nộp | `C:\QLPM\Bài nộp` | tùy chọn, có thể rất lớn |
+| Bài nộp | `C:\QLPM\Bài nộp` hoặc thư mục đã chọn, cả thư mục từng dùng và nơi lưu tạm | tùy chọn, có thể rất lớn |
 | Khóa GV | `teacher-identity*.bin`, `key-rotation.json` | không |
 | Khóa API của AI | `bedrock-key.bin` | không |
 | Nhật ký hoạt động, log | `audit`, `logs` | không |

@@ -45,7 +45,7 @@ Gom hai trang vào một chỗ mà giữ nguyên các điểm trên thì chỉ �
 - Chia sẻ kho bài mẫu giữa các máy GV.
 - Gửi tệp (`FilePushWindow`), Thi trắc nghiệm, Bình chọn: giữ nguyên.
 
-**Không đổi:** thư mục `C:\QLPM\Bài nộp` (sẽ là thư mục mặc định, đổi được, khi [005](../005-thu-muc-bai-nop/spec.md) được duyệt và làm xong), lối tắt "QLPM - Bài nộp" ngoài Desktop, tên trang "Bài nộp" trong file Excel báo cáo. Đó là nơi chứa dữ liệu, không phải màn hình.
+**Không đổi:** thư mục `C:\QLPM\Bài nộp` (từ [005](../005-thu-muc-bai-nop/spec.md) là thư mục mặc định, đổi được), lối tắt "QLPM - Bài nộp" ngoài Desktop, tên trang "Bài nộp" trong file Excel báo cáo. Đó là nơi chứa dữ liệu, không phải màn hình.
 
 ## 3. Từ dùng trong tài liệu
 

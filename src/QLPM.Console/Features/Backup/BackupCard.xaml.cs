@@ -23,7 +23,8 @@ public partial class BackupCard : UserControl
 
     private const string Filter = "File sao lưu QLPM (*" + BackupArchive.Extension + ")|*" + BackupArchive.Extension;
     private const string Caption = "Sao lưu dữ liệu", RestoreCaption = "Khôi phục dữ liệu";
-    private readonly BackupRoots _roots = BackupRoots.Default;
+    /// <summary>Đọc lại mỗi lần: GV có thể vừa đổi thư mục bài nộp.</summary>
+    private static BackupRoots Roots => BackupRoots.Default;
     private IHost? _host;
     private CancellationTokenSource? _cancel;
 
@@ -39,13 +40,13 @@ public partial class BackupCard : UserControl
 
     private void ShowLast()
     {
-        var last = LastBackup.Load(_roots);
+        var last = LastBackup.Load(Roots);
         LastText.Text = last is null ? "Chưa sao lưu lần nào."
             : $"Sao lưu gần nhất: {last.At.ToLocalTime():HH:mm dd/MM/yyyy} ({last.Path})";
         bool old = last is not null && DateTimeOffset.UtcNow - last.At > LastBackup.RemindAfter;
         RemindText.Text = old ? "Đã quá 30 ngày. Nên sao lưu lại và để file ở USB hoặc máy khác." : "Nên sao lưu ngay và để file ở USB hoặc máy khác.";
         RemindText.Visibility = last is null || old ? Visibility.Visible : Visibility.Collapsed;
-        SafetyButton.IsEnabled = Directory.Exists(_roots.BackupsDir) && Directory.EnumerateFiles(_roots.BackupsDir, "*" + BackupArchive.Extension).Any();
+        SafetyButton.IsEnabled = Directory.Exists(Roots.BackupsDir) && Directory.EnumerateFiles(Roots.BackupsDir, "*" + BackupArchive.Extension).Any();
         SafetyButton.ToolTip = SafetyButton.IsEnabled ? "Dữ liệu được tự lưu ngay trước mỗi lần khôi phục. Chọn một bản để lấy lại."
             : "Chưa có bản tự lưu nào. QLPM tự lưu trước mỗi lần khôi phục.";
     }
@@ -98,8 +99,8 @@ public partial class BackupCard : UserControl
         var result = await RunAsync(Caption, "Không sao lưu được. Chưa có file nào được tạo.", "backup.failed", dialog.FileName,
             (progress, cancel) =>
             {
-                var done = BackupArchive.Create(dialog.FileName, _roots, submissions, now, progress, cancel);
-                if (done.Skipped.Count == 0) new LastBackup(now, done.Path).Save(_roots);
+                var done = BackupArchive.Create(dialog.FileName, Roots, submissions, now, progress, cancel);
+                if (done.Skipped.Count == 0) new LastBackup(now, done.Path).Save(Roots);
                 return done;
             });
         if (result is null) return;
@@ -111,14 +112,14 @@ public partial class BackupCard : UserControl
                 $"Sao lưu thiếu {result.Skipped.Count} file.\n\nCác file dưới đây không đọc được nên không có trong bản sao lưu. Hãy đóng chương trình đang mở chúng rồi sao lưu lại.", result.Skipped);
             return;
         }
-        bool sameDisk = string.Equals(Path.GetPathRoot(result.Path), Path.GetPathRoot(_roots.DataDir), StringComparison.OrdinalIgnoreCase);
+        bool sameDisk = string.Equals(Path.GetPathRoot(result.Path), Path.GetPathRoot(Roots.DataDir), StringComparison.OrdinalIgnoreCase);
         FluentMessageBox.Show(OwnerWindow, $"Đã sao lưu {result.Manifest.Files.Count} file và kiểm tra lại đủ.\n\n{result.Path}"
             + (sameDisk ? "\n\nFile đang nằm cùng ổ với dữ liệu. Hãy chép thêm ra USB hoặc máy khác, vì hỏng ổ là mất cả hai." : ""),
             Caption, MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
     private void Restore_Click(object sender, RoutedEventArgs e) => _ = RestoreAsync(null);
-    private void Safety_Click(object sender, RoutedEventArgs e) => _ = RestoreAsync(_roots.BackupsDir);
+    private void Safety_Click(object sender, RoutedEventArgs e) => _ = RestoreAsync(Roots.BackupsDir);
 
     private async Task RestoreAsync(string? folder)
     {
@@ -127,7 +128,7 @@ public partial class BackupCard : UserControl
         if (folder is not null) dialog.InitialDirectory = folder;
         if (dialog.ShowDialog(OwnerWindow) != true) return;
 
-        var job = new RestoreJob(_roots);
+        var job = new RestoreJob(Roots);
         var manifest = await RunAsync(RestoreCaption, "Không dùng được file này. Dữ liệu trên máy không thay đổi.", "restore.failed", dialog.FileName,
             (progress, cancel) => job.Prepare(dialog.FileName, progress, cancel));
         if (manifest is null) return;

@@ -9,7 +9,7 @@ Là file zip, gồm `manifest.json` và các mục dữ liệu.
 | `data/classes/`, `data/assignments/`, `data/quizzes/`, `data/rooms/` | thư mục dữ liệu GV | thay |
 | `data/teacher.json` | thư mục dữ liệu GV | thay |
 | `files/Đề thi/`, `files/Bài mẫu/`, `files/Bài giảng AI/` | `C:\QLPM` | thay |
-| `files/Bài nộp/` | `C:\QLPM` | chỉ thêm |
+| `files/Bài nộp/` | thư mục bài nộp đang dùng ([005](../005-thu-muc-bai-nop/data-model.md)) | chỉ thêm |
 
 `manifest.json`:
 

@@ -94,11 +94,11 @@ public partial class MainWindow
             if (panel.Children[0] is FrameworkElement icon) icon.Margin = show ? new Thickness(0, 0, 12, 0) : new Thickness(0);
             foreach (var child in panel.Children.OfType<FrameworkElement>().Skip(1))
             {
-                if (child == LogBadge)
+                if (child == LogBadge || child == FolderBadge)
                 {
-                    LogBadge.Margin = show ? new Thickness(8, 0, 0, 0) : new Thickness(-10, -14, 0, 0);
-                    LogBadge.VerticalAlignment = show ? VerticalAlignment.Center : VerticalAlignment.Top;
-                    continue; // LogBadge tự ẩn/hiện theo số cảnh báo
+                    child.Margin = show ? new Thickness(8, 0, 0, 0) : new Thickness(-10, -14, 0, 0);
+                    child.VerticalAlignment = show ? VerticalAlignment.Center : VerticalAlignment.Top;
+                    continue; // tự ẩn/hiện theo số cảnh báo, tình trạng thư mục
                 }
                 child.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
             }

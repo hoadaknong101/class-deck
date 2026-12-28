@@ -5,6 +5,7 @@
         xmlns:local="clr-namespace:QLPM.Console.Common"
         xmlns:map="clr-namespace:QLPM.Console.Features.Classroom.Map"
         xmlns:ai="clr-namespace:QLPM.Console.Features.Ai"
+        xmlns:assignments="clr-namespace:QLPM.Console.Features.Assignments"
         xmlns:backup="clr-namespace:QLPM.Console.Features.Backup"
         Title="QLPM — Quản lý phòng máy" Height="880" Width="1440" MinWidth="1100" MinHeight="660" FontSize="15"
         WindowStartupLocation="CenterScreen" Icon="pack://application:,,,/Assets/qlpm.ico"
@@ -326,6 +327,10 @@
                             <StackPanel Orientation="Horizontal">
                                 <ui:SymbolIcon Symbol="BookOpen24" Style="{StaticResource NavIcon}" Foreground="#2563EB"/>
                                 <TextBlock Text="Giao bài"/>
+                                <Border x:Name="FolderBadge" Margin="8,0,0,0" Padding="6,0" CornerRadius="8" VerticalAlignment="Center" Visibility="Collapsed"
+                                        Background="{DynamicResource TagWarnBrush}" AutomationProperties.Name="Thư mục bài nộp có vấn đề">
+                                    <TextBlock Text="!" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TagWarnTextBrush}"/>
+                                </Border>
                             </StackPanel>
                         </Button>
                         <Button x:Name="QuizButton" Style="{StaticResource NavItem}" Click="Quiz_Click" AutomationProperties.Name="Thi trắc nghiệm"
@@ -783,6 +788,9 @@
                                     </Border>
                                 </StackPanel>
                             </Border>
+
+                            <!-- Thư mục bài nộp -->
+                            <assignments:SubmissionFolderCard x:Name="SubmissionFolderSettings"/>
 
                             <!-- Sao lưu và khôi phục -->
                             <backup:BackupCard x:Name="BackupSettings"/>

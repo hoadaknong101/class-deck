@@ -146,9 +146,10 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
             _audit.Append("audit.broken", new { line = broken });
             Dispatcher.BeginInvoke(() => _logger.LogError("Nhật ký hoạt động bị sửa hoặc hỏng từ dòng {Line} ({Path}).", broken, _audit.FilePath));
         }
-        // Bài nộp ở C:\QLPM\Bài nộp (không để Documents: OneDrive/Controlled Folder Access chặn ghi). Trình cài tạo lối tắt trên Desktop.
-        string submissionsRoot = QlpmPaths.SubmissionsDir;
-        _assignments = new QLPM.Core.Classroom.AssignmentBook(Path.Combine(QlpmPaths.UserDataDir, "assignments"), submissionsRoot);
+        // Mặc định C:\QLPM\Bài nộp (không để Documents: OneDrive/Controlled Folder Access chặn ghi), đổi được ở trình cài và Cài đặt
+        var submissionFolders = QLPM.Core.Classroom.SubmissionFolders.Load();
+        _assignments = new QLPM.Core.Classroom.AssignmentBook(Path.Combine(QlpmPaths.UserDataDir, "assignments"), submissionFolders);
+        InitSubmissionFolders();
         if (_assignments.BrokenFiles.Count > 0)
             Dispatcher.BeginInvoke(() => _logger.LogWarning("Không đọc được {Count} file bài đã giao, danh sách Giao bài thiếu các bài này: {Files}",
                 _assignments.BrokenFiles.Count, string.Join(", ", _assignments.BrokenFiles)));
@@ -311,6 +312,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
         _settings.RoomId = room;
         _settings.Save(TeacherSettings.DefaultPath);
 
+        CheckSubmissionFolders();
         _roster = new MachineRoster(MachineRoster.PathForRoom(room));
         foreach (var entry in _roster.Entries) GetOrAddRow(entry.MachineName).UpdateRoster(entry);
         OpenRoomRecords(room);
@@ -1346,6 +1348,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, QuizPage.IHost, 
     /// <summary>Báo hết giờ cho máy chưa nộp. Bỏ máy đang thi: thông báo sẽ che đề và bị tính là rời màn hình thi.</summary>
     private async void DueTimer_Tick(object? sender, EventArgs e)
     {
+        if (_assignments.Folders.RetryDue) _ = _assignments.Folders.CheckAsync();
         if (_server is null) return;
         try
         {

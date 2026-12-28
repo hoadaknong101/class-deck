@@ -24,7 +24,7 @@
 | Lưu tạm | `%LocalAppData%\QLPM\bai-nop-tam` | khi nơi đang dùng lỗi |
 | Từng dùng | `previous[]` | không |
 
-Bố cục bên trong giống nhau, giữ như 001: `[<lớp>\]<bài> (<6 ký tự id>)\<máy> - <HS> - <giờ>\`. Lúc đang ghi, thư mục lần nộp mang tên `~dang-nhan-<id lần nộp>` và được đổi tên khi đủ file. Thư mục `~dang-nhan-*` cũ hơn một ngày thì dọn khi mở phòng, ở thư mục đang dùng và nơi lưu tạm.
+Bố cục bên trong giống nhau, giữ như 001: `[<lớp>\]<bài> (<6 ký tự id>)\<máy> - <HS> - <giờ>\`. Lúc đang ghi, thư mục lần nộp mang tên `~dang-nhan-<id lần nộp>` và được đổi tên khi đủ file. Lúc chuyển bài, bản cũ được đổi tên thành `~da-chuyen-*` rồi mới xóa. Thư mục `~dang-nhan-*` cũ hơn một ngày thì dọn khi mở phòng, ở thư mục đang dùng và nơi lưu tạm.
 
 `SubmissionRecord.Folder` không đổi kiểu, vẫn là đường dẫn đầy đủ lúc lưu. Khi mở: có thư mục đó thì dùng, không thì lấy phần tương đối. Phần tương đối là phần sau thư mục gốc đã biết; không khớp gốc nào thì lấy ba cấp cuối (bài có lớp) hoặc hai cấp cuối.
 
@@ -41,7 +41,7 @@ Bố cục bên trong giống nhau, giữ như 001: `[<lớp>\]<bài> (<6 ký t�
 
 | Mã | Mức |
 | --- | --- |
-| `not-absolute`, `too-long`, `system-folder`, `cannot-create`, `cannot-write` | từ chối |
+| `not-absolute`, `too-long`, `system-folder`, `nested` (nằm trong hoặc chứa thư mục bài nộp khác), `cannot-create`, `cannot-write` | từ chối |
 | `personal-folder`, `removable`, `network`, `low-space` | cảnh báo. Trình cài từ chối `removable`, `network` |
 
 ## 5. Mã lỗi thu bài mới

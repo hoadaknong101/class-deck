@@ -40,6 +40,10 @@ public partial class AssignmentsPage : HostedPage
         event Action? MachinesChanged;
         /// <summary>Các máy trực tuyến trong danh sách chưa có khả năng này (bản Học sinh cũ).</summary>
         IReadOnlyList<string> MachinesWithout(IEnumerable<string> machines, string cap);
+        /// <summary>Chuyển bài giữa các thư mục, dùng chung với thẻ trong Cài đặt.</summary>
+        SubmissionMoves Moves { get; }
+        /// <summary>Mở Cài đặt tại thẻ Thư mục bài nộp.</summary>
+        void OpenSubmissionFolderSettings();
         /// <summary>Máy đang làm bài thi: không hiện gì che đề.</summary>
         bool IsInExam(string machine);
     }
@@ -89,6 +93,9 @@ public partial class AssignmentsPage : HostedPage
         dispatcher.Changed += Book_Changed;
         returns.SessionChanged += QueueRefresh;
         host.MachinesChanged += QueueRefresh;
+        book.Folders.Changed += QueueFolderBar;
+        host.Moves.Changed += QueueFolderBar;
+        QueueFolderBar();
         _timer.Tick += (_, _) => { if (IsVisible) RefreshAll(); };
         IsVisibleChanged += (_, _) => { if (IsVisible) RefreshAll(); else SaveAll(); };
         RoutedEventHandler? first = null;
@@ -105,6 +112,8 @@ public partial class AssignmentsPage : HostedPage
             SaveAll();
             _composer?.Detach();
             host.MachinesChanged -= QueueRefresh;
+            book.Folders.Changed -= QueueFolderBar;
+            host.Moves.Changed -= QueueFolderBar;
         };
     }
 
@@ -454,6 +463,7 @@ public partial class AssignmentsPage : HostedPage
         _composer.DraftCreated += RefreshList;
         ComposerHost.Content = _composer;
         _composing = true;
+        _ = _book.Folders.CheckAsync(); // báo trước khi giao, đừng đợi tới lúc học sinh nộp
         RefreshAll();
     }
 
@@ -658,7 +668,7 @@ public partial class AssignmentsPage : HostedPage
         if (!_grading.Save() || Current is not { } record) return;
         int graded = record.Grades.Count(g => !g.IsEmpty);
         string text = $"Xóa bài \"{record.Args.Title}\" khỏi danh sách?\n\n"
-            + (record.Submissions.Count > 0 ? $"{record.Submissions.Count} lần nộp trong thư mục {_book.FolderOf(record)} vẫn được giữ." : "Bài này chưa có lần nộp nào.")
+            + (record.Submissions.Count > 0 ? $"{record.Submissions.Count} lần nộp trong thư mục bài nộp vẫn được giữ." : "Bài này chưa có lần nộp nào.")
             + (record.Args.Files.Count > 0 ? $" Bản chép file kèm ({AttachedFile.FormatSize(record.Args.Files.Sum(f => f.Size))}) sẽ bị xóa." : "")
             + (graded > 0 ? $"\n\nĐã có kết quả chấm của {graded} {(record.Roster.Count > 0 ? "em" : "máy")}. Điểm đi theo bài đã xóa, không còn xem được trong Console." : "");
         if (!FluentMessageBox.Confirm(OwnerWindow, "Xóa bài", text, "Xóa", FluentMessageBox.Kind.Danger)) return;
@@ -670,14 +680,77 @@ public partial class AssignmentsPage : HostedPage
 
     // ───────────── Thư mục và bảng ─────────────
 
-    private void OpenFolder_Click(object sender, RoutedEventArgs e)
+    private async void OpenFolder_Click(object sender, RoutedEventArgs e)
     {
         if (Current is not { } record) return;
-        string folder = _book.FolderOf(record);
-        try { Directory.CreateDirectory(folder); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Fail("Mở thư mục", ex); return; }
-        OpenFolder(OwnerWindow, folder);
+        FolderButton.IsEnabled = false;
+        try
+        {
+            var places = await Task.Run(() => _book.PlacesOf(record));
+            if (places.Count > 1) // đổi thư mục giữa chừng, hoặc có bài đang lưu tạm
+            {
+                var menu = new ContextMenu { PlacementTarget = FolderButton, Placement = PlacementMode.Bottom };
+                foreach (var (place, count) in places)
+                {
+                    var item = new MenuItem { Header = new TextBlock { Text = $"{place} · {count} lần nộp" } }; // TextBlock: dấu _ trong tên không thành phím tắt
+                    item.Click += (_, _) => OpenFolder(OwnerWindow, place);
+                    menu.Items.Add(item);
+                }
+                menu.IsOpen = true;
+                return;
+            }
+            string folder = places.Count == 1 ? places[0].Folder : _book.FolderOf(record);
+            await Task.Run(() => Directory.CreateDirectory(folder));
+            OpenFolder(OwnerWindow, folder);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Fail("Mở thư mục", ex); }
+        finally { FolderButton.IsEnabled = true; }
     }
+
+    // ───────────── Cảnh báo thư mục bài nộp ─────────────
+
+    private int _barQueued;
+
+    /// <summary>Gọi từ luồng bất kỳ.</summary>
+    private void QueueFolderBar()
+    {
+        if (Interlocked.Exchange(ref _barQueued, 1) == 1) return;
+        Dispatcher.BeginInvoke(async () =>
+        {
+            await Task.Delay(200);
+            Interlocked.Exchange(ref _barQueued, 0);
+            var notice = await Task.Run(_book.Folders.Notice);
+            string? progress = _host.Moves.ProgressText;
+            FolderBar.Visibility = notice is null && progress is null ? Visibility.Collapsed : Visibility.Visible;
+            FolderText.Text = progress ?? notice?.Text ?? "";
+            FolderMoveButton.Content = progress is null ? "Chuyển vào thư mục bài nộp" : "Hủy";
+            FolderMoveButton.Visibility = progress is not null || notice?.CanMove == true ? Visibility.Visible : Visibility.Collapsed;
+            FolderRecheckButton.Visibility = progress is null && notice?.CanRecheck == true ? Visibility.Visible : Visibility.Collapsed;
+            FolderChangeButton.Visibility = progress is null ? Visibility.Visible : Visibility.Collapsed;
+        });
+    }
+
+    private async void FolderRecheck_Click(object sender, RoutedEventArgs e)
+    {
+        FolderRecheckButton.IsEnabled = false;
+        try
+        {
+            if (await _book.Folders.CheckAsync() is null) _book.Folders.ClearRejected();
+        }
+        finally { FolderRecheckButton.IsEnabled = true; }
+    }
+
+    private void FolderChange_Click(object sender, RoutedEventArgs e) => _host.OpenSubmissionFolderSettings();
+
+    private void FolderMove_Click(object sender, RoutedEventArgs e)
+    {
+        if (_host.Moves.ProgressText is not null) _host.Moves.Cancel();
+        else _ = _host.Moves.RunAsync(OwnerWindow, [_book.Folders.Fallback]);
+    }
+
+    /// <summary>Mở thư mục của một lần nộp, tìm ở các nơi chứa bài nếu nó đã được chuyển.</summary>
+    internal static async void OpenSubmission(Window? owner, SubmissionFolders folders, string recorded) =>
+        OpenFolder(owner, await Task.Run(() => folders.Locate(recorded)) ?? recorded);
 
     internal static void OpenFolder(Window? owner, string folder)
     {
@@ -688,7 +761,7 @@ public partial class AssignmentsPage : HostedPage
     private void OpenRowFolder(DetailItem? row)
     {
         if (row is null) return;
-        if (row.Last is { } last) OpenFolder(OwnerWindow, last.Folder);
+        if (row.Last is { } last) OpenSubmission(OwnerWindow, _book.Folders, last.Folder);
         else FluentMessageBox.Show(OwnerWindow, $"{(_byStudent ? row.Student : row.Machine)} chưa nộp bài nên chưa có thư mục.", "Mở thư mục", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
@@ -750,7 +823,7 @@ public partial class AssignmentsPage : HostedPage
     private void RowHistory_Click(object sender, RoutedEventArgs e)
     {
         if (Current is not { } record || Grid.SelectedItem is not DetailItem row) return;
-        new SubmissionHistoryWindow(record, _byStudent ? row.Student : row.Machine, _byStudent && int.TryParse(row.Number, out int no)
+        new SubmissionHistoryWindow(_book.Folders, record, _byStudent ? row.Student : row.Machine, _byStudent && int.TryParse(row.Number, out int no)
             ? record.Submissions.Where(s => AssignmentRoster.Of(s).Any(p => p.No == no))
             : record.Submissions.Where(s => string.Equals(s.Machine, row.Machine, StringComparison.OrdinalIgnoreCase))) { Owner = OwnerWindow }.ShowDialog();
     }

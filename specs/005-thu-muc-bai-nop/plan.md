@@ -18,6 +18,7 @@ Ba đợt, mỗi đợt một PR chạy được. Chỉ cài lại máy giáo vi
 | Nhận bài, giao bài | `src/QLPM.Core/Classroom/Assignments.cs` |
 | Báo lỗi thu bài | `src/QLPM.Core/Teacher/TeacherServer.cs`, `Classroom/AssignmentStatus.cs` |
 | Sao lưu, khôi phục | `src/QLPM.Core/Backup/BackupArchive.cs`, `RestoreJob.cs` |
+| Chuyển bài, dùng chung cho hai màn hình | `src/QLPM.Console/Features/Assignments/SubmissionMoves.cs` (mới) |
 | Thẻ Cài đặt | `src/QLPM.Console/Features/Assignments/SubmissionFolderCard.xaml` (mới) |
 | Cảnh báo, nút Mở thư mục | `src/QLPM.Console/Features/Assignments/AssignmentsPage.xaml` |
 | `--open-submissions` | `src/QLPM.Console/App.xaml.cs`, xử lý trước bước khôi phục và trước khi tạo cửa sổ chính, xong thì thoát |
@@ -27,9 +28,10 @@ Ba đợt, mỗi đợt một PR chạy được. Chỉ cài lại máy giáo vi
 
 - `AssignmentBook` nhận một `SubmissionFolders` thay cho chuỗi `submissionsRoot`. Thư mục được lấy một lần ở đầu `Accept`, nên đổi giữa chừng không tách một lần nộp ra hai nơi.
 - Lưu bài: chép vào `~dang-nhan-<id>`, đối chiếu dung lượng, đổi tên, rồi mới ghi sổ. Lỗi I/O ở thư mục đang dùng thì chuyển `failed` và làm lại từ đầu ở nơi lưu tạm. Lỗi khi ghi sổ không phải lỗi thư mục: không thử lại, xóa thư mục vừa tạo như hiện nay.
-- Kiểm tra gửi trùng ("bad-id") phải xét mọi nơi chứa bài.
+- Kiểm tra gửi trùng ("bad-id") xét theo id lần nộp trong sổ, không chỉ theo thư mục, vì lần gửi trước có thể nằm ở nơi khác.
 - `AssignmentBook.Add` bỏ bước tạo thư mục. Thư mục được tạo khi có bài nộp đầu tiên hoặc khi giáo viên bấm mở.
 - Kiểm ổ mạng có thể treo hàng chục giây: chạy ở luồng nền, có giới hạn 10 giây, quá giờ là `cannot-write`.
+- Trình cài đưa đường dẫn cho PowerShell qua file, không ghép vào dòng lệnh: thiết lập cũ do tài khoản thường ghi được.
 - Trình cài thử ghi bằng `ExecAsOriginalUser`, vì tài khoản admin ghi được không có nghĩa là giáo viên ghi được. Không chạy được bằng tài khoản gốc thì bỏ bước thử và ghi vào trang Kết quả. Console vẫn kiểm lại khi mở phòng.
 - `RestoreJob.CheckSpace` đang coi mọi thứ cùng ổ. Thêm phần kiểm chỗ trống cho ổ chứa bài nộp.
 

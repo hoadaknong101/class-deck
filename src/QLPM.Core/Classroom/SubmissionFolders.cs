@@ -13,6 +13,10 @@ public sealed record SubmissionFolderFile
     public string ChangedBy { get; init; } = "";
 }
 
+/// <summary>Cảnh báo cho GV về nơi lưu bài nộp (specs/005-thu-muc-bai-nop/contracts/giao-dien.md mục 2).</summary>
+/// <param name="CanMove">Có bài lưu tạm chuyển được vào thư mục đang dùng.</param>
+public sealed record SubmissionNotice(string Text, bool CanRecheck, bool CanMove);
+
 /// <summary>
 /// Các nơi chứa bài nộp trên máy GV: đang dùng, lưu tạm khi nơi đang dùng không ghi được, và các thư mục từng dùng.
 /// Dùng chung giữa luồng mạng và luồng giao diện.
@@ -140,7 +144,8 @@ public sealed class SubmissionFolders
     /// <summary>Thử ghi vào nơi đang dùng và cập nhật <see cref="Problem"/>.</summary>
     public async Task<FolderProblem?> CheckAsync(TimeSpan? timeout = null, Func<string, FolderProblem?>? probe = null)
     {
-        string folder = Current;
+        string folder;
+        lock (_lock) (folder, _checkedAt) = (_current, _time.GetUtcNow()); // đang thử thì đừng bắt đầu lượt nữa
         var problem = await FolderCheck.TryWriteAsync(folder, timeout, probe).ConfigureAwait(false);
         SetProblem(folder, problem);
         return problem;
@@ -207,6 +212,24 @@ public sealed class SubmissionFolders
                 if (parts.Length > count) tails.Add(Path.Combine(parts[^count..]));
         }
         return roots.SelectMany(_ => tails, Path.Combine).FirstOrDefault(Directory.Exists);
+    }
+
+    /// <summary>Điều GV cần biết lúc này, null là bình thường. Đọc ổ đĩa của máy này.</summary>
+    public SubmissionNotice? Notice()
+    {
+        int temporary = TemporaryCount();
+        string folder;
+        FolderProblem? problem;
+        bool broken;
+        string[] rejected;
+        lock (_lock) (folder, problem, broken, rejected) = (_current, _problem, _settingsBroken, [.. _rejected]);
+        string kept = temporary > 0 ? $" {temporary} lần nộp đang lưu tạm trên máy này, không mất bài." : "";
+        if (rejected.Length > 0)
+            return new($"Không lưu được bài của {string.Join(", ", rejected)}. Hãy đổi thư mục hoặc dọn ổ đĩa, rồi cho học sinh nộp lại." + kept, true, false);
+        if (problem is not null)
+            return new($"Không ghi được vào \"{folder}\": {problem.Detail}." + (temporary > 0 ? kept : " Bài nộp mới sẽ được lưu tạm trên máy này."), true, false);
+        if (temporary > 0) return new($"Thư mục bài nộp đã ghi được. Còn {temporary} lần nộp đang lưu tạm.", false, true);
+        return broken ? new($"Không đọc được thiết lập thư mục bài nộp, đang dùng \"{folder}\". Hãy chọn lại thư mục.", false, false) : null;
     }
 
     /// <summary>Số lần nộp đang nằm ở nơi lưu tạm.</summary>

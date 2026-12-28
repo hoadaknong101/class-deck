@@ -18,6 +18,14 @@ public partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        // Lối tắt "QLPM - Bài nộp": mở thư mục đang dùng rồi thoát, kể cả khi Console đang chạy
+        if (e.Args.Contains("--open-submissions"))
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            OpenSubmissions();
+            Shutdown();
+            return;
+        }
         // Lỗi ở một nút bấm hay một lần vẽ không được làm tắt Console giữa giờ học: ghi nhật ký, báo giáo viên, chạy tiếp
         DispatcherUnhandledException += (_, args) =>
         {
@@ -59,6 +67,21 @@ public partial class App : Application
             }
         }
         main.ShowLogin(error);
+    }
+
+    private static void OpenSubmissions()
+    {
+        string folder = QLPM.Core.Classroom.SubmissionFolders.Load().Current;
+        try
+        {
+            System.IO.Directory.CreateDirectory(folder);
+            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{folder}\"") { UseShellExecute = true })?.Dispose();
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            QLPM.Ui.FluentMessageBox.Show($"Không mở được thư mục bài nộp \"{folder}\". Hãy kiểm tra ổ đĩa, hoặc đổi thư mục trong QLPM Console, mục Cài đặt.\n\n{ex.Message}",
+                "Bài nộp", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     private const string AfterArg = "--after";

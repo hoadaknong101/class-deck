@@ -181,6 +181,8 @@ public class SubmissionFolderTests : IDisposable
         Assert.Equal(["một", "hai", "ba"], Texts(saved.Folder));
         Assert.Equal(FolderCheck.CannotWrite, folders.Problem!.Code);
         Assert.Equal(1, folders.TemporaryCount());
+        Assert.Contains("1 lần nộp đang lưu tạm", folders.Notice()!.Text);
+        Assert.False(folders.Notice()!.CanMove);
         Assert.False(folders.RetryDue);
         _time.Now += SubmissionFolders.RetryAfter;
         Assert.True(folders.RetryDue);
@@ -188,6 +190,10 @@ public class SubmissionFolderTests : IDisposable
         File.Delete(_dir.File("mac-dinh"));
         Assert.Null(folders.CheckAsync().Result);
         Assert.Null(folders.Problem);
+        Assert.True(folders.Notice()!.CanMove);
+        SubmissionMover.Move([folders.Fallback], folders.Current);
+        Assert.Null(folders.Notice());
+        Assert.StartsWith(_dir.File("mac-dinh"), folders.Locate(saved.Folder));
         Assert.StartsWith(_dir.File("mac-dinh"), Accept(book, args.Id, "PC01", "bốn").Folder);
     }
 
@@ -224,6 +230,7 @@ public class SubmissionFolderTests : IDisposable
         var (message, paths) = Submit(args.Id, "một");
         Assert.ThrowsAny<IOException>(() => book.Accept("PC01", message, paths));
         Assert.Equal(["PC01"], folders.Rejected);
+        Assert.Contains("PC01", folders.Notice()!.Text);
         Assert.Empty(book.Get(args.Id)!.Submissions);
         Assert.All(paths, p => Assert.True(File.Exists(p)));
 
