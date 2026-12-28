@@ -12,9 +12,11 @@ public sealed class SubmissionHistoryWindow : Wpf.Ui.Controls.FluentWindow
     private sealed record Row(int Number, string Time, string Kind, string Machine, string Student, string Files, string Size, string Receipt, string Folder);
 
     private readonly DataGrid _grid;
+    private readonly SubmissionFolders _folders;
 
-    public SubmissionHistoryWindow(AssignmentRecord record, string who, IEnumerable<SubmissionRecord> list)
+    public SubmissionHistoryWindow(SubmissionFolders folders, AssignmentRecord record, string who, IEnumerable<SubmissionRecord> list)
     {
+        _folders = folders;
         Title = $"Các lần nộp của {who}";
         Width = 940;
         Height = 420;
@@ -77,6 +79,6 @@ public sealed class SubmissionHistoryWindow : Wpf.Ui.Controls.FluentWindow
 
     private void OpenSelected()
     {
-        if (_grid.SelectedItem is Row row) AssignmentsPage.OpenFolder(this, row.Folder);
+        if (_grid.SelectedItem is Row row) AssignmentsPage.OpenSubmission(this, _folders, row.Folder);
     }
 }

@@ -25,6 +25,19 @@
         </Style>
     </local:HostedPage.Resources>
 
+    <DockPanel>
+    <!-- Thư mục bài nộp có vấn đề: specs/005-thu-muc-bai-nop. Dải ngang chứ không phải hộp thoại, vì cả lớp nộp cùng lúc -->
+    <Border x:Name="FolderBar" DockPanel.Dock="Top" Visibility="Collapsed" CornerRadius="8" Padding="12,8" Margin="0,0,0,10" Background="{DynamicResource TagWarnBrush}">
+        <DockPanel>
+            <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0">
+                <ui:Button x:Name="FolderMoveButton" Style="{StaticResource PrimaryButton}" Content="Chuyển vào thư mục bài nộp" Click="FolderMove_Click" Margin="0,0,8,0"/>
+                <ui:Button x:Name="FolderRecheckButton" Content="Kiểm tra lại" Click="FolderRecheck_Click" Margin="0,0,8,0"/>
+                <ui:Button x:Name="FolderChangeButton" Content="Đổi thư mục" Click="FolderChange_Click" ToolTip="Mở Cài đặt, mục Thư mục bài nộp"/>
+            </WrapPanel>
+            <ui:SymbolIcon Symbol="Warning24" FontSize="20" Foreground="{DynamicResource TagWarnTextBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+            <TextBlock x:Name="FolderText" Foreground="{DynamicResource TagWarnTextBrush}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+        </DockPanel>
+    </Border>
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition x:Name="ListColumn" Width="300"/>
@@ -222,4 +235,5 @@
             </Grid>
         </Border>
     </Grid>
+    </DockPanel>
 </local:HostedPage>

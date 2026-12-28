@@ -208,7 +208,7 @@ public sealed class AssignmentRecord
 }
 
 /// <summary>
-/// Console: giữ danh sách bài đã giao và nhận bài nộp vào C:\QLPM\Bài nộp\&lt;bài&gt;\&lt;máy&gt; - &lt;tên HS&gt;\.
+/// Console: giữ danh sách bài đã giao và nhận bài nộp vào &lt;thư mục bài nộp&gt;\&lt;bài&gt;\&lt;máy&gt; - &lt;tên HS&gt;\ (<see cref="SubmissionFolders"/>).
 /// Mỗi lần nộp lại tạo thư mục mới (không ghi đè bài cũ). An toàn đa luồng; mọi bản ghi trả ra là bản sao.
 /// Hàm trả chuỗi: mã lỗi, null là thành công.
 /// </summary>
@@ -223,15 +223,19 @@ public sealed class AssignmentBook
     private const int MaxCount = 100_000;
 
     private readonly string _stateDir;
-    private readonly string _submissionsRoot;
+    private readonly SubmissionFolders _folders;
     private readonly TimeProvider _time;
     private readonly object _lock = new();
     private readonly Dictionary<string, AssignmentRecord> _records = new(StringComparer.Ordinal);
 
+    /// <summary>Một thư mục bài nộp cố định, không nhớ thiết lập.</summary>
     public AssignmentBook(string stateDir, string submissionsRoot, TimeProvider? time = null)
+        : this(stateDir, new SubmissionFolders(null, submissionsRoot, Path.Combine(stateDir, "bai-nop-tam"), time), time) { }
+
+    public AssignmentBook(string stateDir, SubmissionFolders folders, TimeProvider? time = null)
     {
         _stateDir = stateDir;
-        _submissionsRoot = submissionsRoot;
+        _folders = folders;
         _time = time ?? TimeProvider.System;
         Directory.CreateDirectory(stateDir);
         foreach (var file in Directory.EnumerateFiles(stateDir, "*.json"))
@@ -279,7 +283,8 @@ public sealed class AssignmentBook
     /// <summary>Id bài vừa đổi (kể cả bị xóa). Bắn ở luồng bất kỳ, ngoài khóa.</summary>
     public event Action<string>? Changed;
 
-    public string SubmissionsRoot => _submissionsRoot;
+    /// <summary>Các nơi chứa bài nộp.</summary>
+    public SubmissionFolders Folders => _folders;
 
     public IReadOnlyList<AssignmentRecord> All
     {
@@ -288,14 +293,23 @@ public sealed class AssignmentBook
 
     public AssignmentRecord? Get(string id) { lock (_lock) return _records.GetValueOrDefault(id)?.Clone(); }
 
-    public string FolderOf(AssignmentArgs args, string? className = null)
+    private static string RelativeFolderOf(AssignmentArgs args, string? className)
     {
-        string root = string.IsNullOrWhiteSpace(className) ? _submissionsRoot
-            : Path.Combine(_submissionsRoot, AssignmentLimits.SafeFolderName(className.Trim(), "Lop"));
-        return Path.Combine(root, AssignmentLimits.SafeFolderName(args.Title, "Bai") + " (" + args.Id[..6] + ")");
+        string name = AssignmentLimits.SafeFolderName(args.Title, "Bai") + " (" + args.Id[..6] + ")";
+        return string.IsNullOrWhiteSpace(className) ? name : Path.Combine(AssignmentLimits.SafeFolderName(className.Trim(), "Lop"), name);
     }
 
+    /// <summary>Thư mục của bài ở nơi đang dùng. Chưa chắc đã có trên đĩa.</summary>
+    public string FolderOf(AssignmentArgs args, string? className = null) => Path.Combine(_folders.Current, RelativeFolderOf(args, className));
+
     public string FolderOf(AssignmentRecord record) => FolderOf(record.Args, record.ClassName);
+
+    /// <summary>
+    /// Các thư mục đang có bài nộp của bài này và số lần nộp ở mỗi nơi, nhiều nhất trước (FR-043). Đọc ổ đĩa: gọi ở luồng nền.
+    /// </summary>
+    public IReadOnlyList<(string Folder, int Count)> PlacesOf(AssignmentRecord record) => record.Submissions
+        .Select(s => _folders.Locate(s.Folder)).OfType<string>().Select(f => Path.GetDirectoryName(f)!)
+        .GroupBy(f => f, StringComparer.OrdinalIgnoreCase).Select(g => (g.Key, g.Count())).OrderByDescending(p => p.Item2).ToList();
 
     // ───────────── Giao bài ─────────────
 
@@ -315,7 +329,6 @@ public sealed class AssignmentBook
             _records[args.Id] = record;
             copy = record.Clone();
         }
-        Directory.CreateDirectory(FolderOf(record));
         Changed?.Invoke(args.Id);
         return copy;
     }
@@ -693,18 +706,16 @@ public sealed class AssignmentBook
         var submitters = SubmittersOf(record, machine, message);
         string studentName = submitters is null ? (message.StudentName ?? "").Trim() : AssignmentRoster.Join(submitters);
         string student = AssignmentLimits.SafeFolderName(submitters is null ? studentName : AssignmentRoster.FolderName(submitters), "(không tên)");
-        string folder = Path.Combine(FolderOf(record),
+        if (record.Submissions.Any(s => s.SubmissionId == message.SubmissionId)) return ("bad-id", null); // cùng một lần nộp gửi lại
+        string relative = Path.Combine(RelativeFolderOf(record.Args, record.ClassName),
             $"{AssignmentLimits.SafeFolderName(machine, "may")} - {student} - {now.ToLocalTime():yyyyMMdd-HHmmss}");
-        if (Directory.Exists(folder)) folder += "-" + message.SubmissionId[..8];
-        if (Directory.Exists(folder)) return ("bad-id", null); // cùng một lần nộp gửi lại: không đụng vào thư mục đã có
+        string? folder = null;
         AssignmentRecord saved;
         SubmissionRecord submission;
         try
         {
-            Directory.CreateDirectory(folder);
-            for (int i = 0; i < tempPaths.Count; i++)
-                File.Move(tempPaths[i], Path.Combine(folder, message.Files[i].Name));
-
+            (folder, _) = Store(relative, message, tempPaths);
+            if (folder is null) return ("bad-id", null);
             submission = new SubmissionRecord(message.SubmissionId, machine, studentName, now, folder,
                 message.Files.Select(f => f.Name).ToList(), message.Files.Sum(f => f.Size),
                 Receipt.Compute(message.AssignmentId, message.Files), message.Collected,
@@ -726,21 +737,60 @@ public sealed class AssignmentBook
                 }
             }
         }
-        catch { RemoveFolder(folder); throw; }
+        catch (Exception ex)
+        {
+            if (folder is not null) SubmissionMover.TryDeleteFolder(folder);
+            if (FolderCheck.IsWriteError(ex)) _folders.ReportRejected(machine);
+            throw;
+        }
         if (saved is null)
         {
-            RemoveFolder(folder);
+            SubmissionMover.TryDeleteFolder(folder);
             return ("unknown-assignment", null);
         }
+        _folders.ReportSaved(machine, FolderCheck.IsUnder(folder, _folders.Fallback));
         SubmissionAdded?.Invoke(saved, submission);
         Changed?.Invoke(message.AssignmentId);
         return (null, submission);
     }
 
-    private static void RemoveFolder(string folder)
+    /// <summary>
+    /// Lưu file vào thư mục đang dùng, không được thì vào nơi lưu tạm (specs/005-thu-muc-bai-nop, FR-030). Đang biết là hỏng thì vào thẳng nơi
+    /// lưu tạm: ổ mạng treo sẽ làm cả lớp chờ. File tạm của phiên còn nguyên tới khi lưu xong, nên thử được hai nơi.
+    /// Folder null: đã có thư mục của chính lần nộp này.
+    /// </summary>
+    private (string? Folder, bool Temporary) Store(string relative, SubmitMessage message, IReadOnlyList<string> tempPaths)
     {
-        try { if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        string current = _folders.Current;
+        if (_folders.Problem is null)
+        {
+            try { return (StoreIn(current, relative, message, tempPaths), false); }
+            // File tạm biến mất thì không phải lỗi của thư mục, lưu nơi khác cũng không được
+            catch (Exception ex) when (FolderCheck.IsWriteError(ex) && tempPaths.All(File.Exists)) { _folders.ReportFailure(current, ex); }
+        }
+        return (StoreIn(_folders.Fallback, relative, message, tempPaths), true);
+    }
+
+    /// <summary>Chép vào thư mục tên tạm rồi đổi tên: mất điện giữa chừng không để lại thư mục trông như đã nộp đủ (FR-037).</summary>
+    private static string? StoreIn(string root, string relative, SubmitMessage message, IReadOnlyList<string> tempPaths)
+    {
+        string folder = Path.Combine(root, relative);
+        if (Directory.Exists(folder)) folder += "-" + message.SubmissionId[..8];
+        if (Directory.Exists(folder)) return null;
+        string part = Path.Combine(root, SubmissionMover.PartPrefix + message.SubmissionId);
+        try
+        {
+            Directory.CreateDirectory(part);
+            for (int i = 0; i < tempPaths.Count; i++) SubmissionMover.Copy(tempPaths[i], Path.Combine(part, message.Files[i].Name));
+            Directory.CreateDirectory(Path.GetDirectoryName(folder)!);
+            SubmissionMover.MoveFolder(part, folder);
+            return folder;
+        }
+        catch
+        {
+            SubmissionMover.TryDeleteFolder(part);
+            throw;
+        }
     }
 
     private void Save(AssignmentRecord record)

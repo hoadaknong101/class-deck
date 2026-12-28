@@ -4,7 +4,7 @@ Hai trình cài dạng wizard, làm bằng Inno Setup 6:
 
 | File | Cài lên | Gồm |
 |---|---|---|
-| `QLPM-GiaoVien-Setup-<ver>.exe` | Máy giáo viên | Console, lối tắt Start/Desktop, luật firewall, thư mục `C:\QLPM\Bài nộp` + lối tắt "QLPM - Bài nộp" |
+| `QLPM-GiaoVien-Setup-<ver>.exe` | Máy giáo viên | Console, lối tắt Start/Desktop, luật firewall, thư mục bài nộp (mặc định `C:\QLPM\Bài nộp`) + lối tắt "QLPM - Bài nộp" |
 | `QLPM-HocSinh-Setup-<ver>.exe` | Máy học sinh | Agent, Helper Service, Scheduled Task, student.json, luật firewall, thư mục `C:\QLPM` (Bài tập, Tệp từ giáo viên) + lối tắt "QLPM - Bài tập" trên Desktop chung |
 
 Tệp lớp học để ở `C:\QLPM` chứ không ở Documents/Desktop: hai thư mục đó hay bị OneDrive chuyển hướng và được Controlled Folder Access (Windows Security) bảo vệ, khi đó Windows chặn Agent ghi ("Protected folder access blocked") mà tài khoản học sinh không bấm Cho phép được. Gỡ cài đặt không xóa `C:\QLPM`.
@@ -40,6 +40,16 @@ Cổng lấy từ code (`ProtocolConstants`, `TeacherServer`, `TeacherDiscovery`
 - Trình cài xóa: luật cũ của chính nó, nhóm `QLPM` (tools\teacher-firewall.ps1), nhóm tạm `QLPM-Dev`, và **mọi luật CHẶN** gắn với `QLPM.Console.exe` / `QLPM.Agent.exe` / `QLPM.Helper.exe`. Windows tự tạo luật chặn khi ai đó bấm Hủy ở hộp thoại "Windows Defender Firewall has blocked some features", và luật chặn thắng luật cho phép.
 - Gỡ cài đặt xóa các luật của sản phẩm đó.
 - Đổi cổng trong `teacher.json` thì phải sửa luật bằng tay (trình cài dùng 47743/47744). Bản 0.1.0 dùng 7443/7444, trùng TCP 7443 của phần mềm quản lý phòng máy khác: xem docs/protocol.md §0.
+
+## Thư mục bài nộp trên máy giáo viên
+
+Wizard có trang "Thư mục lưu bài nộp", điền sẵn thư mục đang dùng. Bấm Tiếp mà không đổi thì giữ nguyên. Cài im lặng:
+
+```
+QLPM-GiaoVien-Setup-<ver>.exe /VERYSILENT /SUPPRESSMSGBOXES /BAINOP="D:\QLPM\Bài nộp"
+```
+
+Không có `/BAINOP` thì giữ thư mục đang dùng. Đường dẫn không dùng được thì trình cài dừng trước khi chép gì và thoát với mã khác 0. Trình cài chỉ cấp quyền ghi cho Users trên thư mục mặc định và thư mục do nó vừa tạo; thư mục có sẵn giữ nguyên quyền. Lối tắt "QLPM - Bài nộp" gọi `QLPM.Console.exe --open-submissions` nên luôn mở thư mục đang dùng.
 
 ## Cài máy học sinh
 

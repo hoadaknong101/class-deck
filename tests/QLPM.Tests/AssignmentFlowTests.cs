@@ -68,6 +68,9 @@ public sealed class AssignmentFlowTests : IDisposable
         dispatcher.OnCollectFailed("PC01", new CollectReportMessage(id, "no-folder"), rejected: false);
         Assert.Null(book.Get(id)!.Recipient("PC01")!.CollectError); // không ai yêu cầu thu
         book.MarkCollect(id, ["PC01", "PC02"]);
+        dispatcher.OnCollectFailed("PC02", new CollectReportMessage(id, AssignmentStatus.TeacherIo), rejected: false); // máy HS không được đổ lỗi cho máy GV
+        Assert.Equal("io-error", book.Get(id)!.Recipient("PC02")!.CollectError);
+        book.MarkCollect(id, ["PC02"]);
         dispatcher.OnCollectFailed("PC01", new CollectReportMessage(id, "<chữ lạ từ máy HS>"), rejected: false);
         dispatcher.OnCollectFailed("PC02", new CollectReportMessage(id, "empty-folder"), rejected: false);
         dispatcher.OnCollectFailed("PC99", new CollectReportMessage(id, "empty-folder"), rejected: false);
@@ -240,9 +243,10 @@ public sealed class AssignmentFlowTests : IDisposable
     {
         var book = Open();
         var args = Args();
-        var record = book.Add(args, ["PC01"]);
+        book.Add(args, ["PC01"]);
         Assert.ThrowsAny<IOException>(() => book.Accept("PC01", Submit(args.Id, files: 2), [Temp(), _dir.File("khong-co")]));
-        Assert.Empty(Directory.GetDirectories(book.FolderOf(record)));
+        Assert.Empty(Directory.GetFileSystemEntries(_dir.File("nop")));
+        Assert.Null(book.Folders.Problem); // file tạm mất, không phải thư mục hỏng
         Assert.Empty(book.Get(args.Id)!.Submissions);
     }
 

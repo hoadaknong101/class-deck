@@ -70,4 +70,4 @@ Các điều dưới đây do người viết đặc tả chọn, Andy chưa xá
 2. File sao lưu **không có mật khẩu**. Đặt mật khẩu mà quên thì mất cả bản sao lưu.
    - `[CẦN LÀM RÕ: có cần mật khẩu cho file sao lưu không, khi giáo viên hay để file ở USB dùng chung?]`
 3. Chỉ một Console chạy trên tài khoản Windows đó lúc khôi phục.
-4. Thư mục bài nộp ở máy mới vẫn là `C:\QLPM`. Bài đã giao nhớ đường dẫn đầy đủ tới từng lần nộp, nên máy có ổ hệ thống khác C thì nút mở thư mục bài nộp cũ không tìm thấy.
+4. Thư mục bài nộp ở máy mới vẫn là `C:\QLPM`. Bài đã giao nhớ đường dẫn đầy đủ tới từng lần nộp, nên máy có ổ hệ thống khác C thì nút mở thư mục bài nộp cũ không tìm thấy. [005](../005-thu-muc-bai-nop/spec.md) đã thay giả định này: bài được tìm trong mọi thư mục bài nộp của máy (FR-042, FR-050, FR-051 của 005).

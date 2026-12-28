@@ -13,13 +13,22 @@ public sealed class BackupException(string message, Exception? inner = null) : E
 /// <summary>Hai thư mục gốc chứa dữ liệu của GV.</summary>
 public sealed record BackupRoots(string DataDir, string FilesDir)
 {
-    public static BackupRoots Default => new(QlpmPaths.UserDataDir, QlpmPaths.ClassFilesDir);
+    public static BackupRoots Default => new(QlpmPaths.UserDataDir, QlpmPaths.ClassFilesDir) { SubmissionDirs = SubmissionFolders.Load().All };
+
+    /// <summary>Các nơi chứa bài nộp, nơi đang dùng đứng đầu. Null là chỉ có thư mục mặc định trong <see cref="FilesDir"/>.</summary>
+    public IReadOnlyList<string>? SubmissionDirs { get; init; }
+
+    public IReadOnlyList<string> AllSubmissionDirs => SubmissionDirs ?? [Under(DataDir, FilesDir, BackupArchive.SubmissionsUnit)];
 
     /// <summary>Nơi để bản tự lưu trước khi khôi phục.</summary>
     public string BackupsDir => Path.Combine(DataDir, "backups");
 
     /// <summary>Đường dẫn trong file sao lưu ("data/…", "files/…") → đường dẫn trên máy.</summary>
-    public string Resolve(string path) => Under(DataDir, FilesDir, path);
+    public string Resolve(string path) =>
+        path == BackupArchive.SubmissionsUnit ? AllSubmissionDirs[0]
+        : path.StartsWith(BackupArchive.SubmissionsUnit + "/", StringComparison.Ordinal)
+            ? Path.Combine(AllSubmissionDirs[0], path[(BackupArchive.SubmissionsUnit.Length + 1)..].Replace('/', Path.DirectorySeparatorChar))
+        : Under(DataDir, FilesDir, path);
 
     internal static string Under(string dataDir, string filesDir, string path)
     {
@@ -93,7 +102,8 @@ public static class BackupArchive
         try
         {
             var sources = new List<(string Entry, string Path)>();
-            foreach (string unit in units) Collect(unit, roots.Resolve(unit), sources, skipped);
+            foreach (string unit in units.Where(u => u != SubmissionsUnit)) Collect(unit, roots.Resolve(unit), sources, skipped);
+            if (includeSubmissions) CollectSubmissions(roots.AllSubmissionDirs, sources, skipped);
             sources.RemoveAll(s => string.Equals(s.Path, target, StringComparison.OrdinalIgnoreCase));
 
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
@@ -140,6 +150,37 @@ public static class BackupArchive
         }
     }
 
+    /// <summary>Gộp bài nộp ở mọi nơi vào một mục. Ổ không tới được thì báo thiếu; thư mục không còn trên ổ vẫn đọc được thì coi như không có bài.</summary>
+    private static void CollectSubmissions(IReadOnlyList<string> dirs, List<(string Entry, string Path)> found, List<string> skipped)
+    {
+        var seen = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string dir in dirs)
+        {
+            if (!Directory.Exists(dir) && Path.GetPathRoot(dir) is { Length: > 0 } root && !Directory.Exists(root)) { skipped.Add(dir); continue; }
+            var here = new List<(string Entry, string Path)>();
+            Collect(SubmissionsUnit, dir, here, skipped);
+            foreach (var item in here)
+            {
+                if (seen.TryAdd(item.Entry, item.Path)) found.Add(item);
+                else if (!SameContent(item.Path, seen[item.Entry])) skipped.Add(item.Path);
+            }
+        }
+    }
+
+    /// <summary>Không đọc được thì coi là khác.</summary>
+    internal static bool SameContent(string a, string b)
+    {
+        try
+        {
+            if (new FileInfo(a).Length != new FileInfo(b).Length) return false;
+            using FileStream x = Open(a), y = Open(b);
+            return SHA256.HashData(x).AsSpan().SequenceEqual(SHA256.HashData(y));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+
+        static FileStream Open(string path) => new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+    }
+
     private static void Collect(string entry, string path, List<(string, string)> found, List<string> skipped)
     {
         if (File.Exists(path)) { found.Add((entry, path)); return; }
@@ -151,6 +192,7 @@ public static class BackupArchive
             {
                 bool isDir = item is DirectoryInfo;
                 if (!isDir && (item.Name.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase) || item.Name.StartsWith("~$", StringComparison.Ordinal))) continue;
+                if (isDir && SubmissionMover.IsWorkFolder(item.Name)) continue;
                 string child = entry + "/" + item.Name;
                 if (!IsSafePath(child) || item.LinkTarget is not null) skipped.Add(item.FullName);
                 else if (isDir) Collect(child, item.FullName, found, skipped);

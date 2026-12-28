@@ -183,7 +183,7 @@ public partial class GradePanel : UserControl
 
     private void Open_Click(object sender, RoutedEventArgs e)
     {
-        if (Target?.Last is { } last) AssignmentsPage.OpenFolder(Window.GetWindow(this), last.Folder);
+        if (Target?.Last is { } last) AssignmentsPage.OpenSubmission(Window.GetWindow(this), _book.Folders, last.Folder);
     }
 
     private void Keep_Click(object sender, RoutedEventArgs e) => Run(() => _book.KeepGrade(_id!, _key!), ScoreError);
@@ -232,7 +232,7 @@ public partial class GradePanel : UserControl
     {
         if (!Save()) return;
         var dialog = new OpenFileDialog { Multiselect = true, Title = "Chọn file đã chữa" };
-        if (Target?.Last is { } last && Directory.Exists(last.Folder)) dialog.InitialDirectory = last.Folder;
+        if (Target?.Last is { } last && _book.Folders.Locate(last.Folder) is { } folder) dialog.InitialDirectory = folder;
         if (dialog.ShowDialog(Window.GetWindow(this)) != true || _id is not { } id || _key is not { } key) return;
         var files = dialog.FileNames.Select(f => (f, Path.GetFileName(f))).ToList();
         AddFileButton.IsEnabled = false;

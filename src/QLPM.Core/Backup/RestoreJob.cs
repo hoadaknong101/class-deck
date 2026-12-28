@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using QLPM.Core.Admin;
+using QLPM.Core.Classroom;
 
 namespace QLPM.Core.Backup;
 
@@ -92,6 +93,14 @@ public sealed class RestoreJob(BackupRoots roots, TimeProvider? time = null)
             }
             catch (ArgumentException) { } // thư mục mạng: không hỏi được chỗ trống, hết chỗ thì bước chép sẽ báo
         }
+        if (!manifest.HasSubmissions) return;
+        string submissions = roots.AllSubmissionDirs[0];
+        if (FolderCheck.TryWrite(submissions) is { } problem)
+            throw new BackupException($"File này có bài nộp nhưng không ghi được vào thư mục bài nộp \"{submissions}\": {problem.Detail}. Hãy đổi thư mục bài nộp trong Cài đặt rồi thử lại.");
+        long bytes = manifest.Files.Where(f => f.Path.StartsWith(BackupArchive.SubmissionsUnit + "/", StringComparison.Ordinal)).Sum(f => f.Size);
+        if (!string.Equals(Path.GetPathRoot(submissions), Path.GetPathRoot(roots.FilesDir), StringComparison.OrdinalIgnoreCase)
+            && FolderCheck.FreeSpace(submissions) is { } free && free < bytes + (50L << 20))
+            throw new BackupException($"Ổ đĩa chứa \"{submissions}\" không đủ chỗ trống, cần khoảng {(bytes >> 20) + 50} MB.");
     }
 
     private static long SizeOf(string path) => File.Exists(path) ? new FileInfo(path).Length
@@ -176,31 +185,33 @@ public sealed class RestoreJob(BackupRoots roots, TimeProvider? time = null)
     /// <summary>Chỉ thêm bài nộp còn thiếu. Không ghi đè, không xóa.</summary>
     private (int Added, int Kept, int Failed) AddSubmissions(IProgress<BackupProgress>? progress)
     {
-        string from = New(BackupArchive.SubmissionsUnit), to = roots.Resolve(BackupArchive.SubmissionsUnit);
+        string from = New(BackupArchive.SubmissionsUnit);
+        var dirs = roots.AllSubmissionDirs;
         if (!Directory.Exists(from)) return default;
         int added = 0, kept = 0, failed = 0, done = 0;
         var files = Directory.GetFiles(from, "*", SearchOption.AllDirectories);
         foreach (string file in files)
         {
             progress?.Report(new BackupProgress("Đang thêm bài nộp", done++, files.Length));
-            string target = Path.Combine(to, Path.GetRelativePath(from, file));
+            string relative = Path.GetRelativePath(from, file), target = Path.Combine(dirs[0], relative);
             try
             {
-                if (File.Exists(target)) { if (!SameContent(file, target)) kept++; continue; }
+                // Bài có sẵn ở thư mục từng dùng hoặc nơi lưu tạm cũng là đang có trên máy
+                var existing = dirs.Select(d => Path.Combine(d, relative)).Where(File.Exists).ToList();
+                if (existing.Count > 0) { if (!existing.Any(e => BackupArchive.SameContent(file, e))) kept++; continue; }
                 Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                File.Move(file, target);
+                if (string.Equals(Path.GetPathRoot(file), Path.GetPathRoot(target), StringComparison.OrdinalIgnoreCase)) File.Move(file, target);
+                else
+                {
+                    // Sang ổ khác là chép: tắt máy giữa chừng thì lần chạy lại không được nhầm file dở là bài đang có
+                    File.Copy(file, target + ".tmp", overwrite: true);
+                    File.Move(target + ".tmp", target);
+                }
                 added++;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { failed++; }
         }
         return (added, kept, failed);
-    }
-
-    private static bool SameContent(string a, string b)
-    {
-        if (new FileInfo(a).Length != new FileInfo(b).Length) return false;
-        using FileStream x = File.OpenRead(a), y = File.OpenRead(b);
-        return SHA256.HashData(x).AsSpan().SequenceEqual(SHA256.HashData(y));
     }
 
     private static bool Exists(string path) => File.Exists(path) || Directory.Exists(path);

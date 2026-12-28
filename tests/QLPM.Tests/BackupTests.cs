@@ -82,7 +82,7 @@ public class BackupTests
         Assert.Equal(ExamLibrary.DefaultFolder, roots.Resolve("files/Đề thi"));
         Assert.Equal(QlpmPaths.TemplatesDir, roots.Resolve("files/Bài mẫu"));
         Assert.Equal(QlpmPaths.AiLessonsDir, roots.Resolve("files/Bài giảng AI"));
-        Assert.Equal(QlpmPaths.SubmissionsDir, roots.Resolve(BackupArchive.SubmissionsUnit));
+        Assert.Equal(SubmissionFolders.Load().Current, roots.Resolve(BackupArchive.SubmissionsUnit));
     }
 
     [Fact]

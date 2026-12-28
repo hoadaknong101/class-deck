@@ -2,7 +2,7 @@
 ; Trước khi include, file gọi phải #define: ProductName, ProductSlug, SideImage, OutputName, AppIdGuid.
 
 #ifndef AppVersion
-  #define AppVersion "0.3.2"
+  #define AppVersion "0.4.0"
 #endif
 #ifndef PublishDir
   #define PublishDir "..\artifacts\publish"
