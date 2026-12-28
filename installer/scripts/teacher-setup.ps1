@@ -179,12 +179,12 @@ function Test-FolderWrite([string]$folder) {
 function Set-SubmissionFolder([string]$folder) {
     $null = Test-FolderPlace $folder
     if (-not (Test-Path -LiteralPath $folder)) {
-        try { $null = [IO.Directory]::CreateDirectory($folder) } catch { throw "Không tạo được thư mục `"$folder`". Hãy chọn ổ hoặc thư mục khác. $($_.Exception.InnerException.Message)" }
+        try { $null = [IO.Directory]::CreateDirectory($folder) } catch { Write-Log "$_"; throw "Không tạo được thư mục `"$folder`". Hãy chọn ổ hoặc thư mục khác." }
         # Chỉ cấp quyền trên thư mục vừa tạo (FR-024). Ổ FAT32, exFAT không có quyền: icacls lỗi cũng không sao, bước ghi thử sẽ nói
         & icacls.exe $folder /grant '*S-1-5-32-545:(OI)(CI)M' | Out-Null
     }
     try { Test-FolderWrite $folder }
-    catch { throw "Không ghi được vào `"$folder`". Windows hoặc phần mềm diệt virus có thể đang chặn. Hãy chọn thư mục khác. $($_.Exception.InnerException.Message)" }
+    catch { Write-Log "$_"; throw "Không ghi được vào `"$folder`". Windows hoặc phần mềm diệt virus có thể đang chặn. Hãy chọn thư mục khác." }
 
     $old = Read-FolderSettings
     if (-not $old -and (Test-Path -LiteralPath $SettingsFile)) { Copy-Item -LiteralPath $SettingsFile "$SettingsFile.hong-$(Get-Date -Format yyyyMMdd-HHmmss)" }

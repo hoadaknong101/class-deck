@@ -168,7 +168,7 @@ public class SubmissionFolderTests : IDisposable
     }
 
     [Fact]
-    public void Broken_Folder_Falls_Back_And_Recovers()
+    public async Task Broken_Folder_Falls_Back_And_Recovers()
     {
         var folders = Folders();
         var book = Book(folders);
@@ -188,7 +188,7 @@ public class SubmissionFolderTests : IDisposable
         Assert.True(folders.RetryDue);
 
         File.Delete(_dir.File("mac-dinh"));
-        Assert.Null(folders.CheckAsync().Result);
+        Assert.Null(await folders.CheckAsync());
         Assert.Null(folders.Problem);
         Assert.True(folders.Notice()!.CanMove);
         SubmissionMover.Move([folders.Fallback], folders.Current);
@@ -340,7 +340,7 @@ public class SubmissionFolderTests : IDisposable
         var roots = new BackupRoots(_dir.File("data"), _dir.File("files")) { SubmissionDirs = [_dir.File("a"), _dir.File("b"), _dir.File("c")] };
         var result = BackupArchive.Create(_dir.File("a" + BackupArchive.Extension), roots, true, Now);
         Assert.Single(result.Manifest.Files);
-        Assert.Equal([_dir.File("b/Bài/x.txt")], result.Skipped.Select(Path.GetFullPath));
+        Assert.Equal([Path.GetFullPath(_dir.File("b/Bài/x.txt"))], result.Skipped.Select(Path.GetFullPath));
     }
 
     [Fact]

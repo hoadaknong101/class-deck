@@ -71,19 +71,22 @@ end;
 { Chạy teacher-setup.ps1 trước khi cài. Đường dẫn đưa qua file, không ghép vào dòng lệnh. }
 function RunFolderAction(const Action, Folder: String; var Text: String): Integer;
 var
-  Script, FolderFile, SummaryFile: String;
+  Script, FolderFile, SummaryFile, LogFile: String;
   Lines: TArrayOfString;
 begin
   ExtractTemporaryFile('teacher-setup.ps1');
   Script := ExpandConstant('{tmp}\teacher-setup.ps1');
   FolderFile := ExpandConstant('{tmp}\thu-muc.txt');
   SummaryFile := ExpandConstant('{tmp}\thu-muc-ket-qua.txt');
+  LogFile := ExpandConstant('{tmp}\thu-muc.log');
   DeleteFile(SummaryFile);
+  DeleteFile(LogFile);
   SetArrayLength(Lines, 1);
   Lines[0] := Folder;
   SaveStringsToUTF8File(FolderFile, Lines, False);
-  Result := RunSetupScript(Script, '-Action ' + Action + ' -FolderFile ' + PsQuote(FolderFile) + ' -Summary ' + PsQuote(SummaryFile));
+  Result := RunSetupScript(Script, '-Action ' + Action + ' -FolderFile ' + PsQuote(FolderFile) + ' -Summary ' + PsQuote(SummaryFile) + ' -Log ' + PsQuote(LogFile));
   Text := Trim(ReadSummary(SummaryFile));
+  Log(ReadSummary(LogFile)); { chữ lỗi gốc của Windows, xem bằng /LOG }
 end;
 
 procedure InitializeWizard();
