@@ -459,6 +459,39 @@ public class EndToEndTests : IAsyncLifetime
         Assert.Single(agent.Assignments);
     }
 
+    /// <summary>specs/005-thu-muc-bai-nop, SC-001: thư mục bài nộp không ghi được thì học sinh vẫn có mã kiểm tra. File chiếm chỗ thư mục nên ghi luôn lỗi.</summary>
+    [Fact]
+    public async Task Submission_Is_Kept_When_The_Teacher_Folder_Is_Broken()
+    {
+        var (book, dispatcher) = OpenBook();
+        var agent = StartAgent(Config());
+        await Connected();
+        File.WriteAllText(_dir.File("gv-bai-nop"), "");
+        string id = AddAssignment(book, "Bài ổ hỏng", ["PC01"]);
+        await dispatcher.GiveAsync(id, ["PC01"], resend: false);
+        string work = Path.Combine(Assert.Single(agent.Assignments).Folder, "bai.txt");
+        File.WriteAllText(work, "bài làm");
+        string empty = Path.Combine(Path.GetDirectoryName(work)!, "rong.txt");
+        File.WriteAllText(empty, "");
+
+        var outcome = await agent.SubmitAsync(id, "Nguyễn Văn A", [work, empty], CancellationToken.None);
+        Assert.True(outcome.Ok, outcome.Error);
+        var saved = Assert.Single(book.Get(id)!.Submissions);
+        Assert.Equal(saved.Receipt, outcome.Receipt);
+        Assert.StartsWith(book.Folders.Fallback, saved.Folder);
+        Assert.Equal("bài làm", File.ReadAllText(Path.Combine(saved.Folder, "bai.txt")));
+        Assert.NotNull(book.Folders.Problem);
+
+        // Nơi lưu tạm cũng hỏng: học sinh thấy lỗi, giáo viên thấy tên máy, thu bài ghi đúng là lỗi ở máy giáo viên
+        Directory.Delete(book.Folders.Fallback, recursive: true);
+        File.WriteAllText(book.Folders.Fallback, "");
+        Assert.Equal("io-error", (await agent.SubmitAsync(id, "Nguyễn Văn A", [work], CancellationToken.None)).Error);
+        Assert.Equal(["PC01"], book.Folders.Rejected);
+        await dispatcher.CollectAsync(id, ["PC01"]);
+        await Wait.UntilAsync(() => book.Get(id)!.Recipient("PC01")!.CollectError is not null, TimeSpan.FromSeconds(10), "báo lỗi thu");
+        Assert.Equal(QLPM.Core.Classroom.AssignmentStatus.TeacherIo, book.Get(id)!.Recipient("PC01")!.CollectError);
+    }
+
     [Fact]
     public async Task Failed_Collect_Reports_One_Reason()
     {

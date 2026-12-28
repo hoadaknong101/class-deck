@@ -148,7 +148,7 @@ public sealed class AssignmentDispatcher(AssignmentBook book, Func<TeacherServer
     public void OnCollectFailed(string machine, CollectReportMessage report, bool rejected)
     {
         if (report.AssignmentId is null || book.Get(report.AssignmentId) is not { } record || !AssignmentStatus.IsCollecting(record, machine)) return;
-        string error = rejected || AssignmentStatus.IsKnownError(report.Error) ? report.Error : "io-error";
+        string error = rejected || (AssignmentStatus.IsKnownError(report.Error) && report.Error != AssignmentStatus.TeacherIo) ? report.Error : "io-error";
         try { book.SetCollectError(report.AssignmentId, machine, error); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { log.LogError("Không ghi được lỗi thu bài của {Machine}: {Error}", machine, ex.Message); }
         audit.Append("assignment.collect-failed", new { id = report.AssignmentId, machine, error });

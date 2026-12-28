@@ -170,6 +170,9 @@ public static class AssignmentStatus
     public static bool HasAssignment(AssignmentRecord record, string machine) =>
         record.Recipient(machine) is { } r && DeliveryStates.HasAssignment(r.Delivery);
 
+    /// <summary>Thu bài mà máy GV không ghi được. Chỉ dùng trong Console, không nhận từ máy HS (specs/005-thu-muc-bai-nop).</summary>
+    public const string TeacherIo = "teacher-io";
+
     /// <summary>Mã lỗi giao, thu thành chữ cho GV (specs/001-giao-bai/contracts/giao-thuc.md mục 7).</summary>
     public static string ErrorText(string? code, int maxSubmitMB) => KnownError(code, maxSubmitMB) ?? $"lỗi không rõ ({code ?? "không có mã"})";
 
@@ -188,6 +191,7 @@ public static class AssignmentStatus
         "not-yet-valid" or "expired" => "đồng hồ máy học sinh sai giờ",
         "unknown-assignment" => "máy không còn giữ bài này",
         "handler-error" or "io-error" => "máy học sinh không đọc hoặc ghi được file",
+        TeacherIo => "máy giáo viên không ghi được bài",
         "too-large" => $"thư mục bài vượt {maxSubmitMB} MB",
         "empty-folder" => "chưa có file nào trong thư mục bài",
         "no-folder" => "không còn thư mục bài",

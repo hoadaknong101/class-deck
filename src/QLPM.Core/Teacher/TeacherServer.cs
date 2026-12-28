@@ -650,7 +650,8 @@ public sealed class TeacherServer : IAsyncDisposable
         });
         if (error is null) _log.LogInformation("{Machine}: nhận bài nộp của {Student} ({Count} file), mã {Receipt}.", session.MachineName, submit.StudentName, submit.Files!.Count, receipt);
         else _log.LogWarning("{Machine}: từ chối bài nộp: {Error}", session.MachineName, error);
-        if (error is not null && submit.Collected) CollectReportHandler?.Invoke(session.MachineName, new Classroom.CollectReportMessage(submit.AssignmentId, error), true);
+        if (error is not null && submit.Collected) CollectReportHandler?.Invoke(session.MachineName, new Classroom.CollectReportMessage(submit.AssignmentId,
+            error == "io-error" ? Classroom.AssignmentStatus.TeacherIo : error), true); // io-error ở đây là máy GV không ghi được
         try { await session.Connection.SendAsync(new Classroom.SubmitAckMessage(submit.SubmissionId, error is null, error, receipt), CancellationToken.None).ConfigureAwait(false); }
         catch (Exception ex) when (ex is IOException or ObjectDisposedException) { }
     }
